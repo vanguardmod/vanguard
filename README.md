@@ -19,16 +19,15 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.7.2.3](https://github.com/vanguardmod/vanguard/releases/tag/v0.7.2.3)**
-  (2026-05-03).
-- **On `main`, not released yet:** the v0.7.3 and v0.7.4 fun-mode
-  features (falldamage tier 2, fast-reload), cgame prediction for the
-  double-jump, and the five-tier WolfGuard ban model. They ship with
-  the next tag.
-- WolfGuard anti-cheat: design decided, phase 1 (server-side signal
-  collection, v0.8.0) implemented on `main`; no detection or bans yet
-  (see [WolfGuard](#wolfguard) below). Public builds contain a no-op
-  provider.
+- **Latest release: [v0.7.4](https://github.com/vanguardmod/vanguard/releases/tag/v0.7.4)**
+  (2026-12-04): mid-air double-jump with client prediction, tunable
+  fall damage (tier 2) and fast reload for Fun Mode, plus the
+  five-tier WolfGuard ban model. Cup Mode is unchanged.
+- **On `main`, ships with v0.8.0:** WolfGuard phase 1 — open,
+  server-side signal collection (telemetry, log-only plausibility
+  checks, the `wg_integrity` serverinfo key). It only collects and
+  logs; no detection or bans yet (see [WolfGuard](#wolfguard) below).
+  Public builds contain a no-op provider.
 
 ## Download
 
@@ -67,9 +66,9 @@ features (all off / at cup values unless `vg_fun 1`):
 | Feature | Cvars | Since |
 |---|---|---|
 | Falldamage per band | `vg_fun_falldmg_dmg_10/15/25/50`, `vg_fun_falldmg_gib_health` | v0.7.1 |
-| Double-jump (per class, height, stamina) | `vg_fun_doublejump`, `vg_fun_doublejump_height`, `_classes`, `_stamina` | v0.7.2; airborne fix + cgame prediction on `main` |
-| Falldamage tier 2: landing thresholds and stun times | `vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*` | v0.7.3 (on `main`) |
-| Fast-reload | `vg_fun_fastreload_multiplier` | v0.7.4 (on `main`) |
+| Double-jump (per class, height, stamina) | `vg_fun_doublejump`, `vg_fun_doublejump_height`, `_classes`, `_stamina` | v0.7.2; airborne fix + cgame prediction in v0.7.4 |
+| Falldamage tier 2: landing thresholds and stun times | `vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*` | v0.7.4 |
+| Fast-reload | `vg_fun_fastreload_multiplier` | v0.7.4 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
