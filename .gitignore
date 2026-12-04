@@ -5,6 +5,9 @@
 
 # Test server runtime artefacts
 /scripts/testserver/server.log
+# Test rig output (scripts/testserver/README.md): client log + screenshots
+/scripts/testserver/client.log
+/scripts/testserver/shots/
 /vanguard
 /omni-bot
 *.qvm

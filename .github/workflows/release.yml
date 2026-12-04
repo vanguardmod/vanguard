@@ -17,15 +17,41 @@
 #
 # Workflow architecture (see docs/CI.md for the full rationale):
 #
-#   build (= build-all.yml: 6-platform matrix ─► package + verify)
-#     └─► publish (changelog + GitHub Release)
+#   tag push:
+#     build  (= build-all.yml: 5 required legs ─► package + verify;
+#             package waits <= macos_wait_minutes for `macos`)
+#     macos  (= build-macos.yml, OPTIONAL, runs in parallel)
+#       build ─► publish (changelog + GitHub Release)
+#       publish + macos ─► complete (only if macOS missed packaging
+#                          but finished later in this run)
+#   workflow_dispatch (input: existing tag) = macOS BACKFILL:
+#     plan ─► macos (built AT the tag) ─► complete
+#
+# Required vs optional platforms: Linux x86_64/i386/aarch64/armv7 and
+# Windows x64/x86 are REQUIRED. build-all fails if any of them is
+# missing from the pk3 or the server ZIP
+# (scripts/ci/verify-release-layout.sh) and `publish` only runs if build
+# succeeded, so a release never lacks a required platform. macOS is
+# OPTIONAL since the v0.8.0 tag run, where a macOS job cancelled while
+# still queued skipped packaging and publishing entirely. Now:
+#   * macOS in time       -> one complete release, as before.
+#   * macOS late/failed   -> the release goes out with the six required
+#     platforms; its body says "macOS: not included yet" (between
+#     <!-- vg-macos --> markers). If the macOS job of the same run still
+#     succeeds, job `complete` adds it to the release automatically.
+#   * otherwise           -> Actions -> release -> Run workflow with
+#     tag = vX.Y.Z (or: gh workflow run release.yml -f tag=vX.Y.Z). It
+#     builds macOS AT THAT TAG and completes the release the same way.
+# "Completes" = scripts/ci/backfill-macos.sh: it adds
+# zzz_vanguard_modules_<tag>.pk3 (cgame + ui for all platforms) and
+# qagame_mac/tvgame_mac to the ZIPs and never changes the published
+# vanguard_<tag>.pk3 (its checksum stays valid on every server). Why a
+# second pk3 and not a rebuilt main pk3 (sv_pure + client re-download
+# analysis): script header and docs/RELEASE_PROCESS.md "macOS backfill".
 #
 # The build is the reusable .github/workflows/build-all.yml — the SAME
 # workflow every PR runs through ci.yml, so a release can only fail on
-# things a PR could not see (the tag-pinned version string). build-all
-# fails the run if any platform is missing from the pk3 or the server
-# ZIP (scripts/ci/verify-release-layout.sh); `publish` only runs if it
-# succeeded, so there is no partial release.
+# things a PR could not see (the tag-pinned version string).
 #
 # The modules in both ZIPs are stripped of debug info (build-all.yml,
 # scripts/ci/strip-mod-libs.sh). The unstripped originals are the
@@ -38,15 +64,31 @@ on:
   push:
     tags:
       - 'v*'
+  # Manual macOS backfill for an EXISTING release (see header). Only the
+  # macOS modules are built (at the tag); nothing else is rebuilt.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to complete with the macOS modules (e.g. v0.8.1)'
+        required: true
+        type: string
 
 # Single env-level toggle: set to "false" once the workflow is
 # trusted to publish releases without manual review.
 env:
   RELEASE_DRAFT: "true"
 
-# Default to read-only; only the publish job gets write access.
+# Default to read-only; only the jobs that write the release get write
+# access.
 permissions:
   contents: read
+
+# Never run two release workflows for the same tag at once (tag push and
+# a backfill both edit the same release). Queued, not cancelled: a
+# running release must be allowed to finish.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -54,23 +96,84 @@ defaults:
 
 jobs:
   # -------------------------------------------------------------------
-  # build — all platforms + pk3 + ZIPs, version pinned to the tag
+  # plan — resolve which tag this run is about and, for a backfill,
+  # validate the input before anything is built.
+  # -------------------------------------------------------------------
+  plan:
+    name: Plan
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      ref: ${{ steps.plan.outputs.ref }}
+    steps:
+      - name: Resolve tag
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Input via env, never pasted into the script text, so a crafted
+          # input cannot inject shell code.
+          IN_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = push ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${IN_TAG}"
+            [[ "${TAG}" =~ ^v[0-9A-Za-z.+-]+$ ]] \
+              || { echo "::error::tag must look like v0.8.1"; exit 1; }
+            # Backfill builds the TAGGED source, never an arbitrary ref,
+            # and only completes a release that exists (draft or not).
+            gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null \
+              || { echo "::error::tag ${TAG} does not exist"; exit 1; }
+            gh release view "${TAG}" -R "${GITHUB_REPOSITORY}" >/dev/null \
+              || { echo "::error::no GitHub Release for ${TAG} - re-run the tag's release workflow instead"; exit 1; }
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "ref=refs/tags/${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Mode: ${GITHUB_EVENT_NAME}, tag: ${TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+  # -------------------------------------------------------------------
+  # build — required platforms + pk3 + ZIPs, version pinned to the tag
   # (CI_ETL_TAG / CI_ETL_DESCRIBE inside build-all.yml), so the files
   # are named vanguard_<tag>.pk3 / vanguard-<tag>-{server,client}.zip.
+  # Tag pushes only.
   # -------------------------------------------------------------------
   build:
     name: Build all platforms
+    needs: plan
+    if: github.event_name == 'push'
     uses: ./.github/workflows/build-all.yml
+    # actions: read — the package job polls this run's job list for the
+    # optional macOS job.
+    permissions:
+      contents: read
+      actions: read
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ needs.plan.outputs.tag }}
+
+  # -------------------------------------------------------------------
+  # macos — OPTIONAL macOS universal build (build-macos.yml, has
+  # continue-on-error). On a tag push it runs next to `build`; in a
+  # backfill it is the only build, checked out AT the tag.
+  # -------------------------------------------------------------------
+  macos:
+    name: macOS
+    needs: plan
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      ref: ${{ needs.plan.outputs.ref }}
 
   # -------------------------------------------------------------------
   # publish — release notes + GitHub Release. No compiling here; it
-  # only downloads the verified ZIPs from the build job.
+  # only downloads the verified ZIPs from the build job. Runs as soon
+  # as `build` is done; it does NOT wait for `macos`.
   # -------------------------------------------------------------------
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [plan, build]
+    if: github.event_name == 'push'
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     permissions:
@@ -91,7 +194,7 @@ jobs:
       - name: Extract version
         id: version
         run: |
-          TAG="${{ github.ref_name }}"
+          TAG="${{ needs.plan.outputs.tag }}"
           VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -100,6 +203,8 @@ jobs:
       # docs/RELEASE_NOTES.md. Falls back to a `git log` summary if the
       # release notes don't have a section for this tag.
       - name: Generate changelog
+        env:
+          MACOS: ${{ needs.build.outputs.macos }}
         run: |
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
@@ -134,6 +239,15 @@ jobs:
             printf -- '- `vanguard-%s-server.zip` — server modules (qagame/tvgame) for every platform + multi-platform pk3 + Omni-bot\n' "${TAG}"
             printf -- '- `vanguard-%s-client.zip` — client pk3 only\n\n' "${TAG}"
             printf 'Platforms: Linux x86_64 / i386 / aarch64 / armv7, Windows x64 / x86, macOS universal (Intel + Apple Silicon).\n\n'
+            # The macOS status paragraph sits between markers so that
+            # scripts/ci/backfill-macos.sh can replace exactly it later.
+            printf '<!-- vg-macos -->\n'
+            if [ "${MACOS}" = included ]; then
+              printf '**macOS:** included.\n'
+            else
+              printf '**macOS: not included yet.** The optional macOS build did not finish in time for packaging, so this release carries the six required platforms only; Mac players cannot join until it is completed. The macOS modules are added to this release later as an extra `zzz_vanguard_modules_%s.pk3` (the main pk3 and its checksum stay unchanged), and this note is updated then.\n' "${TAG}"
+            fi
+            printf '<!-- /vg-macos -->\n\n'
             printf 'Install instructions: see `INSTALL.md` inside each archive.\n'
           } > release_body.md
 
@@ -150,11 +264,89 @@ jobs:
           # Tags with a pre-release suffix (v0.8.0-rc1, v1.0.0-beta2)
           # are marked as GitHub pre-releases, so a release-candidate
           # run used to test this pipeline never shows up as "Latest".
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          tag_name: ${{ github.ref_name }}
-          name: VanguardMod ${{ github.ref_name }}
+          prerelease: ${{ contains(needs.plan.outputs.tag, '-') }}
+          tag_name: ${{ needs.plan.outputs.tag }}
+          name: VanguardMod ${{ needs.plan.outputs.tag }}
           body_path: release_body.md
           files: |
             vanguard-${{ steps.version.outputs.tag }}-server.zip
             vanguard-${{ steps.version.outputs.tag }}-client.zip
           fail_on_unmatched_files: true
+
+  # -------------------------------------------------------------------
+  # complete — add the macOS modules to an already published release
+  # (scripts/ci/backfill-macos.sh). Two cases, one job:
+  #   * tag push: packaging stopped waiting for macOS (build output
+  #     macos=missing), but the macOS job of this same run succeeded
+  #     afterwards -> complete the release right away.
+  #   * workflow_dispatch: the manual backfill; macOS was just built at
+  #     the tag.
+  # The script itself is idempotent: it exits early when the release
+  # already has macOS.
+  # -------------------------------------------------------------------
+  complete:
+    name: Complete release with macOS
+    needs: [plan, build, macos, publish]
+    # always(): `build`/`publish` are skipped in a backfill run, which
+    # would otherwise skip this job too.
+    if: >-
+      always() && needs.plan.result == 'success' && needs.macos.result == 'success' &&
+      ((github.event_name == 'push' && needs.publish.result == 'success' && needs.build.outputs.macos == 'missing') ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write   # gh release upload / edit
+      actions: read     # list this run's artifacts (see below)
+    steps:
+      # The script comes from the commit of THIS workflow run (on a
+      # backfill: main), because the tag being completed may predate it.
+      # It only re-packs published files plus the artifact, it does not
+      # compile anything from this checkout.
+      - name: Checkout (scripts)
+        uses: actions/checkout@v4
+
+      # build-macos.yml has continue-on-error, so a FAILED macOS job may
+      # still be reported as "success" to `needs`. The artifact is the
+      # real proof. No artifact on a tag push: nothing to add, the
+      # release keeps its "macOS: not included yet" note (exit 0, the
+      # release itself is fine). No artifact in a manual backfill: that
+      # run failed its only purpose, so fail.
+      - name: Check for the macOS artifact
+        id: art
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          n="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=mod-macos" --jq '.total_count')"
+          if [ "${n}" -gt 0 ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
+            echo "::error::the macOS build produced no mod-macos artifact - see the macOS job log"
+            exit 1
+          else
+            echo "::warning::macOS build failed - release stays without macOS; run the backfill (Actions -> release -> Run workflow, tag=${{ needs.plan.outputs.tag }})"
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install tools
+        if: steps.art.outputs.found == 'true'
+        run: |
+          sudo apt-get update -qq
+          # llvm: llvm-nm/llvm-objdump for the Mach-O/PE verification;
+          # file/zip/unzip: packaging + verify-release-layout.sh.
+          sudo apt-get install -y --no-install-recommends zip unzip file llvm
+
+      - name: Download macOS modules
+        if: steps.art.outputs.found == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: mod-macos
+          path: mod-macos
+
+      - name: Add macOS to the release
+        if: steps.art.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/ci/backfill-macos.sh "${{ needs.plan.outputs.tag }}" mod-macos "${RUNNER_TEMP}/backfill"

@@ -121,6 +121,33 @@ produce every value.
 `wg_status` prints the provider state and the collector status below the
 startup banner.
 
+### Startup banner
+
+Printed once per map start (and again by `wg_status`). Every shipped
+build looks like this (colour codes removed):
+
+```
+========================================================
+  VANGUARDMOD v0.8.x
+--------------------------------------------------------
+  WolfGuard:    phase 1 (log-only signal collection)
+  Provider:     null (no enforcement)
+  Info:         https://vanguardmod.com
+  Mode:         cup-orthodox
+  Build mode:   community
+========================================================
+```
+
+`Mode` is `fun-public` with `vg_fun 1`. The two WolfGuard lines say what
+actually runs: the open phase 1 collectors (telemetry, checks,
+integrity) are compiled into every build, and the null provider
+guarantees that nothing is kicked or banned. v0.8.0 printed
+`WolfGuard: [ NOT INCLUDED ]` / `Protection: disabled` here, which read as
+"this build has no WolfGuard" and was reworded afterwards. A build with
+an active provider (none is shipped) prints
+`WolfGuard: phase 1 + active provider`, `Provider: active v<version>`,
+`Backend: api.vanguardmod.com` and `Build mode: protected` instead.
+
 ### Config integrity (`wg_integrity` serverinfo key)
 
 Every 5 s the server checks `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`
@@ -183,7 +210,7 @@ A provider:
   1. Fills `api_version = WG_API_VERSION` and
      `struct_size = sizeof(wg_interface_t)`, sets `WG_PROVIDER_ACTIVE`
      in `flags` (the null provider leaves it clear, which selects the
-     `[ NOT INCLUDED ]` banner).
+     `Provider: null (no enforcement)` banner variant).
   2. Keeps every mandatory hook non-NULL; the hot-path hooks
      (`usercmd`, `weapon_fire`, `damage`), `console_command` and
      `snapshot_filter` may be NULL.

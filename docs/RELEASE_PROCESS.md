@@ -92,12 +92,94 @@ build every PR runs), packages, verifies and publishes the GitHub
 Release based on the tag name. No further manual edits are required.
 See `docs/CI.md` for the workflow walkthrough.
 
-The run **fails** — and nothing is published — if any platform is
-missing from the pk3 or the server ZIP, or if any module has the wrong
-name, architecture or lacks the `dllEntry`/`vmMain` exports
+The run **fails** — and nothing is published — if any **required**
+platform (Linux x86_64/i386/aarch64/armv7, Windows x64/x86) is missing
+from the pk3 or the server ZIP, or if any module has the wrong name,
+architecture or lacks the `dllEntry`/`vmMain` exports
 (`scripts/ci/verify-mod-libs.sh`, `scripts/ci/verify-release-layout.sh`).
 The `::error::` line names the platform, e.g.
-`pk3 vanguard_v0.8.0.pk3: missing cgame_mac (macos)`.
+`pk3 vanguard_v0.8.1.pk3: missing cgame.mp.arm.so (linux-armv7)`.
+
+**macOS is optional** (since the release after v0.8.0): it is built by
+the separate `build-macos.yml` job, and packaging waits for it at most
+30 minutes after the other platforms are done. If it is late, failed or
+was cancelled, the release is published with the six required
+platforms, and its body says **"macOS: not included yet"**. See "macOS
+backfill" below for how it is completed.
+
+### macOS backfill
+
+Why: GitHub-hosted macOS runners sometimes sit in the queue until they
+are cancelled. In the v0.8.0 tag run that cancelled job skipped
+packaging and publishing, so there was no release at all until the
+whole run was repeated. Now the release does not wait for it.
+
+How a release without macOS is completed (`release.yml`, job
+`complete`, script `scripts/ci/backfill-macos.sh`):
+
+1. **Automatically**, if the macOS job of the tag run still succeeds
+   after packaging stopped waiting: the same run adds macOS to the
+   release when that job finishes.
+2. **Manually** otherwise (macOS failed, or was cancelled):
+   Actions → `release` → *Run workflow* with `tag = vX.Y.Z`, or
+
+   ```bash
+   gh workflow run release.yml -f tag=vX.Y.Z
+   ```
+
+   The run checks that the tag and its release exist, builds **only**
+   macOS, from the source **at that tag**, and completes the release.
+   It works for draft and published releases, and does nothing if the
+   release already has macOS. Supported for tags that already contain
+   `scripts/ci/` (v0.8.0 and later).
+
+What "completes" means: both ZIPs get an extra
+**`vanguard/zzz_vanguard_modules_<tag>.pk3`** (cgame + ui for all 7
+platforms: the six required ones copied byte-for-byte out of the
+published main pk3, plus `cgame_mac`/`ui_mac`), and the server ZIP gets
+`qagame_mac` + `tvgame_mac`. The two ZIP assets are replaced and the
+macOS paragraph of the release body is rewritten. The main
+`vanguard_<tag>.pk3` is **never changed**; the script fails if its
+sha256 would differ.
+
+**Do the backfill before announcing the release to server admins.**
+Servers that already installed it just unzip the new server ZIP over
+their install (it only adds files) — or copy the extra pk3 and the two
+`_mac` files into `vanguard/`. Nothing they already have changes.
+
+#### Why an extra pk3, and why one with ALL platforms
+
+This was decided by how ET: Legacy loads pk3s (engine source in this
+repo):
+
+- **Rebuilding `vanguard_<tag>.pk3` with macOS** would give a file with
+  the same name but a new checksum. Servers that installed the first
+  version and servers with the new one would disagree, and every client
+  switching between them would re-download the pk3 (same name, other
+  checksum) each time. A published pk3 must stay immutable.
+- **A pk3 with only `cgame_mac`/`ui_mac`** (e.g.
+  `zzz_vanguard_mac_<tag>.pk3`) **breaks Mac players on `sv_pure 1`
+  servers** (the cup default): `SV_VerifyPaks_f`
+  (`src/server/sv_client.c`) requires that the checksum of the pk3 the
+  client loaded its cgame/ui from equals the checksum of the pk3 where
+  the server finds cgame/ui **of its own platform**
+  (`FS_FileIsInPAK(Sys_GetDLLName("cgame"))`). A Mac client would report
+  the mac-only pk3, a Linux server the main pk3: dropped as unpure.
+- **The extra pk3 with cgame/ui for every platform** solves both. pk3s
+  in `vanguard/` are searched in reverse alphabetical order, so with the
+  `zzz_` prefix server and clients resolve cgame/ui from this same pk3,
+  and the pure check matches for everyone. On `sv_pure 1` a client only
+  uses pk3s the server lists, so servers without the extra pk3 behave
+  exactly as before. Every pk3 in a mod directory is offered to clients
+  for download (`FS_ReferencedPakNames`), so clients get it
+  automatically: one extra download of ~7 MB, once.
+- Verified on the local test rig: Linux server + Linux client on
+  `sv_pure 1` with a `zzz_` modules pk3 next to the main pk3 — the
+  client loaded cgame from the `zzz_` pk3 (checked via a marker byte)
+  and passed the pure check.
+
+A release whose macOS build made it in time has no extra pk3 — the main
+pk3 then carries all 7 platforms, as in v0.8.0.
 
 ### Testing the pipeline with a release candidate
 
@@ -114,9 +196,10 @@ git push origin v0.8.0-rc1
   **pre-release** (`prerelease:` in `release.yml`), and every release
   starts as a **draft** (`RELEASE_DRAFT`), so nothing reaches players
   until someone presses Publish.
-- Check the run: all `Build <platform>` jobs green, the `package` job's
-  summary page lists cgame/ui for all 7 platforms in the pk3 and
-  qagame/tvgame for all 7 in the server ZIP.
+- Check the run: all `Build <platform>` jobs and `Build macos
+  (optional)` green, the `package` job's summary page lists cgame/ui
+  for all 7 platforms in the pk3 and qagame/tvgame for all 7 in the
+  server ZIP. If it says "macOS not included", see "macOS backfill".
 - Download the draft's ZIPs and spot-check (`unzip -l`, `file`; the
   Linux modules must say "not stripped" but **not** "with debug_info" —
   debug info is stripped in CI since v0.8.0, see below), and
@@ -133,7 +216,9 @@ The modules in the release ZIPs are stripped of debug info
 (`scripts/ci/strip-mod-libs.sh`, `docs/BUILDING.md` "Debug info"); the
 unstripped originals are the **`debug-symbols`** artifact of the tag's
 release run (Actions → the `release` run → Artifacts), kept for 90
-days. If a release is expected to be around longer than that, download
+days. (When macOS came late or by backfill, its unstripped modules are
+the separate `debug-macos` artifact of the run that built them, also 90
+days.) If a release is expected to be around longer than that, download
 the artifact after the run and keep it with the release records — it
 cannot be rebuilt bit-for-bit later, and a crash backtrace from a
 player's core dump needs exactly those files.

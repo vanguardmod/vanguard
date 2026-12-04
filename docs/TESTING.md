@@ -56,7 +56,12 @@ This:
      `~/.etlegacy-vanguard-test/vanguard/server.cfg` so the engine's
      filesystem search picks it up via `+exec server.cfg`.
   3. Launches `etlded.x86_64` with `dedicated 1`, `fs_game vanguard`,
-     `fs_homepath ~/.etlegacy-vanguard-test`, and `+map oasis`.
+     `fs_homepath ~/.etlegacy-vanguard-test`, the rig's local rcon
+     password `vgtest` (`VG_RCON_PASSWORD`, see
+     `scripts/testserver/rig-env.sh`; never use it on a reachable
+     server) and `+map oasis` (`run.sh <map> [+set cvar value ...]`
+     picks another map and overrides `server.cfg`, e.g.
+     `run.sh oasis +set sv_pure 1`).
   4. Redirects all output to `scripts/testserver/server.log`.
 
 Stop with `Ctrl+C` (sends SIGINT — clean shutdown via the engine's
@@ -66,26 +71,47 @@ signal handler). Tail the log live from another shell:
 
 ## What "working" looks like
 
-The first ~150 log lines should contain, in order:
+The server log should contain, in order (colour codes such as `^7`
+removed):
 
     execing server.cfg
+    Initializing vanguard game v0.8.x
     ------- Game Initialization -------
     gamename: vanguard
-    ...
-    VanguardMod: WolfGuard null provider active
+    ========================================================
+      VANGUARDMOD v0.8.x
+    --------------------------------------------------------
+      WolfGuard:    phase 1 (log-only signal collection)
+      Provider:     null (no enforcement)
+      ...
     Game Initialization completed in 0.<...> seconds
+    Omni-Bot Initialization completed in 0.<...> seconds
 
   - `gamename: vanguard` confirms the `MODNAME` cmake macro propagated
     correctly (i.e. the rename from "legacy" landed).
-  - `VanguardMod: WolfGuard null provider active` is the `G_Printf` at
-    the end of `G_InitGame` (`src/game/g_main.c`), proving the Stage 2
-    hook is wired and the null provider's `WG_GetInfo()` returns the
-    expected name.
+  - The banner block is `WG_PrintStartupBanner()` from `G_InitGame`
+    (`src/game/wolfguard/wg_banner.c`); its two WolfGuard lines prove
+    that the WolfGuard layer is compiled in and the null provider is
+    linked (`docs/WOLFGUARD.md` "Startup banner"). v0.8.0 printed
+    `WolfGuard: [ NOT INCLUDED ]` there instead.
 
-If `WolfGuard` does not appear, the layer is not actually being called
+If the banner does not appear, the layer is not actually being called
 from qagame; double-check that `build/vanguard/qagame.mp.x86_64.so`
 contains the symbols (`nm | grep WG_`) and that the `vanguard/`
 symlink resolves.
+
+## Full rig: server + bots + client, scripted
+
+`run.sh` alone gives a server. The complete local test rig (dedicated
+server with bots plus one real client on a virtual X display, rcon,
+regression check, movement smoke test, screenshots) is scripted in
+`scripts/testserver/` and documented in
+[`scripts/testserver/README.md`](../scripts/testserver/README.md):
+
+    scripts/testserver/rig-up.sh          # server + bots + client
+    scripts/testserver/check.sh my-label  # 13 checks, must say 13/13
+    scripts/testserver/jump-test.sh       # 3 jumps, fall-deaths=0
+    scripts/testserver/rig-down.sh        # always stop it again
 
 ## Files & paths
 
@@ -94,8 +120,10 @@ symlink resolves.
 | `build-server/etlded.x86_64`          | The dedicated server binary (gitignored)            |
 | `vanguard/` (symlink → `build/vanguard/`) | Mod modules, found by the engine via fs_game   |
 | `scripts/testserver/server.cfg`       | Server configuration source of truth                |
-| `scripts/testserver/run.sh`           | Launcher                                            |
+| `scripts/testserver/run.sh`           | Launcher (`run.sh [map [engine args]]`)             |
+| `scripts/testserver/*.sh`, `*.py`     | Rig scripts, see `scripts/testserver/README.md`     |
 | `scripts/testserver/server.log`       | Run log (gitignored, overwritten each run)          |
+| `scripts/testserver/client.log`       | Rig client log (gitignored)                          |
 | `~/.etlegacy-vanguard-test/`          | Isolated fs_homepath, outside the repo              |
 
 `build-server/` and `scripts/testserver/server.log` are listed in

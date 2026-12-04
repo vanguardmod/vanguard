@@ -139,7 +139,8 @@ if(BUILD_SERVER_MOD)
 	)
 
 	# The provider: defines WG_GetProvider() with the null table (flags
-	# without WG_PROVIDER_ACTIVE), so the banner prints [ NOT INCLUDED ].
+	# without WG_PROVIDER_ACTIVE), so the banner prints
+	# "WolfGuard: phase 1 (log-only signal collection)" / "Provider: null".
 	target_sources(qagame PRIVATE
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_stub.c"
 	)

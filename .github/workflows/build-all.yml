@@ -19,14 +19,25 @@
 # Platform list (kept in sync with scripts/ci/mod-platforms.sh and the
 # matrix table in docs/BUILDING.md):
 #
-#   platform       runner             how
-#   linux-x86_64   ubuntu-22.04       native (in the package job)
-#   linux-i386     ubuntu-22.04       gcc-multilib, CROSS_COMPILE32=ON
-#   linux-aarch64  ubuntu-22.04-arm   native ARM64 runner
-#   linux-armv7    ubuntu-22.04       arm-linux-gnueabihf cross toolchain
-#   windows-x64    ubuntu-22.04       MinGW-w64 cross
-#   windows-x86    ubuntu-22.04       MinGW-w64 cross, CROSS_COMPILE32=ON
-#   macos          macos-latest       one universal x86_64+arm64 binary
+#   platform       runner             how                                  release
+#   linux-x86_64   ubuntu-22.04       native (in the package job)          REQUIRED
+#   linux-i386     ubuntu-22.04       gcc-multilib, CROSS_COMPILE32=ON     REQUIRED
+#   linux-aarch64  ubuntu-22.04-arm   native ARM64 runner                  REQUIRED
+#   linux-armv7    ubuntu-22.04       arm-linux-gnueabihf cross toolchain  REQUIRED
+#   windows-x64    ubuntu-22.04       MinGW-w64 cross                      REQUIRED
+#   windows-x86    ubuntu-22.04       MinGW-w64 cross, CROSS_COMPILE32=ON  REQUIRED
+#   macos          macos-latest       one universal x86_64+arm64 binary    optional
+#
+# macOS is OPTIONAL and is NOT built here: the caller runs
+# .github/workflows/build-macos.yml next to this workflow, in the same
+# run. Reason: a queued-then-cancelled macOS runner skipped the whole
+# v0.8.0 packaging + release. The package job now waits a bounded time
+# (input macos_wait_minutes) for that job and bundles its artifact
+# "mod-macos" if it succeeded; otherwise it packages the six required
+# platforms only, verifies them strictly, and reports `macos: missing`
+# (workflow output) so release.yml can state it and complete the release
+# later (scripts/ci/backfill-macos.sh). Callers must grant
+# `actions: read` (the wait step reads the run's job list).
 #
 # Not built, by design: Windows ARM64 (engine names it *_mp_x64.dll, no
 # ET: Legacy build exists; WoA runs the x64 engine), Android (open item),
@@ -38,9 +49,11 @@
 #
 # Job graph:
 #
-#   build (matrix: 6 platforms, parallel) ──► package (linux-x86_64
-#                                               build + pk3 + ZIPs +
-#                                               layout verification)
+#   build (matrix: 5 required platforms) ──► package (linux-x86_64
+#                                              build + pk3 + ZIPs +
+#                                              layout verification)
+#   [caller: build-macos.yml, optional] ·····► package waits for it
+#                                              at most macos_wait_minutes
 #
 # Debug info (since v0.8.0): every module is stripped before it is
 # verified and packaged (scripts/ci/strip-mod-libs.sh); the unstripped
@@ -60,10 +73,27 @@ on:
         type: string
         required: false
         default: ""
+      macos_wait_minutes:
+        description: >-
+          How long the package job waits (after the required legs are
+          done) for the optional macOS job of the same run before it
+          packages without macOS. A normal macOS build finishes within
+          the time the other legs take; the bound only matters when the
+          macOS runner is stuck in the queue.
+        type: number
+        required: false
+        default: 30
+        # (clamped to 45 by the wait step, see the package job timeout)
     outputs:
       version:
         description: Version string used in the pk3/ZIP file names.
         value: ${{ jobs.package.outputs.version }}
+      macos:
+        description: >-
+          "included" if the pk3/ZIPs carry the macOS modules, "missing" if
+          they were packaged without them (macOS job failed, was
+          cancelled or did not finish within macos_wait_minutes).
+        value: ${{ jobs.package.outputs.macos }}
 
 defaults:
   run:
@@ -76,7 +106,8 @@ permissions:
 
 jobs:
   # -------------------------------------------------------------------
-  # build — one leg per non-native platform. Each leg configures with
+  # build — one leg per non-native REQUIRED platform (macOS: see the
+  # header, it is the caller's build-macos.yml). Each leg configures with
   # BUILD_MOD_PK3=OFF (the pk3 is assembled once, in `package`), builds
   # cgame/ui/qagame/tvgame, strips their debug info
   # (scripts/ci/strip-mod-libs.sh, originals -> artifact
@@ -137,20 +168,6 @@ jobs:
             timeout: 20
             apt: mingw-w64
             cmake_args: -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-mingw-linux.cmake -DCROSS_COMPILE32=ON -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON
-          - platform: macos
-            runner: macos-latest
-            timeout: 30
-            apt: ""
-            # One universal binary for Intel + Apple Silicon Macs, like
-            # ET: Legacy's own macOS engine. The quotes matter: the value
-            # is pasted into a bash line and `;` would end the command.
-            # FORCE_OMNIBOT=ON: the cmake_dependent_option above does
-            # not list APPLE, but the Omni-bot runtime ships a universal
-            # omnibot_et_mac.so and BotLoadLibrary.cpp has a macOS path.
-            cmake_args: >-
-              '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64'
-              -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON
-
     steps:
       - name: Checkout (full history for git describe)
         uses: actions/checkout@v4
@@ -223,12 +240,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mod-${{ matrix.platform }}
-          # Only the four module files; the patterns cover all three
-          # naming schemes (.so / .dll / extension-less *_mac).
+          # Only the four module files; the patterns cover both naming
+          # schemes of these legs (.so / .dll). macOS (*_mac) is uploaded
+          # by build-macos.yml under the same artifact naming (mod-macos).
           path: |
             build-mod/vanguard/*.so
             build-mod/vanguard/*.dll
-            build-mod/vanguard/*_mac
           if-no-files-found: error
           retention-days: 7
 
@@ -243,8 +260,10 @@ jobs:
   #   vanguard-<version>-server.zip  qagame+tvgame for every platform,
   #                                  the pk3, description.txt, Omni-bot
   #   vanguard-<version>-client.zip  the pk3 + description.txt
-  # and fails if any platform is missing from either (verify-release-
-  # layout.sh), so a release can never go out without e.g. macOS.
+  # and fails if any REQUIRED platform is missing from either
+  # (verify-release-layout.sh). macOS is bundled when the optional
+  # build-macos.yml job delivered in time, see "Wait for the optional
+  # macOS modules"; output `macos` says which case happened.
   # Also produces artifact "debug-symbols" (unstripped originals of all
   # platforms, see the last steps).
   # -------------------------------------------------------------------
@@ -252,9 +271,18 @@ jobs:
     name: Build linux-x86_64 + package
     needs: build
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    # 30 for the build itself + up to 45 for the macOS wait (the wait
+    # step clamps macos_wait_minutes to 45; expressions cannot add).
+    timeout-minutes: 75
+    # actions: read — the macOS wait step lists this run's jobs via the
+    # REST API. The caller must grant it too (a called workflow can never
+    # get more than its caller).
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      macos: ${{ steps.macos.outputs.macos }}
     steps:
       - name: Checkout (full history for git describe)
         uses: actions/checkout@v4
@@ -275,7 +303,76 @@ jobs:
         with:
           pattern: mod-*
           # One sub-directory per artifact: prebuilt/mod-<platform>/.
+          # (mod-macos is only here if the macOS job already finished;
+          # the next step decides authoritatively.)
           path: prebuilt
+
+      # The optional macOS job (build-macos.yml, started by the caller in
+      # this same run) is not a `needs` of this job on purpose: a stuck
+      # macOS queue must not block packaging. Instead poll the run's job
+      # list until that job has completed or macos_wait_minutes are over.
+      # Only a job that completed with conclusion "success" counts (it
+      # uploads mod-macos as its last step, so the artifact is then
+      # final). Anything else (failure, cancelled, timed out, never
+      # created because the caller has no macOS job) -> package without
+      # macOS and report "missing".
+      - name: Wait for the optional macOS modules
+        id: macos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT_MINUTES: ${{ inputs.macos_wait_minutes }}
+          # Must equal the job name in build-macos.yml. Reusable-workflow
+          # jobs are listed as "<caller job name> / <job name>", hence the
+          # suffix match below.
+          JOB_NAME: Build macos (optional)
+        run: |
+          set -euo pipefail
+          # Clamp to the 45 minutes the job timeout leaves room for.
+          [ "${WAIT_MINUTES}" -le 45 ] || WAIT_MINUTES=45
+          deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+          state=""
+          absent=0
+          while :; do
+            # filter=latest: after "Re-run failed jobs" this lists the
+            # newest attempt of every job, not the cancelled original.
+            state="$(gh api --paginate \
+              "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=latest&per_page=100" \
+              --jq ".jobs[] | select(.name | endswith(\"${JOB_NAME}\")) | \"\(.status) \(.conclusion)\"")"
+            # First match only. (No `| head`: under pipefail an early
+            # exit of head could fail the step with SIGPIPE.)
+            state="${state%%$'\n'*}"
+            echo "$(date -u +%H:%M:%S) macOS job: ${state:-<not found>}"
+            # Any completed state ends the wait; success is checked below.
+            case "${state}" in completed*) break ;; esac
+            # The caller starts the macOS job together with this
+            # workflow, so it is listed long before we get here. Still
+            # absent after ~2 minutes = the caller has none: stop waiting.
+            if [ -z "${state}" ]; then
+              absent=$((absent + 1))
+              [ "${absent}" -lt 5 ] || break
+            fi
+            if [ "$(date +%s)" -ge "${deadline}" ]; then
+              echo "::warning::macOS job not finished after ${WAIT_MINUTES} min - packaging without macOS"
+              break
+            fi
+            sleep 30
+          done
+          if [ "${state}" = "completed success" ]; then
+            echo "macos=included" >> "$GITHUB_OUTPUT"
+          else
+            [ -n "${state}" ] || echo "::warning::no '${JOB_NAME}' job in this run - packaging without macOS"
+            echo "::warning::packaging WITHOUT the optional macOS modules (macOS job: ${state:-absent}). Release: completed later by scripts/ci/backfill-macos.sh."
+            # Never bundle a partial/stale download.
+            rm -rf prebuilt/mod-macos
+            echo "macos=missing" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download macOS modules
+        if: steps.macos.outputs.macos == 'included'
+        uses: actions/download-artifact@v4
+        with:
+          name: mod-macos
+          path: prebuilt/mod-macos
 
       # The Omni-Bot runtime is a ~20 MB tarball ETLegacy distributes
       # (bot libraries for Linux i386/x86_64/aarch64, Windows x86/x64 and
@@ -305,13 +402,17 @@ jobs:
       - name: Configure linux-x86_64 + pk3
         env:
           TAG: ${{ inputs.tag }}
+          MACOS: ${{ steps.macos.outputs.macos }}
         run: |
           set -euo pipefail
           . scripts/ci/mod-platforms.sh
-          # Every platform except the one built right here.
+          # Every platform except the one built right here. A missing
+          # required artifact is fatal; macOS is skipped when the wait
+          # step reported it missing.
           EXTRA=""
           for p in "${VG_PLATFORMS[@]}"; do
             [ "${p}" = linux-x86_64 ] && continue
+            [ "${p}" = macos ] && [ "${MACOS}" != included ] && continue
             test -d "prebuilt/mod-${p}" || { echo "::error::artifact mod-${p} missing"; exit 1; }
             EXTRA="${EXTRA:+${EXTRA};}${PWD}/prebuilt/mod-${p}"
           done
@@ -374,13 +475,18 @@ jobs:
           echo "pk3=${PK3}" >> "$GITHUB_OUTPUT"
           echo "Version: ${VERSION}  pk3: ${PK3}"
 
+      # Strict for the six required platforms in every case; macOS may
+      # only be absent when the wait step said so.
       - name: Verify pk3 carries cgame+ui for every platform
+        env:
+          VG_SKIP_PLATFORMS: ${{ steps.macos.outputs.macos == 'missing' && 'macos' || '' }}
         run: scripts/ci/verify-release-layout.sh pk3 "${{ steps.version.outputs.pk3 }}"
 
       - name: Assemble server ZIP
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PK3: ${{ steps.version.outputs.pk3 }}
+          MACOS: ${{ steps.macos.outputs.macos }}
         run: |
           set -euo pipefail
           . scripts/ci/mod-platforms.sh
@@ -394,6 +500,9 @@ jobs:
           # cmake/ETLBuildMod.cmake). linux-x86_64 comes from this job's
           # build, the rest from the downloaded artifacts.
           for p in "${VG_PLATFORMS[@]}"; do
+            # Optional macOS absent: the server ZIP goes without
+            # qagame_mac/tvgame_mac (backfill adds them later).
+            [ "${p}" = macos ] && [ "${MACOS}" != included ] && continue
             SRC="prebuilt/mod-${p}"
             [ "${p}" = linux-x86_64 ] && SRC="build/vanguard"
             for m in qagame tvgame; do
@@ -453,6 +562,7 @@ jobs:
       - name: Verify ZIP layouts
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          VG_SKIP_PLATFORMS: ${{ steps.macos.outputs.macos == 'missing' && 'macos' || '' }}
         run: |
           set -euo pipefail
           scripts/ci/verify-release-layout.sh server-zip "vanguard-${VERSION}-server.zip"
@@ -468,6 +578,11 @@ jobs:
           {
             echo "## VanguardMod ${VERSION}"
             echo
+            if [ "${{ steps.macos.outputs.macos }}" = missing ]; then
+              echo '> **macOS not included** (optional macOS job failed, was cancelled or did not finish in time).'
+              echo '> Releases: complete it with scripts/ci/backfill-macos.sh, see docs/RELEASE_PROCESS.md.'
+              echo
+            fi
             echo '### pk3 modules (client: cgame + ui)'
             echo '```'
             unzip -l "${PK3}" | grep -E '\.(so|dll)$|_mac$'
@@ -490,7 +605,8 @@ jobs:
 
       # ---------------------------------------------------------------
       # debug-symbols — the unstripped originals of every module the
-      # strip steps changed (today: all 7 platforms — the MinGW DLLs
+      # strip steps changed (today: all 7 platforms when macOS made it,
+      # otherwise the 6 required ones — the MinGW DLLs
       # carry DWARF too), one sub-directory per platform:
       #   debug-symbols/<platform>/<module file name>
       # Same file names as the shipped modules, so a developer can swap

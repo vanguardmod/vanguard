@@ -103,8 +103,11 @@ closed agent process and the vanguardmod.com backend. Bans follow one
 five-tier model shared by the mod, the website ban list and the
 manual: **observed → flagged → kick → temp ban → global ban**.
 Every build links the no-op provider (`wg_stub.c`) and the startup
-banner says `WolfGuard: [ NOT INCLUDED ]`; `wg_status` re-prints it and
-lists provider, telemetry, check and integrity state below it.
+banner says `WolfGuard: phase 1 (log-only signal collection)` and
+`Provider: null (no enforcement)` (v0.8.0 itself still printed the older
+`WolfGuard: [ NOT INCLUDED ]`, which meant the same); `wg_status`
+re-prints it and lists provider, telemetry, check and integrity state
+below it.
 
 Phase 1 (v0.8.0) adds open, server-side signal collection that runs in
 every build. It only collects and logs — nothing is kicked or banned:
