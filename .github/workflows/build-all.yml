@@ -421,8 +421,10 @@ jobs:
           cp -r vendor/omnibot-runtime/extracted/omni-bot/. \
                 "${STAGING}/vanguard/omni-bot/"
 
-          # Legal + install metadata
-          cp LICENSE COPYRIGHT NOTICE "${STAGING}/"
+          # Legal + install metadata. COPYING.txt is the full GPL-3.0
+          # text the GPL asks us to ship with binaries; LICENSE is only a
+          # summary. ACKNOWLEDGEMENTS.md carries the human-readable credits.
+          cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_SERVER.md "${STAGING}/INSTALL.md"
 
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-server.zip" .)
@@ -440,7 +442,10 @@ jobs:
           cp "${PK3}" "${STAGING}/vanguard/"
           # Same loose-file constraint as in the server ZIP.
           cp build/vanguard/description.txt "${STAGING}/vanguard/"
-          cp LICENSE "${STAGING}/"
+          # Same legal files as the server ZIP: the client ZIP ships GPL
+          # binaries too (cgame/ui inside the pk3), so it needs the full
+          # licence text and the third-party notices, not just LICENSE.
+          cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_CLIENT.md "${STAGING}/INSTALL.md"
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-client.zip" .)
           ls -lh "vanguard-${VERSION}-client.zip"
