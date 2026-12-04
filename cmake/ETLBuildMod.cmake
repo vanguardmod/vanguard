@@ -392,6 +392,11 @@ if(BUILD_MOD_PK3)
 	add_custom_command(
 		OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3
 		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/etmain ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}
+		# Vanguard: copy_directory above also stages the WET paydata a dev may
+		# keep in etmain/ (same files the ETMAIN_FILES filter keeps out of the
+		# pk3). The staged dir doubles as the server's fs_game dir, so drop them
+		# again: otherwise 200+ MB of paks are duplicated and loaded twice.
+		COMMAND ${CMAKE_COMMAND} -E remove -f ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/pak0.pk3 ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/pak1.pk3 ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/pak2.pk3 ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/mp_bin.pk3
 		# Version header is generated in the build tree and staged into ui/ for menu includes.
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_BINARY_DIR}/etmain/ui/version_generated.h ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/ui/version_generated.h
 		# Vanguard: stage misc/description.txt to the mod root so FS_GetModList

@@ -12,7 +12,8 @@ seen firing in real server logs without touching a production install.
     from a legitimate WET install.
   - The mod was built into `build/vanguard/` per the bootstrap flags
     (see `BOOTSTRAP.md`). The launcher relies on the `vanguard/`
-    symlink pointing at that directory.
+    symlink pointing at that directory and creates it (gitignored) if it
+    is missing.
   - System library: `libminizip-dev` (engine PK3 handling). Install once:
     `sudo apt install -y libminizip-dev`.
 
@@ -117,8 +118,12 @@ first run and caches it under `vendor/omnibot-runtime/`. The cache
 survives `rm -rf build`, so subsequent bootstraps skip the download.
 
 After the Linux mod build, `bootstrap.sh` copies the cached tree into
-`build/vanguard/omni-bot/`, which is what the engine searches via
-`omnibot_path "omni-bot"` (relative to `fs_game/`).
+`build/vanguard/omni-bot/`. The engine resolves `omnibot_path` relative
+to the **process working directory**, not to `fs_game/`. Its default,
+`vanguard/omni-bot`, works because `run.sh` starts `etlded` from the repo
+root, where `vanguard/` links to `build/vanguard/`. If you start the
+server from anywhere else, pass an absolute path:
+`+set omnibot_path /abs/path/to/build/vanguard/omni-bot`.
 
 If `mirror.etlegacy.com` is unreachable, place the tarball manually at
 `vendor/omnibot-runtime/omnibot-linux-latest.tar.gz` and re-run
@@ -132,7 +137,8 @@ Already set in `scripts/testserver/server.cfg`:
   - `bot_enable 1`     — engine-side master switch (CVAR_LATCH; must
                          be set before `+map`)
   - `omnibot_enable 1` — qagame-side switch
-  - `omnibot_path "omni-bot"` — search path under `fs_game/`
+  - `omnibot_path` is deliberately left at its default
+    (`vanguard/omni-bot`, relative to the working directory — see above)
 
 If any of these is missing or set late, qagame logs `Omni-bot library
 not loaded` and `bot addbot` will fail silently.
