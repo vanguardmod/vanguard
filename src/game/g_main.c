@@ -119,6 +119,14 @@ static qboolean G_SnapshotCallbackExt(int entityNum, int clientNum, int clientNu
 {
 	gentity_t *ent = &g_entities[entityNum];
 
+	/* VanguardMod WolfGuard: phase-3 snapshot_filter veto. Always qtrue
+	 * with the null provider (NULL hook = one pointer test). The engine
+	 * only asks about entities that requested a snapshot callback. */
+	if (!WG_Host_SnapshotFilter(entityNum, clientNum))
+	{
+		return qfalse;
+	}
+
 	if (ent->s.eType == ET_MISSILE)
 	{
 		if (ent->s.weapon == WP_LANDMINE)

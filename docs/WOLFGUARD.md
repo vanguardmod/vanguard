@@ -51,9 +51,22 @@ provider and feeds the open signal collectors.
 |------|-------------|-----------|
 | `init` | `G_InitGame` (after the banner) | once per map |
 | `shutdown` | `G_ShutdownGame` | once per map |
-| `client_connect` | end of `ClientConnect` | per join and per map change |
+| `client_connect` | end of `ClientConnect` | per join and per map change (`firstTime` tells them apart) |
+| `client_begin` | end of `ClientBegin` | per join, team change and map change |
+| `client_userinfo_changed` | `ClientUserinfoChanged`, after validation | per userinfo change |
 | `client_disconnect` | start of `ClientDisconnect` | per leave |
+| `client_command` | `ClientCommand`, argv[0] only, before dispatch | per client command |
+| `usercmd` *(optional)* | `ClientThink`, before antiwarp and the serverTime clamp | per usercmd (~125/s per player) |
+| `weapon_fire` *(optional)* | `FireWeapon`, before the weapon's fire function | per shot |
+| `damage` *(optional)* | `G_DamageExt`, after hit-region classification, before antilag restore | per hit |
+| `console_command` *(optional)* | `ConsoleCommand`, only for commands the mod does not know | per rcon/console command |
 | `frame` | `G_RunFrame` | every server frame |
+| `snapshot_filter` *(optional, phase 3)* | `G_SnapshotCallbackExt` | per entity with a snapshot callback, per client, per snapshot |
+
+Optional hooks may be NULL; the host then skips them with one pointer
+test, which is why the null provider leaves them NULL. Not yet in the
+table: `binary_message` (client channel, DESIGN.md phase 2) — it will be
+appended when phase 2 starts.
 
 Rules for changing the surface: append members only, never reorder;
 bump `WG_API_VERSION` for incompatible changes; update `wg_stub.c`, the

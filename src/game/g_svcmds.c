@@ -42,6 +42,7 @@
 
 #include "g_local.h"
 #include "wolfguard/wg_banner.h"
+#include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_vanguard.h"           /* vg_Fun_PrintStatus (v0.7.0) */
 
 #ifdef FEATURE_OMNIBOT
@@ -2717,6 +2718,14 @@ qboolean ConsoleCommand(void)
 			consoleCommandTable[i].cmd();
 			return qtrue;
 		}
+	}
+
+	/* VanguardMod WolfGuard: unknown to the mod — offer it to the
+	 * provider last, so it can add wg_* admin commands but never shadow
+	 * a mod command. */
+	if (WG_Host_ConsoleCommand(cmd))
+	{
+		return qtrue;
 	}
 
 	return qfalse;

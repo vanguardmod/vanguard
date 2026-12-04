@@ -41,8 +41,43 @@ void WG_Host_Shutdown(int restart);
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot);
 
+/* End of ClientBegin (also re-entered on team and map changes). */
+void WG_Host_ClientBegin(int clientNum);
+
+/* ClientUserinfoChanged, after validation, before the configstring is
+ * written. userinfo is the validated string (contains the IP; the
+ * provider is trusted with it, telemetry never records it). */
+void WG_Host_ClientUserinfoChanged(int clientNum, const char *userinfo);
+
 /* Start of ClientDisconnect. */
 void WG_Host_ClientDisconnect(int clientNum);
+
+/* ClientCommand, argv[0] only, before the mod dispatches the command.
+ * Observational: cannot block it. */
+void WG_Host_ClientCommand(int clientNum, const char *cmd);
+
+/* ClientThink, for every received usercmd, before antiwarp queueing,
+ * the serverTime clamp and Pmove — i.e. exactly what the client sent.
+ * Hot path: with no consumer it costs one store and one pointer test. */
+void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd);
+
+/* FireWeapon, right before the weapon's fire function runs. muzzle is
+ * the trace start computed by CalcMuzzlePoints. */
+void WG_Host_WeaponFire(gentity_t *ent, const vec3_t muzzle);
+
+/* G_DamageExt, after hit-region classification and before antilag
+ * restores the target position. hr is HR_NUM_HITREGIONS when the hit
+ * was not classified (splash, world damage, ...). */
+void WG_Host_Damage(gentity_t *targ, gentity_t *attacker, meansOfDeath_t mod, int damage,
+                    hitRegion_t hr);
+
+/* ConsoleCommand, after the mod's own command table found nothing.
+ * qtrue if the provider handled the command. */
+qboolean WG_Host_ConsoleCommand(const char *cmd);
+
+/* G_SnapshotCallbackExt. qfalse = do not send entityNum to clientNum.
+ * Always qtrue unless a provider sets the phase-3 snapshot_filter. */
+qboolean WG_Host_SnapshotFilter(int entityNum, int clientNum);
 
 /* G_RunFrame, after level.time was advanced. */
 void WG_Host_Frame(int levelTime);

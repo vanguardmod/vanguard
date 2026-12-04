@@ -1971,6 +1971,11 @@ void ClientUserinfoChanged(int clientNum)
 		return;
 	}
 
+	/* VanguardMod WolfGuard: userinfo passed every validation above
+	 * (dropped clients never get here). Before the "unchanged" early
+	 * return further down, so rate/snaps changes are seen too. */
+	WG_Host_ClientUserinfoChanged(clientNum, userinfo);
+
 #ifndef DEBUG_STATS
 	if (g_developer.integer || *g_log.string || g_dedicated.integer)
 #endif
@@ -2948,6 +2953,10 @@ void ClientBegin(int clientNum)
 		G_LuaHook_ClientBegin(clientNum);
 	}
 #endif
+
+	/* VanguardMod WolfGuard: player is in the game now (also after a
+	 * team change or map change, which re-enter ClientBegin). */
+	WG_Host_ClientBegin(clientNum);
 }
 
 #if 0 // not used

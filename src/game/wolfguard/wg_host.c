@@ -46,6 +46,10 @@ typedef struct
 	 * the banner/status text, never called through. */
 	const wg_interface_t *linked;
 
+	/* serverTime of the previous usercmd per client, to derive the
+	 * per-command msec independent of the game's own commandTime (which
+	 * antiwarp rewrites). 0 = no command seen since connect. */
+	int lastServerTime[MAX_CLIENTS];
 } wg_host_state_t;
 
 static wg_host_state_t s_wg_host;
@@ -345,12 +349,157 @@ char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstT
 	return NULL;
 }
 
+void WG_Host_ClientBegin(int clientNum)
+{
+	if (s_wg_host.provider)
+	{
+		s_wg_host.provider->client_begin(clientNum);
+	}
+}
+
+void WG_Host_ClientUserinfoChanged(int clientNum, const char *userinfo)
+{
+	if (s_wg_host.provider)
+	{
+		s_wg_host.provider->client_userinfo_changed(clientNum, userinfo);
+	}
+}
+
 void WG_Host_ClientDisconnect(int clientNum)
 {
 	if (s_wg_host.provider)
 	{
 		s_wg_host.provider->client_disconnect(clientNum);
 	}
+	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
+	{
+		/* The slot may be reused by another player: forget the clock. */
+		s_wg_host.lastServerTime[clientNum] = 0;
+	}
+}
+
+void WG_Host_ClientCommand(int clientNum, const char *cmd)
+{
+	if (s_wg_host.provider)
+	{
+		s_wg_host.provider->client_command(clientNum, cmd);
+	}
+}
+
+void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd)
+{
+	wg_usercmd_t c;
+	gclient_t    *cl;
+	int          num, prev, i;
+
+	if (!ent || !ent->client || !ucmd)
+	{
+		return;
+	}
+	num  = ent->s.number;
+	cl   = ent->client;
+	prev = s_wg_host.lastServerTime[num];
+	s_wg_host.lastServerTime[num] = ucmd->serverTime;
+
+	/* Fast path: nobody consumes usercmds (community build: the null
+	 * provider leaves the hook NULL). One pointer test per command. */
+	if (!s_wg_host.provider || !s_wg_host.provider->usercmd)
+	{
+		return;
+	}
+
+	/* Build a copy so the consumer can never modify the command the
+	 * game is about to execute. */
+	memset(&c, 0, sizeof(c));
+	c.clientNum  = num;
+	c.levelTime  = level.time;
+	c.serverTime = ucmd->serverTime;
+	c.msec       = prev ? ucmd->serverTime - prev : 0;
+	for (i = 0; i < 3; i++)
+	{
+		c.angles[i]     = ucmd->angles[i];
+		/* Same formula as PM_UpdateViewAngles: raw angle plus the
+		 * server-side delta (spawn/teleport offsets), in degrees. */
+		c.viewangles[i] = SHORT2ANGLE(ucmd->angles[i] + cl->ps.delta_angles[i]);
+	}
+	c.buttons     = ucmd->buttons;
+	c.wbuttons    = ucmd->wbuttons;
+	c.weapon      = ucmd->weapon;
+	c.forwardmove = ucmd->forwardmove;
+	c.rightmove   = ucmd->rightmove;
+	c.upmove      = ucmd->upmove;
+	c.isBot       = (ent->r.svFlags & SVF_BOT) ? 1 : 0;
+
+	s_wg_host.provider->usercmd(&c);
+}
+
+void WG_Host_WeaponFire(gentity_t *ent, const vec3_t muzzle)
+{
+	wg_fire_t f;
+	int       i;
+
+	if (!s_wg_host.provider || !s_wg_host.provider->weapon_fire || !ent || !ent->client)
+	{
+		return;
+	}
+
+	memset(&f, 0, sizeof(f));
+	f.clientNum = ent->s.number;
+	f.levelTime = level.time;
+	f.weapon    = ent->s.weapon;
+	for (i = 0; i < 3; i++)
+	{
+		f.muzzle[i]     = muzzle[i];
+		f.viewangles[i] = ent->client->ps.viewangles[i];
+	}
+	s_wg_host.provider->weapon_fire(&f);
+}
+
+void WG_Host_Damage(gentity_t *targ, gentity_t *attacker, meansOfDeath_t mod, int damage,
+                    hitRegion_t hr)
+{
+	wg_damage_t d;
+
+	if (!s_wg_host.provider || !s_wg_host.provider->damage || !targ)
+	{
+		return;
+	}
+
+	memset(&d, 0, sizeof(d));
+	d.target    = targ->s.number;
+	d.attacker  = attacker ? attacker->s.number : -1;
+	d.levelTime = level.time;
+	d.mod       = (int)mod;
+	d.damage    = damage;
+	d.hitRegion = (int)hr;
+	d.distance  = -1.0f;
+	if (attacker && attacker->client)
+	{
+		/* Called before antilag restores the target, so this is the
+		 * distance at the moment the shot was evaluated. */
+		d.distance = VectorDistance(attacker->r.currentOrigin, targ->r.currentOrigin);
+	}
+	s_wg_host.provider->damage(&d);
+}
+
+qboolean WG_Host_ConsoleCommand(const char *cmd)
+{
+	if (s_wg_host.provider && s_wg_host.provider->console_command
+	    && s_wg_host.provider->console_command(cmd) != 0)
+	{
+		return qtrue;
+	}
+	return qfalse;
+}
+
+qboolean WG_Host_SnapshotFilter(int entityNum, int clientNum)
+{
+	if (s_wg_host.provider && s_wg_host.provider->snapshot_filter
+	    && s_wg_host.provider->snapshot_filter(entityNum, clientNum) == 0)
+	{
+		return qfalse;
+	}
+	return qtrue;
 }
 
 void WG_Host_Frame(int levelTime)
