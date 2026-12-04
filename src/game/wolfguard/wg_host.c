@@ -840,10 +840,11 @@ char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstT
 void WG_Host_ClientSessionStart(int clientNum, qboolean firstTime, qboolean isBot)
 {
 	/* v0.9.0: open (firstTime) or keep (map change) the per-player
-	 * session BEFORE ClientConnect runs ClientUserinfoChanged: the
-	 * rate/snaps check there may already produce the first finding of
-	 * the new player, which must count in the new session, not be wiped
-	 * by a reset that came later. */
+	 * session BEFORE ClientConnect runs ClientUserinfoChanged, so any
+	 * finding of the new player counts in the new session, not be wiped
+	 * by a reset that came later. (Since the rc1 fix the rate/snaps
+	 * check itself waits for the grace period after ClientBegin, but
+	 * the order stays the safe one.) */
 	WG_Pl_ClientConnect(clientNum, firstTime, isBot);
 	if (firstTime)
 	{
@@ -861,6 +862,10 @@ void WG_Host_ClientBegin(int clientNum)
 		s_wg_host.provider->client_begin(clientNum);
 	}
 	WG_Tel_ClientBegin(clientNum);
+	/* v0.9.0 (rc1 fix): start the rate/snaps grace period — the
+	 * userinfo is judged only once cgame has had time to apply the
+	 * sv_cvar rules (wg_cvarrules.c, WG_CVR_GRACE_MS). */
+	WG_Cvr_ClientBegin(clientNum);
 }
 
 void WG_Host_ClientUserinfoChanged(int clientNum, const char *userinfo)
