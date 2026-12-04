@@ -211,6 +211,24 @@ jobs:
             exit 1
           fi
 
+      - name: Verify vg_fun fast-reload cvar in qagame and cgame Linux SO
+        run: |
+          # v0.7.4 gate. qagame registers vg_fun_fastreload_multiplier
+          # (vg_Fun_Init) and both qagame and cgame read it through
+          # bg_pmove.c (cgame via CS_VG_FUN). Missing in either binary
+          # means server and client prediction disagree on reload time.
+          set -euo pipefail
+          for MOD in qagame cgame; do
+            BIN=$(find build -name "${MOD}.mp.*.so" -print -quit)
+            test -n "${BIN}"
+            COUNT=$(strings -a "${BIN}" | grep -c "vg_fun_fastreload_multiplier" || true)
+            echo "vg_fun_fastreload_multiplier in ${BIN}: ${COUNT}"
+            if [ "${COUNT}" -lt 1 ]; then
+              echo "::error::vg_fun_fastreload_multiplier missing from ${MOD}"
+              exit 1
+            fi
+          done
+
       - name: Verify Phase 10 perf-cache symbols in qagame Linux SO
         run: |
           # v0.7.1.1 Phase 10 perf hotfix sanity gate. The qagame

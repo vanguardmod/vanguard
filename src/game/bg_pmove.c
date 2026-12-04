@@ -2896,6 +2896,25 @@ static void PM_BeginWeaponReload(weapon_t weapon)
 		reloadTime *= .65f;
 	}
 
+	/* VanguardMod v0.7.4: vg_fun fast-reload. Scales the time until the
+	 * weapon is ready again (after the light-weapons skill bonus above);
+	 * the reload animation itself is not sped up. Cup default 1.0, and
+	 * vg_pm_fun_float returns 1.0 whenever vg_fun=0. Mirrored into
+	 * CS_VG_FUN because cgame predicts weaponTime. Values outside
+	 * [0.1, 1.0] are clamped: the feature can only make reloads faster. */
+	{
+		float vg_reload_mult = vg_pm_fun_float("vg_fun_fastreload_multiplier", 1.0f);
+
+		if (vg_reload_mult < 1.0f)
+		{
+			if (vg_reload_mult < 0.1f)
+			{
+				vg_reload_mult = 0.1f;
+			}
+			reloadTime = (int)(reloadTime * vg_reload_mult);
+		}
+	}
+
 	if (pm->ps->weaponstate == WEAPON_READY)
 	{
 		pm->ps->weaponTime += reloadTime;
