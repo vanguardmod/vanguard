@@ -8,8 +8,10 @@
  * Part of every qagame build. The function
  * asks wg_host.c whether an active provider is linked (and its
  * version) to choose between the "active provider" and the
- * "phase 1 (log-only signal collection)" / "Provider: null" banner
- * variants (the latter replaced "[ NOT INCLUDED ]" after v0.8.0). Output goes through G_Printf
+ * community banner variant ("phase 2 bridge (verdicts via agent)" +
+ * the bridge state since v0.9.0; "phase 1 (log-only signal
+ * collection)" / "Provider: null" in v0.8.x, which had replaced
+ * "[ NOT INCLUDED ]"). Output goes through G_Printf
  * so the lines land in the server console + log just like every
  * other startup line.
  */
