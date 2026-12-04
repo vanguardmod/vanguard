@@ -156,6 +156,16 @@ set vanguard_hitbox_strict 1
 The other two are `CVAR_ARCHIVE` — set them in `server.cfg` and
 they persist across map changes.
 
+**Client cvar rules (v0.8.1+).** With `set vanguard_netcode_profile cup`
+the server also applies 30 client cvar restrictions on every map load
+(`configs/vanguard_cvarrules_cup.cfg`, shipped inside the pk3 — nothing
+extra to install). Players' out-of-range values are silently set back,
+nobody is kicked. To run the cup profile without them, add
+`set vanguard_cup_cvarrules 0`. If you use your own `.config`
+(`g_customConfig`) with many `sv_cvar` lines, mind the 1024-byte limit
+of the rule set — the server warns and drops rules that do not fit.
+Rule table and details: [`CVAR_RULES.md`](CVAR_RULES.md).
+
 ## Upgrading from a previous VanguardMod version
 
 ```bash

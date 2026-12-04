@@ -45,6 +45,7 @@ The cvar is `CVAR_LATCH | CVAR_ARCHIVE | CVAR_SERVERINFO`:
 | `sv_fps` | engine default (20) | 40 | untouched |
 | `g_antilag` | engine default (1) | re-assert 1 | untouched |
 | `g_antiwarp` | engine default (1) | re-assert 1 | untouched |
+| Client cvar rules (v0.8.1) | none | 30 rules from `configs/vanguard_cvarrules_cup.cfg`, re-applied every map; off with `vanguard_cup_cvarrules 0` ([`CVAR_RULES.md`](CVAR_RULES.md)) | none |
 | Behaviour vs v0.4.x | byte-identical | competitive tuning | admin-owned |
 
 For the **`cup`** profile, each cvar is set via `trap_Cvar_Set`
@@ -327,7 +328,9 @@ set vanguard_netcode_profile "cup"
 ```
 
 Running `\exec configs/vanguard_competitive.cfg` followed by a
-map restart applies the full cup posture.
+map restart applies the full cup posture. Since v0.8.1 that includes
+the client cvar rules (`vanguard_cup_cvarrules 1` is the default), see
+[`CVAR_RULES.md`](CVAR_RULES.md).
 
 ## Reference
 

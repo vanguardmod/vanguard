@@ -5,6 +5,27 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+- **Cup client cvar rules (cup servers, please read):** with
+  `vanguard_netcode_profile cup` the server now applies 30 client cvar
+  restrictions on every map load and `map_restart`
+  (`configs/vanguard_cvarrules_cup.cfg`, inside the pk3). Players'
+  values outside a rule are silently set back every frame and restored
+  when they disconnect; nobody is kicked and nothing is logged yet
+  (reporting comes with v0.9.x). Noticeable for players: `cg_fov`
+  75–130, `snaps 40`, `rate` 25000–45000, `cl_maxpackets` 100–125,
+  `com_maxfps` 40–250 (0 = unlimited becomes 40), `cl_timenudge 0`,
+  keyboard turning off (`cl_yawspeed`/`cl_pitchspeed 0`), `m_pitch`
+  at least 0.015 in either direction, `cg_shadows` 0–1,
+  `r_mapOverBrightBits` at most 2, and client-side demo recording on
+  (`cg_autoAction` bit 1). New cvar `vanguard_cup_cvarrules` (default
+  `1`, archived): `0` keeps the cup profile without the rules. Public
+  and custom profiles are unchanged. Table with reasons:
+  `docs/CVAR_RULES.md`.
+- **`sv_cvar` byte budget:** the rule set must fit one 1024-byte
+  configstring. The server now warns at 960 bytes and drops a rule
+  that does not fit, naming it, instead of silently breaking the whole
+  set (upstream behaviour). Applies to every `sv_cvar` use, e.g. large
+  `.config` files.
 - **Startup banner / `wg_status`:** the WolfGuard lines now say what
   runs in every build: `WolfGuard: phase 1 (log-only signal collection)`
   and `Provider: null (no enforcement)`. v0.8.0 printed

@@ -83,6 +83,17 @@ sub-cvar with its cup default. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE
 them) or `custom` (VanguardMod touches nothing). Latched like `vg_fun`
 and independent of it. Details: [`docs/CUP_VS_PUBLIC.md`](docs/CUP_VS_PUBLIC.md).
 
+### Cup client cvar rules
+
+Since v0.8.1 the `cup` profile also applies 30 client cvar restrictions
+on every map load (`configs/vanguard_cvarrules_cup.cfg` in the pk3):
+wallhack-style renderer switches, brightness / FOV / curve-detail
+limits, and fair network and input values (`snaps 40`, `rate`,
+`cl_timenudge 0`, no keyboard-turn scripts, demo recording on). A
+client value outside a rule is silently set back; nothing is kicked or
+logged yet. `vanguard_cup_cvarrules 0` turns it off. Rules, reasons and
+gotchas: [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md).
+
 ### Multi-region hitbox
 
 Bone-aligned hit testing with per-region damage (head, chest, gut,
@@ -202,6 +213,7 @@ matrix".
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
+- [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
 - [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes
 - [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md) — branding rules
 
