@@ -1108,6 +1108,15 @@ struct gclient_s
 	int      vgPerfBoneCachedLegsFrame;
 	qboolean vgPerfBoneCacheValid;
 	vec3_t   vgPerfBoneCache[VG_PERF_MAX_BONES];
+
+	/* VanguardMod fun mode: throwing knives (g_vg_throwknife.c,
+	 * vg_fun_throwknives). Knives thrown in this life minus knives
+	 * picked up again, and the earliest level.time of the next throw
+	 * (anti-spam cooldown). Both live here, not in clientSession_t,
+	 * on purpose: ClientSpawn memsets gclient_t, which resets them on
+	 * every spawn and revive — that is the "knives per life" rule. */
+	int vgKnivesThrown;
+	int vgKnifeNextThrowTime;
 };
 
 /**
