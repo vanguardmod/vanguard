@@ -19,15 +19,17 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.7.4](https://github.com/vanguardmod/vanguard/releases/tag/v0.7.4)**
-  (2026-12-04): mid-air double-jump with client prediction, tunable
-  fall damage (tier 2) and fast reload for Fun Mode, plus the
-  five-tier WolfGuard ban model. Cup Mode is unchanged.
-- **On `main`, ships with v0.8.0:** WolfGuard phase 1 — open,
-  server-side signal collection (telemetry, log-only plausibility
-  checks, the `wg_integrity` serverinfo key). It only collects and
-  logs; no detection or bans yet (see [WolfGuard](#wolfguard) below).
-  Public builds contain a no-op provider.
+- **Latest release: [v0.8.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.0)**
+  (2026-12-04): WolfGuard phase 1 — open, server-side signal
+  collection (telemetry, log-only plausibility checks, the
+  `wg_integrity` serverinfo key); it only collects and logs, no
+  detection or bans yet (see [WolfGuard](#wolfguard) below). Builds
+  for every [supported platform](#supported-platforms) (Linux
+  x86_64/i386/aarch64/armv7, Windows x64/x86, macOS universal), with
+  debug info stripped for smaller downloads. Cup Mode is unchanged.
+- **Previous:** [v0.7.4](https://github.com/vanguardmod/vanguard/releases/tag/v0.7.4)
+  — mid-air double-jump with client prediction, tunable fall damage
+  and fast reload for Fun Mode.
 
 ## Download
 

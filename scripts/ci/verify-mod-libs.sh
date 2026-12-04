@@ -85,9 +85,10 @@ exported_symbols() {
 	local f="$1"
 	case "${PLATFORM}" in
 		windows-*)
-			# MinGW release DLLs are linked with -s (cmake/ETLPlatform.cmake),
-			# so there is no symbol table — read the PE export directory
-			# instead. llvm-objdump and GNU objdump both print one
+			# What the engine's GetProcAddress() sees is the PE export
+			# directory, not a symbol table (which a DLL may or may not
+			# carry, and which strip-mod-libs.sh may have thinned) — so
+			# read the export directory. llvm-objdump and GNU objdump both print one
 			# "<ordinal> <hint> <name>"-ish line per export; the name is
 			# always the last field.
 			[ -n "${OBJDUMP}" ] || { echo "::error::no objdump found" >&2; return 1; }

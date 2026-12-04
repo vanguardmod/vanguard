@@ -164,6 +164,13 @@ unzip /tmp/vanguard-v0.4.4-server.zip
 # 3. Restart.
 ```
 
+Back up any of your own `.cfg` files in `vanguard/` before the `rm`.
+If you unpack over an existing install instead of replacing it, delete
+the previous `vanguard_v*.pk3` yourself (otherwise clients are offered
+both), and when coming from v0.7.x also the loose `cgame*` / `ui*`
+files: since v0.8.0 the server ZIP no longer ships them (clients take
+`cgame`/`ui` from the pk3), so they would only be stale leftovers.
+
 Connected clients will pull the new `.pk3` automatically on next
 connect (visible as a brief "Awaiting downloads…" prompt). Old
 client caches are addressed by hash, so the new pk3 with its new

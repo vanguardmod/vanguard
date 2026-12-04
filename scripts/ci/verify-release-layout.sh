@@ -20,10 +20,13 @@
 #
 # Every module found is extracted to a temp dir and run through
 # scripts/ci/verify-mod-libs.sh, so the artefact is checked for name,
-# architecture and exported entry points, not only for presence.
+# architecture and exported entry points, not only for presence. Each
+# ELF/PE module must also be free of DWARF (.debug_* sections): release
+# files are stripped, the unstripped copies live in the separate
+# "debug-symbols" CI artifact (scripts/ci/strip-mod-libs.sh).
 #
-# Needs: unzip, file, and llvm-nm/llvm-objdump (apt package "llvm") to
-# read the Mach-O and PE files on a Linux runner.
+# Needs: unzip, file, readelf (binutils), and llvm-nm/llvm-objdump (apt
+# package "llvm") to read the Mach-O and PE files on a Linux runner.
 
 set -uo pipefail
 
@@ -57,6 +60,28 @@ unzip -Z1 "${ARCHIVE}" >"${WORK}/list" || { fail "not a readable zip"; exit 1; }
 # has_entry <path> — exact match against the entry list.
 has_entry() { grep -qxF "$1" "${WORK}/list"; }
 
+# assert_no_debug_info <platform> <file>
+# Release modules must be stripped (scripts/ci/strip-mod-libs.sh, owner
+# decision for v0.8.0): DWARF only bloats every client download and
+# belongs in the separate "debug-symbols" CI artifact. This is the
+# safety net that catches a strip step that was skipped or ran on the
+# wrong file (e.g. the pk3 zipped before the x86_64 strip). ELF: readelf
+# reads every architecture; PE: llvm-objdump lists the sections. Mach-O
+# is skipped: the linker never puts DWARF into the module itself.
+assert_no_debug_info() {
+	local platform="$1" f="$2" tool="" secs=""
+	case "${platform}" in
+		linux-*)   tool="$(command -v readelf || command -v llvm-readelf || true)"; [ -n "${tool}" ] && secs="$("${tool}" -S -W "${f}" | grep -o '\.debug_[a-z_]*' | sort -u)" ;;
+		windows-*) tool="$(command -v llvm-objdump || true)"; [ -n "${tool}" ] && secs="$("${tool}" -h "${f}" | grep -o '\.debug_[a-z_]*' | sort -u)" ;;
+		*)         return 0 ;;
+	esac
+	if [ -z "${tool}" ]; then
+		fail "cannot check $(basename "${f}") for debug info (no readelf/llvm-objdump)"
+	elif [ -n "${secs}" ]; then
+		fail "$(basename "${f}") (${platform}) is not stripped: $(tr '\n' ' ' <<<"${secs}")— see scripts/ci/strip-mod-libs.sh"
+	fi
+}
+
 # check_modules <prefix-in-archive> <module ...>
 # For every platform: assert <prefix><file> exists for each module,
 # extract them into one dir per platform and run verify-mod-libs.sh.
@@ -72,6 +97,7 @@ check_modules() {
 			if has_entry "${prefix}${name}"; then
 				# -j: flatten, the verifier wants plain file names in one dir.
 				unzip -q -j -o "${ARCHIVE}" "${prefix}${name}" -d "${WORK}/${platform}"
+				assert_no_debug_info "${platform}" "${WORK}/${platform}/${name}"
 			else
 				fail "missing ${prefix}${name} (${platform})"
 				missing=1
