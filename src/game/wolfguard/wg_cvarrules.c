@@ -22,25 +22,33 @@
  *                         wg_cvarrules_apply begin <name>
  *                         exec configs/vanguard_cvarrules_<name>.cfg
  *                         wg_cvarrules_apply end <name>
- *   "begin"           snapshot of level.svCvars (rules from a
- *                     g_customConfig .config are already in it: its
- *                     commands were appended earlier in G_InitGame).
+ *   "begin"           snapshot of level.svCvars (the rules in force
+ *                     before the set).
  *   the exec          ETLegacy's sv_cvar adds/replaces rules.
- *   "end"             measure CS_SVCVAR. <= 960 bytes: log the set.
- *                     > 960 bytes: restore the snapshot (refuse the set,
- *                     gap G7) and warn. Then re-check rate/snaps of
- *                     every connected client against the final rules.
+ *   "end"             diff against the snapshot: which cvars did THIS
+ *                     set add or change. Schedule the measurement.
+ *   a later frame     (WG_CVR_SETTLE_MS after "end") measure CS_SVCVAR.
+ *                     <= 960 bytes: log the set. > 960 bytes: refuse it
+ *                     (gap G7): put back exactly the rules the set added
+ *                     or changed, as they were before; everything else
+ *                     (e.g. .config rules) stays. Then re-check rate/
+ *                     snaps of every connected client.
  *
- * Why the markers instead of measuring at a later frame: the exec runs
- * from the command buffer at a time this module does not control; the
- * "end" marker runs right after the last sv_cvar line of the file, so
- * the measurement and the refusal always see exactly this set.
+ * Why the measurement is deferred (found on the test rig): a map load
+ * is often two game-module instances in a row. With a g_customConfig
+ * .config, G_configSet queues the config's commands AND a
+ * "map_restart 0 <GS_RESET>", so after an rcon "map" the command buffer
+ * holds our markers, the .config's sv_cvar lines, the restart, and then
+ * the markers of the restarted instance. Measuring at "end" logged a
+ * configstring the .config changed right afterwards. One command-buffer
+ * pass later everything has settled. A marker that reaches a module
+ * instance which did not queue it is ignored (developer message only);
+ * a repeated exec of the same set writes the same rules again. The
+ * name-based refusal stays correct whatever ran in between.
  *
  * The engine runs a few game frames inside SV_SpawnServer right after
  * G_InitGame and only then reconnects the clients of the previous map,
- * so the exec is queued before any client of the new map exists; the
- * queued commands run in the same command-buffer pass as the .config
- * commands of G_InitGame, i.e. before the first snapshot is sent.
+ * so the exec is queued before any client of the new map exists.
  */
 
 #include "../g_local.h"
@@ -68,6 +76,10 @@ void G_UpdateSvCvars(void);
  * between are still counted (count=). */
 #define WG_CVR_LOG_INTERVAL  30000
 
+/* Delay between the end marker and the measurement (see the header):
+ * one command-buffer pass is enough; half a second leaves margin. */
+#define WG_CVR_SETTLE_MS     500
+
 /* Longest value written into a cvar_violation line. */
 #define WG_CVR_VALUE_MAX     32
 
@@ -92,6 +104,7 @@ typedef struct
 	 * team change, ...). "" = not checked yet / compliant. */
 	char lastBad[WG_CVR_UI_NUM][WG_CVR_VALUE_MAX + 1];
 	int  count[WG_CVR_UI_NUM];       /* findings this map (count=) */
+	int  countLogged[WG_CVR_UI_NUM]; /* count= of the last line written */
 	int  lastLog[WG_CVR_UI_NUM];     /* level.time of the last line */
 	int  logged[WG_CVR_UI_NUM];      /* a line was written (lastLog valid) */
 } wg_cvr_client_t;
@@ -110,10 +123,17 @@ typedef struct
 	char     applied[WG_CVR_NAME_MAX + 1];
 	int      refused;                /* bytes of a refused set, 0 = none */
 
-	/* Snapshot taken by the begin marker (restored on refusal). */
+	/* Snapshot taken by the begin marker. */
 	int      haveSnap;
 	int      snapCount;
 	svCvar_t snap[MAX_SVCVARS];
+
+	/* Cvars the set added or changed (from the end marker's diff), the
+	 * only rules a refusal touches, and when to measure. */
+	int      nChanged;
+	char     changed[MAX_SVCVARS][MAX_CVAR_VALUE_STRING];
+	char     measureName[WG_CVR_NAME_MAX + 1];
+	int      measureAt;              /* level.time; 0 = nothing pending */
 
 	wg_cvr_client_t cl[MAX_CLIENTS];
 } wg_cvr_state_t;
@@ -309,10 +329,6 @@ static void wg_CvrCheckClient(int clientNum, const char *userinfo)
 		Q_strncpyz(c->lastBad[k], value, sizeof(c->lastBad[k]));
 		c->count[k]++;
 
-		/* wg_players: per-session cv counter, counts every finding
-		 * (also the rate-limited ones, like the check counters). */
-		WG_Pl_NoteCvar(clientNum);
-
 		if (c->logged[k] && level.time - c->lastLog[k] < WG_CVR_LOG_INTERVAL)
 		{
 			continue;
@@ -332,6 +348,12 @@ static void wg_CvrCheckClient(int clientNum, const char *userinfo)
 			            clientNum, gh[0] ? gh : "-", s_wg_cvr_uiNames[k],
 			            wg_CvrModeName(rule->mode), value, c->count[k]);
 		}
+
+		/* wg_players cv column: the findings this line reports (this one
+		 * plus the rate-limited ones since the previous line), so the
+		 * view equals the count= increments in games.log. */
+		WG_Pl_NoteCvar(clientNum, c->count[k] - c->countLogged[k]);
+		c->countLogged[k] = c->count[k];
 	}
 }
 
@@ -401,12 +423,12 @@ static const char *wg_CvrDecide(char *out, int size)
 	trap_Cvar_VariableStringBuffer("vanguard_netcode_profile", profile, sizeof(profile));
 	if (Q_stricmp(profile, "cup"))
 	{
-		return "no set (profile is not cup)";
+		return "profile is not cup";
 	}
 	trap_Cvar_VariableStringBuffer("vanguard_cup_cvarrules", cup, sizeof(cup));
 	if (cup[0] && !atoi(cup))
 	{
-		return "no set (vanguard_cup_cvarrules 0)";
+		return "vanguard_cup_cvarrules 0";
 	}
 	Q_strncpyz(out, "cup", size);
 	return "auto: cup profile + vanguard_cup_cvarrules 1";
@@ -460,17 +482,18 @@ void WG_Cvr_ApplyCmd(void)
 {
 	char what[16];
 	char name[MAX_CVAR_VALUE_STRING];
-	int  rules, bytes;
 
 	trap_Argv(1, what, sizeof(what));
 	trap_Argv(2, name, sizeof(name));
 
 	/* Only the markers this module queued for the current set are
 	 * honoured; anything else (a hand-typed call, a stale marker after
-	 * an early map change) is ignored. */
+	 * an early map change, markers of the instance replaced by the
+	 * .config's map_restart, see the file header) is ignored.
+	 * Developer-only message: this happens on every such map load. */
 	if (!s_wg_cvr.queued[0] || Q_stricmp(name, s_wg_cvr.queued))
 	{
-		G_Printf("wg_cvarrules_apply: internal command, nothing to do\n");
+		G_DPrintf("wg_cvarrules_apply: internal command, nothing to do\n");
 		return;
 	}
 
@@ -487,29 +510,114 @@ void WG_Cvr_ApplyCmd(void)
 	{
 		return;
 	}
-	s_wg_cvr.haveSnap = 0;
+	s_wg_cvr.haveSnap  = 0;
 	s_wg_cvr.queued[0] = '\0';
+
+	/* Diff: a rule of the current list that is new or differs from the
+	 * snapshot was written by this set. */
+	{
+		int i, j;
+
+		s_wg_cvr.nChanged = 0;
+		for (i = 0; i < level.svCvarsCount; i++)
+		{
+			const svCvar_t *r    = &level.svCvars[i];
+			qboolean       same  = qfalse;
+
+			for (j = 0; j < s_wg_cvr.snapCount; j++)
+			{
+				const svCvar_t *o = &s_wg_cvr.snap[j];
+
+				if (!Q_stricmp(o->cvarName, r->cvarName))
+				{
+					same = (o->mode == r->mode && !strcmp(o->Val1, r->Val1)
+					        && !strcmp(o->Val2, r->Val2)) ? qtrue : qfalse;
+					break;
+				}
+			}
+			if (!same && s_wg_cvr.nChanged < MAX_SVCVARS)
+			{
+				Q_strncpyz(s_wg_cvr.changed[s_wg_cvr.nChanged++], r->cvarName,
+				           sizeof(s_wg_cvr.changed[0]));
+			}
+		}
+	}
+
+	Q_strncpyz(s_wg_cvr.measureName, name, sizeof(s_wg_cvr.measureName));
+	/* +1: level.time may still be 0 in the init frames; 0 = "none". */
+	s_wg_cvr.measureAt = level.time + WG_CVR_SETTLE_MS + 1;
+}
+
+/* Undo the set: every rule it added is removed, every rule it changed
+ * gets its previous content back. Rules it did not touch (a .config,
+ * hand-typed sv_cvar lines) stay as they are. */
+static void wg_CvrRevert(void)
+{
+	int k, i, j;
+
+	for (k = 0; k < s_wg_cvr.nChanged; k++)
+	{
+		const char     *n   = s_wg_cvr.changed[k];
+		const svCvar_t *old = NULL;
+
+		for (j = 0; j < s_wg_cvr.snapCount; j++)
+		{
+			if (!Q_stricmp(s_wg_cvr.snap[j].cvarName, n))
+			{
+				old = &s_wg_cvr.snap[j];
+				break;
+			}
+		}
+		for (i = 0; i < level.svCvarsCount; i++)
+		{
+			if (Q_stricmp(level.svCvars[i].cvarName, n))
+			{
+				continue;
+			}
+			if (old)
+			{
+				level.svCvars[i] = *old;
+			}
+			else
+			{
+				/* Close the gap: CS_SVCVAR is rebuilt from the list in
+				 * order, and clients stop at the first missing key. */
+				memmove(&level.svCvars[i], &level.svCvars[i + 1],
+				        (size_t)(level.svCvarsCount - i - 1) * sizeof(svCvar_t));
+				level.svCvarsCount--;
+				memset(&level.svCvars[level.svCvarsCount], 0, sizeof(svCvar_t));
+			}
+			break;
+		}
+	}
+	G_UpdateSvCvars();
+}
+
+/* The deferred half of the end marker (see the file header). */
+static void wg_CvrMeasureAndLog(void)
+{
+	int rules, bytes;
 
 	wg_CvrMeasure(&rules, &bytes);
 	if (bytes > WG_CVR_MAX_BYTES)
 	{
-		/* Refuse (G7): restore what was in force before the exec, so the
-		 * clients never get a set that is at or near the limit, where
-		 * G_UpdateSvCvars would start dropping rules one by one. */
-		Com_Memcpy(level.svCvars, s_wg_cvr.snap, sizeof(level.svCvars));
-		level.svCvarsCount = s_wg_cvr.snapCount;
-		G_UpdateSvCvars();
+		/* Refuse (G7): the clients must not run a set at or near the
+		 * limit, where G_UpdateSvCvars starts dropping rules one by
+		 * one and the set no longer means what its file says. */
 		s_wg_cvr.refused = bytes;
+		wg_CvrRevert();
 		wg_CvrMeasure(&rules, &bytes);
 		G_LogPrintf("WolfGuard: [warn] cvarrules=%s refused: %d bytes > %d - previous rules kept "
-		            "(rules=%d bytes=%d)\n", name, s_wg_cvr.refused, WG_CVR_MAX_BYTES, rules, bytes);
+		            "(rules=%d bytes=%d)\n", s_wg_cvr.measureName, s_wg_cvr.refused,
+		            WG_CVR_MAX_BYTES, rules, bytes);
 	}
 	else
 	{
-		Q_strncpyz(s_wg_cvr.applied, name, sizeof(s_wg_cvr.applied));
+		Q_strncpyz(s_wg_cvr.applied, s_wg_cvr.measureName, sizeof(s_wg_cvr.applied));
 		s_wg_cvr.refused = 0;
 		/* The log line of the spec (PHASE2.md MOD-12), once per map. */
-		G_LogPrintf("WolfGuard: cvarrules=%s rules=%d bytes=%d\n", name, rules, bytes);
+		G_LogPrintf("WolfGuard: cvarrules=%s rules=%d bytes=%d\n", s_wg_cvr.measureName, rules,
+		            bytes);
 	}
 
 	wg_CvrCheckAll();
@@ -538,6 +646,12 @@ void WG_Cvr_Frame(int levelTime)
 		s_wg_cvr.nextCvarCheck = levelTime + 1000;
 		wg_CvrQueue();
 		return;
+	}
+
+	if (s_wg_cvr.measureAt && levelTime >= s_wg_cvr.measureAt)
+	{
+		s_wg_cvr.measureAt = 0;
+		wg_CvrMeasureAndLog();
 	}
 
 	/* Once a second: tell an admin who changes wg_cvarrules mid-map

@@ -63,12 +63,6 @@ typedef struct
 	char src[WG_PL_SRC_MAX];         /* where the tier came from */
 	int  counters[WG_PL_NCOUNTERS];  /* ca cd ms tr fp cv, per session */
 	int  regMap;                     /* wg_pl<n> registered on this map */
-	/* Session opened by a finding INSIDE ClientConnect: ClientConnect
-	 * runs ClientUserinfoChanged (-> rate/snaps check) before it reaches
-	 * WG_Host_ClientConnect, so the first cvar finding of a new player
-	 * arrives before the connect hook. The connect hook then keeps that
-	 * session instead of resetting it. Never persisted. */
-	int  fresh;
 	vmCvar_t cvar;                   /* the hidden persistence cvar */
 } wg_pl_slot_t;
 
@@ -247,7 +241,6 @@ static wg_pl_slot_t *wg_PlSlot(int n)
 	if (!s->used)
 	{
 		WG_Pl_ClientConnect(n, qtrue, qfalse);
-		s->fresh = 1;
 	}
 	return s;
 }
@@ -314,13 +307,6 @@ void WG_Pl_ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
 	{
 		return;
 	}
-	/* Opened moments ago by a finding of this same connect: keep it. */
-	if (s->used && s->fresh)
-	{
-		s->fresh = 0;
-		return;
-	}
-	s->fresh = 0;
 
 	memset(s->counters, 0, sizeof(s->counters));
 	s->tier   = WG_PL_TIER_NONE;
@@ -359,32 +345,32 @@ void WG_Pl_ClientDisconnect(int clientNum)
 	}
 }
 
-void WG_Pl_NoteCheck(int clientNum, int checkIndex)
+void WG_Pl_NoteCheck(int clientNum, int checkIndex, int n)
 {
 	wg_pl_slot_t *s;
 
-	if (!wg_PlValid(clientNum) || checkIndex < 0 || checkIndex >= WG_PL_NCHECKS)
+	if (!wg_PlValid(clientNum) || checkIndex < 0 || checkIndex >= WG_PL_NCHECKS || n <= 0)
 	{
 		return;
 	}
 	s = wg_PlSlot(clientNum);
-	s->counters[checkIndex]++;
+	s->counters[checkIndex] += n;
 	/* Mod findings raise the display state to OBSERVED only (§6.12):
 	 * the mod reports, it does not judge (D1). */
 	wg_PlRaise(clientNum, WG_TIER_OBSERVED, "mod");
 	wg_PlSave(clientNum);
 }
 
-void WG_Pl_NoteCvar(int clientNum)
+void WG_Pl_NoteCvar(int clientNum, int n)
 {
 	wg_pl_slot_t *s;
 
-	if (!wg_PlValid(clientNum))
+	if (!wg_PlValid(clientNum) || n <= 0)
 	{
 		return;
 	}
 	s = wg_PlSlot(clientNum);
-	s->counters[WG_PL_CV]++;
+	s->counters[WG_PL_CV] += n;
 	wg_PlRaise(clientNum, WG_TIER_OBSERVED, "mod");
 	wg_PlSave(clientNum);
 }

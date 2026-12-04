@@ -2640,6 +2640,11 @@ char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
 		}
 	}
 
+	/* VanguardMod v0.9.0: start/keep the WolfGuard per-player session
+	 * before the userinfo is evaluated (the rate/snaps check in it may
+	 * record the first finding of this player). */
+	WG_Host_ClientSessionStart(clientNum, firstTime, isBot);
+
 	ClientUserinfoChanged(clientNum);
 
 	// don't do the "xxx connected" messages if they were caried over from previous level

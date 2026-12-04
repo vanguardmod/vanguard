@@ -48,7 +48,8 @@
  * session from the wg_pl<n> cvars, clear the recent-actions list. */
 void WG_Pl_Init(void);
 
-/* Start of ClientConnect via the host. firstTime = a real (re)connect:
+/* ClientConnect via WG_Host_ClientSessionStart (before its userinfo
+ * evaluation). firstTime = a real (re)connect:
  * new session (new session id, counters zero). firstTime = 0 is the
  * same player carried over a map change: state kept. */
 void WG_Pl_ClientConnect(int clientNum, qboolean firstTime, qboolean isBot);
@@ -56,14 +57,16 @@ void WG_Pl_ClientConnect(int clientNum, qboolean firstTime, qboolean isBot);
 /* Start of ClientDisconnect via the host: forget the slot. */
 void WG_Pl_ClientDisconnect(int clientNum);
 
-/* A usercmd check fired (wg_checks.c), check index = wg_chk_id_t order:
- * 0 clock_ahead, 1 clock_drift, 2 msec_spikes, 3 turn_rate,
- * 4 fire_periodic. Counted also when the log line was rate-limited.
+/* A check= line was written (wg_checks.c) reporting n findings
+ * (1 + suppressed). Check index = wg_chk_id_t order: 0 clock_ahead,
+ * 1 clock_drift, 2 msec_spikes, 3 turn_rate, 4 fire_periodic. Counting
+ * at log time keeps the view equal to what games.log shows.
  * Raises the display tier to OBSERVED (src "mod") at most. */
-void WG_Pl_NoteCheck(int clientNum, int checkIndex);
+void WG_Pl_NoteCheck(int clientNum, int checkIndex, int n);
 
-/* A cvar violation (wg_cvarrules.c, later the client report MOD-13). */
-void WG_Pl_NoteCvar(int clientNum);
+/* A cvar_violation line was written reporting n new findings
+ * (wg_cvarrules.c, later the client report MOD-13). */
+void WG_Pl_NoteCvar(int clientNum, int n);
 
 /* A tier decision that took effect (host act service; bridge/enforcement
  * code). src: "agent:local", "agent:backend", "agent:banlist", "rcon",

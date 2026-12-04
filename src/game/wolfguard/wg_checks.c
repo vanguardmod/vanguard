@@ -163,10 +163,6 @@ static void wg_ChkReport(int clientNum, wg_chk_id_t id, int value, int limit)
 	char            gh[24];
 
 	s_wg_chk.total[id]++;
-	/* v0.9.0 (MOD-15): per-session counter in the wg_players view. Before
-	 * the rate limit on purpose: the view counts every finding, so its
-	 * numbers equal the sum of 1 + suppressed over the check= lines. */
-	WG_Pl_NoteCheck(clientNum, (int)id);
 
 	/* Rate limit: the first finding is logged at once, repeats at most
 	 * every WG_CHK_LOG_INTERVAL with the number skipped in between. */
@@ -184,6 +180,13 @@ static void wg_ChkReport(int clientNum, wg_chk_id_t id, int value, int limit)
 	G_LogPrintf("WolfGuard: check=%s client=%d guid_hash=%s value=%d limit=%d suppressed=%d\n",
 	            s_wg_chk_names[id], clientNum, gh[0] ? gh : "-", value, limit, c->suppressed[id]);
 	WG_Tel_Flag(clientNum, s_wg_chk_names[id], value, limit);
+
+	/* v0.9.0 (MOD-15): per-session counter of the wg_players view. Added
+	 * when a line is written, with the findings that line reports
+	 * (itself + suppressed), so the view always equals the sum of
+	 * 1 + suppressed over this player's check= lines in games.log.
+	 * Findings still waiting for their next line are not counted yet. */
+	WG_Pl_NoteCheck(clientNum, (int)id, 1 + c->suppressed[id]);
 
 	c->lastLog[id]    = level.time;
 	c->suppressed[id] = 0;

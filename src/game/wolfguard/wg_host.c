@@ -415,10 +415,6 @@ void WG_Host_PrintStatus(void)
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot)
 {
-	/* v0.9.0: open/keep the per-player session first, so the session
-	 * id exists when the provider sees the connect. */
-	WG_Pl_ClientConnect(clientNum, firstTime, isBot);
-
 	if (s_wg_host.provider
 	    && s_wg_host.provider->client_connect(clientNum, userinfo, firstTime ? 1 : 0,
 	                                          isBot ? 1 : 0) != 0)
@@ -428,6 +424,23 @@ char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstT
 		return "WolfGuard: connection rejected";
 	}
 	return NULL;
+}
+
+void WG_Host_ClientSessionStart(int clientNum, qboolean firstTime, qboolean isBot)
+{
+	/* v0.9.0: open (firstTime) or keep (map change) the per-player
+	 * session BEFORE ClientConnect runs ClientUserinfoChanged: the
+	 * rate/snaps check there may already produce the first finding of
+	 * the new player, which must count in the new session, not be wiped
+	 * by a reset that came later. */
+	WG_Pl_ClientConnect(clientNum, firstTime, isBot);
+	if (firstTime)
+	{
+		/* A real (re)connect starts the violation history from zero,
+		 * even if the engine re-ran ClientConnect for a slot whose
+		 * disconnect the game never saw. */
+		WG_Cvr_ClientDisconnect(clientNum);
+	}
 }
 
 void WG_Host_ClientBegin(int clientNum)
