@@ -209,6 +209,19 @@ both), and when coming from v0.7.x also the loose `cgame*` / `ui*`
 files: since v0.8.0 the server ZIP no longer ships them (clients take
 `cgame`/`ui` from the pk3), so they would only be stale leftovers.
 
+**v0.8.x → v0.9.0:** same ZIP layout, so the steps above are all you
+need, and no config change is required: without `wg_bridge` on the
+command line there is no WolfGuard enforcement and no deny cache, and
+cup servers keep their client cvar rules (`wg_cvarrules` empty = the
+v0.8.1 behaviour). New in `games.log` (no names or IPs):
+`WolfGuard: cvarrules=<name> rules=<n> bytes=<b>` after every map load
+with a rule set, and `WolfGuard: cvar_violation …` for `rate`/`snaps`
+outside the rules (log only). Fun servers can opt into throwing knives
+(`vg_fun_throwknives 1`). `wg_bridge`, `wg_bridge_secret` and
+`wg_appeal_url` are set at server start on the command line, not over
+rcon — see "WolfGuard agent" above; the agent itself is not publicly
+available yet.
+
 Connected clients will pull the new `.pk3` automatically on next
 connect (visible as a brief "Awaiting downloads…" prompt). Old
 client caches are addressed by hash, so the new pk3 with its new

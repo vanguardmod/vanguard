@@ -260,7 +260,7 @@ bit 128 (`PMF_VG_DOUBLEJUMPED`) — single function changed,
 helper that uses `trap_Cvar_VariableStringBuffer` (available
 in both cgame + qagame).
 
-## Throwing knives (unreleased)
+## Throwing knives (v0.9.0)
 
 Cup-orthodox (vg_fun=0) has no throwing knife: `vg_fun_throwknives`
 is locked to its cup default 0 by `vg_Fun_GetInt`, the server answers
