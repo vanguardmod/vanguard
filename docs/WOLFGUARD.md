@@ -180,6 +180,30 @@ can make it say anything. It is informational for players, trackers and
 the website — it is **not** a "WolfGuard protected" claim. That status
 comes from the backend's server-trust check (DESIGN.md §6.9).
 
+### Client cvar rules (cup profile, v0.8.1)
+
+The cup netcode profile applies a vetted set of 30 client cvar
+restrictions on every map load, using ETLegacy's own `sv_cvar`
+mechanism (rules travel in `CS_SVCVAR`, the client's cgame sets
+out-of-range values back every frame). Full table with reasons, on/off
+switch (`vanguard_cup_cvarrules`) and gotchas:
+[`CVAR_RULES.md`](CVAR_RULES.md).
+
+What it is and is not, from WolfGuard's point of view:
+
+- **Honest-client enforcement.** The client polices itself; a modified
+  client can skip it. It stops old configs and naive scripts, not
+  cheaters.
+- **Silent.** No kick, no player message, no log line; the server does
+  not learn whether a client complied. Group A of the set ("tripwires":
+  `CVAR_CHEAT` renderer cvars a stock client cannot change) only becomes
+  useful once violations are reported — that compliance report and the
+  `cvar_violation` log line are planned for v0.9.x, the per-map
+  `wg_cvarrules` cvar and a server-side `rate`/`snaps` check for v0.9.0.
+- **Byte budget.** Since v0.8.1 `G_UpdateSvCvars` (`src/game/g_svcmds.c`)
+  warns above 960 bytes and drops a rule that would push `CS_SVCVAR`
+  past 1024 bytes, instead of silently breaking the whole set.
+
 ## Ban tiers
 
 WolfGuard escalates through five tiers. Tier semantics are public; what

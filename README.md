@@ -19,17 +19,18 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.8.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.0)**
+- **Latest release: [v0.8.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.1)**
+  (2026-12-04): cup servers apply 30 client cvar restrictions on every
+  map (see [Cup client cvar rules](#cup-client-cvar-rules)); clearer
+  WolfGuard startup banner. Public servers are unchanged.
+- **Previous:** [v0.8.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.0)
   (2026-12-04): WolfGuard phase 1 — open, server-side signal
   collection (telemetry, log-only plausibility checks, the
   `wg_integrity` serverinfo key); it only collects and logs, no
   detection or bans yet (see [WolfGuard](#wolfguard) below). Builds
   for every [supported platform](#supported-platforms) (Linux
   x86_64/i386/aarch64/armv7, Windows x64/x86, macOS universal), with
-  debug info stripped for smaller downloads. Cup Mode is unchanged.
-- **Previous:** [v0.7.4](https://github.com/vanguardmod/vanguard/releases/tag/v0.7.4)
-  — mid-air double-jump with client prediction, tunable fall damage
-  and fast reload for Fun Mode.
+  debug info stripped for smaller downloads.
 
 ## Download
 
@@ -82,6 +83,17 @@ sub-cvar with its cup default. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE
 (`sv_fps 40`, re-asserts `g_antilag 1` / `g_antiwarp 1` and verifies
 them) or `custom` (VanguardMod touches nothing). Latched like `vg_fun`
 and independent of it. Details: [`docs/CUP_VS_PUBLIC.md`](docs/CUP_VS_PUBLIC.md).
+
+### Cup client cvar rules
+
+Since v0.8.1 the `cup` profile also applies 30 client cvar restrictions
+on every map load (`configs/vanguard_cvarrules_cup.cfg` in the pk3):
+wallhack-style renderer switches, brightness / FOV / curve-detail
+limits, and fair network and input values (`snaps 40`, `rate`,
+`cl_timenudge 0`, no keyboard-turn scripts, demo recording on). A
+client value outside a rule is silently set back; nothing is kicked or
+logged yet. `vanguard_cup_cvarrules 0` turns it off. Rules, reasons and
+gotchas: [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md).
 
 ### Multi-region hitbox
 
@@ -202,6 +214,7 @@ matrix".
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
+- [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
 - [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes
 - [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md) — branding rules
 
