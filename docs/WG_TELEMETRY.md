@@ -48,10 +48,34 @@ never reordered; the count is in the footer and in `wg_status`.
 | `c` | client slot number 0–63 (slots are reused; use `begin` to see who is in a slot) |
 
 Angles are in degrees: `p` = pitch (negative = looking up), `y` = yaw
-(-180..180). Strings (names, GUIDs, map) are written byte for byte, with
+(-180..180). Strings (map name) are written byte for byte, with
 `"` `\` escaped and every control character and every byte ≥ 0x7f
 written as `\u00XX`. Decoding with any JSON parser therefore gives the
-original bytes as Latin-1 characters; colour codes (`^1` etc.) are kept.
+original bytes as Latin-1 characters.
+
+## Privacy (owner decision D9)
+
+The files contain **no IP addresses, no player names and no raw
+`cl_guid`**. A player is identified only by the client slot `c` and,
+on `begin`/`present` lines, by `guid_hash`:
+
+    guid_hash = first 16 hex chars (lowercase) of HMAC-SHA1(key = wg_telemetry_salt, message = cl_guid)
+
+- `wg_telemetry_salt` is a per-server secret (`CVAR_ARCHIVE`, so it is
+  saved in `etconfig.cfg`). If it is empty at map start the server
+  generates a random 32-hex value and logs only
+  `WolfGuard: generated a new telemetry salt (wg_telemetry_salt, archived)`;
+  the value itself is never printed, written to telemetry or put in
+  serverinfo. An admin may set an own value in `server.cfg`.
+- Same GUID → same hash on one server, as long as the salt is kept, so
+  a player can be followed across sessions and maps. Different servers
+  have different salts, so their files cannot be joined on the hash.
+- Changing or deleting the salt starts a new pseudonym space; old and
+  new hashes no longer match.
+- Clients without a GUID (bots) get an empty `guid_hash`.
+- HMAC-SHA1 is used because SHA-1 is the hash already linked into
+  qagame; as a keyed pseudonym function it is unaffected by SHA-1
+  collision attacks.
 
 ## Record types
 
@@ -59,7 +83,7 @@ original bytes as Latin-1 characters; colour codes (`^1` etc.) are kept.
 
 | Field | Meaning |
 |-------|---------|
-| `format` | format version, currently `1`; bumped only for incompatible changes (new fields can appear without a bump) |
+| `format` | format version, currently `2` (v0.8.0; `1` was a pre-release with raw GUIDs and names); bumped only for incompatible changes (new fields can appear without a bump) |
 | `mod` | VanguardMod build version |
 | `map` | map name |
 | `level` | `wg_telemetry` value when the file was opened |
@@ -73,27 +97,24 @@ change and after a map change.
 
 | Field | Meaning |
 |-------|---------|
-| `guid` | `cl_guid` (32 hex characters; self-chosen by the client, not proof of identity) |
-| `name` | player name with colour codes |
+| `guid_hash` | salted pseudonym of `cl_guid` (16 hex characters, see Privacy; `cl_guid` is self-chosen by the client, so this is not proof of identity either) |
 | `bot` | `1` for Omni-bot clients |
 | `team` | 0 free, 1 axis, 2 allies, 3 spectator |
 
 ### `present` — player already in the game when the file was opened
 
 Same fields as `begin`. Written right after the header for every
-connected player, so slots can be mapped to GUIDs even when telemetry
+connected player, so slots can be mapped to GUID hashes even when telemetry
 was switched on mid-map.
 
 ### `userinfo` — validated userinfo change
 
 | Field | Meaning |
 |-------|---------|
-| `name` | player name |
 | `rate` | `rate` userinfo value |
 | `snaps` | `snaps` userinfo value |
 
-The IP address in the userinfo is never written (privacy decision D9 is
-open).
+Name, GUID and IP address in the userinfo are never written (D9).
 
 ### `disconnect`
 

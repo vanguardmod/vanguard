@@ -36,13 +36,39 @@
  */
 
 #include "../g_local.h"
+#include "../../../vendor/sha-1/sha1.h" /* SHA-1 core for the GUID HMAC (already linked into qagame for G_SHA1) */
 #include "version_generated.h"    /* ETL_BUILD_VERSION */
 #include "wg_host.h"              /* WG_Host_TraceVisible */
 #include "wg_telemetry.h"
 
 /* File format version written into the header line. Bump when a field
- * changes meaning or is removed; adding fields does not need a bump. */
-#define WG_TEL_FORMAT 1
+ * changes meaning or is removed; adding fields does not need a bump.
+ * 2: player names removed, raw cl_guid replaced by "guid_hash" (D9). */
+#define WG_TEL_FORMAT 2
+
+/* GUID pseudonymisation (owner decision D9, 2026-12-04): telemetry
+ * never contains a raw cl_guid or a player name. Instead each GUID is
+ * written as HMAC-SHA1(key = wg_telemetry_salt, message = cl_guid),
+ * truncated to WG_TEL_HASH_HEX lowercase hex characters.
+ *
+ * - Keyed, not a plain hash: cl_guid is a short, guessable-format value
+ *   that also appears in other public places (stats sites, other
+ *   servers' logs). A plain SHA of it could be reversed by hashing a
+ *   list of known GUIDs; without the per-server secret that is not
+ *   possible.
+ * - Same GUID -> same hash on one server (stable salt), so analysis can
+ *   still follow one player across sessions and maps. Different servers
+ *   have different salts, so files from two servers cannot be joined
+ *   on the hash — intended.
+ * - HMAC-SHA1 rather than SHA-256: SHA-1 is the hash the codebase
+ *   already links (vendor/sha-1, used by G_SHA1). Collision attacks on
+ *   SHA-1 do not affect HMAC-SHA1 as a keyed pseudonym function.
+ * - 64 bits (16 hex) are plenty to keep a server's players apart and
+ *   keep the lines short. */
+#define WG_TEL_HASH_HEX    16
+#define WG_TEL_SALT_HEX    32      /* generated salt length (128 bits) */
+#define WG_SHA1_BLOCK      64      /* SHA-1 block size, HMAC pad width */
+#define WG_SHA1_DIGEST     20
 
 /* Ring capacity in records. 8192 records x 48 bytes = 384 KiB. At level
  * 2 with 64 players at 125 cmds/s that is ~1 s of input, which is the
@@ -56,8 +82,9 @@
 /* Output batching: lines are collected here and written with one
  * trap_FS_Write per ~16 KiB instead of one per line. */
 #define WG_TEL_WBUF        16384
-/* Longest line: a begin/present line with a fully escaped 35-byte name
- * and 32-byte GUID (6 output bytes per input byte) is ~510 bytes. */
+/* Longest line: the header with a fully escaped map name (6 output
+ * bytes per input byte) stays well below this; session lines no longer
+ * carry free text since format 2. */
 #define WG_TEL_LINE        1024
 
 /* Aim summaries are emitted per player once this many ms of level time
@@ -100,6 +127,7 @@ typedef struct
 typedef struct
 {
 	vmCvar_t     cvar;         /* wg_telemetry */
+	vmCvar_t     saltCvar;     /* wg_telemetry_salt (secret, never printed) */
 	int          level;        /* latched value of cvar.integer, 0..2 */
 	int          nextCvarCheck;/* level.time of the next cvar re-read */
 	int          lastFlush;    /* level.time of the last ring flush */
@@ -121,6 +149,177 @@ typedef struct
 } wg_tel_state_t;
 
 static wg_tel_state_t s_wg_tel;
+
+/* ------------------------------------------------------------------ */
+/* GUID pseudonymisation (HMAC-SHA1 with the server salt)             */
+/* ------------------------------------------------------------------ */
+
+/* One SHA-1 over a then b (either may be empty), digest as 20 bytes in
+ * big-endian order — the byte order HMAC needs for the outer pass. The
+ * vendor implementation keeps the digest as five 32-bit words. */
+static void wg_TelSha1(const unsigned char *a, int alen,
+                       const unsigned char *b, int blen,
+                       unsigned char out[WG_SHA1_DIGEST])
+{
+	SHA1Context sha;
+	int         i;
+
+	SHA1Reset(&sha);
+	if (alen > 0)
+	{
+		SHA1Input(&sha, a, (unsigned)alen);
+	}
+	if (blen > 0)
+	{
+		SHA1Input(&sha, b, (unsigned)blen);
+	}
+	if (!SHA1Result(&sha))
+	{
+		/* Only on corrupted context state; never for our inputs. A
+		 * zero digest still never reveals the GUID. */
+		Com_Memset(out, 0, WG_SHA1_DIGEST);
+		return;
+	}
+	for (i = 0; i < 5; i++)
+	{
+		out[i * 4]     = (unsigned char)((sha.Message_Digest[i] >> 24) & 0xff);
+		out[i * 4 + 1] = (unsigned char)((sha.Message_Digest[i] >> 16) & 0xff);
+		out[i * 4 + 2] = (unsigned char)((sha.Message_Digest[i] >> 8) & 0xff);
+		out[i * 4 + 3] = (unsigned char)(sha.Message_Digest[i] & 0xff);
+	}
+}
+
+/* RFC 2104 HMAC over SHA-1: H((K ^ opad) || H((K ^ ipad) || msg)).
+ * Keys longer than one block are hashed first, as the RFC requires. */
+static void wg_TelHmacSha1(const char *key, const char *msg,
+                           unsigned char out[WG_SHA1_DIGEST])
+{
+	unsigned char k[WG_SHA1_BLOCK];
+	unsigned char pad[WG_SHA1_BLOCK];
+	unsigned char inner[WG_SHA1_DIGEST];
+	int           klen = (int)strlen(key);
+	int           i;
+
+	Com_Memset(k, 0, sizeof(k));
+	if (klen > WG_SHA1_BLOCK)
+	{
+		wg_TelSha1((const unsigned char *)key, klen, NULL, 0, k);
+	}
+	else
+	{
+		Com_Memcpy(k, key, klen);
+	}
+
+	for (i = 0; i < WG_SHA1_BLOCK; i++)
+	{
+		pad[i] = k[i] ^ 0x36;
+	}
+	wg_TelSha1(pad, WG_SHA1_BLOCK, (const unsigned char *)msg, (int)strlen(msg), inner);
+
+	for (i = 0; i < WG_SHA1_BLOCK; i++)
+	{
+		pad[i] = k[i] ^ 0x5c;
+	}
+	wg_TelSha1(pad, WG_SHA1_BLOCK, inner, WG_SHA1_DIGEST, out);
+}
+
+/* Pseudonym of one cl_guid: first WG_TEL_HASH_HEX hex characters of the
+ * HMAC. An empty GUID (bots, clients without one) stays empty so the
+ * analysis can tell "no GUID" from a real one; it is not identifying. */
+static void wg_TelGuidHash(const char *guid, char *out, int size)
+{
+	static const char hex[] = "0123456789abcdef";
+	unsigned char     mac[WG_SHA1_DIGEST];
+	int               i;
+
+	if (size <= 0)
+	{
+		return;
+	}
+	out[0] = '\0';
+	if (!guid || !*guid || size < WG_TEL_HASH_HEX + 1)
+	{
+		return;
+	}
+	wg_TelHmacSha1(s_wg_tel.saltCvar.string, guid, mac);
+	for (i = 0; i < WG_TEL_HASH_HEX / 2; i++)
+	{
+		out[i * 2]     = hex[(mac[i] >> 4) & 0xf];
+		out[i * 2 + 1] = hex[mac[i] & 0xf];
+	}
+	out[WG_TEL_HASH_HEX] = '\0';
+}
+
+/* Fill wg_telemetry_salt with a fresh random value if it is empty.
+ *
+ * Once set, the value is archived (CVAR_ARCHIVE -> etconfig.cfg) and
+ * reused on every start, which keeps hashes stable on this server. An
+ * admin may also set it in server.cfg; then that value wins.
+ *
+ * The qagame API has no secure random source, so the seed is a mix of
+ * values an outsider cannot observe together: wall clock, engine
+ * uptime in ms, two addresses (stack and module data, both randomised
+ * by ASLR) and the C rand() state, plus 16 bytes from /dev/urandom
+ * where it exists (not on Windows). It is hashed into the salt, so
+ * no seed component appears directly. The salt only has to stay secret
+ * and differ between servers; it protects pseudonyms, not keys. */
+static void wg_TelEnsureSalt(void)
+{
+	static const char hex[] = "0123456789abcdef";
+	char              seed[512];
+	unsigned char     d1[WG_SHA1_DIGEST];
+	unsigned char     d2[WG_SHA1_DIGEST];
+	char              salt[WG_TEL_SALT_HEX + 1];
+	qtime_t           qt;
+	int               stackProbe = 0;
+	int               i;
+#ifndef _WIN32
+	unsigned char     urnd[16];
+	FILE              *f;
+	size_t            got = 0;
+#endif
+
+	if (s_wg_tel.saltCvar.string[0])
+	{
+		return;
+	}
+
+	Com_Memset(&qt, 0, sizeof(qt));
+	trap_RealTime(&qt);
+	Com_sprintf(seed, sizeof(seed), "%d-%d-%d %d:%d:%d|%d|%p|%p|%d|%d",
+	            qt.tm_year, qt.tm_mon, qt.tm_mday, qt.tm_hour, qt.tm_min, qt.tm_sec,
+	            trap_Milliseconds(), (void *)&stackProbe, (void *)&s_wg_tel,
+	            rand(), level.time);
+#ifndef _WIN32
+	f = fopen("/dev/urandom", "rb");
+	if (f)
+	{
+		got = fread(urnd, 1, sizeof(urnd), f);
+		fclose(f);
+	}
+	for (i = 0; i < (int)got; i++)
+	{
+		Q_strcat(seed, sizeof(seed), va("%02x", urnd[i]));
+	}
+#endif
+
+	/* Two digests with different prefixes give 40 bytes; 16 are used. */
+	wg_TelSha1((const unsigned char *)"wg-salt-1|", 10, (const unsigned char *)seed, (int)strlen(seed), d1);
+	wg_TelSha1((const unsigned char *)"wg-salt-2|", 10, (const unsigned char *)seed, (int)strlen(seed), d2);
+	for (i = 0; i < WG_TEL_SALT_HEX / 2; i++)
+	{
+		unsigned char b = (i < WG_SHA1_DIGEST) ? (unsigned char)(d1[i] ^ d2[WG_SHA1_DIGEST - 1 - i]) : 0;
+
+		salt[i * 2]     = hex[(b >> 4) & 0xf];
+		salt[i * 2 + 1] = hex[b & 0xf];
+	}
+	salt[WG_TEL_SALT_HEX] = '\0';
+
+	trap_Cvar_Set("wg_telemetry_salt", salt);
+	trap_Cvar_Update(&s_wg_tel.saltCvar);
+	/* Deliberately no value in the log (D9): only that a salt exists. */
+	G_Printf("WolfGuard: generated a new telemetry salt (wg_telemetry_salt, archived)\n");
+}
 
 /* ------------------------------------------------------------------ */
 /* Output helpers                                                     */
@@ -286,20 +485,20 @@ static void wg_TelDirect(const char *line)
 	wg_TelWriteOut();
 }
 
-/* "begin"/"present" line for one client: who is in this slot. */
+/* "begin"/"present" line for one client: who is in this slot. Only the
+ * salted GUID pseudonym identifies the player — no name, no raw GUID,
+ * no IP (D9). The hash is plain lowercase hex, so it needs no escaping. */
 static void wg_TelSessionLine(const char *type, int clientNum)
 {
 	gclient_t *cl = &level.clients[clientNum];
-	char      name[MAX_NETNAME * 6];
-	char      guid[(MAX_GUID_LENGTH + 1) * 6];
+	char      gh[WG_TEL_HASH_HEX + 1];
 	char      line[WG_TEL_LINE];
 
-	wg_TelEscape(cl->pers.netname, name, sizeof(name));
-	wg_TelEscape(cl->pers.cl_guid, guid, sizeof(guid));
+	wg_TelGuidHash(cl->pers.cl_guid, gh, sizeof(gh));
 	Com_sprintf(line, sizeof(line),
-	            "{\"type\":\"%s\",\"t\":%d,\"c\":%d,\"guid\":\"%s\",\"name\":\"%s\","
+	            "{\"type\":\"%s\",\"t\":%d,\"c\":%d,\"guid_hash\":\"%s\","
 	            "\"bot\":%d,\"team\":%d}",
-	            type, level.time, clientNum, guid, name,
+	            type, level.time, clientNum, gh,
 	            (g_entities[clientNum].r.svFlags & SVF_BOT) ? 1 : 0,
 	            (int)cl->sess.sessionTeam);
 	wg_TelDirect(line);
@@ -440,6 +639,13 @@ void WG_Tel_Init(void)
 	/* Not CVAR_ARCHIVE: telemetry is a deliberate per-server decision in
 	 * server.cfg, it should not silently persist in etconfig. */
 	trap_Cvar_Register(&s_wg_tel.cvar, "wg_telemetry", "0", 0);
+	/* Secret key for the GUID pseudonyms. CVAR_ARCHIVE (unlike
+	 * wg_telemetry) so the generated value survives restarts and the
+	 * same GUID keeps the same hash on this server. Never in serverinfo,
+	 * never printed. Generated now, even with telemetry off, so the
+	 * first telemetry file already uses the long-term salt. */
+	trap_Cvar_Register(&s_wg_tel.saltCvar, "wg_telemetry_salt", "", CVAR_ARCHIVE);
+	wg_TelEnsureSalt();
 	s_wg_tel.level = 0;
 	wg_TelUpdateCvar();
 	s_wg_tel.nextCvarCheck = level.time + 1000;
@@ -552,20 +758,20 @@ void WG_Tel_ClientBegin(int clientNum)
 
 void WG_Tel_ClientUserinfo(int clientNum, const char *userinfo)
 {
-	char name[MAX_NETNAME * 6];
 	char line[WG_TEL_LINE];
 
 	if (!s_wg_tel.level || !userinfo || clientNum < 0 || clientNum >= level.maxclients)
 	{
 		return;
 	}
-	/* Only the fields analysis needs. The userinfo also carries the IP
-	 * ("ip" key) — deliberately never copied (privacy, D9). */
-	wg_TelEscape(Info_ValueForKey(userinfo, "name"), name, sizeof(name));
+	/* Only the network settings analysis needs. The userinfo also
+	 * carries the IP ("ip" key), the name and cl_guid — none of them is
+	 * copied (owner decision D9: no IPs, no names, GUID only hashed and
+	 * only on begin/present lines). */
 	Com_sprintf(line, sizeof(line),
-	            "{\"type\":\"userinfo\",\"t\":%d,\"c\":%d,\"name\":\"%s\",\"rate\":%d,"
+	            "{\"type\":\"userinfo\",\"t\":%d,\"c\":%d,\"rate\":%d,"
 	            "\"snaps\":%d}",
-	            level.time, clientNum, name,
+	            level.time, clientNum,
 	            Q_atoi(Info_ValueForKey(userinfo, "rate")),
 	            Q_atoi(Info_ValueForKey(userinfo, "snaps")));
 	wg_TelDirect(line);
@@ -739,4 +945,7 @@ void WG_Tel_PrintStatus(void)
 	G_Printf("^7  Telemetry:    ^2level %d^7, %d lines, %d dropped\n", s_wg_tel.level,
 	         s_wg_tel.written, s_wg_tel.dropped);
 	G_Printf("^7  File:         ^5%s\n", s_wg_tel.file ? s_wg_tel.path : "(not open)");
+	/* Presence only — the salt value itself is a secret (D9). */
+	G_Printf("^7  GUID hashing: ^2HMAC-SHA1^7, salt %s\n",
+	         s_wg_tel.saltCvar.string[0] ? "set" : "^1missing");
 }

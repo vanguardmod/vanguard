@@ -109,7 +109,8 @@ every build. It only collects and logs — nothing is kicked or banned:
 
 | Cvar | Default | What it does |
 |------|---------|--------------|
-| `wg_telemetry` | `0` | `1` / `2`: write aim, shot, hit and session telemetry as JSON Lines to `wolfguard/telemetry/` ([`docs/WG_TELEMETRY.md`](docs/WG_TELEMETRY.md)); `2` adds every usercmd |
+| `wg_telemetry` | `0` | `1` / `2`: write aim, shot, hit and session telemetry as JSON Lines to `wolfguard/telemetry/` ([`docs/WG_TELEMETRY.md`](docs/WG_TELEMETRY.md)); `2` adds every usercmd. No IPs or names; GUIDs only as salted hashes |
+| `wg_telemetry_salt` | auto | secret key for the GUID hashes, generated on first start and archived; never printed. Leave it alone unless you want a fresh pseudonym space |
 | `wg_checks` | `1` | usercmd plausibility checks, log only (`WolfGuard: check=...` lines in `games.log`) |
 | `wg_integrity` | read-only | serverinfo key: `ok` or `weak:<cvars>` for `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`, `sv_wh_active 1` (a self-report, not a protection claim) |
 

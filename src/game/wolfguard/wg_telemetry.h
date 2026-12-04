@@ -22,9 +22,10 @@
  * The file format is documented in docs/WG_TELEMETRY.md — keep both in
  * sync (and bump WG_TEL_FORMAT for incompatible changes).
  *
- * Privacy: no IP addresses are written (decision D9 is still open).
- * Player name and cl_guid are written, because analysis must be able to
- * follow one player across sessions.
+ * Privacy (owner decision D9): no IP addresses and no player names are
+ * written, and cl_guid only as a salted HMAC pseudonym ("guid_hash",
+ * key = the secret, auto-generated cvar wg_telemetry_salt). Analysis can
+ * still follow one player across sessions on the same server.
  *
  * Requires g_local.h first. Main game thread only.
  */

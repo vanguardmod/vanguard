@@ -79,7 +79,7 @@ and only collect — nothing in the mod judges.
 
 | Collector | Cvar (default) | Output | Spec |
 |-----------|----------------|--------|------|
-| Telemetry | `wg_telemetry` (`0`) | JSON Lines in `wolfguard/telemetry/` | `docs/WG_TELEMETRY.md` |
+| Telemetry | `wg_telemetry` (`0`); secret `wg_telemetry_salt` (auto-generated, archived) for the GUID pseudonyms | JSON Lines in `wolfguard/telemetry/` — no IPs, no names, GUIDs only as HMAC hashes | `docs/WG_TELEMETRY.md` |
 | Usercmd plausibility checks | `wg_checks` (`1`) | log lines (below), `flag` telemetry records | `src/game/wolfguard/wg_checks.c` |
 | Config integrity | `wg_integrity` (read-only serverinfo key) | serverinfo + log lines (below) | `src/game/wolfguard/wg_integrity.c` |
 
