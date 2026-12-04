@@ -95,6 +95,26 @@ What else changes on your server:
   redistributed unchanged as ETLegacy distributes it. The shipped
   binaries are unaffected.
 
+### Fixed since rc1
+
+- **Banner:** the WolfGuard line now reads `WolfGuard: phase 2 bridge
+  (verdicts via agent)` instead of `phase 1 (log-only signal
+  collection)`, which contradicted `Provider: agent connected
+  (enforcing)` on the line below. Whether anything is enforced right
+  now is still shown by the `Provider` line (`bridge off (no
+  enforcement)` / `agent not connected (deny cache only)` / `agent
+  connected (enforcing)`). If a script matches the old banner text,
+  update it.
+- **No more `cvar_violation` at connect:** on cup servers every
+  connecting player was logged with `cvar=snaps value=20` (the client's
+  default, checked before the client had applied the `sv_cvar` rules).
+  `rate` / `snaps` are now judged 10 s after the player enters the map,
+  using the value at that moment; a later change into a bad value is
+  still logged at once (at most one line per 30 s, as before).
+- **`wg_denycache` list:** the ban end is rounded up to the full minute
+  like in the player's ban message and the `act` log line, so all
+  three show the same time (the list showed one minute less).
+
 ### Upgrade notes (v0.8.x → v0.9.0)
 
 - Same ZIP layout as v0.8.x: replace the `vanguard/` contents as

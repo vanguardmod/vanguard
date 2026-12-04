@@ -1906,11 +1906,13 @@ void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, 
 
 	/* VanguardMod: print the WolfGuard startup banner and bring up the
 	 * provider. The banner picks the "active provider" or the
-	 * "phase 1 (log-only signal collection)" variant from the
+	 * community "phase 2 bridge (verdicts via agent)" variant (v0.9.0;
+	 * "phase 1 (log-only signal collection)" before) from the
 	 * linked provider table; WG_Host_Init then validates that table
 	 * (API v2, see wolfguard/wg_interface.h) and starts it. A rejected
 	 * or failing provider is logged and the map runs without one
-	 * (fail-open). Community builds link the null provider wg_stub.c. */
+	 * (fail-open). Community builds link the bridge provider wg_bridge.c
+	 * (the null provider wg_stub.c before v0.9.0). */
 	WG_PrintStartupBanner();
 	WG_Host_Init(levelTime, restart);
 

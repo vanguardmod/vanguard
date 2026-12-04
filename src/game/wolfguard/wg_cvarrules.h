@@ -54,8 +54,17 @@ void WG_Cvr_Frame(int levelTime);
  * "end" without a matching "begin" is ignored). */
 void WG_Cvr_ApplyCmd(void);
 
-/* ClientUserinfoChanged via the host: server-side rate/snaps check. */
+/* ClientUserinfoChanged via the host: server-side rate/snaps check.
+ * Ignored until the client's grace period after ClientBegin is over
+ * (see WG_Cvr_ClientBegin). */
 void WG_Cvr_ClientUserinfo(int clientNum, const char *userinfo);
+
+/* ClientBegin via the host (v0.9.0, fixed after rc1): starts the grace
+ * period (WG_CVR_GRACE_MS) of a client entering the map. Its end, in
+ * WG_Cvr_Frame, checks the userinfo the client has THEN; every change
+ * after that is checked at once. Repeated ClientBegin calls of the same
+ * map (team change) do not restart it. */
+void WG_Cvr_ClientBegin(int clientNum);
 
 /* Slot freed: forget the per-client violation state. */
 void WG_Cvr_ClientDisconnect(int clientNum);

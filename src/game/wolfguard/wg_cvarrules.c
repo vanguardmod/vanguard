@@ -49,6 +49,19 @@
  * The engine runs a few game frames inside SV_SpawnServer right after
  * G_InitGame and only then reconnects the clients of the previous map,
  * so the exec is queued before any client of the new map exists.
+ *
+ * Grace period for the rate/snaps check (v0.9.0, fixed after rc1): the
+ * rc1 regression on a cup server logged "cvar_violation ... cvar=snaps
+ * value=20 src=userinfo" for EVERY connecting player. The server sees
+ * the client's userinfo at ClientConnect, i.e. the client's own
+ * defaults; the sv_cvar rules reach the client only as CS_SVCVAR in the
+ * gamestate, and cgame enforces them (CG_ProcessCvars, every frame)
+ * once it runs — after the connect-time check. So a clean client looked
+ * like a violator for a moment. Now a client's userinfo is not judged
+ * before WG_CVR_GRACE_MS after its ClientBegin; at the end of the grace
+ * the CURRENT userinfo is checked (not the connect-time value), and
+ * every later change is checked immediately as before (30 s line limit,
+ * count= unchanged).
  */
 
 #include "../g_local.h"
@@ -80,6 +93,20 @@ void G_UpdateSvCvars(void);
  * one command-buffer pass is enough; half a second leaves margin. */
 #define WG_CVR_SETTLE_MS     500
 
+/* Grace period after ClientBegin before a client's rate/snaps userinfo
+ * is judged (see the header). 10 s, chosen from what has to happen in
+ * it: cgame applies the CS_SVCVAR rules in its first rendered frame
+ * (CG_ProcessCvars runs every frame), the client sends the changed
+ * userinfo with its next packet — but the engine's
+ * sv_userInfoFloodProtect (on by default) holds back a userinfo that
+ * arrives within 5 s of the previous one once the client is active, and
+ * a connecting client often sends one right at begin (name, cl_guid,
+ * ...). 5 s flood window + a few frames + network latency < 10 s, with
+ * margin for a slow client still loading. A longer grace would only let
+ * a real violator play longer unlogged; nothing is enforced here, so
+ * 10 s of delay costs nothing. */
+#define WG_CVR_GRACE_MS      10000
+
 /* Longest value written into a cvar_violation line. */
 #define WG_CVR_VALUE_MAX     32
 
@@ -107,6 +134,15 @@ typedef struct
 	int  countLogged[WG_CVR_UI_NUM]; /* count= of the last line written */
 	int  lastLog[WG_CVR_UI_NUM];     /* level.time of the last line */
 	int  logged[WG_CVR_UI_NUM];      /* a line was written (lastLog valid) */
+
+	/* Grace period (see WG_CVR_GRACE_MS): graceUntil = level.time at
+	 * which it ends, 0 = not begun yet on this map; checked = grace is
+	 * over, userinfo is judged from now on. Both reset per map (the
+	 * whole state is cleared in WG_Cvr_Init) and per slot (disconnect),
+	 * so a client entering the next map gets a fresh grace too — its
+	 * values are already compliant then, the grace just costs nothing. */
+	int  graceUntil;
+	int  checked;
 } wg_cvr_client_t;
 
 typedef struct
@@ -294,6 +330,15 @@ static void wg_CvrCheckClient(int clientNum, const char *userinfo)
 	}
 	c = &s_wg_cvr.cl[clientNum];
 
+	/* Still connecting or inside the grace period: the userinfo may
+	 * still hold the client's defaults from before cgame applied the
+	 * rules. Not judged now; WG_Cvr_Frame checks the userinfo the
+	 * client has at the end of the grace. */
+	if (!c->checked)
+	{
+		return;
+	}
+
 	for (k = 0; k < WG_CVR_UI_NUM; k++)
 	{
 		const svCvar_t *rule = NULL;
@@ -382,6 +427,57 @@ static void wg_CvrCheckAll(void)
 void WG_Cvr_ClientUserinfo(int clientNum, const char *userinfo)
 {
 	wg_CvrCheckClient(clientNum, userinfo);
+}
+
+void WG_Cvr_ClientBegin(int clientNum)
+{
+	wg_cvr_client_t *c;
+
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS
+	    || (g_entities[clientNum].r.svFlags & SVF_BOT))
+	{
+		return;
+	}
+	c = &s_wg_cvr.cl[clientNum];
+	/* ClientBegin also runs on every team change (SetTeam): only the
+	 * first one of the map starts the grace, otherwise a player could
+	 * keep postponing the check by switching teams. */
+	if (c->checked || c->graceUntil)
+	{
+		return;
+	}
+	/* level.time is > 0 once a client can begin; the clamp below only
+	 * guarantees that 0 keeps meaning "not begun" whatever happens. */
+	c->graceUntil = level.time + WG_CVR_GRACE_MS;
+	if (c->graceUntil <= 0)
+	{
+		c->graceUntil = 1;
+	}
+}
+
+/* End of the grace periods that are due: judge the userinfo the client
+ * has NOW (after cgame applied the rules), exactly once. */
+static void wg_CvrGraceFrame(int levelTime)
+{
+	int  i;
+	char userinfo[MAX_INFO_STRING];
+
+	for (i = 0; i < level.maxclients && i < MAX_CLIENTS; i++)
+	{
+		wg_cvr_client_t *c = &s_wg_cvr.cl[i];
+
+		if (c->checked || !c->graceUntil || levelTime < c->graceUntil)
+		{
+			continue;
+		}
+		c->checked = 1;
+		if (level.clients[i].pers.connected == CON_DISCONNECTED)
+		{
+			continue;
+		}
+		trap_GetUserinfo(i, userinfo, sizeof(userinfo));
+		wg_CvrCheckClient(i, userinfo);
+	}
 }
 
 void WG_Cvr_ClientDisconnect(int clientNum)
@@ -647,6 +743,8 @@ void WG_Cvr_Frame(int levelTime)
 		wg_CvrQueue();
 		return;
 	}
+
+	wg_CvrGraceFrame(levelTime);
 
 	if (s_wg_cvr.measureAt && levelTime >= s_wg_cvr.measureAt)
 	{

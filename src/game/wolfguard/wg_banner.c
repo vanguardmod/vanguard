@@ -41,6 +41,20 @@
  * The bridge does not set WG_PROVIDER_ACTIVE (that variant claims a
  * verified backend link), so the community banner (with the CI marker)
  * is printed in every case.
+ *
+ * v0.9.0 (fixed after rc1): the WolfGuard line still read "phase 1
+ * (log-only signal collection)" even when the Provider line right below
+ * it said "agent connected (enforcing)" — two lines contradicting each
+ * other. It now reads "phase 2 bridge (verdicts via agent)": the phase 1
+ * collectors still run underneath, but what this build is, is the
+ * phase 2 bridge, and every kick/ban it can carry out comes from an
+ * agent verdict (live, or remembered in the deny cache). Whether that
+ * happens right now is the Provider line's job (bridge off / agent not
+ * connected / agent connected), so the WolfGuard line stays static and
+ * never claims more than the build can do. 35 characters, inside the
+ * 40-column limit. "verdicts via agent" (the part after the ^7 color
+ * code, contiguous in the binary) is the new CI marker
+ * (.github/workflows/ci.yml); change both together.
  */
 
 #include "../g_local.h"           /* G_Printf */
@@ -83,17 +97,18 @@ void WG_PrintStartupBanner(void)
 	else
 	{
 		/* Every shipped build lands here: phase 1 collects and logs
-		 * (wg_telemetry, wg_checks, wg_integrity) — that line stays
-		 * "log-only" because it describes the phase 1 collectors, which
-		 * never act. The bridge provider forwards signals to a WolfGuard
-		 * agent and, since v0.9.0, the host carries out its verdicts and
-		 * the deny cache; the Provider line says which of that applies.
+		 * (wg_telemetry, wg_checks, wg_integrity), the bridge provider
+		 * forwards those signals to a WolfGuard agent and, since v0.9.0,
+		 * the host carries out its verdicts and the deny cache. The
+		 * WolfGuard line names that (static: "verdicts via agent", the
+		 * mod itself never decides a kick/ban); the Provider line says
+		 * which of it applies right now.
 		 * Yellow, not red: this is the intended state, not an error.
 		 * State (<= 19) + enforcement text (<= 17) stay within the
 		 * 40-column limit above. */
 		const char *st = WG_Host_ProviderState();
 
-		G_Printf("^7  WolfGuard:    ^3phase 1 ^7(log-only signal collection)\n");
+		G_Printf("^7  WolfGuard:    ^3phase 2 bridge ^7(verdicts via agent)\n");
 		G_Printf("^7  Provider:     ^%s%s ^7(%s)\n",
 		         !Q_stricmp(st, "agent connected") ? "2" : "9", st, WG_Host_EnforcementText());
 		G_Printf("^7  Info:         ^5https://vanguardmod.com\n");

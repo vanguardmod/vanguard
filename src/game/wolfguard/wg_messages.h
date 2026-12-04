@@ -82,6 +82,15 @@ int WG_Msg_ValidAppealBase(const char *s);
  * when t is 0 or above WG_MSG_TIME_MAX (out is then "-"). size >= 17. */
 int WG_Msg_FormatUtc(unsigned long t, char *out, size_t size);
 
+/* The same, rounded UP to the next full minute (a time that already is
+ * a full minute stays as it is): the one form in which a ban end is
+ * shown anywhere — player message, enforcement log line and the
+ * wg_denycache list (v0.9.0, fixed after rc1: the list used
+ * WG_Msg_FormatUtc and showed 00:18 for a ban the player was told ends
+ * at 00:19). Rounding up so a player who waits until the shown time is
+ * never refused once more. 0 stays "no end" (returns -1, out "-"). */
+int WG_Msg_FormatUtcCeil(unsigned long t, char *out, size_t size);
+
 /* The text the player sees on the disconnect / connect-rejection screen
  * for tier (WG_TIER_KICK, WG_TIER_TEMP_BAN, WG_TIER_GLOBAL_BAN as int).
  * banId may be NULL/"" (-> the "Ban ID pending" variant), reason must

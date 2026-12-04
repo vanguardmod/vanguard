@@ -135,13 +135,18 @@ jobs:
           # cause, was removed in v0.8.0.) Phase 7.0 lesson #2 — build-flag
           # mismatches cascade subtly; a binary-string check catches
           # what symbol greps would miss.
-          # Marker: "log-only signal collection" — the community
-          # banner line since the post-v0.8.0 rewording (it replaced
-          # "[ NOT INCLUDED ]", see src/game/wolfguard/wg_banner.c).
+          # Marker: "verdicts via agent" — from the community banner
+          # line "phase 2 bridge (verdicts via agent)" since v0.9.0
+          # (only the part after the ^7 color code is contiguous in
+          # the binary, so that is what we grep) (it replaced the
+          # post-v0.8.0 "log-only signal collection", which contradicted
+          # "agent connected (enforcing)" on the Provider line; that one
+          # had replaced "[ NOT INCLUDED ]", see
+          # src/game/wolfguard/wg_banner.c).
           set -euo pipefail
           BIN=$(find build -name 'qagame.mp.*.so' -print -quit)
           test -n "${BIN}"
-          COUNT=$(strings -a "${BIN}" | grep -c "log-only signal collection")
+          COUNT=$(strings -a "${BIN}" | grep -c "verdicts via agent")
           echo "Community banner string count in ${BIN}: ${COUNT}"
           if [ "${COUNT}" -lt 1 ]; then
             echo "::error::CI gate FAILED: community banner string not found in qagame binary."
