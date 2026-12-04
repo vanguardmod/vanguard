@@ -2246,7 +2246,14 @@ static void wgb_DenyCacheCmd(const char *line)
 
 			WG_HexEncode(e->hash, sizeof(e->hash), hex);
 			hex[16] = '\0';
-			WG_Msg_FormatUtc(e->until, when, sizeof(when));
+			/* Rounded up like the player message and the enforcement
+			 * log line (WG_Msg_FormatUtcCeil): before the rc1 fix
+			 * this printed the raw end rounded DOWN, so the list said
+			 * 00:18 for a ban the player was told ends at 00:19.
+			 * Minute precision instead of seconds keeps the column
+			 * width and lets an admin quote exactly what the player
+			 * saw. */
+			WG_Msg_FormatUtcCeil(e->until, when, sizeof(when));
 			wgb_Copy(out, sizeof(out), "  ");
 			wgb_Cat(out, sizeof(out), hex);
 			wgb_Cat(out, sizeof(out), e->tier == WG_TIER_GLOBAL_BAN ? " GLOBAL_BAN " : " TEMP_BAN   ");

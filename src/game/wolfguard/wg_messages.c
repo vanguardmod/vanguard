@@ -273,6 +273,18 @@ int WG_Msg_FormatUtc(unsigned long t, char *out, size_t size)
 	return 0;
 }
 
+/* Ban ends are shown rounded up to the full minute everywhere (see
+ * wg_messages.h). One helper instead of "+ 59" at every caller: the
+ * rc1 regression found the wg_denycache list formatting the raw end
+ * (rounded down) while the player message rounded up, so the operator
+ * and the player saw different times for the same ban. WG_MSG_TIME_MAX
+ * is itself a full minute, so rounding never pushes an accepted end
+ * past it. */
+int WG_Msg_FormatUtcCeil(unsigned long t, char *out, size_t size)
+{
+	return WG_Msg_FormatUtc(t ? t + 59UL : 0UL, out, size);
+}
+
 /* ------------------------------------------------------------------ */
 /* Messages                                                           */
 /* ------------------------------------------------------------------ */
@@ -317,8 +329,9 @@ int WG_Msg_Player(int tier, const char *banId, const char *reason, unsigned long
 	/* Shown with minute precision, rounded UP: "until 22:31" for a ban
 	 * that ends at 22:30:26, so a player who waits until the shown time
 	 * is never refused once more (rounding down would show a time at
-	 * which he is still banned). */
-	WG_Msg_FormatUtc(until ? until + 59UL : 0UL, when, sizeof(when));
+	 * which he is still banned). Same helper as the log line and the
+	 * wg_denycache list, so all three show the same minute. */
+	WG_Msg_FormatUtcCeil(until, when, sizeof(when));
 
 	switch (tier)
 	{

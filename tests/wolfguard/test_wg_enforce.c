@@ -86,6 +86,14 @@ static void test_messages(void)
 	WG_Msg_FormatUtc(4102444799UL, out, sizeof(out));
 	check_str(out, "2099-12-31 23:59", "utc: end of range");
 	CHECK(WG_Msg_FormatUtc(0, out, sizeof(out)) == -1 && !strcmp(out, "-"), "utc: 0 -> '-'");
+	/* Rounded-up form (v0.9.0 rc1 fix): the one used by the player
+	 * message, the log line and the wg_denycache list. 15:39:01 -> 15:40,
+	 * an exact full minute stays, 0 stays "no end". */
+	WG_Msg_FormatUtcCeil(1764949141UL, out, sizeof(out));
+	check_str(out, "2025-12-05 15:40", "utc ceil: 15:39:01 -> 15:40");
+	WG_Msg_FormatUtcCeil(1764949200UL, out, sizeof(out));
+	check_str(out, "2025-12-05 15:40", "utc ceil: full minute stays");
+	CHECK(WG_Msg_FormatUtcCeil(0, out, sizeof(out)) == -1 && !strcmp(out, "-"), "utc ceil: 0 -> '-'");
 
 	/* Player messages: the §6.10.5 templates, exactly. */
 	WG_Msg_Player(WG_TIER_KICK, NULL, "cheat detection", 0, NULL, out, sizeof(out));

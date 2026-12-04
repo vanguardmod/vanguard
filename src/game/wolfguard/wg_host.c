@@ -281,8 +281,9 @@ static int wg_HostActEx(int clientNum, wg_ban_tier_t tier, const char *banId,
 	/* Log form of the end time: ISO 8601 without blanks
 	 * ("2026-12-06T14:00Z"), so tools splitting the line on blanks keep
 	 * one field; "-" for no end. Rounded up to the minute exactly like
-	 * the player message, so log and message always agree. */
-	if (WG_Msg_FormatUtc(untilUnix ? untilUnix + 59UL : 0UL, when, sizeof(when)) == 0)
+	 * the player message (same helper), so log and message always
+	 * agree. */
+	if (WG_Msg_FormatUtcCeil(untilUnix, when, sizeof(when)) == 0)
 	{
 		when[10] = 'T';
 		Q_strcat(when, sizeof(when), "Z");
