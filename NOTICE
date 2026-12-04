@@ -7,23 +7,66 @@ project requires for redistribution. VanguardMod itself is licensed
 under GPL-3.0-or-later (see LICENSE / COPYING.txt); the third-party
 components below remain under their original licenses.
 
-------------------------------------------------------------------
+This file is shipped at the top level of both release ZIPs (server and
+client), next to LICENSE, COPYING.txt, COPYRIGHT and
+ACKNOWLEDGEMENTS.md. Permissive licenses (MIT, BSD, zlib-style,
+freeware) require their copyright and permission notice to travel
+with binary copies, so the full texts of every such component that is
+compiled into a release module are reproduced verbatim in Part C at
+the end of this file.
+
+How this file is organised:
+
+  Part A  Components inside the release artefacts (modules, pk3,
+          server ZIP).
+  Part B  Components that are only in the source repository and are
+          NOT compiled into the release builds.
+  Part C  Full license texts for Part A components.
+
+Release builds are configured with -DBUNDLED_LIBS=OFF
+-DFEATURE_LUA=OFF -DFEATURE_DBMS=OFF (.github/workflows/build-all.yml,
+build-macos.yml, ci.yml). The released cgame/ui/qagame/tvgame modules
+therefore link no Lua, LuaSQL, SQLite, zlib, SDL, curl or other
+external library; on Linux they depend only on the C/C++ runtime of
+the operating system (libc, libm, and for qagame libstdc++/libgcc).
+The Windows modules (MinGW-w64 cross builds) import only KERNEL32.dll
+and msvcrt.dll and link the GCC runtime (libgcc, libstdc++) statically
+(-static-libgcc -static-libstdc++, cmake/ETLPlatform.cmake). Those
+runtime libraries are GPL-3.0 with the GCC Runtime Library Exception
+3.1 (https://www.gnu.org/licenses/gcc-exception-3.1.html), which
+governs how they may be combined with the compiled modules.
+
+==================================================================
+PART A — COMPONENTS IN THE RELEASE ARTEFACTS
+==================================================================
 
 ET: Legacy — https://www.etlegacy.com
+  Source: https://github.com/etlegacy/etlegacy
   Copyright (c) 2012-2026 ET:Legacy team and contributors
   Licensed under GPL-3.0-or-later
+  (license statement: README.md "LICENSE" section of the upstream
+  repository, https://github.com/etlegacy/etlegacy#license)
 
   VanguardMod is a mod built on top of the ET:Legacy runtime and
-  Mod SDK. The ETLegacy source tree is imported into this repository
-  by scripts/bootstrap.sh and large parts of src/, etmain/, vendor/
-  and most of cmake/ are vendored from upstream verbatim. Vanguard-
-  specific changes to those files are flagged with `VANGUARD:` /
-  `VANGUARDMOD:` markers in the source and with an additional SPDX
-  modifications block in the file header (see CODING_STYLE.md).
+  Mod SDK (based on ET: Legacy 2.83.2). The ETLegacy source tree is
+  imported into this repository by scripts/bootstrap.sh and large
+  parts of src/, etmain/, vendor/ and most of cmake/ are vendored
+  from upstream verbatim. Vanguard-specific changes to those files
+  are flagged with `VANGUARD:` / `VANGUARDMOD:` markers in the source
+  and with an additional SPDX modifications block in the file header
+  (see CODING_STYLE.md).
 
   ETLegacy itself derives from id Software's release of the
   Wolfenstein: Enemy Territory GPL Source Code (see below); upstream
   ETLegacy contributions live under the same GPL-3.0-or-later terms.
+  Individual upstream files additionally credit code taken from other
+  GPL projects (ETPub, NQ, ETPro, Unvanquished/Daemon, OpenWolf,
+  XreaL, Quake3e, ...); those credits are kept in the per-file
+  headers.
+
+  The etmain/ assets packed into vanguard_<version>.pk3 come from
+  ETLegacy as well, including the ETL-icon-font.ttf font (font name
+  table: "Copyright (c) 2022, ET:Legacy Team").
 
 ------------------------------------------------------------------
 
@@ -40,6 +83,8 @@ Wolfenstein: Enemy Territory GPL Source Code
   In addition, the Wolfenstein: Enemy Territory GPL Source Code is
   subject to certain additional terms documented in the original
   release; those terms are inherited by ETLegacy and VanguardMod.
+  Wolfenstein: Enemy Territory game data (pak0-2.pk3, mp_bin.pk3) is
+  NOT part of this project and is never packed into its releases.
 
 ------------------------------------------------------------------
 
@@ -54,31 +99,233 @@ Quake III Arena GPL Source Code
 
 ------------------------------------------------------------------
 
-cJSON — https://github.com/DaveGamble/cJSON
+cJSON 1.7.18 — https://github.com/DaveGamble/cJSON
   Copyright (c) 2009-2017 Dave Gamble and cJSON contributors
-  Licensed under MIT
+  Licensed under MIT (https://github.com/DaveGamble/cJSON/blob/master/LICENSE)
+  In the repo:   vendor/cjson/ (license: vendor/cjson/LICENSE)
+  In releases:   compiled into cgame, qagame and tvgame
+  Full text:     Part C.1
 
-  Bundled under vendor/cjson/ and compiled directly into each
-  VanguardMod module. ETLegacy and VanguardMod redistribute cJSON
-  unmodified in source form; the MIT license permits this.
+  Vendored by VanguardMod (upstream ETLegacy 2.83.2 looks cJSON up
+  via cmake/FindcJSON.cmake) and compiled directly into the modules.
+  cJSON.c and cJSON.h are byte-identical to upstream tag v1.7.18.
+
+------------------------------------------------------------------
+
+SHA-1 implementation by Paul E. Jones
+  Copyright (C) 1998 Paul E. Jones <paulej@arid.us>
+  Licensed under the author's "freeware" license
+  In the repo:   vendor/sha-1/ (license: vendor/sha-1/license.txt)
+  In releases:   compiled into qagame and tvgame (vendor/sha-1/sha1.c,
+                 used by src/game/g_sha1.c)
+  Full text:     Part C.2
+  Upstream:      distributed by ETLegacy in the same form
+                 (https://github.com/etlegacy/etlegacy/tree/master/vendor/sha-1);
+                 the author's current SHA-1 page is
+                 https://www.packetizer.com/security/sha1/
+
+  Note: this is NOT Steve Reid's public-domain SHA-1; the file
+  headers and license.txt name Paul E. Jones.
 
 ------------------------------------------------------------------
 
 Bone-tracked hitbox math (mdx_calculate_bone, mdx_load, etc.)
   Copyright (C) 2003-2005 Christopher Lais (aka "Zinx Verituse")
-  Licensed under a permissive zlib-style attribution license
+  Licensed under a custom permissive license (zlib-like, with an
+  additional clause asking for modified source to be provided on
+  request; altered by NQ & ET: Legacy team)
+  In the repo:   src/game/g_mdx.c, src/game/g_mdx.h, src/game/g_mdx_lut.h,
+                 src/cgame/cg_vanguard_mdx.c (derived port)
+  In releases:   compiled into qagame (and the cgame port into cgame)
+  Full text:     Part C.3 (also kept verbatim in the file headers)
 
   The MDX skeleton-bone math originally written by Zinx Verituse is
   used by VanguardMod's Phase 6 multi-region damage pipeline (server
   side via src/game/g_mdx.c) and by the cgame-side hitbox
   visualisation (client side via src/cgame/cg_vanguard_mdx.c, which
-  is a derived port of the same algorithm). The original notice
-  required by the zlib-style license is preserved in both files.
+  is a derived port of the same algorithm). The original notice is
+  kept verbatim in the header of every one of these files. The complete VanguardMod source is public
+  under GPL-3.0-or-later, which also satisfies the license's
+  "modified source on request" clause.
 
 ------------------------------------------------------------------
 
-For libraries listed in upstream ETLegacy's COPYING.txt that
-VanguardMod consumes via the imported SDK (SDL2, libsqlite3,
-libcurl, OpenAL, freetype, libpng, libjpeg-turbo, ogg/vorbis/theora,
-zlib, MiniZip, GLEW, ...), the original copyright notices and
-license terms apply. See COPYING.txt for the full chain.
+Fonts in the pk3 (etmain/fonts/ -> fonts/ inside vanguard_<version>.pk3)
+  Licensed under the SIL Open Font License, Version 1.1
+  (https://openfontlicense.org/ , formerly https://scripts.sil.org/OFL)
+  The full OFL 1.1 text ships inside the pk3 as
+  "fonts/SIL Open Font License.txt"; the font notes ship as
+  fonts/ETL_readme.txt and "fonts/Read me.txt".
+
+  - Liberation Sans (LiberationSans-*.ttf, also renamed to ariblk.ttf)
+    Digitized data copyright (c) 2010 Google Corporation, with
+    Reserved Font Arimo, Tinos and Cousine.
+    Copyright (c) 2012 Red Hat, Inc., with Reserved Font Name
+    Liberation.
+  - Courier Prime (Courier Prime*.ttf, also renamed to courbd.ttf)
+    Copyright (c) 2013, Quote-Unquote Apps (http://quoteunquoteapps.com),
+    with Reserved Font Name Courier Prime.
+  - JetBrains Mono SemiBold (JetBrainsMono-SemiBold.ttf)
+    Copyright 2020 The JetBrains Mono Project Authors
+    (https://github.com/JetBrains/JetBrainsMono)
+
+  Copyright lines and license statement are taken from each font's
+  embedded name table and from the files above.
+
+------------------------------------------------------------------
+
+Sound: "Ticking Clock 2.WAV" by vince2323
+  Source:   https://freesound.org/s/408303/
+  License:  Creative Commons Attribution 4.0 (CC BY 4.0,
+            https://creativecommons.org/licenses/by/4.0/)
+  Used by ETLegacy in etmain/sound/ and credited in game under
+  Credits -> Attributions (etmain/ui/credits_attributions.menu).
+
+------------------------------------------------------------------
+
+Omni-bot (bot runtime and interface headers)
+  Project:  https://github.com/jswigart/omni-bot
+  Interface headers (compiled into qagame): vendor/Omnibot/
+  Runtime (server ZIP only): vanguard/omni-bot/ — the unchanged
+    ETLegacy package https://mirror.etlegacy.com/omnibot/omnibot-linux-latest.tar.gz
+    (bot libraries omnibot_et*.so/.dll, navigation, scripts,
+    README.txt, changelog.txt), fetched by scripts/bootstrap.sh and
+    .github/workflows/build-all.yml.
+  License:  NOT DETERMINED. Neither the runtime package nor the
+    vendored headers contain a license statement, and the upstream
+    repository's Omnibot/License.txt holds only the title line
+    "File: Omni-bot Licence" without terms
+    (https://github.com/jswigart/omni-bot/blob/master/Omnibot/License.txt).
+    VanguardMod redistributes the runtime exactly as ETLegacy
+    distributes it and makes no license claim of its own for it. The
+    runtime is a separate program that qagame loads at run time
+    (omnibot_path cvar); it is not linked into the VanguardMod
+    modules.
+
+==================================================================
+PART B — IN THE SOURCE REPOSITORY ONLY (NOT IN RELEASE BUILDS)
+==================================================================
+
+These files are imported with the ETLegacy tree. They are only
+compiled for configurations the VanguardMod releases do not use
+(FEATURE_LUA/FEATURE_LUASQL, the engine or renderer targets, build
+tools). Their notices are kept here so the source distribution is
+complete.
+
+LuaSQL 2.6.0, as adapted by ETLegacy (SQLite3 driver)
+  — https://github.com/lunarmodules/luasql
+  Copyright (C) 2003-2019 The Kepler Project
+  (the source code's _COPYRIGHT string reads "2003-2020")
+  Licensed under MIT
+  In the repo:   vendor/luasql/ (license: vendor/luasql/LICENSE,
+                 copied verbatim from upstream doc/us/license.html at
+                 tag 2.6.0,
+                 https://github.com/lunarmodules/luasql/blob/2.6.0/doc/us/license.html)
+  Built only with FEATURE_LUA=ON + FEATURE_LUASQL=ON (off in releases).
+
+tinydir — https://github.com/cxong/tinydir
+  Copyright (c) 2013-2016, tinydir authors: Cong Xu, Lautis Sun,
+  Baudouin Feildel, Andargor
+  Licensed under BSD-2-Clause
+  (https://github.com/cxong/tinydir/blob/master/COPYING)
+  In the repo:   vendor/tinydir.h (license text in the file header)
+  Used only by the renderer2 shader build tool
+  (src/renderer2/glsl/shdr/shaders2h.cpp).
+
+MD4 Message-Digest Algorithm (src/qcommon/md4.c, engine/renderer)
+  Copyright (C) 1991-2, RSA Data Security, Inc. Created 1991.
+  "RSA Data Security, Inc. MD4 Message-Digest Algorithm" license,
+  text kept in the file header; also listed in ETLegacy's README
+  (https://github.com/etlegacy/etlegacy#license).
+
+MD5 Message-Digest Algorithm (src/qcommon/md5.c, engine)
+  Written by Colin Plumb in 1993, no copyright is claimed; public
+  domain (file header; ETLegacy README, same link as above).
+
+puff 1.8 (src/qcommon/puff.c, puff.h, engine/renderer)
+  Copyright (C) 2002-2004 Mark Adler,
+  Copyright (C) 2006 Joerg Dietrich
+  zlib license, text kept in src/qcommon/puff.h.
+
+Lua, SQLite, zlib, SDL, libcurl, OpenAL, freetype, libpng,
+libjpeg-turbo, ogg/vorbis/theora, MiniZip, GLEW, ...
+  Upstream ETLegacy can build these from its "libs" submodule
+  (BUNDLED_LIBS) for the engine and for Lua-enabled mods. That
+  submodule is NOT part of this repository and none of these
+  libraries is compiled into, linked into or shipped with the
+  VanguardMod releases. Anyone who enables them in a custom build
+  is responsible for their respective licenses.
+
+==================================================================
+PART C — FULL LICENSE TEXTS (verbatim)
+==================================================================
+
+C.1  cJSON (vendor/cjson/LICENSE)
+------------------------------------------------------------------
+Copyright (c) 2009-2017 Dave Gamble and cJSON contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+C.2  SHA-1 by Paul E. Jones (vendor/sha-1/license.txt)
+------------------------------------------------------------------
+Copyright (C) 1998
+Paul E. Jones <paulej@arid.us>
+All Rights Reserved.
+
+This software is licensed as "freeware."  Permission to distribute
+this software in source and binary forms is hereby granted without
+a fee.  THIS SOFTWARE IS PROVIDED 'AS IS' AND WITHOUT ANY EXPRESSED
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+THE AUTHOR SHALL NOT BE HELD LIABLE FOR ANY DAMAGES RESULTING
+FROM THE USE OF THIS SOFTWARE, EITHER DIRECTLY OR INDIRECTLY, INCLUDING,
+BUT NOT LIMITED TO, LOSS OF DATA OR DATA BEING RENDERED INACCURATE.
+
+C.3  Bone-tracked hitbox math (header of src/game/g_mdx.c)
+------------------------------------------------------------------
+    Copyright (C) 2003-2005 Christopher Lais (aka "Zinx Verituse")
+    and is covered by the following license:
+
+    ***
+    This software is provided 'as-is', without any express or implied
+    warranty.  In no event will the authors be held liable for any damages
+    arising from the use of this software.
+
+    Permission is granted to anyone to use this software for any purpose,
+    including commercial applications, and to alter it and redistribute it
+    freely, subject to the following restrictions:
+
+    1. The origin of this software must not be misrepresented; you must not
+    claim that you wrote the original software.
+
+    2. Altered source versions must be plainly marked as such, and must not be
+    misrepresented as being the original software.
+
+    3. Modified source for this software, as used in any binaries you have
+    distributed, must be provided on request, free of charge and/or penalty.
+
+    4. This notice may not be removed or altered from any source distribution.
+    ***
+
+    5. This software has been altered by NQ & ET: Legacy team and must not be
+    misrepresented as being the original software.
+
+------------------------------------------------------------------
+The SIL Open Font License 1.1 text ships inside the pk3 (see Part A,
+"Fonts"); the GNU GPL version 3 text is COPYING.txt.

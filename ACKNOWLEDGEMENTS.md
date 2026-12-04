@@ -24,22 +24,32 @@ files ever disagree, those files win.
   Software, Inc., GPL-2.0-or-later). Wolfenstein: Enemy Territory was
   developed by Splash Damage. The per-file headers in `src/` keep the
   original notices.
-- **Omni-bot** provides the bots. Its interface headers are vendored in
+- **[Omni-bot](https://github.com/jswigart/omni-bot)** provides the
+  bots. Its interface headers are vendored in
   [`vendor/Omnibot/`](vendor/Omnibot/); the Omni-bot runtime (bot
   libraries, navigation and scripts) is the package the ET: Legacy team
   distributes, fetched at build time and shipped unchanged in the server
-  ZIP under its own terms. It is a separate program that `qagame` loads
-  at run time.
+  ZIP. It is a separate program that `qagame` loads at run time. Neither
+  the package nor the headers state a licence; see [`NOTICE`](NOTICE)
+  for what we found.
 - **Bone-tracked hitbox math** by Christopher Lais ("Zinx Verituse"),
   zlib-style licence, used by the multi-region hitbox code
   (`src/game/g_mdx.c`, `src/cgame/cg_vanguard_mdx.c`).
 - **Bundled libraries** under [`vendor/`](vendor/), each under its own
-  licence: cJSON (Dave Gamble and contributors, MIT), LuaSQL (Kepler
-  Project, MIT), tinydir (tinydir authors, BSD-2-Clause) and the
-  SHA-1 implementation by Paul E. Jones (freeware licence in
-  `vendor/sha-1/license.txt`). Libraries consumed through the ET: Legacy
-  SDK (SDL2, SQLite, libcurl, OpenAL, zlib, ...) are summarised in
-  [`NOTICE`](NOTICE).
+  licence: cJSON (Dave Gamble and contributors, MIT) and the SHA-1
+  implementation by Paul E. Jones (freeware licence in
+  `vendor/sha-1/license.txt`) are compiled into the release modules;
+  LuaSQL (Kepler Project, MIT, `vendor/luasql/LICENSE`) and tinydir
+  (tinydir authors, BSD-2-Clause) are only in the source tree. The
+  release builds link no other libraries (no Lua, SQLite, SDL2, zlib,
+  ...).
+- **Fonts and sounds** in the pk3, inherited from ET: Legacy: Liberation
+  Sans, Courier Prime and JetBrains Mono (SIL Open Font License 1.1,
+  licence text inside the pk3) and "Ticking Clock 2.WAV" by vince2323
+  ([freesound.org](https://freesound.org/s/408303/), CC BY 4.0).
+
+The full list with versions, upstream links, paths and licence texts is
+in [`NOTICE`](NOTICE).
 
 ## Inspiration (ideas, not code)
 

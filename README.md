@@ -223,8 +223,12 @@ matrix".
 GPL-3.0-or-later, like ETLegacy, which VanguardMod is built on. See
 [`LICENSE`](LICENSE), [`COPYING.txt`](COPYING.txt) (full GPL-3.0 text),
 [`COPYRIGHT`](COPYRIGHT) and [`NOTICE`](NOTICE) (third-party
-acknowledgements). Wolfenstein: Enemy Territory game data (`pak0-2.pk3`)
-is not part of this project.
+components with version, upstream link, path and the full text of every
+permissive licence compiled into the modules). Both release ZIPs carry
+these files. The Omni-bot runtime in the server ZIP is ET: Legacy's
+unchanged package; no licence is stated for it (details in `NOTICE`).
+Wolfenstein: Enemy Territory game data (`pak0-2.pk3`) is not part of
+this project.
 
 Credits for the projects VanguardMod builds on and the ideas that
 inspired it: [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md).
