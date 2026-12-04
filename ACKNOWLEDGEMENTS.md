@@ -1,0 +1,83 @@
+# Acknowledgements
+
+VanguardMod stands on the work of many people in the Wolfenstein:
+Enemy Territory community. This page says thank you and records where
+our code and our ideas come from. The binding licence and copyright
+information is in [`LICENSE`](LICENSE), [`COPYING.txt`](COPYING.txt),
+[`COPYRIGHT`](COPYRIGHT) and [`NOTICE`](NOTICE); if this page and those
+files ever disagree, those files win.
+
+## Foundations (code we build on)
+
+- **[ET: Legacy](https://www.etlegacy.com)**
+  ([source](https://github.com/etlegacy/etlegacy)), GPL-3.0-or-later.
+  VanguardMod is the ET: Legacy 2.83.2 source tree with our additions on
+  top: large parts of `src/`, `etmain/` and `vendor/` and most of
+  `cmake/` come from upstream. Our changes are marked `VANGUARD` / `vg_`
+  so the diff against upstream stays auditable. Thanks to the
+  ET: Legacy team and contributors for keeping the game alive.
+- **Wolfenstein: Enemy Territory GPL Source Code**, Copyright (C)
+  1999-2010 id Software LLC, a ZeniMax Media company, released under the
+  GPL in 2010 together with its additional terms. ET: Legacy, and
+  therefore VanguardMod, derive from it. It in turn builds on the
+  **Quake III Arena GPL Source Code** (Copyright (C) 1999-2005 Id
+  Software, Inc., GPL-2.0-or-later). Wolfenstein: Enemy Territory was
+  developed by Splash Damage. The per-file headers in `src/` keep the
+  original notices.
+- **Omni-bot** provides the bots. Its interface headers are vendored in
+  [`vendor/Omnibot/`](vendor/Omnibot/); the Omni-bot runtime (bot
+  libraries, navigation and scripts) is the package the ET: Legacy team
+  distributes, fetched at build time and shipped unchanged in the server
+  ZIP under its own terms. It is a separate program that `qagame` loads
+  at run time.
+- **Bone-tracked hitbox math** by Christopher Lais ("Zinx Verituse"),
+  zlib-style licence, used by the multi-region hitbox code
+  (`src/game/g_mdx.c`, `src/cgame/cg_vanguard_mdx.c`).
+- **Bundled libraries** under [`vendor/`](vendor/), each under its own
+  licence: cJSON (Dave Gamble and contributors, MIT), LuaSQL (Kepler
+  Project, MIT), tinydir (tinydir authors, BSD-2-Clause) and the
+  SHA-1 implementation by Paul E. Jones (freeware licence in
+  `vendor/sha-1/license.txt`). Libraries consumed through the ET: Legacy
+  SDK (SDL2, SQLite, libcurl, OpenAL, zlib, ...) are summarised in
+  [`NOTICE`](NOTICE).
+
+## Inspiration (ideas, not code)
+
+These projects influenced our design. We took concepts from public
+documentation and openly licensed code only, never code.
+
+- **ETPro.** Several cup-mode (`vg_fun 0`) defaults are aligned with
+  the conventions of public ETPro cup configs (see
+  [`docs/CUP_VS_PUBLIC.md`](docs/CUP_VS_PUBLIC.md)). For WolfGuard, the
+  concept of server-defined client cvar restriction rules and of a
+  signed list of known cheats comes from public documentation:
+  WolfWiki's [Cvar Restrictions](https://wolfwiki.anime.net/index.php/Cvar_Restrictions),
+  [Server Configuration](https://wolfwiki.anime.net/index.php/Server_Configuration)
+  and [Client cvar list](https://wolfwiki.anime.net/index.php/Client_cvar_list)
+  pages, and the [ET: Legacy FAQ](https://github.com/etlegacy/etlegacy/wiki/FAQ).
+- **N!tmod.** The colour-coded mod list in the mod menu follows an idea
+  from N!tmod (our own implementation, see
+  [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md)). For WolfGuard we
+  reviewed the GPL-3.0 reconstruction of its client anti-cheat,
+  [laguaize10/nitmod_custom](https://github.com/laguaize10/nitmod_custom),
+  for ideas only; no code was taken.
+
+## How we work
+
+WolfGuard, VanguardMod's anti-cheat, is designed clean-room:
+
+- Ideas come from public documentation and openly licensed code, and
+  are written down in our own words.
+- No code, constants, file formats or protocols are copied from
+  closed-source mods.
+- Material derived from closed-source mods is never committed to our
+  repositories or published.
+
+The architecture keeps that boundary clear: owner decision D1 keeps the
+mod (cgame, ui, qagame and the WolfGuard host in `src/game/wolfguard/`)
+fully open under GPL-3.0, while the judging logic runs in a separate
+agent process and the vanguardmod.com backend, never linked into the
+GPL modules. See [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
+
+Contributors to VanguardMod itself are listed in
+[`COPYRIGHT`](COPYRIGHT) and in the git history.

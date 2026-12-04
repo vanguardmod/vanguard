@@ -81,8 +81,10 @@ binary that runs natively on Intel and Apple Silicon Macs.
 | `vanguard/description.txt` | Mod name shown in the ETLegacy mod menu |
 | `vanguard/omni-bot/` | Omni-bot runtime (Linux .so, Windows .dll, macOS .so) |
 | `LICENSE` | GPL-3.0-or-later license summary |
+| `COPYING.txt` | Full text of the GNU GPL version 3 |
 | `COPYRIGHT` | Copyright holders |
 | `NOTICE` | Third-party attributions (ETLegacy, Wolfenstein:ET, Quake III, cJSON, MDX bone math) |
+| `ACKNOWLEDGEMENTS.md` | Credits: projects VanguardMod builds on and ideas that inspired it |
 | `INSTALL.md` | This file |
 
 ## Bots (Omni-bot)
