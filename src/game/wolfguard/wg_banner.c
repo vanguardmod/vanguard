@@ -12,7 +12,19 @@
  * `wg_status` server console command.
  *
  * Banner content is part of the v0.6.0 spec — line widths, color
- * codes, and label spacing are pixel-fixed; do not reformat.
+ * codes, and label spacing are pixel-fixed; do not reformat. Every
+ * value must fit the 56-column frame: 2 spaces + 14-column label +
+ * value, so a value may be at most 40 characters long.
+ *
+ * Wording change after v0.8.0: the null-provider variant used to say
+ * "WolfGuard: [ NOT INCLUDED ]" / "Protection: disabled". Since v0.8.0
+ * the open phase 1 code (wg_telemetry/wg_checks/wg_integrity) is
+ * compiled into EVERY build, so "not included" read as "this build has
+ * no WolfGuard at all", which is wrong. The banner now says what is
+ * actually running (phase 1, collecting signals, log-only) and names
+ * the provider separately (null = nothing ever kicks or bans). The
+ * phrase "log-only signal collection" is also the marker CI greps for
+ * in the binary (.github/workflows/ci.yml); change both together.
  */
 
 #include "../g_local.h"           /* G_Printf */
@@ -41,8 +53,11 @@ void WG_PrintStartupBanner(void)
 	 * WG_PROVIDER_ACTIVE once it is connected to the WolfGuard agent. */
 	if (WG_Host_ProviderActive())
 	{
-		G_Printf("^7  WolfGuard:    ^2[ ACTIVE ]  ^9v%s\n", WG_Host_ProviderVersion());
-		G_Printf("^7  Protection:   ^2enabled\n");
+		/* Phase 1 collection still runs; on top of it an active
+		 * provider may act on the signals, so "log-only" would be
+		 * wrong here. */
+		G_Printf("^7  WolfGuard:    ^2phase 1 ^7+ active provider\n");
+		G_Printf("^7  Provider:     ^2active ^9v%s\n", WG_Host_ProviderVersion());
 		G_Printf("^7  Backend:      ^5api.vanguardmod.com\n");
 		G_Printf("^7  Mode:         ^%s%s\n",
 		         vg_Fun_IsActive() ? "3" : "5",
@@ -51,8 +66,13 @@ void WG_PrintStartupBanner(void)
 	}
 	else
 	{
-		G_Printf("^7  WolfGuard:    ^1[ NOT INCLUDED ]\n");
-		G_Printf("^7  Protection:   ^1disabled\n");
+		/* Every shipped build lands here: phase 1 collects and logs
+		 * (wg_telemetry, wg_checks, wg_integrity), and the null
+		 * provider (wg_stub.c) guarantees nothing is ever kicked or
+		 * banned. Yellow, not red: this is the intended state, not an
+		 * error. */
+		G_Printf("^7  WolfGuard:    ^3phase 1 ^7(log-only signal collection)\n");
+		G_Printf("^7  Provider:     ^9null ^7(no enforcement)\n");
 		G_Printf("^7  Info:         ^5https://vanguardmod.com\n");
 		G_Printf("^7  Mode:         ^%s%s\n",
 		         vg_Fun_IsActive() ? "3" : "5",

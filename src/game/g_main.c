@@ -1905,7 +1905,8 @@ void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, 
 #endif
 
 	/* VanguardMod: print the WolfGuard startup banner and bring up the
-	 * provider. The banner picks [ ACTIVE ] / [ NOT INCLUDED ] from the
+	 * provider. The banner picks the "active provider" or the
+	 * "phase 1 (log-only signal collection)" variant from the
 	 * linked provider table; WG_Host_Init then validates that table
 	 * (API v2, see wolfguard/wg_interface.h) and starts it. A rejected
 	 * or failing provider is logged and the map runs without one

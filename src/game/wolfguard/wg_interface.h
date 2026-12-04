@@ -230,7 +230,7 @@ typedef struct
 /* ------------------------------------------------------------------ */
 
 /* wg_interface_t.flags */
-#define WG_PROVIDER_ACTIVE 0x1 /* a real provider: banner shows [ ACTIVE ].
+#define WG_PROVIDER_ACTIVE 0x1 /* a real provider: banner shows "Provider: active".
                                 * The null provider leaves this clear. */
 
 typedef struct

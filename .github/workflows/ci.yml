@@ -106,17 +106,20 @@ jobs:
       - name: Verify community WolfGuard banner string in qagame Linux SO
         run: |
           # v0.6.0 sanity gate. The community build must include
-          # wg_stub.c + wg_banner.c with the [ NOT INCLUDED ] banner
+          # wg_stub.c + wg_banner.c with the null-provider banner
           # variant. If this gate ever fires, wg_banner.c or wg_stub.c
           # was dropped from the qagame target (cmake/ETLBuildMod.cmake)
           # or the banner text changed. (FEATURE_WOLFGUARD, the old
           # cause, was removed in v0.8.0.) Phase 7.0 lesson #2 — build-flag
           # mismatches cascade subtly; a binary-string check catches
           # what symbol greps would miss.
+          # Marker: "log-only signal collection" — the null-provider
+          # banner line since the post-v0.8.0 rewording (it replaced
+          # "[ NOT INCLUDED ]", see src/game/wolfguard/wg_banner.c).
           set -euo pipefail
           BIN=$(find build -name 'qagame.mp.*.so' -print -quit)
           test -n "${BIN}"
-          COUNT=$(strings -a "${BIN}" | grep -c "NOT INCLUDED")
+          COUNT=$(strings -a "${BIN}" | grep -c "log-only signal collection")
           echo "Community banner string count in ${BIN}: ${COUNT}"
           if [ "${COUNT}" -lt 1 ]; then
             echo "::error::CI gate FAILED: community banner string not found in qagame binary."
