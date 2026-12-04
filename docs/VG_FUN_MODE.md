@@ -94,10 +94,11 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | Version | Feature | Status |
 |---|---|---|
 | v0.7.0 | Foundation (master cvar, helper API, status command, banner integration, stats tagging) | shipped |
-| v0.7.1 | Falldamage profile (Phase 8.0b): `vg_fun_falldmg_dmg_10/15/25/50`, `vg_fun_falldmg_gib_health` | planned |
+| v0.7.1 | Falldamage profile (Phase 8.0b): `vg_fun_falldmg_dmg_10/15/25/50`, `vg_fun_falldmg_gib_health` | shipped |
+| v0.7.2 | Double-jump (`vg_fun_doublejump_*`); airborne fix v0.7.2.4, cgame prediction via `CS_VG_FUN` v0.7.2.5 | shipped |
+| v0.7.3 | Falldamage Tier 2 (`vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*`) | shipped |
+| v0.7.4 | Fast-reload (`vg_fun_fastreload_multiplier`) | shipped |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
-| v0.7.x | Double-jump (`vg_fun_doublejump_*`) | backlog |
-| v0.7.x | Fast-reload (`vg_fun_fastreload_multiplier`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`) | backlog |
 
 ## Falldamage (v0.7.1+) — first vg_fun-controlled feature
@@ -360,3 +361,20 @@ and the introspection registry that powers `vg_status`.
 - Cup-vs-public divergences: `docs/CUP_VS_PUBLIC.md`
 - Phase 8.0b Falldamage audit (v0.7.1 first feature):
   `docs/notes/PHASE_8_0B_AUDIT.md`
+
+## Fast-reload (v0.7.4+)
+
+| Cvar | Cup default | Public suggestion | Description |
+|---|---|---|---|
+| `vg_fun_fastreload_multiplier` | 1.0 | 0.75 | Multiplies the time until a reloaded weapon can fire again |
+
+- Applied in `bg_pmove.c::PM_BeginWeaponReload` after the
+  light-weapons "faster reload" skill bonus, so both stack
+  (0.65 × 0.75 ≈ 0.49 of the base time).
+- Clamped to `[0.1, 1.0]`: the feature only makes reloads faster.
+  Values ≥ 1.0 (and `vg_fun 0`) leave upstream behaviour untouched.
+- The reload animation and sound are not sped up; with low
+  multipliers the weapon is ready before the animation finishes.
+- The value is mirrored into the `CS_VG_FUN` configstring so cgame
+  predicts the shorter `weaponTime` (no ready-to-fire stutter).
+

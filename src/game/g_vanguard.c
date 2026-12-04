@@ -759,6 +759,11 @@ void vg_Fun_Init(void)
 	vg_Fun_RegisterCvar("vg_fun_doublejump_classes", "0",    CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_doublejump_stamina", "0",    CVAR_ARCHIVE);
 
+	/* v0.7.4: fast-reload. Multiplier on the reload time in
+	 * bg_pmove.c::PM_BeginWeaponReload, clamped there to [0.1, 1.0].
+	 * Mirrored into CS_VG_FUN for cgame prediction. */
+	vg_Fun_RegisterCvar("vg_fun_fastreload_multiplier", "1.0", CVAR_ARCHIVE);
+
 	/* v0.7.2.5: (re)publish CS_VG_FUN on every map start / restart.
 	 * Configstrings are reset on a map change while the static cache
 	 * below survives, so force a resend. */
@@ -776,18 +781,24 @@ static const char *s_vg_fun_cs_keys[] =
 	"vg_fun_doublejump_height",
 	"vg_fun_doublejump_classes",
 	"vg_fun_doublejump_stamina",
+	"vg_fun_fastreload_multiplier",
 };
 
 void vg_Fun_UpdateConfigstring(void)
 {
 	char info[MAX_INFO_STRING];
+	char value[64];
 	int  i;
 
 	info[0] = '\0';
 	for (i = 0; i < (int)(sizeof(s_vg_fun_cs_keys) / sizeof(s_vg_fun_cs_keys[0])); i++)
 	{
-		Info_SetValueForKey(info, s_vg_fun_cs_keys[i],
-		                    va("%i", trap_Cvar_VariableIntegerValue(s_vg_fun_cs_keys[i])));
+		/* v0.7.4: copy the raw cvar string, not an integer rendering.
+		 * bg_pmove parses it the same way on both sides (atoi for the
+		 * int cvars, Q_atof for vg_fun_fastreload_multiplier), so the
+		 * server and cgame stay in agreement even for float values. */
+		trap_Cvar_VariableStringBuffer(s_vg_fun_cs_keys[i], value, sizeof(value));
+		Info_SetValueForKey(info, s_vg_fun_cs_keys[i], value);
 	}
 
 	if (strcmp(info, s_vg_fun_cs_last) != 0)
