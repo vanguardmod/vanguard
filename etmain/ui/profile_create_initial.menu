@@ -75,11 +75,14 @@ menuDef {
 
 	SUBWINDOWBLACK(SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, _("CREATE PROFILE"))
 
+	/* VANGUARD: VanguardMod logo instead of the ETLegacy one. Our
+	 * logos are square, so the 150x75 rect became 75x75, centred on
+	 * the same axis. */
 	itemDef {
 		name        "logo"
-		rect        $evalfloat(.5 *(WINDOW_WIDTH - 150) - 1) $evalfloat(70) 150 75
+		rect        $evalfloat(.5 *(WINDOW_WIDTH - 75) - 1) $evalfloat(70) 75 75
 		style WINDOW_STYLE_SHADER
-		background  "ui/assets/etl_logo"
+		background  "ui/assets/vanguardmod/logo_small"
 		forecolor   1 1 1 1
 		visible     1
 		decoration
@@ -128,7 +131,8 @@ menuDef {
 	           ("copycvar com_recommended ui_glPreset ; uiScript update ui_glPreset") "-1")
 
 	LABEL(6, SUBWINDOW_Y + 304, .7 * (WINDOW_WIDTH - 24), 10, _("^1LET'S KEEP ET ALIVE!"), .2, ITEM_ALIGN_CENTER, .5 * (WINDOW_WIDTH - 24), 8)
-	LABEL(6, SUBWINDOW_Y + 316, .7 * (WINDOW_WIDTH - 24), 10, _("Thank you for installing ET: Legacy"), .2, ITEM_ALIGN_CENTER, .5 * (WINDOW_WIDTH - 24), 8)
+	/* VANGUARD: rebranded user-visible string (was "ET: Legacy"). Not in the upstream .po catalogues, so it shows in English for every language. */
+	LABEL(6, SUBWINDOW_Y + 316, .7 * (WINDOW_WIDTH - 24), 10, _("Thank you for playing VanguardMod"), .2, ITEM_ALIGN_CENTER, .5 * (WINDOW_WIDTH - 24), 8)
 
 	BUTTON(SUBWINDOW_X + 6, SUBWINDOW_Y + SUBWINDOW_HEIGHT - 24, .5 * (SUBWINDOW_WIDTH - 18), 18, _("QUIT"), .3, 14, close profile_create_initial ; close main ; open credits_quit)
 	BUTTON(SUBWINDOW_X + 6 + .5 * (SUBWINDOW_WIDTH - 18) + 6, SUBWINDOW_Y + SUBWINDOW_HEIGHT - 24, .5 * (SUBWINDOW_WIDTH - 18), 18, _("CREATE"), .3, 14,
