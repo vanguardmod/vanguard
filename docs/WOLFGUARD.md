@@ -180,29 +180,109 @@ can make it say anything. It is informational for players, trackers and
 the website — it is **not** a "WolfGuard protected" claim. That status
 comes from the backend's server-trust check (DESIGN.md §6.9).
 
-### Client cvar rules (cup profile, v0.8.1)
+### Client cvar rules (`wg_cvarrules`, v0.8.1 / v0.9.0)
 
 The cup netcode profile applies a vetted set of 30 client cvar
-restrictions on every map load, using ETLegacy's own `sv_cvar`
-mechanism (rules travel in `CS_SVCVAR`, the client's cgame sets
-out-of-range values back every frame). Full table with reasons, on/off
-switch (`vanguard_cup_cvarrules`) and gotchas:
-[`CVAR_RULES.md`](CVAR_RULES.md).
+restrictions on every map load (since v0.8.1), using ETLegacy's own
+`sv_cvar` mechanism (rules travel in `CS_SVCVAR`, the client's cgame
+sets out-of-range values back every frame). Since v0.9.0 (MOD-12) the
+set is chosen by `wg_cvarrules <name>` on any profile; an empty value
+(default) keeps the v0.8.1 rule (`cup` set on the cup profile unless
+`vanguard_cup_cvarrules 0`), `off` disables it. Full table with reasons,
+precedence and gotchas: [`CVAR_RULES.md`](CVAR_RULES.md).
+
+Log lines (`games.log`):
+
+    WolfGuard: cvarrules=<name> rules=<n> bytes=<b>
+    WolfGuard: [warn] cvarrules=<name> refused: <b> bytes > 960 - previous rules kept (rules=<n> bytes=<b>)
+    WolfGuard: cvar_violation client=<slot> guid_hash=<16 hex|-> cvar=<rate|snaps> rule=<MODE> value=<v> src=userinfo class=net count=<k>
 
 What it is and is not, from WolfGuard's point of view:
 
 - **Honest-client enforcement.** The client polices itself; a modified
   client can skip it. It stops old configs and naive scripts, not
   cheaters.
-- **Silent.** No kick, no player message, no log line; the server does
-  not learn whether a client complied. Group A of the set ("tripwires":
-  `CVAR_CHEAT` renderer cvars a stock client cannot change) only becomes
-  useful once violations are reported — that compliance report and the
-  `cvar_violation` log line are planned for v0.9.x, the per-map
-  `wg_cvarrules` cvar and a server-side `rate`/`snaps` check for v0.9.0.
-- **Byte budget.** Since v0.8.1 `G_UpdateSvCvars` (`src/game/g_svcmds.c`)
-  warns above 960 bytes and drops a rule that would push `CS_SVCVAR`
-  past 1024 bytes, instead of silently breaking the whole set.
+- **Mostly silent.** No kick, no player message. The server sees only
+  `rate` and `snaps` (userinfo) and logs a `cvar_violation` with
+  `src=userinfo` for them — slot and GUID hash, never a name. Group A of
+  the set ("tripwires": `CVAR_CHEAT` renderer cvars a stock client
+  cannot change) only becomes useful once clients report their values —
+  that compliance report (`src=client`) is planned for v0.9.x (MOD-13).
+- **Byte budget.** `G_UpdateSvCvars` (`src/game/g_svcmds.c`) warns
+  above 960 bytes and drops a rule that would push `CS_SVCVAR` past
+  1024 bytes (v0.8.1); a named set that ends above 960 bytes is refused
+  as a whole (v0.9.0).
+
+### Per-player status: `wg_players` (v0.9.0)
+
+Design §6.12, decision D26, task MOD-15. The WolfGuard host keeps, per
+slot and session, the highest tier assigned (`OBSERVED` / `FLAGGED`),
+where it came from, and per-session counters of the five usercmd checks
+and of cvar violations. Server command (rcon / console):
+
+```
+wg_players [anon]
+
+WolfGuard players (agent: -, judge: -, cvarrules: cup 30/633B)
+slot guid_hash        tier     src            ca cd ms tr fp cv  name
+   0 3f9a0c1d22b7e410 -        -               0  0  0  0  0  0  Alice
+   4 b81e6d0f99a2c357 OBSERVED mod             0  0  0  2  0  1  Bob
+  11 -                -        -               -  -  -  -  -  -  [BOT]Dan
+recent actions this map: none
+```
+
+| Column | Content |
+|---|---|
+| `slot` | client number |
+| `guid_hash` | the salted 16-hex pseudonym of the `check=` lines; `-` without GUID |
+| `tier` | highest tier of this session: `-`, `OBSERVED`, `FLAGGED`. KICK and above remove the player and are listed under *recent actions this map* (slot, GUID hash, tier, ban id, source, time UTC; a deny-cache rejection appears there with source `denycache`) |
+| `src` | `mod` (a local check or cvar finding — raises the display state to `OBSERVED` only), `agent` / `agent:local` / `agent:backend` / `agent:banlist`, `rcon`, `denycache` |
+| `ca cd ms tr fp` | findings of `clock_ahead`, `clock_drift`, `msec_spikes`, `turn_rate`, `fire_periodic` this session as reported in `games.log`: per check, the sum of `1 + suppressed` over the `check=` lines of that slot (added when a line is written; findings still waiting for their next rate-limited line are not counted yet) |
+| `cv` | cvar violations this session as reported in `games.log`: the sum of the `count=` increments of the slot's `cvar_violation` lines (today: `rate` / `snaps` from userinfo) |
+| `name` | current name, display only; omitted with `anon` |
+
+Bots show `-` in every column (they are never checked). Without an
+agent, `agent`/`judge` in the header read `-` and only `mod` tiers
+appear; everything else works.
+
+**Where the state lives.** qagame is unloaded on every map change, so
+each slot's state is kept in a hidden cvar `wg_pl<slot>` (`CVAR_ROM |
+CVAR_TEMP`: not settable from the console, never archived, never on
+disk), holding the session id, tier, source and counters — no name, no
+GUID. It survives map changes and `map_restart`, starts fresh on a real
+connect, and is emptied on disconnect. The recent-actions list is per
+map and lives in memory only.
+
+**Privacy (D9, D26).** The command prints with `G_Printf` only, never
+`G_LogPrintf`, so no name reaches `games.log`. Under rcon the engine
+sends the output back to the requester and does not write it to the
+console log; typed on a local server console with `logfile` on it does
+land in `etconsole.log` — use `wg_players anon` there and for stream
+overlays or screenshots.
+
+**Client commands.**
+
+- `/wg_players [anon]` — logged-in referees only (`ref <password>`),
+  same table in the referee's console. Everyone else gets
+  `wg_players: not allowed (referees only) - try /wg_status`.
+- `/wg_status` — everyone; server-level state only, never anything
+  about a player: provider, agent and judge state, `wg_integrity`,
+  active cvar rule set (name, rules, bytes), and the number of enforced
+  WolfGuard actions on this map (KICK and above, deny-cache rejections;
+  `OBSERVED`/`FLAGGED` are not counted, they are unreviewed suspicion).
+
+`wg_status` (rcon) gained two lines: `Cvar rules: set=... rules=...
+bytes=.../1024` and `Players: agent=... judge=... actions this map=...`.
+
+**For provider / bridge code** (`wg_players.h`): `WG_Pl_NoteAct(slot,
+tier, ban_id, src)` records a tier that took effect (the host's `act`
+service calls it for `OBSERVED`/`FLAGGED` with `src=agent`),
+`WG_Pl_NoteDenyCache(guid_hash, ban_id)` a connect refused by the deny
+cache, `WG_Pl_SetAgentState(agent, judge)` the header state, and
+`WG_Pl_SessionId(slot)` returns the 8-hex per-session id. The session
+is opened by `WG_Host_ClientSessionStart`, called in `ClientConnect`
+right before its `ClientUserinfoChanged`, so the first `rate`/`snaps`
+finding of a new player already counts in the new session.
 
 ## Ban tiers
 

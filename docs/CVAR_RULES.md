@@ -18,33 +18,107 @@ WolfGuard design §6.11 (task MOD-11).
 
 ## Turning it on and off
 
-| Setting | Effect |
+Since v0.9.0 the rule set is chosen by the server cvar `wg_cvarrules`
+(WolfGuard design §6.11.4, task MOD-12). The v0.8.1 switch
+`vanguard_cup_cvarrules` keeps working unchanged. Precedence:
+
+| `wg_cvarrules` | Profile / `vanguard_cup_cvarrules` | Set applied on every map load |
+|---|---|---|
+| `""` (default) | `cup` + `1` (default) | `cup` — exactly the v0.8.1 behaviour |
+| `""` | `cup` + `0` | none |
+| `""` | `public` / `custom` | none |
+| `<name>` | any | `configs/vanguard_cvarrules_<name>.cfg` |
+| `off` or `none` | any | none, also on the cup profile |
+
+Only one place in the code execs a set (WolfGuard, `wg_cvarrules.c`),
+so the cup file is never applied twice. Changing `wg_cvarrules`
+mid-map takes effect at the next map or `map_restart` (the console says
+so); the running map keeps its rules.
+
+| Other ways | Effect |
 |---|---|
-| `vanguard_netcode_profile cup` + `vanguard_cup_cvarrules 1` (default) | Rules applied on **every** map load and `map_restart`. Console line: `VG_Netcode: applying cup client cvar rules (...)` |
-| `vanguard_cup_cvarrules 0` | Cup profile without the rules (next map). Console line: `VG_Netcode: cup client cvar rules disabled` |
-| `vanguard_netcode_profile public` / `custom` | Rules never applied automatically |
-| `rcon exec configs/vanguard_cvarrules_cup.cfg` | Apply by hand, on any profile; lasts until the next map load |
-| `.config` file (`g_customConfig`) | Add `command "exec configs/vanguard_cvarrules_cup.cfg"` to its `init` block to get the rules on every map without the cup profile |
+| `rcon exec configs/vanguard_cvarrules_cup.cfg` | Apply by hand, on any profile; lasts until the next map load (no measurement, no log line) |
+| `.config` file (`g_customConfig`) | Its `sv_cvar` lines run before the named set, so both combine (same-named cvars: the set wins) |
 | `rcon sv_cvarempty` | Remove all rules for the current map |
+
+**Set names** may use letters, digits, `_` and `-` (at most 32
+characters). The file is looked up like any config: in the mod pk3
+(the shipped `cup` set) or in `<fs_homepath>/vanguard/configs/` for
+your own. Do not put your own set into the pk3 (that changes its
+checksum); put it next to it in the homepath.
+
+**What happens at map load:** at the first server frame the mod
+decides the set, checks that the file exists, and queues
+`exec configs/vanguard_cvarrules_<name>.cfg`. Half a second after the
+file has run (when the commands of a `.config` and the `map_restart`
+it queues have settled) it measures the `CS_SVCVAR` configstring and
+logs once per map (console and `games.log`):
+
+    WolfGuard: cvarrules=<name> rules=<n> bytes=<b>
+
+`rules` and `bytes` describe the whole configstring the clients get,
+including rules from a `.config`. Above **960 bytes** the set is
+**refused**: every rule the set added is removed again and every rule
+it changed gets its previous value back (rules from a `.config` or typed
+by hand stay), and the server logs
+
+    WolfGuard: [warn] cvarrules=<name> refused: <b> bytes > 960 - previous rules kept (rules=<n> bytes=<b>)
+
+Other messages: `WolfGuard: [warn] cvarrules=<name> file <path> not
+found - no set applied`, `WolfGuard: [warn] cvarrules name invalid ...`,
+and on the console `WolfGuard: cvarrules none (<reason>)` /
+`WolfGuard: cvarrules applying <path> (<reason>)`.
+
+`wg_status` shows the line
+`Cvar rules: set=<name> rules=<n> bytes=<b>/1024 (wg_cvarrules "<value>")`
+(`set=-` when no set was applied on this map).
 
 Why per map: the rules live in the game module's level state, which is
 wiped on every map load. An `exec` in `server.cfg` therefore only covers
 the first map (and fails before the first map, when the game module is
-not loaded yet). The cup profile code already runs at every map load,
-so it re-applies the rules there.
+not loaded yet).
 
-The file does **not** call `sv_cvarempty`. Rules from a `.config` (for
+The shipped file does **not** call `sv_cvarempty`. Rules from a `.config` (for
 example the 4 network rules of ETLegacy's default `defaultpublic.config`)
 stay, and a rule for the same cvar is replaced by ours (e.g.
 `snaps EQ 20` from `defaultpublic.config` becomes `snaps EQ 40`).
+
+## Server-side `rate` / `snaps` check (v0.9.0)
+
+`rate` and `snaps` are the two restricted cvars the server can see
+itself: the client sends them in its userinfo, and the server uses
+exactly those values. Whenever a player's userinfo changes (and once
+for every player after a set was applied) the server compares them
+with the active `sv_cvar` rules for `rate` / `snaps` — from any source,
+named set or `.config` — using the same semantics as the client
+(including "a bound of 0 means no bound"). A value that **changes into**
+a violating one is logged:
+
+    WolfGuard: cvar_violation client=<slot> guid_hash=<16 hex|-> cvar=<rate|snaps> rule=<MODE> value=<v> src=userinfo class=net count=<k>
+
+- Identity as in the `check=` lines: slot and salted GUID pseudonym,
+  never a name, IP or raw GUID.
+- `count` = findings for this slot and cvar on this map, including
+  rate-limited ones; at most one line per slot and cvar per 30 s.
+- Re-sending the same bad value (e.g. a name change) is not a new
+  finding. Bots are skipped.
+- An honest client snaps its value right after it received the rules,
+  so one line at connect for a player with an old config is normal —
+  and again after every map change, because the client puts its own
+  values back when a map ends and snaps them again on the next one.
+  A repeated finding means the value keeps coming back (a bind or
+  script, or a client that ignores the rules).
+- Log only: nobody is kicked. The finding also counts in the `cv`
+  column of `wg_players`.
 
 ## What a player sees
 
 - A value outside a rule is **silently set back** to a compliant value,
   every frame. No kick, no warning, no message to the player.
-- Nothing is logged on the server and the server does not learn about
-  it. Violation reporting (`cvar_violation` log lines) is planned for
-  v0.9.x.
+- Nothing is logged for client-side snaps; the server does not learn
+  about them. Exception since v0.9.0: `rate` / `snaps`, which the server
+  sees in the userinfo (section above). Reporting of the other cvars
+  (client compliance report) is planned for v0.9.x.
 - On disconnect the player's own values are restored (console:
   `Restoring CVARS forced by server`).
 - Latched renderer cvars (`r_mapOverBrightBits`, `r_subdivisions`,
@@ -116,9 +190,11 @@ Size: 30 rules, **633 bytes** of `CS_SVCVAR` (limit 1024).
   `r_nv_*`, `r_depthbits`, ...) produce false violations on ETLegacy
   clients.
 - To customise, do not edit the file in the pk3 (that changes the pk3
-  checksum every client has to match). Set `vanguard_cup_cvarrules 0`
-  and put your own `sv_cvar` lines into a `.config` `init` block (or
-  copy this file under another name next to it and exec that).
+  checksum every client has to match). Copy it to
+  `<fs_homepath>/vanguard/configs/vanguard_cvarrules_<yourname>.cfg`,
+  edit it and set `wg_cvarrules <yourname>` (v0.9.0), or put your own
+  `sv_cvar` lines into a `.config` `init` block and set
+  `wg_cvarrules off`.
 
 ## Verified on the test rig (v0.8.1)
 
@@ -131,3 +207,22 @@ Cup profile, one client, 6 bots: `CS_SVCVAR` 633 bytes / 30 rules;
 change (`oasis` → `battery`) and after `map_restart`;
 `vanguard_cup_cvarrules 0` left only `defaultpublic.config`'s 4 rules.
 The budget warning and the drop warning fired as described.
+
+## Verified on the test rig (v0.9.0)
+
+One client, 6 bots, `g_customConfig defaultpublic`:
+
+- Cup profile, `wg_cvarrules ""`: `WolfGuard: cvarrules=cup rules=30
+  bytes=633` on every load (v0.8.1 behaviour kept, file executed once
+  per module instance).
+- Public profile with an own 2-rule set (`rate IN 25000 45000`,
+  `snaps EQ 40`) from the homepath: logged `rules=4 bytes=86`
+  (together with the `.config`'s rules) after `oasis` → `battery` →
+  `radar` → `oasis` and `map_restart`, without any `.config` line for
+  it.
+- A 40-rule set: `refused: 1011 bytes > 960 - previous rules kept
+  (rules=4 bytes=80)`, `wg_status` shows `set=-` and the refusal.
+  `wg_cvarrules off` → `cvarrules none`, back to `""` → `cup` again.
+- Client started with `rate 5000`: `cvar_violation ... cvar=rate
+  rule=IN value=5000 src=userinfo class=net count=1`, `cv` = 1 in
+  `wg_players`; no player name in any WolfGuard line.

@@ -42,6 +42,13 @@ void WG_Host_Shutdown(int restart);
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot);
 
+/* ClientConnect, after every engine/mod rejection test and right before
+ * its ClientUserinfoChanged call (v0.9.0). Starts or keeps the
+ * per-player WolfGuard session (wg_players); firstTime as in
+ * ClientConnect. Not forwarded to the provider (it gets client_connect
+ * at the end of ClientConnect as before). */
+void WG_Host_ClientSessionStart(int clientNum, qboolean firstTime, qboolean isBot);
+
 /* End of ClientBegin (also re-entered on team and map changes). */
 void WG_Host_ClientBegin(int clientNum);
 

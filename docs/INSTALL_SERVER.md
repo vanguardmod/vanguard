@@ -164,6 +164,11 @@ nobody is kicked. To run the cup profile without them, add
 `set vanguard_cup_cvarrules 0`. If you use your own `.config`
 (`g_customConfig`) with many `sv_cvar` lines, mind the 1024-byte limit
 of the rule set — the server warns and drops rules that do not fit.
+Since v0.9.0 `set wg_cvarrules <name>` picks a set by name on any
+profile (your own file goes into
+`<homepath>/vanguard/configs/vanguard_cvarrules_<name>.cfg`),
+`set wg_cvarrules off` disables it everywhere, and an empty value (the
+default) keeps the behaviour above.
 Rule table and details: [`CVAR_RULES.md`](CVAR_RULES.md).
 
 ## Upgrading from a previous VanguardMod version

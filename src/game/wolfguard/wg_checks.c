@@ -63,6 +63,7 @@
 #include "../g_local.h"
 #include "wg_telemetry.h"
 #include "wg_checks.h"
+#include "wg_players.h"     /* v0.9.0: per-session counters for wg_players */
 
 /* clock_ahead: limit in ms and how many commands in a row. */
 #define WG_CHK_LEAD_MAX       250
@@ -179,6 +180,13 @@ static void wg_ChkReport(int clientNum, wg_chk_id_t id, int value, int limit)
 	G_LogPrintf("WolfGuard: check=%s client=%d guid_hash=%s value=%d limit=%d suppressed=%d\n",
 	            s_wg_chk_names[id], clientNum, gh[0] ? gh : "-", value, limit, c->suppressed[id]);
 	WG_Tel_Flag(clientNum, s_wg_chk_names[id], value, limit);
+
+	/* v0.9.0 (MOD-15): per-session counter of the wg_players view. Added
+	 * when a line is written, with the findings that line reports
+	 * (itself + suppressed), so the view always equals the sum of
+	 * 1 + suppressed over this player's check= lines in games.log.
+	 * Findings still waiting for their next line are not counted yet. */
+	WG_Pl_NoteCheck(clientNum, (int)id, 1 + c->suppressed[id]);
 
 	c->lastLog[id]    = level.time;
 	c->suppressed[id] = 0;
