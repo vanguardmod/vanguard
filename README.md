@@ -209,3 +209,6 @@ GPL-3.0-or-later, like ETLegacy, which VanguardMod is built on. See
 [`COPYRIGHT`](COPYRIGHT) and [`NOTICE`](NOTICE) (third-party
 acknowledgements). Wolfenstein: Enemy Territory game data (`pak0-2.pk3`)
 is not part of this project.
+
+Credits for the projects VanguardMod builds on and the ideas that
+inspired it: [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md).
