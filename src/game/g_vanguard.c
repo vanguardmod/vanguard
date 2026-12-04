@@ -689,6 +689,10 @@ typedef struct
 static vg_fun_cvar_entry_t s_vg_fun_registry[VG_FUN_REGISTRY_MAX];
 static int                 s_vg_fun_registry_count = 0;
 
+/* v0.7.2.5: last CS_VG_FUN value sent, so the per-frame update only
+ * calls trap_SetConfigstring when something actually changed. */
+static char s_vg_fun_cs_last[MAX_INFO_STRING];
+
 void vg_Fun_Init(void)
 {
 	/* The vg_fun cvar itself is registered through gameCvarTable in
@@ -737,6 +741,43 @@ void vg_Fun_Init(void)
 	vg_Fun_RegisterCvar("vg_fun_doublejump_height",  "270",  CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_doublejump_classes", "0",    CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_doublejump_stamina", "0",    CVAR_ARCHIVE);
+
+	/* v0.7.2.5: (re)publish CS_VG_FUN on every map start / restart.
+	 * Configstrings are reset on a map change while the static cache
+	 * below survives, so force a resend. */
+	s_vg_fun_cs_last[0] = '\0';
+	vg_Fun_UpdateConfigstring();
+}
+
+/* v0.7.2.5: keys mirrored into CS_VG_FUN for cgame prediction. Must be
+ * exactly the names bg_pmove.c reads through vg_pm_cvar_int (minus the
+ * server-only vanguard_dev). */
+static const char *s_vg_fun_cs_keys[] =
+{
+	"vg_fun",
+	"vg_fun_doublejump",
+	"vg_fun_doublejump_height",
+	"vg_fun_doublejump_classes",
+	"vg_fun_doublejump_stamina",
+};
+
+void vg_Fun_UpdateConfigstring(void)
+{
+	char info[MAX_INFO_STRING];
+	int  i;
+
+	info[0] = '\0';
+	for (i = 0; i < (int)(sizeof(s_vg_fun_cs_keys) / sizeof(s_vg_fun_cs_keys[0])); i++)
+	{
+		Info_SetValueForKey(info, s_vg_fun_cs_keys[i],
+		                    va("%i", trap_Cvar_VariableIntegerValue(s_vg_fun_cs_keys[i])));
+	}
+
+	if (strcmp(info, s_vg_fun_cs_last) != 0)
+	{
+		trap_SetConfigstring(CS_VG_FUN, info);
+		Q_strncpyz(s_vg_fun_cs_last, info, sizeof(s_vg_fun_cs_last));
+	}
 }
 
 void vg_Fun_PrintStatus(void)
