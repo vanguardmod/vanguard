@@ -4,17 +4,25 @@
 #
 # CI workflow — build validation on push to main and on every PR.
 #
-# Lighter than release.yml: only Linux and Windows x86_64 are built
-# (skipping Win32 keeps CI under ~5 minutes), no Omni-Bot runtime
-# fetch (FEATURE_OMNIBOT=ON only requires the headers shipped in
-# vendor/Omnibot/Common/, the runtime is dlopened at game-start),
-# no pk3 packaging, no artifact uploads, no release. Compilation
-# gate — fails the commit/PR if the C/C++ code stops building on
-# either tier-1 platform, AND fails if FEATURE_OMNIBOT silently
-# drops out of any qagame artifact (the v0.5.2-rc1 regression).
+# Two parts:
 #
-# Triggers from any push to main and any PR targeting main. The two
-# jobs run in parallel.
+#   1. build-linux — fast Linux x86_64 compile plus the feature gates
+#      (binary-string / symbol checks that catch silently dropped
+#      features, e.g. FEATURE_OMNIBOT going missing — the v0.5.2-rc1
+#      regression). Gives feedback in ~2 minutes.
+#
+#   2. all-platforms — calls the reusable build-all.yml, i.e. the very
+#      same build the release uses: every platform ET: Legacy ships
+#      (Linux x86_64/i386/aarch64/armv7, Windows x64/x86, macOS
+#      universal), the multi-platform pk3, the server/client ZIPs, and
+#      the per-platform verification (file name the engine loads,
+#      `file` architecture, exported dllEntry/vmMain, Omni-bot glue,
+#      "every platform present" layout check). A PR that breaks e.g.
+#      the macOS or ARM build fails here, before merge — not at release
+#      time. The resulting ZIPs are downloadable from the run
+#      (artifact "release-zips") for inspection.
+#
+# Triggers from any push to main and any PR targeting main.
 
 name: ci
 
@@ -23,6 +31,17 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
+# A new push to the same PR/branch supersedes the running build: cancel
+# it instead of queueing a second full 7-platform matrix (keeps the
+# macOS queue short). Pushes to main get their own group per commit
+# (github.sha) so every main commit is still fully built.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 defaults:
   run:
@@ -315,51 +334,13 @@ jobs:
           fi
 
   # -------------------------------------------------------------------
-  # build-windows-x64 — Windows x86_64 cross via mingw-w64. Same
-  # flags as the release workflow, just no upload.
+  # all-platforms — the full release build (all platforms + pk3 + ZIPs
+  # + layout verification), see .github/workflows/build-all.yml. No tag
+  # → version from `git describe`. Replaces the former Windows-x64-only
+  # CI job (its Omni-bot check now runs per platform in build-all).
   # -------------------------------------------------------------------
-  build-windows-x64:
-    name: Build Windows x86_64
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout (full history for git describe)
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Install build deps
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cmake pkg-config mingw-w64
-
-      # Auto-version (no CI_ETL_TAG override) — same rationale as the
-      # Linux job above. FORCE_OMNIBOT=ON: cmake_dependent_option in
-      # CMakeLists.txt:102 auto-disables FEATURE_OMNIBOT on mingw cross
-      # despite the user setting; the override puts it back. See
-      # release.yml for the matching production setup.
-      - name: Configure
-        run: |
-          cmake -B build-windows \
-            -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-mingw-x64-linux.cmake \
-            -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF \
-            -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON \
-            -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
-            -DINSTALL_EXTRA=OFF
-
-      - name: Build
-        run: cmake --build build-windows -j
-
-      - name: Verify Omni-bot symbols in qagame Win64 DLL
-        run: |
-          set -euo pipefail
-          BIN=$(find build-windows -name 'qagame_mp_*.dll' -print -quit)
-          test -n "${BIN}"
-          COUNT=$(strings -a "${BIN}" | grep -ic "omni")
-          echo "Omni-bot symbol count in ${BIN}: ${COUNT}"
-          if [ "${COUNT}" -lt 5 ]; then
-            echo "::error::FEATURE_OMNIBOT not in Win64 qagame — only ${COUNT} omni symbols (expect 30+)"
-            exit 1
-          fi
+  all-platforms:
+    name: All platforms
+    uses: ./.github/workflows/build-all.yml
+    with:
+      tag: ""

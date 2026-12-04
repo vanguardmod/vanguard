@@ -8,6 +8,11 @@ brief "Awaiting downloads…" screen on first connect). The download
 is cached in your local game folder and reused on subsequent
 connects to any server running the same version.
 
+The same pk3 works on every platform ETLegacy runs on: Linux
+(x86_64, 32-bit x86, ARM64, 32-bit ARM), Windows (64- and 32-bit)
+and macOS (Intel and Apple Silicon). The game picks the matching
+module out of the pk3 automatically.
+
 The client archive (`vanguard-vX.Y.Z-client.zip`) is provided for
 players who want to **pre-stage** the mod — for example, on a
 slow connection, on LAN where auto-download is disabled, or when

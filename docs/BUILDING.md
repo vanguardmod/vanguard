@@ -1,7 +1,7 @@
 # Building VanguardMod
 
 This describes the build as it works **today** (the same commands
-`.github/workflows/ci.yml` and `release.yml` run). The planned
+`.github/workflows/build-all.yml` runs for CI and releases). The planned
 QVM layout of the original scaffold is summarised at the end, under
 [Planned build layout](#planned-build-layout-historical).
 
@@ -12,19 +12,97 @@ VanguardMod is built with upstream ETLegacy's CMake (root
 compiled; the engine targets stay off. All modules are **native
 shared libraries** — there is no QVM build at the moment.
 
-| Platform | Build dir | Output in `<build dir>/vanguard/` |
-|---|---|---|
-| Linux x86_64 | `build/` | `cgame.mp.x86_64.so`, `ui.mp.x86_64.so`, `qagame.mp.x86_64.so`, `tvgame.mp.x86_64.so` |
-| Windows x64 (MinGW cross) | `build-windows/` | `cgame_mp_x64.dll`, `ui_mp_x64.dll`, `qagame_mp_x64.dll`, `tvgame_mp_x64.dll` |
-| Windows x86 (MinGW cross) | `build-windows-32/` | `cgame_mp_x86.dll`, `ui_mp_x86.dll`, `qagame_mp_x86.dll`, `tvgame_mp_x86.dll` |
+## Platform matrix
 
-The directory names matter: the Linux pk3 step picks up the DLLs from
-exactly `build-windows/vanguard/` and `build-windows-32/vanguard/`.
+Every release ships the mod for every platform ET: Legacy 2.83.2
+itself ships an engine for, plus 32-bit ARM Linux as best effort. CI
+(`.github/workflows/build-all.yml`) builds and verifies all of them on
+every PR and every release tag.
+
+| Platform | CI runner / toolchain | Module file names (`<m>` = cgame, ui, qagame, tvgame) | Omni-bot | Status |
+|---|---|---|---|---|
+| Linux x86_64 | `ubuntu-22.04`, native | `<m>.mp.x86_64.so` | yes | built + verified |
+| Linux i386 (32-bit) | `ubuntu-22.04`, gcc-multilib, `CROSS_COMPILE32=ON` | `<m>.mp.i386.so` | yes | built + verified |
+| Linux aarch64 (ARM64, e.g. Raspberry Pi 64-bit, ARM servers) | `ubuntu-22.04-arm`, native | `<m>.mp.aarch64.so` | yes | built + verified |
+| Linux armv7 (32-bit ARM, armhf) | `ubuntu-22.04`, `arm-linux-gnueabihf` cross (`cmake/Toolchain-cross-armhf-linux.cmake`) | `<m>.mp.arm.so` | **no** (no 32-bit ARM bot library exists) | built + verified, best effort: ET: Legacy publishes no armv7 engine, only self-compiled engines use it |
+| Windows x64 | `ubuntu-22.04`, MinGW-w64 cross | `<m>_mp_x64.dll` | yes (`FORCE_OMNIBOT=ON`) | built + verified |
+| Windows x86 (32-bit) | `ubuntu-22.04`, MinGW-w64 cross, `CROSS_COMPILE32=ON` | `<m>_mp_x86.dll` | yes (`FORCE_OMNIBOT=ON`) | built + verified |
+| macOS (Intel + Apple Silicon) | `macos-latest`, Apple clang, `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` | `<m>_mac` (one universal Mach-O, **no** extension) | yes (`FORCE_OMNIBOT=ON`, runtime `omnibot_et_mac.so`) | built + verified |
+| Windows ARM64 | — | — | — | **N/A**: ET: Legacy ships no Windows ARM64 engine, and the engine would name the module `cgame_mp_x64.dll` anyway (below). Windows-on-ARM runs the x64 engine under emulation, which loads our x64 DLLs. |
+| Android (arm64-v8a) | — | would be `lib<m>.mp.android.arm64-v8a.so` | — | **not built yet** (needs the Android NDK; open item) |
+| FreeBSD / OpenBSD / NetBSD | — | `<m>.mp.fbsd.<arch>.so` etc. | — | **N/A**: no official ET: Legacy builds |
+
+"Verified" = `scripts/ci/verify-mod-libs.sh` checked the exact file
+name, the architecture via `file` (bitness + instruction set, both
+slices for macOS), the exported entry points `dllEntry` and `vmMain`,
+and — where Omni-bot is enabled — that the Omni-bot glue is compiled
+into qagame. The packaging job then checks with
+`scripts/ci/verify-release-layout.sh` that the pk3 and the server ZIP
+contain every platform. `scripts/ci/mod-platforms.sh` is the single
+list of platforms/names all of this uses.
+
+### Why exactly these file names (engine source references)
+
+The engine never scans the mod directory; it asks for exactly one
+name per module and platform. All references are to the ET: Legacy
+2.83.2 engine source in this repository:
+
+- `src/qcommon/qcommon.h`, `Sys_GetDLLName()`:
+  Windows `x "_mp_" ARCH_STRING DLL_EXT`, macOS `x DLL_EXT`,
+  Android `"lib" x ".mp.android." ARCH_STRING DLL_EXT`, BSDs
+  `x ".mp.fbsd." ...`, everything else (Linux)
+  `x ".mp." ARCH_STRING DLL_EXT`.
+- `src/qcommon/q_platform.h`, `ARCH_STRING` / `DLL_EXT`:
+  Linux `__i386__` → `i386`, `__x86_64__` → `x86_64`, `__aarch64__` →
+  `aarch64`, `__arm__` → `arm` (hence `cgame.mp.arm.so`, not
+  `armv7l`; `cmake/ETLPlatform.cmake` carries a VANGUARDMOD patch so
+  the build names the file that way), `DLL_EXT ".so"`;
+  Windows `_WIN64` → `x64` (for **every** 64-bit Windows, ARM64
+  included — the reason Windows ARM64 is N/A), `_WIN32` → `x86`,
+  `DLL_EXT ".dll"`; macOS `DLL_EXT "_mac"` and no arch in the name.
+- `src/sys/sys_main.c`, `Sys_TryLibraryLoad()` (`__APPLE__` branch):
+  for `cgame_mac` the engine tries (1) a zipped `.bundle` (the old
+  W:ET layout), (2) an **extension-less dylib/bundle** — what we ship,
+  and what upstream's `cmake/ETLPlatform.cmake` produces
+  (`LIB_SUFFIX "_mac"`, `CMAKE_SHARED_MODULE_SUFFIX ""`), (3)
+  `cgame_mac.dylib`. One universal binary covers Intel and Apple
+  Silicon, matching ET: Legacy's own universal macOS engine
+  (`cmake/ETLBuildMod.cmake` "Enabling MacOS x86_64 and Arm builds on
+  mods").
+- `src/sys/sys_main.c`, `Sys_LoadGameDll()`: on clients the module is
+  first extracted from the pk3 to `fs_homepath`
+  (`FS_CL_ExtractFromPakFile`) — but only when the caller passes
+  `extract=qtrue`. `src/client/cl_cgame.c` and `src/client/cl_ui.c`
+  do (`VM_Create("cgame"/"ui", qtrue, ...)`), `src/server/sv_game.c`
+  does not (`VM_Create("qagame"/"tvgame", qfalse, ...)`). Hence:
+  **cgame/ui go into the pk3, qagame/tvgame ship loose** in the server
+  ZIP.
+- `src/server/sv_client.c` (pure check) looks up
+  `Sys_GetDLLName("cgame")` / `("ui")` inside the pk3s — again only
+  the client modules.
+
+### Omni-bot per platform
+
+The Omni-bot runtime (`mirror.etlegacy.com/omnibot/omnibot-linux-latest.tar.gz`,
+shipped in the server ZIP under `vanguard/omni-bot/`) contains
+`omnibot_et.so` (Linux i386), `omnibot_et.x86_64.so`,
+`omnibot_et.aarch64.so`, `omnibot_et.dll` (Windows x86),
+`omnibot_et_x64.dll` and a universal `omnibot_et_mac.so`. qagame picks
+the name in `Omnibot_LoadLibrary()`
+(`vendor/Omnibot/Common/BotLoadLibrary.cpp`). There is no 32-bit ARM
+library, so the armv7 qagame is built with `FEATURE_OMNIBOT=OFF` (with
+it on, it would try to dlopen the i386 library). On MinGW and macOS,
+`FEATURE_OMNIBOT` needs `FORCE_OMNIBOT=ON`, because the
+`cmake_dependent_option` in `CMakeLists.txt` only enables it by default
+for MSVC and Linux.
 
 ## Prerequisites (Debian / Ubuntu)
 
     sudo apt-get install -y build-essential cmake pkg-config ninja-build git
     sudo apt-get install -y mingw-w64      # only for the Windows cross builds
+    sudo apt-get install -y gcc-multilib g++-multilib            # Linux i386
+    sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf   # Linux armv7
+    sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu       # Linux aarch64 (cross)
 
 cJSON is vendored under `vendor/cjson/` (v1.7.18, MIT) and compiled
 into each module, so `libcjson-dev` is not needed (important for the
@@ -65,19 +143,115 @@ download (see `docs/TESTING.md`).
     #   -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-mingw-linux.cmake
     #   -DCROSS_COMPILE32=ON
 
+## Other Linux architectures
+
+Same flags as the Linux build above, with:
+
+    # i386 (32-bit x86): gcc-multilib, -m32 via CROSS_COMPILE32
+    cmake -B build-linux-i386 -DCROSS_COMPILE32=ON -DFEATURE_OMNIBOT=ON ...
+
+    # aarch64: CI builds natively on an ARM64 runner; from x86_64 use
+    # the upstream cross toolchain file
+    cmake -B build-linux-aarch64 \
+        -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-aarch64-linux.cmake \
+        -DCROSS_COMPILE32=OFF -DFEATURE_OMNIBOT=ON ...
+
+    # armv7 (armhf): VanguardMod toolchain file, no Omni-bot
+    cmake -B build-linux-armv7 \
+        -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-armhf-linux.cmake \
+        -DCROSS_COMPILE32=OFF -DFEATURE_OMNIBOT=OFF ...
+
+(`...` = `-DBUILD_MOD_PK3=OFF -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF
+-DBUILD_MOD=ON -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF -DFEATURE_DBMS=OFF
+-DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF -DINSTALL_EXTRA=OFF`.)
+`CROSS_COMPILE32` cannot be used for ARM (`cmake/ETLPlatform.cmake`
+refuses `CROSS_COMPILE32 AND ETL_ARM`); a toolchain file is the
+upstream-recommended way (`cmake/ETLCrossCompile32.cmake` notice).
+
+## macOS build (on a Mac)
+
+Needs Xcode command-line tools and CMake.
+
+    cmake -B build-macos \
+        '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64' \
+        -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON \
+        -DBUILD_MOD_PK3=OFF -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
+        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
+        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DINSTALL_EXTRA=OFF
+    cmake --build build-macos -j
+
+Result: `build-macos/vanguard/{cgame,ui,qagame,tvgame}_mac`, each a
+universal Mach-O (`file` shows `x86_64` and `arm64`). Quote the
+architectures — the `;` is a shell command separator otherwise.
+
+## Checking a build
+
+    scripts/ci/verify-mod-libs.sh <platform> <build dir>/vanguard
+    # e.g. scripts/ci/verify-mod-libs.sh linux-armv7 build-linux-armv7/vanguard
+
+Platform names: `linux-x86_64`, `linux-i386`, `linux-aarch64`,
+`linux-armv7`, `windows-x64`, `windows-x86`, `macos`. Install `llvm`
+(for `llvm-nm`/`llvm-objdump`) to check PE and Mach-O files on Linux.
+
 ## Mod distribution `.pk3`
 
 ETLegacy refuses to UDP-download loose `.so`/`.dll` modules to clients,
-so clients get the mod as one multi-arch `.pk3`. It is built by the
-Linux build with `-DBUILD_MOD_PK3=ON` (patched upstream `mod_pk3` target
-in `cmake/ETLBuildMod.cmake`):
+so clients get the mod as one multi-platform `.pk3`. It is built by the
+Linux x86_64 build with `-DBUILD_MOD_PK3=ON` (patched upstream `mod_pk3`
+target in `cmake/ETLBuildMod.cmake`):
 
-1. Build both Windows flavours first (above).
+1. Build the other platforms first (above).
 2. Configure the Linux build **after** that, with `-DBUILD_MOD_PK3=ON`
-   (the DLL list is globbed at configure time), then build.
-3. Result: `build/vanguard/vanguard_<version>.pk3` with the Linux `.so`
-   files, whichever Windows DLLs were found, and the open-source mod
-   assets from `etmain/`.
+   (the module list is globbed at configure time), then build.
+   `VANGUARD_EXTRA_MOD_DIRS` (a `;`-list) says where the other
+   platforms' modules are; default
+   `build-windows/vanguard;build-windows-32/vanguard`. Example with
+   everything built locally:
+
+       cmake -B build -DBUILD_MOD_PK3=ON ... \
+         "-DVANGUARD_EXTRA_MOD_DIRS=$PWD/build-windows/vanguard;$PWD/build-windows-32/vanguard;$PWD/build-linux-i386/vanguard;$PWD/build-linux-aarch64/vanguard;$PWD/build-linux-armv7/vanguard"
+
+   Only `cgame`/`ui` files matching the engine's naming patterns are
+   picked up; a name that appears in two directories is a configure
+   error; a file with this build's own name is skipped (the fresh
+   native build wins).
+3. Result: `build/vanguard/vanguard_<version>.pk3` with `cgame` + `ui`
+   for this Linux build and every platform found, plus the open-source
+   mod assets from `etmain/`.
+
+### Release pk3 / ZIP layout
+
+    vanguard_<ver>.pk3
+      cgame.mp.x86_64.so   ui.mp.x86_64.so
+      cgame.mp.i386.so     ui.mp.i386.so
+      cgame.mp.aarch64.so  ui.mp.aarch64.so
+      cgame.mp.arm.so      ui.mp.arm.so
+      cgame_mp_x64.dll     ui_mp_x64.dll
+      cgame_mp_x86.dll     ui_mp_x86.dll
+      cgame_mac            ui_mac
+      ... etmain/ assets, ui/version_generated.h
+
+    vanguard-<ver>-server.zip
+      INSTALL.md  LICENSE  COPYRIGHT  NOTICE
+      vanguard/
+        qagame.mp.{x86_64,i386,aarch64,arm}.so  tvgame.mp.{x86_64,i386,aarch64,arm}.so
+        qagame_mp_{x64,x86}.dll                 tvgame_mp_{x64,x86}.dll
+        qagame_mac                              tvgame_mac
+        vanguard_<ver>.pk3
+        description.txt
+        omni-bot/ (runtime for Linux i386/x86_64/aarch64, Windows, macOS)
+
+    vanguard-<ver>-client.zip
+      INSTALL.md  LICENSE
+      vanguard/vanguard_<ver>.pk3  vanguard/description.txt
+
+Up to v0.7.x the pk3 also contained `qagame`/`tvgame` for Linux x86_64
+and Windows. They were never loaded from there (see "Why exactly these
+file names"), so since v0.8.0 they are left out: smaller client
+download (roughly 2 MB per platform less). The server ZIP no longer contains loose
+`cgame`/`ui` either — a server never loads them, clients take them from
+the pk3.
 
 The genuine Activision paks (`pak0/1/2.pk3`, `mp_bin.pk3`) are never
 packed, and they are also removed again from the staged
@@ -96,10 +270,12 @@ directory), even if your local `etmain/` contains them for testing.
 
 ## Releases
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`: Windows x64 and
-x86 in parallel, then Linux + pk3, then a GitHub Release with
-`vanguard-<tag>-server.zip` and `vanguard-<tag>-client.zip`. See
-`docs/CI.md`.
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls
+`.github/workflows/build-all.yml` (six platform builds in parallel,
+then Linux x86_64 + pk3 + ZIPs + layout verification) and then creates
+a draft GitHub Release with `vanguard-<tag>-server.zip` and
+`vanguard-<tag>-client.zip`. Every PR runs the same `build-all.yml`
+through `ci.yml`. See `docs/CI.md` and `docs/RELEASE_PROCESS.md`.
 
 ## Local test server
 
@@ -108,7 +284,7 @@ covered in `docs/TESTING.md`.
 
 ## Cleaning
 
-    rm -rf build build-windows build-windows-32
+    rm -rf build build-windows build-windows-32 build-linux-* build-macos
 
 CMake does not write outside the given build directory, except the
 pk3 step, which stages into `build/vanguard/`.

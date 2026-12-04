@@ -33,8 +33,9 @@ Website: <https://vanguardmod.com>
 
 - **GitHub Releases:** <https://github.com/vanguardmod/vanguard/releases>.
   Every tag has two archives:
-  - `vanguard-<tag>-server.zip` — server modules (Linux x86_64,
-    Windows x64 and x86) plus the multi-arch `.pk3`, with
+  - `vanguard-<tag>-server.zip` — server modules (`qagame`/`tvgame`)
+    for every [supported platform](#supported-platforms) plus the
+    multi-platform `.pk3`, with
     `INSTALL.md` (= [`docs/INSTALL_SERVER.md`](docs/INSTALL_SERVER.md)).
   - `vanguard-<tag>-client.zip` — only the `.pk3` clients need, with
     `INSTALL.md` (= [`docs/INSTALL_CLIENT.md`](docs/INSTALL_CLIENT.md)).
@@ -138,19 +139,44 @@ Output in `build/vanguard/` (`MODNAME` is `vanguard`):
 - **All modules are native shared libraries** (`.so` / `.dll`).
   ETLegacy only loads mods natively; its QVM load path is compiled
   out, so there is no QVM build.
-- **Windows** x64 and x86 DLLs are cross-compiled on Linux with
-  MinGW (`build-windows/`, `build-windows-32/`); see BUILDING.md.
-- **Client `.pk3`:** build both Windows flavours first, then
-  configure the Linux build with `-DBUILD_MOD_PK3=ON` →
-  `build/vanguard/vanguard_<version>.pk3` (all three platforms in one
-  pak; ETLegacy will not download loose `.so`/`.dll` files to clients).
+- **Other platforms:** Windows x64/x86 (MinGW cross), Linux
+  i386/aarch64/armv7 (multilib / cross toolchains) and macOS
+  (universal, on a Mac); see BUILDING.md and
+  [Supported platforms](#supported-platforms) below.
+- **Client `.pk3`:** build the other platforms first, then configure
+  the Linux build with `-DBUILD_MOD_PK3=ON` →
+  `build/vanguard/vanguard_<version>.pk3` (cgame + ui of every
+  platform found in one pak; ETLegacy will not download loose
+  `.so`/`.dll` files to clients).
 - **WolfGuard:** there is one build; it always links the no-op
   provider. The former `-DFEATURE_WOLFGUARD` switch was removed in
   v0.8.0 (the closed part is a separate agent process) and now fails
   at configure time.
-- **Releases:** pushing a `v*` tag runs `release.yml` and publishes the
-  two zips above ([`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md),
+- **Releases:** pushing a `v*` tag runs `release.yml` (which builds
+  all platforms through the reusable `build-all.yml`, the same build
+  every PR runs) and publishes the two zips above
+  ([`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md),
   [`docs/CI.md`](docs/CI.md)).
+
+## Supported platforms
+
+Every release (and every PR, as a CI check) is built for all platforms
+ET: Legacy ships an engine for:
+
+| Platform | Client (`cgame`/`ui` in the pk3) | Server (`qagame`/`tvgame` in the server ZIP) | Bots (Omni-bot) |
+|---|---|---|---|
+| Linux x86_64 | yes | yes | yes |
+| Linux i386 (32-bit) | yes | yes | yes |
+| Linux aarch64 (ARM64) | yes | yes | yes |
+| Linux armv7 (32-bit ARM) — best effort, self-compiled engines only | yes | yes | no |
+| Windows x64 | yes | yes | yes |
+| Windows x86 (32-bit) | yes | yes | yes |
+| macOS, universal (Intel + Apple Silicon) | yes | yes | yes |
+
+Not built: Windows ARM64 (no such ET: Legacy engine; Windows-on-ARM runs
+the x64 build), Android (not yet), BSDs. Details, file names and the
+engine source they are derived from: `docs/BUILDING.md` → "Platform
+matrix".
 
 ## Testing locally
 

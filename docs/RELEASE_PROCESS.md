@@ -28,10 +28,13 @@ directory are silently ignored on a pure server. So:
   - Updating `build/vanguard/qagame.mp.x86_64.so` on a Pterodactyl
     host **does nothing** for connected clients — they download the
     pk3 (or already have it cached) and run the cgame inside it.
-  - Multi-arch matters: even if you only changed a Linux file, the
-    pk3 must contain freshly compiled Windows `.dll`s too, or
-    Windows clients will load whatever stale binary the previous
-    pk3 had.
+  - Multi-platform matters: even if you only changed a Linux file, the
+    pk3 must contain freshly compiled `cgame`/`ui` for **every**
+    platform (Linux x86_64/i386/aarch64/armv7, Windows x64/x86, macOS
+    universal — see `docs/BUILDING.md` "Platform matrix"), or players
+    on the other platforms load whatever stale binary the previous
+    pk3 had. The release workflow builds all of them; a local build
+    can only produce the Linux + Windows subset (macOS needs a Mac).
   - Therefore: **every shipped code change requires a full
     multi-platform rebuild + pk3 repack + version bump**.
 
@@ -83,9 +86,44 @@ git tag v0.4.4
 git push origin v0.4.4
 ```
 
-The release workflow (`.github/workflows/release.yml`) builds, packages
-and publishes the GitHub Release based on the tag name. No further
-manual edits are required. See `docs/CI.md` for the workflow walkthrough.
+The release workflow (`.github/workflows/release.yml`) builds every
+platform (via the reusable `.github/workflows/build-all.yml`, the same
+build every PR runs), packages, verifies and publishes the GitHub
+Release based on the tag name. No further manual edits are required.
+See `docs/CI.md` for the workflow walkthrough.
+
+The run **fails** — and nothing is published — if any platform is
+missing from the pk3 or the server ZIP, or if any module has the wrong
+name, architecture or lacks the `dllEntry`/`vmMain` exports
+(`scripts/ci/verify-mod-libs.sh`, `scripts/ci/verify-release-layout.sh`).
+The `::error::` line names the platform, e.g.
+`pk3 vanguard_v0.8.0.pk3: missing cgame_mac (macos)`.
+
+### Testing the pipeline with a release candidate
+
+Before the first real release after a CI change (e.g. v0.8.0 after the
+all-platforms rework), cut a release-candidate tag from the commit you
+intend to release:
+
+```bash
+git tag v0.8.0-rc1 <commit>
+git push origin v0.8.0-rc1
+```
+
+- Tags containing `-` (`-rc1`, `-beta2`) become a GitHub
+  **pre-release** (`prerelease:` in `release.yml`), and every release
+  starts as a **draft** (`RELEASE_DRAFT`), so nothing reaches players
+  until someone presses Publish.
+- Check the run: all `Build <platform>` jobs green, the `package` job's
+  summary page lists cgame/ui for all 7 platforms in the pk3 and
+  qagame/tvgame for all 7 in the server ZIP.
+- Download the draft's ZIPs and spot-check (`unzip -l`, `file`), and
+  ideally load the pk3 on at least one non-Linux client (Mac or
+  Windows) — CI proves the binaries are well-formed, not that they
+  play.
+- Afterwards delete the draft release and the rc tag
+  (`git push --delete origin v0.8.0-rc1`), or keep the pre-release if
+  testers should use it. Then tag the real `v0.8.0`.
 
 ### What still needs editing per release
 
@@ -127,8 +165,13 @@ first non-empty result:
 
 ## Build sequence
 
-Three platforms, in this exact order (the Linux build's `mod_pk3`
-target globs the Windows DLLs at configure time). With v0.4.4-prep
+Locally (this section): Linux x86_64 + Windows x64/x86, in this exact
+order (the Linux build's `mod_pk3` target globs the other platforms'
+modules at configure time, from `VANGUARD_EXTRA_MOD_DIRS`, default
+`build-windows/vanguard;build-windows-32/vanguard`). The extra Linux
+architectures can be added locally as described in `docs/BUILDING.md`;
+macOS can only be built on a Mac. **Releases always come from CI**,
+which builds all seven platforms. With v0.4.4-prep
 auto-versioning, no `-DCI_ETL_TAG=...` flag is required when you've
 tagged the commit you're building — cmake reads `git describe --tags`
 itself. Pass the override only when you need to force a different
@@ -236,15 +279,28 @@ not tied to our mod's `ETL_BUILD_VERSION`.
 After the Linux build finishes:
 
 ```bash
-ls -la build/vanguard/vanguard_v0.1.X.pk3       # ~22-23 MB
-unzip -l build/vanguard/vanguard_v0.1.X.pk3 | grep -E '\.(so|dll)\b'
+ls -la build/vanguard/vanguard_v0.1.X.pk3
+unzip -l build/vanguard/vanguard_v0.1.X.pk3 | grep -E '\.(so|dll)$|_mac$'
 ```
 
-The manifest must list **12** module binaries — `cgame`, `qagame`,
-`tvgame`, `ui` × 3 platforms (`.x86_64.so`, `_mp_x64.dll`,
-`_mp_x86.dll`) — and each entry's date column must read **today**.
-A stale date on any of the twelve means that platform's build did
-not actually re-run; investigate before shipping.
+Since v0.8.0 the pk3 carries **only `cgame` + `ui`** (the engine never
+loads `qagame`/`tvgame` from a pk3 — see `docs/BUILDING.md`). A release
+pk3 lists **14** module binaries: `cgame`, `ui` × 7 platforms
+(`.mp.x86_64.so`, `.mp.i386.so`, `.mp.aarch64.so`, `.mp.arm.so`,
+`_mp_x64.dll`, `_mp_x86.dll`, `_mac`); a local Linux+Windows build
+lists 6. Each entry's date column must read **today** — a stale date
+means that platform's build did not actually re-run.
+
+The automated equivalent (what CI runs; needs `llvm` for the Mach-O /
+PE checks):
+
+```bash
+scripts/ci/verify-release-layout.sh pk3 build/vanguard/vanguard_v0.1.X.pk3
+```
+
+It fails on a local build because macOS (and any Linux architecture
+you did not build) is missing — expected; it is meant for the full CI
+pk3.
 
 ## Sample bump procedure
 
@@ -262,7 +318,7 @@ grep -rln "${OLD#v}" scripts/bootstrap.sh cmake/CMakeLists.scaffold.txt docs/
 #    Or re-run scripts/bootstrap.sh on a fresh clone.
 
 # 3. Verify the pk3 contains today's binaries.
-unzip -l build/vanguard/vanguard_${NEW}.pk3 | grep -E '\.(so|dll)\b'
+unzip -l build/vanguard/vanguard_${NEW}.pk3 | grep -E '\.(so|dll)$|_mac$'
 
 # 4. Test on a real server (Pterodactyl or self-hosted) before
 #    committing the bump. Reverting a wrong version after the pk3

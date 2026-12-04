@@ -1,17 +1,23 @@
 # CI / CD
 
-VanguardMod has two GitHub Actions workflows:
+VanguardMod has three GitHub Actions workflows:
 
 | File | Trigger | Purpose |
 |------|---------|---------|
-| `.github/workflows/ci.yml` | push to main, PRs targeting main | build-validation gate (Linux + Windows x64 only, no pk3) |
-| `.github/workflows/release.yml` | push of any tag matching `v*` | full multi-platform build + GitHub Release with ZIP assets |
+| `.github/workflows/build-all.yml` | `workflow_call` only (reusable) | builds all 7 platforms, the multi-platform pk3 and the server/client ZIPs, and verifies them |
+| `.github/workflows/ci.yml` | push to main, PRs targeting main | fast Linux feature gates (`build-linux`) + the full `build-all` |
+| `.github/workflows/release.yml` | push of any tag matching `v*` | `build-all` with the version pinned to the tag + GitHub Release with the ZIP assets |
 
-Both run on `ubuntu-22.04` runners. Windows builds are MinGW
-cross-compiles — there is no native Windows runner in this project.
-The two cross-toolchain files (`cmake/Toolchain-cross-mingw-x64-linux.cmake`,
-`cmake/Toolchain-cross-mingw-linux.cmake`) come from upstream ETLegacy
-and are vendored via `scripts/bootstrap.sh`.
+Runners: `ubuntu-22.04` (Linux x86_64/i386/armv7 and the MinGW
+Windows cross builds), `ubuntu-22.04-arm` (Linux aarch64, native) and
+`macos-latest` (macOS universal). GitHub-hosted ARM and macOS runners
+are free for public repositories. There is no native Windows runner —
+Windows builds are MinGW cross-compiles with the upstream toolchain
+files (`cmake/Toolchain-cross-mingw-x64-linux.cmake`,
+`cmake/Toolchain-cross-mingw-linux.cmake`); armv7 uses the VanguardMod
+`cmake/Toolchain-cross-armhf-linux.cmake`. The platform list itself
+lives in `scripts/ci/mod-platforms.sh` (see `docs/BUILDING.md`
+"Platform matrix").
 
 ## Releasing
 
@@ -31,9 +37,14 @@ The tag-push triggers `release.yml`. Within ~6–7 minutes a draft
 release will appear at
 `https://github.com/${REPO}/releases/tag/v0.4.4` with two assets:
 
-- `vanguard-v0.4.4-server.zip` — server binaries (Linux x86_64 +
-  Windows x64/x86) plus the multi-arch `vanguard_v0.4.4.pk3`.
+- `vanguard-v0.4.4-server.zip` — `qagame`/`tvgame` for all 7
+  platforms plus the multi-platform `vanguard_v0.4.4.pk3` and the
+  Omni-bot runtime.
 - `vanguard-v0.4.4-client.zip` — client `.pk3` only.
+
+Tags with a `-` suffix (`v0.8.0-rc1`) are marked as GitHub
+pre-releases; see `docs/RELEASE_PROCESS.md` "Testing the pipeline with
+a release candidate".
 
 The release **starts as a draft** (controlled by the `RELEASE_DRAFT`
 env at the top of `release.yml`). Review the assets in the GitHub
@@ -43,73 +54,81 @@ the env var to `"false"` to publish straight away.
 ## Workflow architecture
 
 ```
-        ┌────────────────────┐
-        │ build-windows-x64  │
-        │  (mingw x86_64)    │
-        └──────┬─────────────┘
-               │
-               │  win-x64-dlls artifact
-               ▼
-        ┌────────────────────────────────┐
-        │ build-linux-and-package        │
-        │  • download win-x64-dlls       │
-        │  • download win-x86-dlls       │
-        │  • cache + fetch Omni-Bot      │
-        │  • cmake -B build              │
-        │      -DBUILD_MOD_PK3=ON        │
-        │      -DFEATURE_OMNIBOT=ON      │
-        │  • cmake --build build         │
-        │      → produces vanguard_v*.pk3│
-        │  • assemble server-zip         │
-        │  • assemble client-zip         │
-        │  • create GitHub Release       │
-        └────────────────────────────────┘
-               ▲
-               │  win-x86-dlls artifact
-               │
-        ┌──────┴─────────────┐
-        │ build-windows-x86  │
-        │  (mingw i686)      │
-        └────────────────────┘
+ ci.yml (PR / main)                 release.yml (tag v*)
+   ├─ build-linux (feature gates)     ├─ build ──────────┐
+   └─ all-platforms ─────────┐        └─ publish (needs build:
+                             ▼              changelog + GitHub Release)
+                 build-all.yml (reusable)
+   build matrix, parallel, fail-fast off:
+     linux-i386     ubuntu-22.04      gcc-multilib
+     linux-aarch64  ubuntu-22.04-arm  native
+     linux-armv7    ubuntu-22.04      arm-linux-gnueabihf cross
+     windows-x64    ubuntu-22.04      MinGW cross
+     windows-x86    ubuntu-22.04      MinGW cross
+     macos          macos-latest      universal x86_64+arm64
+       each: configure → build → verify-mod-libs.sh → artifact mod-<platform>
+                             │
+                             ▼
+   package (ubuntu-22.04, needs all legs):
+     download mod-* → prebuilt/mod-<platform>/
+     fetch Omni-bot runtime (cached)
+     cmake -B build -DBUILD_MOD_PK3=ON -DVANGUARD_EXTRA_MOD_DIRS=prebuilt/...
+     build linux-x86_64 + pk3 → verify-mod-libs.sh linux-x86_64
+     verify-release-layout.sh pk3
+     assemble server + client ZIP → verify-release-layout.sh server-zip/client-zip
+     artifact release-zips (+ layout listing on the run summary page)
 ```
 
-The two Windows jobs run **in parallel**. The Linux job is gated
-behind both via `needs:` and runs once they finish.
+### Why the package job must come last
 
-### Why Linux must come last
+`cmake/ETLBuildMod.cmake`'s `mod_pk3` target collects the other
+platforms' `cgame`/`ui` with a `file(GLOB)` over
+`VANGUARD_EXTRA_MOD_DIRS`, evaluated **at configure time**. So the
+artifacts must be on disk before `cmake -B build` runs — hence
+`needs: build`. A missing artifact would not break cmake; it would
+silently produce a pk3 without that platform. That is what
+`scripts/ci/verify-release-layout.sh` exists for: it fails the run
+with e.g. `::error::pk3 vanguard_v0.8.0.pk3: missing cgame_mac
+(macos)`, and `release.yml`'s publish job only runs after a fully
+green build — no partial releases.
 
-This is the **load-bearing** part of the architecture. Skip it when
-debugging at your peril.
+### Per-platform verification
 
-`cmake/ETLBuildMod.cmake`'s `mod_pk3` target — the one that produces
-`vanguard_v*.pk3` — declares its dependency list using a
-`FILE(GLOB)` over `build-windows*/vanguard/*.dll`. The glob is
-evaluated **at cmake configure time**, so when the Linux build runs
-`cmake -B build -DBUILD_MOD_PK3=ON ...`, the Windows DLLs must
-already exist on disk in `build-windows/vanguard/` and
-`build-windows-32/vanguard/` — otherwise the pk3 will be missing
-the cross-built DLLs and Windows clients can't connect.
+`scripts/ci/verify-mod-libs.sh <platform> <dir>` runs in every build
+leg and again (via `verify-release-layout.sh`) on the files extracted
+from the finished pk3/ZIP:
 
-The release workflow handles this by:
-1. Running both Windows builds first as separate jobs, with each
-   uploading its DLLs as a `win-*-dlls` artifact.
-2. Having the Linux job download both artifacts into the
-   `build-windows*/vanguard/` directories before configuring cmake.
-3. Configuring + building Linux + pk3 in that order.
+- exact file name the engine loads (`Sys_GetDLLName`),
+- `file` architecture (bitness + instruction set; both slices of the
+  macOS universal binary),
+- exported `dllEntry` and `vmMain` (ELF dynamic symbols, PE export
+  table, Mach-O per slice),
+- Omni-bot glue in `qagame` (≥ 5 "omni" strings — the v0.5.2-rc1
+  regression check, formerly only for Linux/Windows) on every platform
+  that has an Omni-bot runtime (all but armv7).
 
-Reordering the jobs (e.g. running Linux in parallel with the Windows
-builds) silently produces a Linux-only pk3. No build-time error,
-just a broken release.
+The Vanguard feature gates (string/symbol checks for vg_fun, perf
+cache, branding, …) stay in `ci.yml`'s `build-linux` job: they test
+source-level features, which are identical on every platform.
 
-### Why CI doesn't fetch Omni-Bot
+### Timeouts and the macOS runner queue
 
-CI's job is to validate that the C code compiles, not to produce a
-deployable artifact. Skipping the Omni-Bot tarball fetch
-(`FEATURE_OMNIBOT=OFF`) saves ~20 MB and several seconds of CI
-time on every push. The release workflow, which does need to ship a
-working pk3, fetches it (and caches the result with
-`actions/cache@v4` keyed on the `bootstrap.sh` content hash —
-changing the URL or extraction logic invalidates the cache).
+Every job has a `timeout-minutes` (20 for Linux/Windows legs, 30 for
+macOS and package), so a hung build fails instead of blocking for the
+6-hour GitHub default. Time spent *waiting* for a runner is not
+covered by that; GitHub-hosted macOS runners for public repos usually
+start within a minute or two. If macOS ever queues for long, the run
+simply waits — cancel and re-run, there is no partial result. `ci.yml`
+cancels superseded runs of the same PR (`concurrency`), so pushes do
+not pile up macOS jobs.
+
+### Omni-bot runtime fetch
+
+The package job downloads the Omni-bot runtime tarball (~20 MB) in CI
+and release runs alike, because the server ZIP ships it. It is cached
+with `actions/cache@v4` keyed on the `scripts/bootstrap.sh` content
+hash, so normally only the first run after a bootstrap.sh change hits
+the mirror.
 
 ## Pre-flight checklist (before pushing a tag)
 
@@ -122,7 +141,9 @@ changing the URL or extraction logic invalidates the cache).
       (4 places in that file). `grep -rn "v0\.X\.Y" --include="*.sh"
       --include="*.md" --include="*.txt"` should show exactly the
       expected six matches.
-- [ ] CI (`ci.yml`) has been green for the commit you're about to tag.
+- [ ] CI (`ci.yml`) has been green for the commit you're about to tag —
+      including all seven `All platforms / Build …` jobs and the
+      package job.
 - [ ] You've actually committed and pushed the version-bump commit
       to main before tagging — `git push origin main` first, then
       `git tag` + `git push origin <tag>`.
@@ -209,8 +230,9 @@ ages out of those packages, pin to a tagged runner like
 flaky for a few minutes at a time and the Omni-Bot cache means
 subsequent runs after a successful one don't hit the mirror.
 
-**Permanent fallback:** flip `FEATURE_OMNIBOT=ON` to `OFF` in the
-release workflow's Linux configure step. The release pk3 will be
+**Permanent fallback:** flip `FEATURE_OMNIBOT=ON` to `OFF` in
+`build-all.yml` (and teach `vg_has_omnibot` in
+`scripts/ci/mod-platforms.sh` the same, or the Omni-bot check fails). The release pk3 will be
 produced without the runtime; servers running with bots won't have
 botting until the next release. Document the change in the release
 notes so admins know to keep their previous omni-bot/ tree.
@@ -228,8 +250,9 @@ warm the cache deliberately before a release, push any commit to
 main that touches `scripts/bootstrap.sh` minimally (e.g. a comment),
 let the (CI) workflow primes it, then unset.
 
-Note: the CI workflow doesn't fetch Omni-Bot, so the cache only
-warms on actual release runs.
+Since v0.8.0 the CI workflow fetches it too (the package job builds
+the server ZIP on every PR), so the cache is normally warm before a
+release.
 
 ### Tag already exists / wrong commit tagged
 
@@ -304,8 +327,12 @@ add them as separate tickets when needed:
 - **Native Windows builds.** All Windows artefacts come from MinGW
   cross-compile. Native MSVC builds would need a `windows-2022`
   runner and a separate cmake configure path.
-- **macOS builds.** `BUILD_MOD=ON` should work on macOS x86_64 /
-  arm64, but the toolchain isn't set up.
+- **Android builds.** ET: Legacy's Android client would load
+  `libcgame.mp.android.arm64-v8a.so`; building it needs the Android
+  NDK toolchain. Not wired yet.
+- **Runtime smoke tests on non-x86 platforms.** CI proves the
+  ARM/macOS modules are well-formed (name, architecture, exports), not
+  that they play; nobody loads them in an engine in CI.
 - **WolfGuard agent CI.** Since v0.8.0 there is no protected qagame
   variant (decision D1); the closed WolfGuard agent is a separate
   program built in its own repository, so this repo's CI only ever

@@ -1,0 +1,436 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+#
+# build-all — reusable workflow: build the mod for EVERY platform
+# ET: Legacy ships, package the multi-platform pk3 + server/client ZIPs,
+# and verify the result.
+#
+# Called by:
+#   * ci.yml      — on every push to main / PR (tag: ""), so a change that
+#                   breaks e.g. the macOS or ARM build is caught before
+#                   merge, and the PR run's artifacts can be downloaded
+#                   and inspected exactly like a release.
+#   * release.yml — on a v* tag (tag: "vX.Y.Z"), whose publish job then
+#                   attaches the ZIPs from this workflow to a GitHub
+#                   Release. Release and CI therefore run the SAME build;
+#                   there is no second, release-only build path that
+#                   could rot.
+#
+# Platform list (kept in sync with scripts/ci/mod-platforms.sh and the
+# matrix table in docs/BUILDING.md):
+#
+#   platform       runner             how
+#   linux-x86_64   ubuntu-22.04       native (in the package job)
+#   linux-i386     ubuntu-22.04       gcc-multilib, CROSS_COMPILE32=ON
+#   linux-aarch64  ubuntu-22.04-arm   native ARM64 runner
+#   linux-armv7    ubuntu-22.04       arm-linux-gnueabihf cross toolchain
+#   windows-x64    ubuntu-22.04       MinGW-w64 cross
+#   windows-x86    ubuntu-22.04       MinGW-w64 cross, CROSS_COMPILE32=ON
+#   macos          macos-latest       one universal x86_64+arm64 binary
+#
+# Not built, by design: Windows ARM64 (engine names it *_mp_x64.dll, no
+# ET: Legacy build exists; WoA runs the x64 engine), Android (open item),
+# BSDs (no official ET: Legacy builds). Details in docs/BUILDING.md.
+#
+# Why Ubuntu 22.04 and not 24.04: the .so files link against the
+# runner's glibc. 22.04 (glibc 2.35) keeps the minimum glibc a server
+# needs low; ETL's own Linux builds are similarly conservative.
+#
+# Job graph:
+#
+#   build (matrix: 6 platforms, parallel) ──► package (linux-x86_64
+#                                               build + pk3 + ZIPs +
+#                                               layout verification)
+
+name: build-all
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: >-
+          Release tag (vX.Y.Z). Empty for CI runs: the version then comes
+          from `git describe` (cmake/ETLVersion.cmake), e.g.
+          vanguard_v0.7.4-3-gabcdef.pk3.
+        type: string
+        required: false
+        default: ""
+    outputs:
+      version:
+        description: Version string used in the pk3/ZIP file names.
+        value: ${{ jobs.package.outputs.version }}
+
+defaults:
+  run:
+    shell: bash
+
+# Read-only is enough: this workflow only builds and uploads artifacts.
+# release.yml grants contents:write to its own publish job only.
+permissions:
+  contents: read
+
+jobs:
+  # -------------------------------------------------------------------
+  # build — one leg per non-native platform. Each leg configures with
+  # BUILD_MOD_PK3=OFF (the pk3 is assembled once, in `package`), builds
+  # cgame/ui/qagame/tvgame, verifies them with
+  # scripts/ci/verify-mod-libs.sh (exact engine file name, `file`
+  # architecture, exported dllEntry/vmMain, Omni-bot glue), and uploads
+  # them as artifact mod-<platform>.
+  # -------------------------------------------------------------------
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    # Generous for a ~2-5 minute build, but bounded: a hung compiler or a
+    # stuck macOS VM must not hold the PR/release hostage for the 6 h
+    # GitHub default. (Note: time spent WAITING for a runner is not
+    # counted here — see docs/CI.md "macOS runner queue".)
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      # Let every platform finish even if one fails, so a single run
+      # shows ALL broken platforms instead of only the first.
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-i386
+            runner: ubuntu-22.04
+            timeout: 20
+            # gcc-multilib/g++-multilib provide the -m32 libc/libstdc++
+            # that CROSS_COMPILE32=ON (cmake/ETLCrossCompile32.cmake)
+            # switches to.
+            apt: gcc-multilib g++-multilib
+            cmake_args: -DCROSS_COMPILE32=ON -DFEATURE_OMNIBOT=ON
+          - platform: linux-aarch64
+            # Native GitHub-hosted ARM64 runner (free for public repos):
+            # no cross toolchain, and the compiler is the same Ubuntu GCC
+            # as the x86_64 build.
+            runner: ubuntu-22.04-arm
+            timeout: 20
+            apt: ""
+            cmake_args: -DCROSS_COMPILE32=OFF -DFEATURE_OMNIBOT=ON
+          - platform: linux-armv7
+            runner: ubuntu-22.04
+            timeout: 20
+            # Cross build: GitHub has no 32-bit ARM runners.
+            # FEATURE_OMNIBOT=OFF: there is no 32-bit ARM Omni-bot library
+            # (scripts/ci/mod-platforms.sh, vg_has_omnibot).
+            apt: gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
+            cmake_args: -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-armhf-linux.cmake -DCROSS_COMPILE32=OFF -DFEATURE_OMNIBOT=OFF
+          - platform: windows-x64
+            runner: ubuntu-22.04
+            timeout: 20
+            # FORCE_OMNIBOT=ON: CMakeLists.txt's cmake_dependent_option
+            # for FEATURE_OMNIBOT is `(NOT MINGW AND WIN32) OR
+            # FORCE_OMNIBOT OR Linux`, so MinGW silently drops it unless
+            # forced. Without it Windows admins cannot run bots.
+            apt: mingw-w64
+            cmake_args: -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-mingw-x64-linux.cmake -DCROSS_COMPILE32=OFF -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON
+          - platform: windows-x86
+            runner: ubuntu-22.04
+            timeout: 20
+            apt: mingw-w64
+            cmake_args: -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-mingw-linux.cmake -DCROSS_COMPILE32=ON -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON
+          - platform: macos
+            runner: macos-latest
+            timeout: 30
+            apt: ""
+            # One universal binary for Intel + Apple Silicon Macs, like
+            # ET: Legacy's own macOS engine. The quotes matter: the value
+            # is pasted into a bash line and `;` would end the command.
+            # FORCE_OMNIBOT=ON: the cmake_dependent_option above does
+            # not list APPLE, but the Omni-bot runtime ships a universal
+            # omnibot_et_mac.so and BotLoadLibrary.cpp has a macOS path.
+            cmake_args: >-
+              '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64'
+              -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON
+
+    steps:
+      - name: Checkout (full history for git describe)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build deps (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          # file: used by verify-mod-libs.sh (not on every runner image).
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config file ${{ matrix.apt }}
+
+      # Shared flag set — identical to the package job and to the
+      # canonical commands in docs/BUILDING.md. Only the mod modules are
+      # built; every engine/optional-library feature is off so no
+      # third-party dev packages are needed on any runner.
+      - name: Configure
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          VFLAGS=()
+          if [ -n "${TAG}" ]; then
+            # Pin the version so the module's embedded version string
+            # matches the release tag exactly (cmake/ETLVersion.cmake).
+            VFLAGS=(-DCI_ETL_TAG="${TAG}" -DCI_ETL_DESCRIBE="${TAG}")
+          fi
+          cmake -B build-mod \
+            ${{ matrix.cmake_args }} \
+            ${VFLAGS[@]+"${VFLAGS[@]}"} \
+            -DBUILD_MOD_PK3=OFF \
+            -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
+            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
+            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+            -DINSTALL_EXTRA=OFF
+
+      - name: Build
+        run: cmake --build build-mod --parallel 4
+
+      - name: Verify modules (name, architecture, exports, Omni-bot)
+        run: scripts/ci/verify-mod-libs.sh "${{ matrix.platform }}" build-mod/vanguard
+
+      - name: Upload modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-${{ matrix.platform }}
+          # Only the four module files; the patterns cover all three
+          # naming schemes (.so / .dll / extension-less *_mac).
+          path: |
+            build-mod/vanguard/*.so
+            build-mod/vanguard/*.dll
+            build-mod/vanguard/*_mac
+          if-no-files-found: error
+          retention-days: 7
+
+  # -------------------------------------------------------------------
+  # package — the Linux x86_64 build doubles as the packaging step,
+  # because cmake/ETLBuildMod.cmake's mod_pk3 target lives there. All
+  # other platforms are downloaded into prebuilt/mod-<platform>/ BEFORE
+  # configure (the module list is globbed at configure time) and handed
+  # to cmake via VANGUARD_EXTRA_MOD_DIRS.
+  #
+  # Produces (artifact "release-zips"):
+  #   vanguard-<version>-server.zip  qagame+tvgame for every platform,
+  #                                  the pk3, description.txt, Omni-bot
+  #   vanguard-<version>-client.zip  the pk3 + description.txt
+  # and fails if any platform is missing from either (verify-release-
+  # layout.sh), so a release can never go out without e.g. macOS.
+  # -------------------------------------------------------------------
+  package:
+    name: Build linux-x86_64 + package
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout (full history for git describe)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update -qq
+          # llvm: llvm-nm/llvm-objdump read the Mach-O and PE modules on
+          # this Linux runner for the layout verification. unzip/zip:
+          # pk3 + ZIP handling.
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config curl zip unzip file llvm
+
+      - name: Download modules of all other platforms
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mod-*
+          # One sub-directory per artifact: prebuilt/mod-<platform>/.
+          path: prebuilt
+
+      # The Omni-Bot runtime is a ~20 MB tarball ETLegacy distributes
+      # (bot libraries for Linux i386/x86_64/aarch64, Windows x86/x64 and
+      # a universal macOS one). qagame dlopen()s it at map load; the
+      # server ZIP ships it. Cached so we don't hammer the mirror; key
+      # tied to bootstrap.sh because that's where the URL + extraction
+      # logic for local builds lives.
+      - name: Cache Omni-Bot runtime
+        id: omnibot-cache
+        uses: actions/cache@v4
+        with:
+          path: vendor/omnibot-runtime/extracted
+          key: omnibot-${{ hashFiles('scripts/bootstrap.sh') }}
+
+      - name: Fetch Omni-Bot runtime (cache miss)
+        if: steps.omnibot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/omnibot-runtime/extracted
+          curl --fail --location --silent --show-error --retry 3 \
+            --output "${RUNNER_TEMP}/omnibot.tar.gz" \
+            https://mirror.etlegacy.com/omnibot/omnibot-linux-latest.tar.gz
+          tar -xzf "${RUNNER_TEMP}/omnibot.tar.gz" -C vendor/omnibot-runtime/extracted
+          rm "${RUNNER_TEMP}/omnibot.tar.gz"
+          test -d vendor/omnibot-runtime/extracted/omni-bot
+
+      - name: Configure linux-x86_64 + pk3
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          . scripts/ci/mod-platforms.sh
+          # Every platform except the one built right here.
+          EXTRA=""
+          for p in "${VG_PLATFORMS[@]}"; do
+            [ "${p}" = linux-x86_64 ] && continue
+            test -d "prebuilt/mod-${p}" || { echo "::error::artifact mod-${p} missing"; exit 1; }
+            EXTRA="${EXTRA:+${EXTRA};}${PWD}/prebuilt/mod-${p}"
+          done
+          VFLAGS=()
+          if [ -n "${TAG}" ]; then
+            VFLAGS=(-DCI_ETL_TAG="${TAG}" -DCI_ETL_DESCRIBE="${TAG}")
+          fi
+          cmake -B build \
+            -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=ON -DFEATURE_OMNIBOT=ON \
+            "-DVANGUARD_EXTRA_MOD_DIRS=${EXTRA}" \
+            ${VFLAGS[@]+"${VFLAGS[@]}"} \
+            -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
+            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
+            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+            -DINSTALL_EXTRA=OFF
+
+      - name: Build linux-x86_64 + generate pk3
+        run: cmake --build build --parallel 4
+
+      - name: Verify linux-x86_64 modules
+        run: scripts/ci/verify-mod-libs.sh linux-x86_64 build/vanguard
+
+      - name: Determine version
+        id: version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          # The pk3 name is the single source of the version string
+          # (cmake/ETLVersion.cmake decides it). Exactly one must exist.
+          shopt -s nullglob
+          PK3S=(build/vanguard/vanguard_*.pk3)
+          if [ ${#PK3S[@]} -ne 1 ]; then
+            echo "::error::expected exactly one build/vanguard/vanguard_*.pk3, found ${#PK3S[@]}"
+            exit 1
+          fi
+          PK3="${PK3S[0]}"
+          VERSION="$(basename "${PK3}" .pk3)"
+          VERSION="${VERSION#vanguard_}"
+          if [ -n "${TAG}" ] && [ "${VERSION}" != "${TAG}" ]; then
+            echo "::error::pk3 version '${VERSION}' does not match tag '${TAG}'"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "pk3=${PK3}" >> "$GITHUB_OUTPUT"
+          echo "Version: ${VERSION}  pk3: ${PK3}"
+
+      - name: Verify pk3 carries cgame+ui for every platform
+        run: scripts/ci/verify-release-layout.sh pk3 "${{ steps.version.outputs.pk3 }}"
+
+      - name: Assemble server ZIP
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PK3: ${{ steps.version.outputs.pk3 }}
+        run: |
+          set -euo pipefail
+          . scripts/ci/mod-platforms.sh
+          STAGING="staging-server"
+          rm -rf "${STAGING}"
+          mkdir -p "${STAGING}/vanguard"
+
+          # Server modules (qagame + tvgame) for every platform, loose in
+          # fs_game: the server dlopen()s the one matching its own
+          # platform from there (they are not in the pk3, see
+          # cmake/ETLBuildMod.cmake). linux-x86_64 comes from this job's
+          # build, the rest from the downloaded artifacts.
+          for p in "${VG_PLATFORMS[@]}"; do
+            SRC="prebuilt/mod-${p}"
+            [ "${p}" = linux-x86_64 ] && SRC="build/vanguard"
+            for m in qagame tvgame; do
+              cp "${SRC}/$(vg_mod_file "${p}" "${m}")" "${STAGING}/vanguard/"
+            done
+          done
+          # Artifacts do not preserve the executable bit; restore it so
+          # admins see normal library permissions after unzip.
+          chmod 755 "${STAGING}"/vanguard/*
+
+          # Multi-platform pk3 (clients download it from the server).
+          cp "${PK3}" "${STAGING}/vanguard/"
+          chmod 644 "${STAGING}/vanguard/"*.pk3
+
+          # Brand string — must live LOOSE next to the pk3 (not inside).
+          # FS_GetModList in qcommon/files.c reads description.txt via
+          # FS_SV_FOpenFileRead, which never opens pk3s. Without it the
+          # mod menu shows the raw fs_game name instead of ^8Vanguard^7Mod.
+          cp build/vanguard/description.txt "${STAGING}/vanguard/"
+
+          # Omni-bot runtime — every platform the tarball has. qagame
+          # dlopen()s these via the omnibot_path cvar (default
+          # "omni-bot", relative to fs_game).
+          mkdir -p "${STAGING}/vanguard/omni-bot"
+          cp -r vendor/omnibot-runtime/extracted/omni-bot/. \
+                "${STAGING}/vanguard/omni-bot/"
+
+          # Legal + install metadata
+          cp LICENSE COPYRIGHT NOTICE "${STAGING}/"
+          cp docs/INSTALL_SERVER.md "${STAGING}/INSTALL.md"
+
+          (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-server.zip" .)
+          ls -lh "vanguard-${VERSION}-server.zip"
+
+      - name: Assemble client ZIP
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PK3: ${{ steps.version.outputs.pk3 }}
+        run: |
+          set -euo pipefail
+          STAGING="staging-client"
+          rm -rf "${STAGING}"
+          mkdir -p "${STAGING}/vanguard"
+          cp "${PK3}" "${STAGING}/vanguard/"
+          # Same loose-file constraint as in the server ZIP.
+          cp build/vanguard/description.txt "${STAGING}/vanguard/"
+          cp LICENSE "${STAGING}/"
+          cp docs/INSTALL_CLIENT.md "${STAGING}/INSTALL.md"
+          (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-client.zip" .)
+          ls -lh "vanguard-${VERSION}-client.zip"
+
+      - name: Verify ZIP layouts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          scripts/ci/verify-release-layout.sh server-zip "vanguard-${VERSION}-server.zip"
+          scripts/ci/verify-release-layout.sh client-zip "vanguard-${VERSION}-client.zip"
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PK3: ${{ steps.version.outputs.pk3 }}
+        run: |
+          # Human-readable listing on the run's summary page, so a
+          # reviewer can see the layout without downloading anything.
+          {
+            echo "## VanguardMod ${VERSION}"
+            echo
+            echo '### pk3 modules (client: cgame + ui)'
+            echo '```'
+            unzip -l "${PK3}" | grep -E '\.(so|dll)$|_mac$'
+            echo '```'
+            echo '### server ZIP (qagame + tvgame, pk3)'
+            echo '```'
+            unzip -l "vanguard-${VERSION}-server.zip" | grep -E '\.(so|dll|pk3)$|_mac$' | grep -v omni-bot
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release ZIPs
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-zips
+          path: |
+            vanguard-${{ steps.version.outputs.version }}-server.zip
+            vanguard-${{ steps.version.outputs.version }}-client.zip
+          if-no-files-found: error
+          retention-days: 7
