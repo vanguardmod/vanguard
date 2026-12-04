@@ -106,17 +106,36 @@ jobs:
             exit 1
           fi
 
+      - name: WolfGuard bridge tests (crypto vectors, codec, end-to-end)
+        run: |
+          # v0.9.0 (MOD-1/2/3/8). No game build needed: the bridge
+          # files are SDK-free C. Runs (see tests/wolfguard/run_tests.sh)
+          #   - SHA-256 against the NIST examples and HMAC-SHA-256
+          #     against all seven RFC 4231 vectors (in-tree crypto, no
+          #     library — a wrong digest would make every real agent
+          #     refuse the mod),
+          #   - the wire codec (limits, sanitising, malformed lines),
+          #   - the real bridge provider against tools/wg_test_agent.py:
+          #     off, agent absent, all event classes, verdict paths,
+          #     no name/IP/raw GUID on the wire, wrong secret both ways,
+          #     handshake timeout, agent restart, queue overflow, and
+          #     the wrong-peer-uid refusal (runners have passwordless
+          #     sudo for the root-owned directory it needs).
+          set -euo pipefail
+          tests/wolfguard/run_tests.sh
+
       - name: Verify community WolfGuard banner string in qagame Linux SO
         run: |
           # v0.6.0 sanity gate. The community build must include
-          # wg_stub.c + wg_banner.c with the null-provider banner
-          # variant. If this gate ever fires, wg_banner.c or wg_stub.c
-          # was dropped from the qagame target (cmake/ETLBuildMod.cmake)
-          # or the banner text changed. (FEATURE_WOLFGUARD, the old
+          # the provider (since v0.9.0 the bridge, wg_bridge.c; before
+          # that the null provider wg_stub.c) + wg_banner.c with the
+          # community banner variant. If this gate ever fires,
+          # wg_banner.c or wg_bridge.c was dropped from the qagame
+          # target (cmake/ETLBuildMod.cmake) or the banner text changed. (FEATURE_WOLFGUARD, the old
           # cause, was removed in v0.8.0.) Phase 7.0 lesson #2 — build-flag
           # mismatches cascade subtly; a binary-string check catches
           # what symbol greps would miss.
-          # Marker: "log-only signal collection" — the null-provider
+          # Marker: "log-only signal collection" — the community
           # banner line since the post-v0.8.0 rewording (it replaced
           # "[ NOT INCLUDED ]", see src/game/wolfguard/wg_banner.c).
           set -euo pipefail
@@ -126,7 +145,7 @@ jobs:
           echo "Community banner string count in ${BIN}: ${COUNT}"
           if [ "${COUNT}" -lt 1 ]; then
             echo "::error::CI gate FAILED: community banner string not found in qagame binary."
-            echo "::error::This usually means wg_banner.c or wg_stub.c was not compiled"
+            echo "::error::This usually means wg_banner.c or wg_bridge.c was not compiled"
             echo "::error::into qagame (cmake/ETLBuildMod.cmake), or the banner text changed."
             exit 1
           fi
