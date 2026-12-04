@@ -553,6 +553,15 @@ typedef struct
 	 * CVAR_SERVERINFO so cgame / spectators can eventually surface
 	 * the active profile in HUD or disclaimer copy (Phase 7.4). */
 	vmCvar_t profile;
+
+	/* v0.8.1: vanguard_cup_cvarrules - whether the cup profile also
+	 * applies the shipped client cvar rule set
+	 * (configs/vanguard_cvarrules_cup.cfg). Default 1 so a cup server
+	 * gets the vetted rules without extra setup; 0 lets an organiser
+	 * run their own rules (e.g. from a g_customConfig .config) or none.
+	 * Plain CVAR_ARCHIVE, not latched: it is only read once per map
+	 * load anyway, so a change takes effect at the next map. */
+	vmCvar_t cupCvarRules;
 } vg_netcode_state_t;
 
 static vg_netcode_state_t s_netcode;
@@ -610,6 +619,40 @@ static void vg_Netcode_ApplyCupProfile(void)
 	 * off; the cup preset re-asserts. */
 	vg_Netcode_ApplyAndVerifyCvar("g_antilag",  "1", 1);
 	vg_Netcode_ApplyAndVerifyCvar("g_antiwarp", "1", 1);
+
+	/* v0.8.1 (MOD-11): client cvar restrictions for cup matches.
+	 *
+	 * Why here: sv_cvar rules live in `level` (level.svCvars), which
+	 * G_InitGame wipes on every map load and map_restart. A one-time
+	 * exec from server.cfg therefore only covers the first map (and
+	 * fails before the first map, when qagame is not loaded yet).
+	 * vg_Netcode_Init already runs from every G_InitGame, so it is the
+	 * one place that re-applies the cup settings per map — the rules
+	 * ride along.
+	 *
+	 * Why EXEC_APPEND: the sv_cvar command needs the game module up
+	 * and `level` initialised; appending runs the file after
+	 * G_InitGame returns, and after the commands a g_customConfig
+	 * .config queued earlier in G_InitGame (G_configSet), so a
+	 * .config's sv_cvarempty cannot wipe our rules. The file itself
+	 * does not call sv_cvarempty, so the admin's own .config rules
+	 * stay and only same-named cvars are replaced by ours.
+	 *
+	 * The file is read from the mod pk3 (etmain/configs/ is packed
+	 * into it), so no extra file has to be installed. */
+	if (s_netcode.cupCvarRules.integer)
+	{
+		G_Printf("VG_Netcode: applying cup client cvar rules "
+		         "(configs/vanguard_cvarrules_cup.cfg, "
+		         "vanguard_cup_cvarrules 0 to disable)\n");
+		trap_SendConsoleCommand(EXEC_APPEND,
+		                        "exec configs/vanguard_cvarrules_cup.cfg\n");
+	}
+	else
+	{
+		G_Printf("VG_Netcode: cup client cvar rules disabled "
+		         "(vanguard_cup_cvarrules 0)\n");
+	}
 }
 
 void vg_Netcode_Init(void)
@@ -620,6 +663,14 @@ void vg_Netcode_Init(void)
 	                   "vanguard_netcode_profile",
 	                   "public",
 	                   CVAR_LATCH | CVAR_ARCHIVE | CVAR_SERVERINFO);
+
+	/* Registered for every profile (not only "cup") so the admin can
+	 * set it in server.cfg before switching to cup, and so cvarlist
+	 * always shows it. Only the cup branch below reads it. */
+	trap_Cvar_Register(&s_netcode.cupCvarRules,
+	                   "vanguard_cup_cvarrules",
+	                   "1",
+	                   CVAR_ARCHIVE);
 
 	G_Printf("VG_Netcode: profile=%s\n", s_netcode.profile.string);
 
