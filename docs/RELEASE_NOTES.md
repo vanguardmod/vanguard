@@ -3,6 +3,70 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
+## v0.8.0 — WolfGuard phase 1 and every platform (2026-12-04)
+
+> Two big pieces: the first open part of the WolfGuard anti-cheat
+> (it only **collects and logs** — nothing is detected, kicked or
+> banned yet) and builds for every platform ET: Legacy runs on. Cup
+> mode (`vg_fun 0`, the default) plays exactly as before.
+
+### WolfGuard phase 1 (server operators)
+
+Open, server-side signal collection, in every build. New cvars:
+
+| Cvar | Default | What it does |
+|------|---------|--------------|
+| `wg_telemetry` | `0` | `1`: aim, shot, hit and session telemetry as JSON Lines in `<fs_homepath>/vanguard/wolfguard/telemetry/`; `2`: also every usercmd (~10 KB/s per player). Off by default; not archived, put it in `server.cfg` to keep it on |
+| `wg_telemetry_salt` | auto | secret key for the GUID pseudonyms; generated on first start and archived, never printed. On panels/containers without a persistent home path set it in `server.cfg`, otherwise the pseudonyms change on every restart |
+| `wg_checks` | `1` | log-only usercmd plausibility checks (clock, timing, turn rate, fire macro); writes `WolfGuard: check=...` lines to the console and `games.log` |
+| `wg_integrity` | read-only | serverinfo key: `ok` or `weak:<cvars>` when `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1` or `sv_wh_active 1` is not set |
+
+- **Privacy:** no names and no IPs anywhere; players appear only as
+  slot number and a salted HMAC hash of their GUID (a pseudonym, not
+  anonymous: whoever has the salt and a GUID can match it).
+- **`wg_integrity` is a self-report** of the server, not a protection
+  seal: a modified build can make it say anything.
+- `wg_status` shows provider, telemetry, checks and integrity state.
+- Log and file formats: `docs/WOLFGUARD.md` (check and integrity
+  lines, thresholds) and `docs/WG_TELEMETRY.md` (telemetry records,
+  privacy details).
+- Cost: the checks add a few dozen operations per human usercmd;
+  `wg_checks 0` turns them off. With `wg_telemetry 0` (default) no
+  file is written.
+
+### Every platform
+
+- New: **Linux i386, aarch64 (ARM64, e.g. Raspberry Pi 64-bit) and
+  armv7 (32-bit ARM)**, and **macOS** (one universal module for Intel
+  and Apple Silicon) — next to Linux x86_64 and Windows x64/x86.
+  Bots (Omni-bot) work on all of them except armv7 (no 32-bit ARM
+  Omni-bot library exists).
+- **New archive layout:** the pk3 now carries only the client modules
+  (`cgame`, `ui`) for all 7 platforms — no more `qagame`/`tvgame`,
+  which the engine never loaded from there. The server ZIP has the
+  loose `qagame`/`tvgame` for all 7 platforms and no longer contains
+  loose `cgame`/`ui`.
+- **Smaller downloads:** the shipped modules no longer contain debug
+  info (Linux modules are about 70 % smaller); the pk3 clients
+  download shrinks accordingly.
+
+### Upgrade notes
+
+- **Server operators:** replace the contents of your `vanguard/`
+  directory with the new server ZIP as described in `INSTALL.md`
+  (keep your own `.cfg` files). If you unpack over the old version
+  instead, delete the old `vanguard_v0.7.*.pk3` and the loose
+  `cgame*`/`ui*` files v0.7.x put into `vanguard/` — they are no longer
+  part of the release and the old pk3 would still be offered to
+  clients.
+- Clients download the new pk3 automatically on a pure server.
+- Server configs need no change: all new cvars have safe defaults.
+- **Building it yourself:** the `-DFEATURE_WOLFGUARD` CMake option is
+  gone (there is one open build; the closed WolfGuard part will be a
+  separate agent process). `-DFEATURE_WOLFGUARD=ON` now stops at
+  configure time — remove it from your build scripts. The commands CI uses for every
+  platform are in `docs/BUILDING.md`.
+
 ## v0.7.4 — Fun-mode double-jump fixed, tunable fall damage, fast reload (2026-12-04)
 
 > Bundles everything merged since v0.7.2.3 (the planned v0.7.2.4,
