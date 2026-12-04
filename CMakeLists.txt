@@ -97,7 +97,8 @@ option(FEATURE_LUAJIT			"Build with LuaJIT instead of PUC Lua"					OFF)
 # removed in v0.8.0. Owner decision D1: the closed WolfGuard logic runs
 # as a separate agent process next to the server and is never linked
 # into the GPL modules, so there is only one qagame — open host + hook
-# surface with the in-tree null provider (src/game/wolfguard/wg_stub.c).
+# surface with the in-tree provider (since v0.9.0 the open bridge to the
+# agent, src/game/wolfguard/wg_bridge.c; before that the null provider).
 # Passing the old flag fails loudly instead of being silently ignored,
 # so no CI/panel config can believe it built a "protected" binary.
 if(FEATURE_WOLFGUARD)

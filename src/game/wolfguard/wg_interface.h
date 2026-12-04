@@ -27,10 +27,12 @@
  * provider built against the old scaffold can be mistaken for a v2 one.
  *
  * Link-time contract: exactly one translation unit in qagame defines
- * WG_GetProvider(). Today that is always wg_stub.c (a table of no-ops);
- * the private-provider build switch was removed in v0.8.0 (decision D1:
- * closed logic only in the separate agent process). A future open
- * in-tree bridge to that agent would take wg_stub.c's place. Two
+ * WG_GetProvider(). Since v0.9.0 that is the open bridge provider
+ * wg_bridge.c, which speaks the public protocol of docs/WG_BRIDGE.md to
+ * the separate WolfGuard agent process and is inert while the cvar
+ * wg_bridge is empty (the default). It replaced the null provider
+ * wg_stub.c; the private-provider build switch was removed in v0.8.0
+ * (decision D1: closed logic only in the separate agent process). Two
  * definitions or none is a link error, which is intended: a build can
  * never silently end up with "no provider" or "two providers".
  *
@@ -166,9 +168,12 @@ typedef struct
 	                            * -1 when attacker is not a client           */
 } wg_damage_t;
 
-/* Filled by wg_host_t.client_info. The IP is included because the
- * provider bridges to the ban system (ban checks are per GUID + IP);
- * it is never written to telemetry (privacy decision D9 is open). */
+/* Filled by wg_host_t.client_info. The IP is included because a
+ * provider may bridge to a ban system (ban checks are per GUID + IP);
+ * it is never written to telemetry (privacy decision D9). The in-tree
+ * bridge provider forwards neither the IP nor the name nor the raw GUID
+ * to the agent: lifecycle events carry SHA-256(cl_guid) only
+ * (docs/WG_BRIDGE.md). */
 typedef struct
 {
 	int  connected;            /* 0 free, 1 connecting, 2 connected           */
@@ -223,6 +228,26 @@ typedef struct
 
 	/* Engine millisecond clock (wall clock since process start). */
 	int (*real_time)(void);
+
+	/* ---- appended in v0.9.0 (bridge provider); no API bump: a
+	 * provider must test struct_size before using these. ---- */
+
+	/* Print one line to the server console only (NOT games.log), e.g.
+	 * for wg_status output or an agent's console reply. Cut at the first
+	 * newline like log(); colour codes are passed through. */
+	void (*console_print)(const char *text);
+
+	/* Full text of the console/rcon command being dispatched right now
+	 * (argv[0] and all arguments, space separated), for forwarding from
+	 * console_command(). Returns the length; "" outside a command. */
+	int (*cmd_args)(char *buf, int bufSize);
+
+	/* Session id of the client in clientNum: a short token (hex) that is
+	 * new for every real connection of a slot and stays the same across
+	 * map changes (the automatic reconnect with firstTime 0). Lets an
+	 * out-of-process consumer tell "same player, next map" from "slot
+	 * reused by someone else". Returns the length, 0 for a free slot. */
+	int (*session_id)(int clientNum, char *buf, int bufSize);
 } wg_host_t;
 
 /* ------------------------------------------------------------------ */
@@ -230,8 +255,12 @@ typedef struct
 /* ------------------------------------------------------------------ */
 
 /* wg_interface_t.flags */
-#define WG_PROVIDER_ACTIVE 0x1 /* a real provider: banner shows "Provider: active".
-                                * The null provider leaves this clear. */
+#define WG_PROVIDER_ACTIVE 0x1 /* an enforcing provider: banner shows "Provider:
+                                * active" / "Build mode: protected". The bridge
+                                * provider leaves this clear while enforcement of
+                                * KICK and above is not implemented (it is
+                                * refused by wg_host.c), so the banner never
+                                * claims protection that does not exist. */
 
 typedef struct
 {
@@ -298,13 +327,36 @@ typedef struct
 	 * yet. Return 0 to hide the entity. Very hot path; NULL (the
 	 * normal case) costs one pointer test. */
 	int (*snapshot_filter)(int entityNum, int clientNum);
+
+	/* ---- appended in v0.9.0 (bridge provider). Optional; the host
+	 * reads them only when struct_size covers them, so a provider built
+	 * against the v0.8 table keeps loading. ---- */
+
+	/* A usercmd plausibility finding (wg_checks.c), delivered exactly
+	 * when the host writes its rate-limited "WolfGuard: check=..." log
+	 * line. check is a fixed identifier such as "clock_ahead". May be
+	 * NULL. */
+	void (*check)(int clientNum, const char *check, int value, int limit);
+
+	/* wg_status: print the provider's own status lines through
+	 * wg_host_t.console_print. May be NULL. */
+	void (*print_status)(void);
+
+	/* Short state text for the startup banner's Provider line, at most
+	 * 40 characters, e.g. "bridge off" or "agent connected". Static
+	 * storage; may be called before init (then it describes the
+	 * configuration). May be NULL. */
+	const char *(*state_text)(void);
 } wg_interface_t;
 
 /*
- * Defined by exactly one translation unit: wg_stub.c (or, later, an open
- * in-tree bridge provider that replaces it). Must return a pointer to a static
- * table that stays valid for the lifetime of the module. Called once per
- * map from WG_Host_Init.
+ * Defined by exactly one translation unit: wg_bridge.c (the open bridge
+ * provider, since v0.9.0; it replaced the null provider wg_stub.c).
+ * Must return a pointer to a static table that stays valid for the
+ * lifetime of the module. Called once per map from WG_Host_Init and by
+ * the banner. The table may change its optional hot-path members at run
+ * time (the bridge sets usercmd/weapon_fire/damage only while the agent
+ * subscribed to them); the host reads every member at each call.
  */
 const wg_interface_t *WG_GetProvider(void);
 

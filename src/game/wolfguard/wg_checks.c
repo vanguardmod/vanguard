@@ -62,6 +62,7 @@
 
 #include "../g_local.h"
 #include "wg_telemetry.h"
+#include "wg_host.h"              /* WG_Host_CheckFinding (bridge forwarding) */
 #include "wg_checks.h"
 
 /* clock_ahead: limit in ms and how many commands in a row. */
@@ -179,6 +180,9 @@ static void wg_ChkReport(int clientNum, wg_chk_id_t id, int value, int limit)
 	G_LogPrintf("WolfGuard: check=%s client=%d guid_hash=%s value=%d limit=%d suppressed=%d\n",
 	            s_wg_chk_names[id], clientNum, gh[0] ? gh : "-", value, limit, c->suppressed[id]);
 	WG_Tel_Flag(clientNum, s_wg_chk_names[id], value, limit);
+	/* Same rate-limited finding to the provider (bridge -> agent "check"
+	 * event); the agent sees exactly what games.log shows. */
+	WG_Host_CheckFinding(clientNum, s_wg_chk_names[id], value, limit);
 
 	c->lastLog[id]    = level.time;
 	c->suppressed[id] = 0;

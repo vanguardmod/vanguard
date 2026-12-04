@@ -83,6 +83,12 @@ qboolean WG_Host_ConsoleCommand(const char *cmd);
  * Always qtrue unless a provider sets the phase-3 snapshot_filter. */
 qboolean WG_Host_SnapshotFilter(int entityNum, int clientNum);
 
+/* A usercmd plausibility finding, called by wg_checks.c exactly when
+ * it writes its rate-limited "WolfGuard: check=..." line. Forwarded to
+ * the provider's optional check hook (the bridge sends it to the
+ * agent). */
+void WG_Host_CheckFinding(int clientNum, const char *check, int value, int limit);
+
 /* G_RunFrame, after level.time was advanced. */
 void WG_Host_Frame(int levelTime);
 
@@ -102,5 +108,10 @@ int WG_Host_TraceVisible(int viewer, int target);
  * time (before WG_Host_Init they describe the linked provider as is). */
 qboolean WG_Host_ProviderActive(void);
 const char *WG_Host_ProviderVersion(void);
+
+/* Short provider state for the banner's Provider line (<= 40 chars):
+ * "bridge off", "agent not connected", "agent handshake", "agent
+ * connected"; "null" for a provider without a state_text hook. */
+const char *WG_Host_ProviderState(void);
 
 #endif /* VANGUARD_GAME_WOLFGUARD_WG_HOST_H */
