@@ -9,7 +9,7 @@ license summary and COPYING.txt for the full text of the GNU General
 Public License version 3.
 
 This file lists the primary copyright holders of VanguardMod-specific
-code (everything under wolfguard/, src/cgame/cg_vanguard_*.{c,h},
+code (everything under src/game/wolfguard/, src/cgame/cg_vanguard_*.{c,h},
 src/game/g_vanguard.{c,h}, the VanguardMod-specific cmake modules,
 the Vanguard scripts, and the documentation under docs/). For the
 copyright holders of the imported ETLegacy SDK that VanguardMod is
@@ -39,11 +39,13 @@ PROJECT CONTRIBUTORS
 
 WolfGuard
 
-  The public WolfGuard interface (wolfguard/wolfguard.h) and the
-  no-op community provider (wolfguard/wolfguard_null.c) are part of
+  The public WolfGuard interface (src/game/wolfguard/wg_interface.h),
+  its host side (src/game/wolfguard/wg_host.c and the other files in
+  that directory) and the no-op community provider
+  (src/game/wolfguard/wg_stub.c) are part of
   VanguardMod and licensed under GPL-3.0-or-later as above.
 
-  The closed-source WolfGuard private implementation (when checked
-  out under wolfguard/private/) is NOT covered by this license and
-  is distributed under separate restrictive terms — see the LICENSE
-  file inside that directory when present.
+  The closed-source WolfGuard agent and backend are separate programs
+  that talk to the server process; they are never linked into these
+  modules, are not part of this repository and are NOT covered by this
+  license (they are distributed under their own terms).

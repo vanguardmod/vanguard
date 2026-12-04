@@ -5,8 +5,9 @@
 /*
  * wg_banner.c — Startup banner printer.
  *
- * Reads WG_IsAvailable / WG_Version (defined by either wg_stub.c
- * or the private provider) and emits a fixed-width banner via
+ * Asks the host (WG_Host_ProviderActive / WG_Host_ProviderVersion,
+ * i.e. the flags and version of the table returned by WG_GetProvider)
+ * which variant to print, and emits a fixed-width banner via
  * G_Printf. Called once from G_InitGame and on demand by the
  * `wg_status` server console command.
  *
@@ -16,7 +17,7 @@
 
 #include "../g_local.h"           /* G_Printf */
 #include "../g_vanguard.h"        /* vg_Fun_IsActive (v0.7.0) */
-#include "wg_interface.h"
+#include "wg_host.h"              /* WG_Host_ProviderActive/Version */
 #include "wg_banner.h"
 #include "version_generated.h"    /* ETL_BUILD_VERSION */
 
@@ -34,9 +35,13 @@ void WG_PrintStartupBanner(void)
 	G_Printf("^7  ^8VANGUARD^7MOD ^3%s\n", VANGUARD_VERSION);
 	G_Printf("^7--------------------------------------------------------\n");
 
-	if (WG_IsAvailable)
+	/* Since v0.8.0 every build links the null provider, so the ACTIVE
+	 * branch is unreachable today; it stays (layout fixed by the v0.6.0
+	 * spec) for a future open bridge provider that reports
+	 * WG_PROVIDER_ACTIVE once it is connected to the WolfGuard agent. */
+	if (WG_Host_ProviderActive())
 	{
-		G_Printf("^7  WolfGuard:    ^2[ ACTIVE ]  ^9v%s\n", WG_Version);
+		G_Printf("^7  WolfGuard:    ^2[ ACTIVE ]  ^9v%s\n", WG_Host_ProviderVersion());
 		G_Printf("^7  Protection:   ^2enabled\n");
 		G_Printf("^7  Backend:      ^5api.vanguardmod.com\n");
 		G_Printf("^7  Mode:         ^%s%s\n",

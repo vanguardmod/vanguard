@@ -33,6 +33,7 @@
  */
 
 #include "g_local.h"
+#include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -5339,6 +5340,10 @@ void ClientCommand(int clientNum)
 	}
 
 	trap_Argv(0, cmd, sizeof(cmd));
+
+	/* VanguardMod WolfGuard: observe argv[0] before Lua or the mod
+	 * handle the command (command floods, unusual commands). */
+	WG_Host_ClientCommand(clientNum, cmd);
 
 #ifdef FEATURE_LUA
 	// LUA API callbacks

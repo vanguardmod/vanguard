@@ -2,34 +2,151 @@
 
 This document covers the **public** view of WolfGuard: what it can
 observe, where it plugs in, and how it escalates. Detection internals
-(heuristics, signatures, thresholds) live in the private repo and are
-deliberately not described here.
+(rules, heuristics, thresholds) live in the private `wolfguard` repo and
+in the vanguardmod.com backend and are deliberately not described here.
 
-## Hook surface
+## Where the parts live
 
-All hook points are declared in `wolfguard/wolfguard.h`. Provider impls
-implement them; the mod calls them at well-defined sites in `qagame`:
+Owner decision D1 (2026-12-04): the mod stays fully open and only
+**collects signals and enforces verdicts**. Judging happens in a
+separate, closed **WolfGuard agent** process on the server host and in
+the backend; it is never linked into the GPL modules.
 
-| Hook                       | Called from               | Frequency        |
-|----------------------------|---------------------------|------------------|
-| `WG_Init`                  | `G_InitGame`              | once per map     |
-| `WG_Shutdown`              | `G_ShutdownGame`          | once per map     |
-| `WG_OnClientConnect`       | `ClientConnect`           | per join         |
-| `WG_OnClientDisconnect`    | `ClientDisconnect`        | per leave        |
-| `WG_OnClientCommand`       | `ClientCommand`           | per cmd          |
-| `WG_OnFrame`               | `G_RunFrame`              | every server frame |
-| `WG_OnSnapshotSend`        | snapshot path             | per client per snap |
+| Part | Where | Open? |
+|------|-------|-------|
+| Hook surface (`wg_interface.h`, API v2) | `src/game/wolfguard/` | yes |
+| Host side: dispatch, host services, signal collectors | `src/game/wolfguard/wg_host.c` + friends | yes |
+| Null provider (linked into every build) | `src/game/wolfguard/wg_stub.c` | yes |
+| Bridge provider (talks to the agent) | in-tree, replaces `wg_stub.c` | open, planned (P1.8) |
+| Agent (judge, ban cache, backend link) | `wolfguard` repo | closed, planned |
 
-The hook surface is intentionally narrow. Adding hooks is a coordinated
-change between the public API (`wolfguard.h`), the null provider, and
-the private impl, with a `WG_API_VERSION` bump if existing impls would
-break.
+All mod modules are native libraries — ETLegacy cannot load QVMs (its
+QVM loader is compiled out in `src/qcommon/vm.c`). There is no sandbox
+between qagame and a provider; the boundary below is a contract, not an
+enforcement mechanism.
+
+## Hook surface (API v2)
+
+`src/game/wolfguard/wg_interface.h` defines two tables:
+
+- **`wg_interface_t`** — the provider's hooks, called by the host.
+  Starts with `api_version` and `struct_size`; the host rejects a
+  provider whose `api_version` differs from `WG_API_VERSION` or whose
+  table is shorter than the host needs, logs
+  `WolfGuard: [ALERT] provider rejected (...)` and runs the map without
+  a provider (fail-open, decision D10).
+- **`wg_host_t`** — services the host offers the provider (`log`,
+  `act`, `cvar_get`, `client_info`, `trace_visible`, `level_time`,
+  `real_time`). It is passed to the provider's `init`.
+
+Exactly one translation unit defines `WG_GetProvider()`: today always
+`wg_stub.c`. The former `-DFEATURE_WOLFGUARD=ON` build with a private
+provider inside qagame was removed in v0.8.0 (D1: closed code never in
+the GPL modules); the old flag now fails at configure time. Two
+definitions or none is a link error.
+
+qagame code never calls a provider hook directly: every call site uses
+a `WG_Host_*` function from `wg_host.h`, which validates, forwards to the
+provider and feeds the open signal collectors.
+
+| Hook | Called from | Frequency |
+|------|-------------|-----------|
+| `init` | `G_InitGame` (after the banner) | once per map |
+| `shutdown` | `G_ShutdownGame` | once per map |
+| `client_connect` | end of `ClientConnect` | per join and per map change (`firstTime` tells them apart) |
+| `client_begin` | end of `ClientBegin` | per join, team change and map change |
+| `client_userinfo_changed` | `ClientUserinfoChanged`, after validation | per userinfo change |
+| `client_disconnect` | start of `ClientDisconnect` | per leave |
+| `client_command` | `ClientCommand`, argv[0] only, before dispatch | per client command |
+| `usercmd` *(optional)* | `ClientThink`, before antiwarp and the serverTime clamp | per usercmd (~125/s per player) |
+| `weapon_fire` *(optional)* | `FireWeapon`, before the weapon's fire function | per shot |
+| `damage` *(optional)* | `G_DamageExt`, after hit-region classification, before antilag restore | per hit |
+| `console_command` *(optional)* | `ConsoleCommand`, only for commands the mod does not know | per rcon/console command |
+| `frame` | `G_RunFrame` | every server frame |
+| `snapshot_filter` *(optional, phase 3)* | `G_SnapshotCallbackExt` | per entity with a snapshot callback, per client, per snapshot |
+
+Optional hooks may be NULL; the host then skips them with one pointer
+test, which is why the null provider leaves them NULL. Not yet in the
+table: `binary_message` (client channel, DESIGN.md phase 2) — it will be
+appended when phase 2 starts.
+
+Rules for changing the surface: append members only, never reorder;
+bump `WG_API_VERSION` for incompatible changes; update `wg_stub.c`, the
+`WG_Host_*` wrapper, the call site and this table in the same change.
+
+## Open signal collection (host side)
+
+Added in v0.8.0. These run in every build, with or without a provider,
+and only collect — nothing in the mod judges.
+
+| Collector | Cvar (default) | Output | Spec |
+|-----------|----------------|--------|------|
+| Telemetry | `wg_telemetry` (`0`); secret `wg_telemetry_salt` (auto-generated, archived) for the GUID pseudonyms | JSON Lines in `wolfguard/telemetry/` — no IPs, no names, GUIDs only as HMAC hashes | `docs/WG_TELEMETRY.md` |
+| Usercmd plausibility checks | `wg_checks` (`1`) | log lines (below), `flag` telemetry records | `src/game/wolfguard/wg_checks.c` |
+| Config integrity | `wg_integrity` (read-only serverinfo key) | serverinfo + log lines (below) | `src/game/wolfguard/wg_integrity.c` |
+
+### Usercmd plausibility checks (log only)
+
+Run on every command of every human client (bots are skipped). They
+**never kick or change anything**; they only write a line to the console
+and `games.log`:
+
+    WolfGuard: check=<name> client=<slot> name="<player>" value=<v> limit=<l> suppressed=<k>
+
+`"` in player names is replaced by `'`. Each check logs at most once per
+player per 30 s; `suppressed` counts the findings of that kind skipped
+since the previous line. At map end a summary line is written when
+anything was found:
+
+    WolfGuard: checks summary clock_ahead=<n> clock_drift=<n> msec_spikes=<n> turn_rate=<n> fire_periodic=<n>
+
+| Check | Fires when | `value` / `limit` |
+|-------|-----------|-------------------|
+| `clock_ahead` | 5 commands in a row with `serverTime` more than 250 ms ahead of the server clock (stock clients trail it by ~40–160 ms) | lead in ms / 250 |
+| `clock_drift` | two consecutive 10 s windows in which the commands cover more than 115 % of the elapsed server time | per mille / 1150 |
+| `msec_spikes` | 20 or more commands in one 10 s window that each cover more than 250 ms | count / 20 |
+| `turn_rate` | one command turns the raw view by ≥ 90° at ≥ 15° per ms | degrees / 90 |
+| `fire_periodic` | 10 consecutive attack-press intervals (40–1000 ms) that differ by at most 1 ms (fire macro) | interval ms / 1 |
+
+The thresholds are first guesses chosen for zero false positives in
+normal play; phase-1 telemetry is meant to confirm or tune them. Movement
+values and view pitch are not checked: a stock client can legitimately
+produce every value.
+
+`wg_status` prints the provider state and the collector status below the
+startup banner.
+
+### Config integrity (`wg_integrity` serverinfo key)
+
+Every 5 s the server checks `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`
+and `sv_wh_active 1` and publishes the result in the serverinfo key
+`wg_integrity` (`CVAR_SERVERINFO | CVAR_ROM`, so it cannot be set from the
+console):
+
+- `ok` — all four hold
+- `weak:<list>` — comma-separated names of the cvars that do not, e.g.
+  `weak:sv_cheats,sv_wh_active`
+
+Changes are logged:
+
+    WolfGuard: integrity ok
+    WolfGuard: integrity weak:<list>
+    WolfGuard: [warn] integrity weak:<list> - cup/protected servers should run sv_pure 1, sv_cheats 0, g_antiwarp 1, sv_wh_active 1
+
+The `[warn]` form is used when `vanguard_netcode_profile` is `cup` or an
+active WolfGuard provider is linked. `wg_status` lists each cvar.
+
+The key is a **self-report** of the server: whoever runs a modified build
+can make it say anything. It is informational for players, trackers and
+the website — it is **not** a "WolfGuard protected" claim. That status
+comes from the backend's server-trust check (DESIGN.md §6.9).
 
 ## Ban tiers
 
 WolfGuard escalates through five tiers. Tier semantics are public; what
 triggers each tier is not. The same model (same names, same order) is used
-by the website ban database and the manual, chapter 08.
+by the website ban database and the manual, chapter 08. In code it is
+`wg_ban_tier_t` in `wg_interface.h` (values 0–4).
 
 | Tier                 | Action                                                        |
 |----------------------|---------------------------------------------------------------|
@@ -44,49 +161,43 @@ for now (it needs client-side hardware fingerprinting and a privacy
 decision first).
 
 Global bans are issued conservatively and reviewed by a small set of
-trusted admins before they become permanent. The model is intentionally
-similar to Steam VAC: irreversible without out-of-band appeal, applied
-only when confidence is high.
+trusted admins before they become permanent. Automatic actions stop at
+the local temp-ban.
 
 ## Provider contract
 
 A provider:
 
-  1. Implements every prototype declared in `wolfguard.h`.
-  2. Returns a `wg_info_t` from `WG_GetInfo` whose `api_version` equals
-     `WG_API_VERSION` at compile time of the mod.
-  3. Is reentrant **only** in the sense that the same hook is never
-     called twice concurrently. All hooks run on the main game thread.
-  4. Must not block. Network calls go through async paths internal to
-     the provider.
-  5. Must tolerate `NULL` for optional `const char *` parameters as
-     documented in the header.
-
-The null provider in `wolfguard_null.c` is the reference for what a
-minimal compliant impl looks like.
+  1. Fills `api_version = WG_API_VERSION` and
+     `struct_size = sizeof(wg_interface_t)`, sets `WG_PROVIDER_ACTIVE`
+     in `flags` (the null provider leaves it clear, which selects the
+     `[ NOT INCLUDED ]` banner).
+  2. Keeps every mandatory hook non-NULL; the hot-path hooks
+     (`usercmd`, `weapon_fire`, `damage`), `console_command` and
+     `snapshot_filter` may be NULL.
+  3. Runs on the main game thread only and never blocks — network I/O
+     belongs into the agent process.
+  4. Treats every pointer it receives as valid only for the duration of
+     the call (the `wg_host_t` table excepted: valid until `shutdown`).
 
 ## Trust boundary
 
-The mod **does not** trust the provider with anything beyond the
-arguments it passes. The provider sees:
+The mod **does not** hand the provider anything beyond the hook
+arguments and the host services. In particular:
 
-  - Client number, GUID, IP (only in `WG_OnClientConnect`)
-  - Client command strings (only in `WG_OnClientCommand`)
-  - Server time / level time (in `WG_OnFrame`)
+  - The provider **cannot** act on a player except through
+    `wg_host_t.act(client, tier, ban_id, public_reason)`. The mod
+    formats and executes the action, so the kick/ban message exists in
+    one place. Until the enforcement path (DESIGN.md P1.9, decision D4)
+    exists, the host logs every request and refuses tiers `KICK` and
+    above (`WolfGuard: act client=N tier=... (refused: ...)`).
+  - Log lines written through `wg_host_t.log` are cut at the first
+    newline, so a provider cannot forge other log entries.
+  - The IP address is available to the provider via `client_info`
+    (ban checks need it) but is never written to telemetry files.
 
-The provider **cannot**:
-
-  - Mutate game state directly. To kick or ban, it returns the
-    appropriate tier from `WG_QueryClientStatus` and the mod takes
-    action.
-  - Allocate game memory.
-  - Spawn threads inside the qagame address space without coordinating
-    explicitly with the mod (the protected build runs native, so this
-    is technically possible, but it is a contract violation).
-
-This boundary is the reason the API is small and read-mostly. The mod
-remains the single source of truth for "what happens to the player";
-WolfGuard only supplies signals.
+The mod remains the single source of truth for "what happens to the
+player"; WolfGuard only supplies signals and verdicts.
 
 
 ---

@@ -23,9 +23,11 @@ Website: <https://vanguardmod.com>
   (2026-12-04): mid-air double-jump with client prediction, tunable
   fall damage (tier 2) and fast reload for Fun Mode, plus the
   five-tier WolfGuard ban model. Cup Mode is unchanged.
-- WolfGuard anti-cheat: design decided, implementation in progress
-  (see [WolfGuard](#wolfguard) below). Public builds contain a no-op
-  stub.
+- **On `main`, ships with v0.8.0:** WolfGuard phase 1 — open,
+  server-side signal collection (telemetry, log-only plausibility
+  checks, the `wg_integrity` serverinfo key). It only collects and
+  logs; no detection or bans yet (see [WolfGuard](#wolfguard) below).
+  Public builds contain a no-op provider.
 
 ## Download
 
@@ -97,9 +99,21 @@ WolfGuard is VanguardMod's anti-cheat. The mod side is open source
 closed agent process and the vanguardmod.com backend. Bans follow one
 five-tier model shared by the mod, the website ban list and the
 manual: **observed → flagged → kick → temp ban → global ban**.
-Community builds link the no-op stub (`wg_stub.c`) and the startup
-banner says `WolfGuard: [ NOT INCLUDED ]`; `wg_status` re-prints it.
-Public hook/tier description: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
+Every build links the no-op provider (`wg_stub.c`) and the startup
+banner says `WolfGuard: [ NOT INCLUDED ]`; `wg_status` re-prints it and
+lists provider, telemetry, check and integrity state below it.
+
+Phase 1 (v0.8.0) adds open, server-side signal collection that runs in
+every build. It only collects and logs — nothing is kicked or banned:
+
+| Cvar | Default | What it does |
+|------|---------|--------------|
+| `wg_telemetry` | `0` | `1` / `2`: write aim, shot, hit and session telemetry as JSON Lines to `wolfguard/telemetry/` ([`docs/WG_TELEMETRY.md`](docs/WG_TELEMETRY.md)); `2` adds every usercmd. No IPs or names; GUIDs only as salted hashes |
+| `wg_telemetry_salt` | auto | secret key for the GUID hashes, generated on first start and archived; never printed. Leave it alone unless you want a fresh pseudonym space |
+| `wg_checks` | `1` | usercmd plausibility checks, log only (`WolfGuard: check=...` lines in `games.log`) |
+| `wg_integrity` | read-only | serverinfo key: `ok` or `weak:<cvars>` for `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`, `sv_wh_active 1` (a self-report, not a protection claim) |
+
+Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
 
 ## Building
 
@@ -130,9 +144,10 @@ Output in `build/vanguard/` (`MODNAME` is `vanguard`):
   configure the Linux build with `-DBUILD_MOD_PK3=ON` →
   `build/vanguard/vanguard_<version>.pk3` (all three platforms in one
   pak; ETLegacy will not download loose `.so`/`.dll` files to clients).
-- **WolfGuard:** `-DFEATURE_WOLFGUARD=OFF` (default) links the stub.
-  `ON` needs the private sources in `src/game/wolfguard/private/` and
-  fails at configure time without them.
+- **WolfGuard:** there is one build; it always links the no-op
+  provider. The former `-DFEATURE_WOLFGUARD` switch was removed in
+  v0.8.0 (the closed part is a separate agent process) and now fails
+  at configure time.
 - **Releases:** pushing a `v*` tag runs `release.yml` and publishes the
   two zips above ([`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md),
   [`docs/CI.md`](docs/CI.md)).
@@ -154,8 +169,7 @@ Output in `build/vanguard/` (`MODNAME` is `vanguard`):
 
 ## More documentation in this repo
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repository and trust model
-  (parts still describe the old QVM plan; BUILDING.md is authoritative for the build)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
 - [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes
 - [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md) — branding rules

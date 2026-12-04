@@ -51,6 +51,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"   /* VANGUARDMOD: vg_Hitbox_* (Phase 6.1) */
+#include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_mdx.h"
 
 #ifdef FEATURE_OMNIBOT
@@ -2245,6 +2246,10 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 	}
 
 vg_skip_legacy_hit_chain: /* VANGUARDMOD: target for multi-box success-skip (Phase 6.1.3) */
+
+	/* VanguardMod WolfGuard: hit classified (hr), target still at its
+	 * antilag-rewound position, so distance is what the shot saw. */
+	WG_Host_Damage(targ, attacker, mod, take, hr);
 
 	if (g_antilag.integer)
 	{

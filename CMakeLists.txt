@@ -92,16 +92,19 @@ option(FORCE_STATIC_VCRT		"Force static MSVC runtime linking"						ON)
 option(ENABLE_SSE				"Enable Streaming SIMD Extensions"						OFF)
 option(FEATURE_AUTH				"Enable central authentication support"					ON)
 option(FEATURE_LUAJIT			"Build with LuaJIT instead of PUC Lua"					OFF)
-option(FEATURE_WOLFGUARD		"Build with WolfGuard anti-cheat (requires private repo)"	OFF)
-
-# v0.6.0: WolfGuard build-mode banner. Surfaces the choice at configure
-# time so a misclick in a CI / Pterodactyl panel doesn't ship a silent
-# protected-vs-community swap. The qagame target picks up wg_stub.c
-# OR src/game/wolfguard/private/ in cmake/ETLBuildMod.cmake.
+# VanguardMod: the FEATURE_WOLFGUARD option (v0.6.0) that linked a
+# private provider from src/game/wolfguard/private/ into qagame was
+# removed in v0.8.0. Owner decision D1: the closed WolfGuard logic runs
+# as a separate agent process next to the server and is never linked
+# into the GPL modules, so there is only one qagame — open host + hook
+# surface with the in-tree null provider (src/game/wolfguard/wg_stub.c).
+# Passing the old flag fails loudly instead of being silently ignored,
+# so no CI/panel config can believe it built a "protected" binary.
 if(FEATURE_WOLFGUARD)
-	message(STATUS "VanguardMod: WolfGuard ENABLED (protected build)")
-else()
-	message(STATUS "VanguardMod: WolfGuard DISABLED (community build)")
+	message(FATAL_ERROR
+		"FEATURE_WOLFGUARD was removed in VanguardMod v0.8.0: WolfGuard's closed\n"
+		"part is a separate agent process, never linked into qagame (decision D1).\n"
+		"Drop -DFEATURE_WOLFGUARD from the configure command.")
 endif()
 
 cmake_dependent_option(FEATURE_WINDOWS_CONSOLE	"Build win32 executables with Windows console"	ON "WIN32" OFF)
