@@ -88,10 +88,10 @@ jobs:
         run: |
           # v0.6.0 sanity gate. The community build must include
           # wg_stub.c + wg_banner.c with the [ NOT INCLUDED ] banner
-          # variant. If this gate ever fires, the most likely cause is
-          # FEATURE_WOLFGUARD got accidentally enabled (CI default is
-          # OFF) or wg_banner.c was dropped from the qagame target
-          # (cmake/ETLBuildMod.cmake). Phase 7.0 lesson #2 — build-flag
+          # variant. If this gate ever fires, wg_banner.c or wg_stub.c
+          # was dropped from the qagame target (cmake/ETLBuildMod.cmake)
+          # or the banner text changed. (FEATURE_WOLFGUARD, the old
+          # cause, was removed in v0.8.0.) Phase 7.0 lesson #2 — build-flag
           # mismatches cascade subtly; a binary-string check catches
           # what symbol greps would miss.
           set -euo pipefail
@@ -101,8 +101,8 @@ jobs:
           echo "Community banner string count in ${BIN}: ${COUNT}"
           if [ "${COUNT}" -lt 1 ]; then
             echo "::error::CI gate FAILED: community banner string not found in qagame binary."
-            echo "::error::This usually means FEATURE_WOLFGUARD got accidentally enabled,"
-            echo "::error::or wg_banner.c was not compiled."
+            echo "::error::This usually means wg_banner.c or wg_stub.c was not compiled"
+            echo "::error::into qagame (cmake/ETLBuildMod.cmake), or the banner text changed."
             exit 1
           fi
 

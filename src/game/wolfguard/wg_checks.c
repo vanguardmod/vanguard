@@ -51,7 +51,11 @@
  * the raw data via telemetry, not to per-server cvars.
  *
  * Log line (one per finding, rate-limited per player and check):
- *   WolfGuard: check=<name> client=<n> name="<name>" value=<v> limit=<l> suppressed=<k>
+ *   WolfGuard: check=<name> client=<n> guid_hash=<16 hex|-> value=<v> limit=<l> suppressed=<k>
+ * The player is identified by slot and by the salted GUID pseudonym
+ * that telemetry uses, never by name or raw GUID (owner decision D9:
+ * games.log is often published or fed into stats sites). "-" = the
+ * client has no cl_guid.
  * suppressed = findings of the same kind for this player that were not
  * logged since the previous line (rate limit WG_CHK_LOG_INTERVAL).
  */
@@ -155,8 +159,7 @@ static wg_chk_state_t s_wg_chk;
 static void wg_ChkReport(int clientNum, wg_chk_id_t id, int value, int limit)
 {
 	wg_chk_client_t *c = &s_wg_chk.cl[clientNum];
-	char            name[MAX_NETNAME];
-	char            *p;
+	char            gh[24];
 
 	s_wg_chk.total[id]++;
 
@@ -168,19 +171,13 @@ static void wg_ChkReport(int clientNum, wg_chk_id_t id, int value, int limit)
 		return;
 	}
 
-	/* Names may contain '"': replace so log parsers can rely on the
-	 * quoting. Colour codes are kept (same as other games.log lines). */
-	Q_strncpyz(name, level.clients[clientNum].pers.netname, sizeof(name));
-	for (p = name; *p; p++)
-	{
-		if (*p == '"')
-		{
-			*p = '\'';
-		}
-	}
+	/* Only computed for lines that are actually written (rate limit
+	 * above), so the HMAC costs nothing per command. Plain hex, no
+	 * quoting needed. */
+	WG_Tel_ClientGuidHash(clientNum, gh, sizeof(gh));
 
-	G_LogPrintf("WolfGuard: check=%s client=%d name=\"%s\" value=%d limit=%d suppressed=%d\n",
-	            s_wg_chk_names[id], clientNum, name, value, limit, c->suppressed[id]);
+	G_LogPrintf("WolfGuard: check=%s client=%d guid_hash=%s value=%d limit=%d suppressed=%d\n",
+	            s_wg_chk_names[id], clientNum, gh[0] ? gh : "-", value, limit, c->suppressed[id]);
 	WG_Tel_Flag(clientNum, s_wg_chk_names[id], value, limit);
 
 	c->lastLog[id]    = level.time;

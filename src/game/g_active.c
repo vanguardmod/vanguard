@@ -1740,8 +1740,11 @@ void ClientThink(int clientNum)
 	/* VanguardMod WolfGuard: every received command, exactly as the
 	 * client sent it — before antiwarp queues it and before
 	 * ClientThink_real clamps serverTime — so timing signals see the
-	 * client's real clock. Costs one store + one pointer test when no
-	 * provider/collector consumes usercmds. */
+	 * client's real clock. Cost: with the default wg_checks 1 every
+	 * human command runs the log-only plausibility checks (a few dozen
+	 * integer/float ops, no I/O). Only wg_checks 0 + wg_telemetry 0 +
+	 * the null provider is the near-zero path (one store + a few flag
+	 * tests). */
 	WG_Host_Usercmd(ent, &newcmd);
 
 #ifdef ALLOW_GSYNC

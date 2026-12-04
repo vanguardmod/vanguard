@@ -122,10 +122,18 @@ void WG_Int_Init(void)
 	/* Register with an empty default so the first update always differs
 	 * and publishes + logs the current state once per map. */
 	trap_Cvar_Register(&s_wg_int.cvar, "wg_integrity", "", CVAR_SERVERINFO | CVAR_ROM);
-	/* First evaluation in the first frame, not here: WG_Host_Init runs
-	 * before vg_Netcode_Init in G_InitGame, so the cup preset (which
-	 * sets g_antiwarp) and the profile name are not in place yet. */
-	s_wg_int.nextCheck = 0;
+	/* First evaluation 1 s into the map, not here and not in the first
+	 * frame:
+	 * - WG_Host_Init runs before vg_Netcode_Init in G_InitGame, so the
+	 *   cup preset (which sets g_antiwarp) and the profile name are not
+	 *   in place yet;
+	 * - the engine runs GAME_INIT_FRAMES (6 x 100 ms) settle frames
+	 *   inside SV_SpawnServer and only afterwards sets sv_cheats to 0
+	 *   for a "map" command (sv_ccmds.c, SV_Map_f). Evaluating in a
+	 *   settle frame produced a false "weak:sv_cheats" warning on every
+	 *   map load of a correctly configured cup server (found on the rig).
+	 * 1000 ms is past the 600 ms of settle frames with margin. */
+	s_wg_int.nextCheck = level.time + 1000;
 }
 
 void WG_Int_Frame(int levelTime)

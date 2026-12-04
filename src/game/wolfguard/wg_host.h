@@ -59,7 +59,10 @@ void WG_Host_ClientCommand(int clientNum, const char *cmd);
 
 /* ClientThink, for every received usercmd, before antiwarp queueing,
  * the serverTime clamp and Pmove — i.e. exactly what the client sent.
- * Hot path: with no consumer it costs one store and one pointer test. */
+ * Hot path. Near zero (one store + a few flag tests) only with
+ * wg_checks 0, wg_telemetry 0 and the null provider; with the default
+ * wg_checks 1 a human command also runs the plausibility checks (a few
+ * dozen ops, no I/O). */
 void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd);
 
 /* FireWeapon, right before the weapon's fire function runs. muzzle is
