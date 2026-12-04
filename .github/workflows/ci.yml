@@ -247,9 +247,10 @@ jobs:
           test -n "${BIN}"
           COUNT=$(strings -a "${BIN}" | grep -c "vg_fun_falldmg")
           echo "vg_fun_falldmg cvar count in ${BIN}: ${COUNT}"
-          if [ "${COUNT}" -lt 5 ]; then
-            echo "::error::v0.7.1 vg_fun_falldmg cvars not found (got ${COUNT}, expected >=5)."
-            echo "::error::Check that vg_Fun_Init in g_vanguard.c registers all 5 falldamage cvars."
+          # v0.7.3: +10 Tier-2 cvars (6 delta thresholds + 4 knockback) → >=15.
+          if [ "${COUNT}" -lt 15 ]; then
+            echo "::error::vg_fun_falldmg cvars not found (got ${COUNT}, expected >=15: 5 v0.7.1 + 10 v0.7.3 Tier-2)."
+            echo "::error::Check that vg_Fun_Init in g_vanguard.c registers all falldamage cvars."
             exit 1
           fi
 

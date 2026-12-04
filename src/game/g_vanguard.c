@@ -722,6 +722,23 @@ void vg_Fun_Init(void)
 	vg_Fun_RegisterCvar("vg_fun_falldmg_dmg_50",     "50",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_falldmg_gib_health", "-175", CVAR_ARCHIVE);
 
+	/* v0.7.3: Tier-2 falldamage. Landing-velocity thresholds (the
+	 * "delta" bands of bg_pmove.c::PM_CrashLand) and the knockback
+	 * stun per band in ms. Read via vg_pm_fun_float, which returns
+	 * these engine values whenever vg_fun=0. The block that uses them
+	 * runs only on the server (!pm->predict), so they are not mirrored
+	 * into CS_VG_FUN. */
+	vg_Fun_RegisterCvar("vg_fun_falldmg_delta_short", "7",     CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_delta_10",    "38.75", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_delta_15",    "48",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_delta_25",    "58",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_delta_50",    "67",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_delta_die",   "77",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_kb_10",       "1000",  CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_kb_15",       "1000",  CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_kb_25",       "250",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_falldmg_kb_50",       "1000",  CVAR_ARCHIVE);
+
 	/* Phase 12 (v0.7.2): Double-jump feature.
 	 *
 	 * 4 cvars: master toggle (off by default — cup-orthodox), height

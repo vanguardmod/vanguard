@@ -120,6 +120,34 @@ static int vg_pm_cvar_int(const char *name, int default_value)
 	return atoi(buf);
 }
 
+/**
+ * @brief vg_pm_fun_float
+ *
+ * VanguardMod v0.7.3: vg_fun-gated float read for bg_pmove tunables.
+ * Returns cup_default unless vg_fun is 1 and the cvar holds a value, so
+ * cup-orthodox servers stay byte-identical to upstream whatever the
+ * sub-cvars contain (same contract as vg_Fun_GetFloat in qagame).
+ */
+static float vg_pm_fun_float(const char *name, float cup_default)
+{
+	char buf[64];
+
+	if (!vg_pm_cvar_int("vg_fun", 0))
+	{
+		return cup_default;
+	}
+#ifdef CGAMEDLL
+	Q_strncpyz(buf, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), name), sizeof(buf));
+#else
+	trap_Cvar_VariableStringBuffer(name, buf, sizeof(buf));
+#endif
+	if (buf[0] == '\0')
+	{
+		return cup_default;
+	}
+	return Q_atof(buf);
+}
+
 pmove_t * pm;
 pml_t pml;
 
@@ -1892,6 +1920,10 @@ static void PM_CrashLand(void)
 	float vel, acc;
 	float t;
 	float a, b, c, den;
+	/* VanguardMod v0.7.3: vg_fun Tier-2 falldamage tunables. Engine
+	 * constants unless vg_fun=1 (see vg_pm_fun_float). */
+	float dlt_short, dlt_10, dlt_15, dlt_25, dlt_50, dlt_die;
+	int   kb_10, kb_15, kb_25, kb_50;
 
 	// Ridah, only play this if coming down hard
 	if (!pm->ps->legsTimer)
@@ -1951,11 +1983,28 @@ static void PM_CrashLand(void)
 	// want to take damage or play a crunch sound
 	if (!(pml.groundTrace.surfaceFlags & SURF_NODAMAGE) && !pm->predict)
 	{
+		/* VanguardMod v0.7.3 (Tier-2 falldamage): velocity thresholds and
+		 * knockback durations. This block never runs during cgame
+		 * prediction (!pm->predict), so no configstring sync is needed.
+		 * Thresholds are evaluated top-down exactly like the upstream
+		 * cascade; an admin who sets them out of order gets the first
+		 * matching band. */
+		dlt_short = vg_pm_fun_float("vg_fun_falldmg_delta_short", 7.0f);
+		dlt_10    = vg_pm_fun_float("vg_fun_falldmg_delta_10", 38.75f);
+		dlt_15    = vg_pm_fun_float("vg_fun_falldmg_delta_15", 48.0f);
+		dlt_25    = vg_pm_fun_float("vg_fun_falldmg_delta_25", 58.0f);
+		dlt_50    = vg_pm_fun_float("vg_fun_falldmg_delta_50", 67.0f);
+		dlt_die   = vg_pm_fun_float("vg_fun_falldmg_delta_die", 77.0f);
+		kb_10     = (int)vg_pm_fun_float("vg_fun_falldmg_kb_10", 1000.0f);
+		kb_15     = (int)vg_pm_fun_float("vg_fun_falldmg_kb_15", 1000.0f);
+		kb_25     = (int)vg_pm_fun_float("vg_fun_falldmg_kb_25", 250.0f);
+		kb_50     = (int)vg_pm_fun_float("vg_fun_falldmg_kb_50", 1000.0f);
+
 		// when falling damage happens, velocity is cleared, but
 		// this needs to happen in pmove, not g_active!  (prediction will be
 		// wrong, otherwise.)
 		// probably never makes sense to reset speed if the player didn't take damage?
-		if (delta > 38.75f)
+		if (delta > dlt_10)
 		{
 			VectorClear(pm->ps->velocity);
 		}
@@ -1965,16 +2014,16 @@ static void PM_CrashLand(void)
 			Com_Printf("delta: %5.2f\n", (double)delta);
 		}
 
-		if (delta > 77)
+		if (delta > dlt_die)
 		{
 			PM_AddEventExt(EV_FALL_NDIE, PM_FootstepForSurface());
 		}
-		else if (delta > 67)
+		else if (delta > dlt_50)
 		{
 			// this is a pain grunt, so don't play it if dead
 			if (pm->ps->stats[STAT_HEALTH] > 0)
 			{
-				pm->ps->pm_time   = 1000;
+				pm->ps->pm_time   = kb_50;
 				pm->ps->pm_flags |= PMF_TIME_KNOCKBACK;
 				PM_AddEventExt(EV_FALL_DMG_50, PM_FootstepForSurface());
 
@@ -1982,12 +2031,12 @@ static void PM_CrashLand(void)
 				BG_AnimScriptEvent(pm->ps, pm->character->animModelInfo, ANIM_ET_PAIN, qfalse);
 			}
 		}
-		else if (delta > 58)
+		else if (delta > dlt_25)
 		{
 			// this is a pain grunt, so don't play it if dead
 			if (pm->ps->stats[STAT_HEALTH] > 0)
 			{
-				pm->ps->pm_time   = 250;
+				pm->ps->pm_time   = kb_25;
 				pm->ps->pm_flags |= PMF_TIME_KNOCKBACK;
 				PM_AddEventExt(EV_FALL_DMG_25, PM_FootstepForSurface());
 
@@ -1995,12 +2044,12 @@ static void PM_CrashLand(void)
 				BG_AnimScriptEvent(pm->ps, pm->character->animModelInfo, ANIM_ET_PAIN, qfalse);
 			}
 		}
-		else if (delta > 48)
+		else if (delta > dlt_15)
 		{
 			// this is a pain grunt, so don't play it if dead
 			if (pm->ps->stats[STAT_HEALTH] > 0)
 			{
-				pm->ps->pm_time   = 1000;
+				pm->ps->pm_time   = kb_15;
 				pm->ps->pm_flags |= PMF_TIME_KNOCKBACK;
 				PM_AddEventExt(EV_FALL_DMG_15, PM_FootstepForSurface());
 
@@ -2008,12 +2057,12 @@ static void PM_CrashLand(void)
 				BG_AnimScriptEvent(pm->ps, pm->character->animModelInfo, ANIM_ET_PAIN, qfalse);
 			}
 		}
-		else if (delta > 38.75f)
+		else if (delta > dlt_10)
 		{
 			// this is a pain grunt, so don't play it if dead
 			if (pm->ps->stats[STAT_HEALTH] > 0)
 			{
-				pm->ps->pm_time   = 1000;
+				pm->ps->pm_time   = kb_10;
 				pm->ps->pm_flags |= PMF_TIME_KNOCKBACK;
 				PM_AddEventExt(EV_FALL_DMG_10, PM_FootstepForSurface());
 
@@ -2021,7 +2070,7 @@ static void PM_CrashLand(void)
 				BG_AnimScriptEvent(pm->ps, pm->character->animModelInfo, ANIM_ET_PAIN, qfalse);
 			}
 		}
-		else if (delta > 7)
+		else if (delta > dlt_short)
 		{
 			PM_AddEventExt(EV_FALL_SHORT, PM_FootstepForSurface());
 		}

@@ -117,6 +117,34 @@ values listed:
 Public profile recommends symmetrical -20% damage scaling plus
 aggressive gib-prevention. Server admins tune to taste.
 
+### Tier 2: landing thresholds and knockback (v0.7.3+)
+
+`PM_CrashLand` sorts every landing into a band by its impact
+`delta` (≈ squared landing velocity / 10000). The band decides the
+damage event above and how long the player is stunned
+(`PMF_TIME_KNOCKBACK`). With `vg_fun 1` the bands are tunable:
+
+| Cvar | Cup default | Meaning |
+|---|---|---|
+| `vg_fun_falldmg_delta_short` | 7 | above: "short fall" sound only, no damage |
+| `vg_fun_falldmg_delta_10` | 38.75 | above: `EV_FALL_DMG_10` and horizontal velocity is cleared |
+| `vg_fun_falldmg_delta_15` | 48 | above: `EV_FALL_DMG_15` |
+| `vg_fun_falldmg_delta_25` | 58 | above: `EV_FALL_DMG_25` |
+| `vg_fun_falldmg_delta_50` | 67 | above: `EV_FALL_DMG_50` |
+| `vg_fun_falldmg_delta_die` | 77 | above: `EV_FALL_NDIE` (lethal fall) |
+| `vg_fun_falldmg_kb_10` | 1000 | stun in ms for the DMG_10 band |
+| `vg_fun_falldmg_kb_15` | 1000 | stun in ms for the DMG_15 band |
+| `vg_fun_falldmg_kb_25` | 250 | stun in ms for the DMG_25 band (yes, shorter than its neighbours — upstream value) |
+| `vg_fun_falldmg_kb_50` | 1000 | stun in ms for the DMG_50 band |
+
+Keep the thresholds ascending (`short < 10 < 15 < 25 < 50 < die`):
+the cascade is checked from `die` downwards and the first match
+wins. Raising every threshold by ~20% pairs well with
+`vg_fun_doublejump_height 400`, whose landings are harder.
+
+These values are only read on the server (the landing block skips
+client prediction), so they need no configstring sync.
+
 ### Activation
 
 ```
