@@ -1,138 +1,136 @@
 # Building VanguardMod
 
-## Supported platforms
+This describes the build as it works **today** (the same commands
+`.github/workflows/ci.yml` and `release.yml` run). The planned
+QVM + protected-WolfGuard layout is at the end, under
+[Planned build layout](#planned-build-layout-not-wired-yet).
 
-Tier 1 (regularly built and tested):
+## What gets built
 
-  - Linux x86_64 (Debian / Ubuntu)
-  - Windows x86_64 (MSVC and MinGW)
+VanguardMod is built with upstream ETLegacy's CMake (root
+`CMakeLists.txt`, `MODNAME` = `vanguard`). Only the mod modules are
+compiled; the engine targets stay off. All modules are **native
+shared libraries** — there is no QVM build at the moment.
 
-Tier 2 (should work, less actively tested):
+| Platform | Build dir | Output in `<build dir>/vanguard/` |
+|---|---|---|
+| Linux x86_64 | `build/` | `cgame.mp.x86_64.so`, `ui.mp.x86_64.so`, `qagame.mp.x86_64.so`, `tvgame.mp.x86_64.so` |
+| Windows x64 (MinGW cross) | `build-windows/` | `cgame_mp_x64.dll`, `ui_mp_x64.dll`, `qagame_mp_x64.dll`, `tvgame_mp_x64.dll` |
+| Windows x86 (MinGW cross) | `build-windows-32/` | `cgame_mp_x86.dll`, `ui_mp_x86.dll`, `qagame_mp_x86.dll`, `tvgame_mp_x86.dll` |
 
-  - Linux ARM64
-  - macOS x86_64 / arm64
+The directory names matter: the Linux pk3 step picks up the DLLs from
+exactly `build-windows/vanguard/` and `build-windows-32/vanguard/`.
 
-The QVM artefacts are platform-independent. Only the protected-build
-native `qagame` is platform-specific.
+## Prerequisites (Debian / Ubuntu)
 
-## Prerequisites
-
-  - CMake ≥ 3.16
-  - GCC or Clang (Linux/macOS) or MSVC ≥ 2019 (Windows)
-  - Git
-
-The QVM toolchain (`lcc` / `q3asm`) is vendored by the ETLegacy Mod SDK
-under `tools/` after running `./scripts/bootstrap.sh`. You do not need
-to install one separately.
+    sudo apt-get install -y build-essential cmake pkg-config ninja-build git
+    sudo apt-get install -y mingw-w64      # only for the Windows cross builds
 
 cJSON is vendored under `vendor/cjson/` (v1.7.18, MIT) and compiled
-directly into each mod binary, so `libcjson-dev` is **not** a required
-host dependency — this matters in particular for the MinGW cross-compile
-targets, where no system `libcjson` is available.
+into each module, so `libcjson-dev` is not needed (important for the
+MinGW targets, which have no system cJSON).
 
-## Configuration options
+Clone with full history (`git clone` without `--depth`): the version
+string comes from `git describe --tags`.
 
-Set with `-D<NAME>=<VALUE>` on the `cmake -B build` line.
+## Linux build
 
-| Option                       | Default     | Meaning                                            |
-|------------------------------|-------------|----------------------------------------------------|
-| `CMAKE_BUILD_TYPE`           | `Release`   | `Debug`, `Release`, `RelWithDebInfo`, `MinSizeRel` |
-| `VANGUARD_MOD_NAME`          | `vanguard`  | Output folder name under `build/`                  |
-| `VANGUARD_WITH_WOLFGUARD`    | `OFF`       | Link against `wolfguard/private/` impl             |
-
-## Community build
-
-The default. No private dependencies, produces three QVMs.
-
-    cmake -B build -DCMAKE_BUILD_TYPE=Release
+    cmake -B build \
+        -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF -DFEATURE_OMNIBOT=ON \
+        -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
+        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
+        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DINSTALL_EXTRA=OFF
     cmake --build build -j
 
-Outputs in `build/vanguard/`:
+Add `-G Ninja` if you prefer Ninja. `FEATURE_OMNIBOT=ON` compiles the
+Omni-bot glue into qagame; the bot library itself is a runtime
+download (see `docs/TESTING.md`).
 
-  - `cgame.qvm`
-  - `ui.qvm`
-  - `qagame.qvm`
+## Windows builds (cross-compiled on Linux)
 
-Pack these into a `.pk3` along with the contents of `assets/` to get a
-distributable mod folder.
+    # x64
+    cmake -B build-windows \
+        -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-mingw-x64-linux.cmake \
+        -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF \
+        -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON \
+        -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
+        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
+        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DINSTALL_EXTRA=OFF
+    cmake --build build-windows -j
+
+    # x86: same flags, but
+    #   -B build-windows-32
+    #   -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchain-cross-mingw-linux.cmake
+    #   -DCROSS_COMPILE32=ON
 
 ## Mod distribution `.pk3`
 
-ETLegacy refuses to UDP-download loose `.so`/`.dll` modules to clients on
-connect (security feature). To make remote join work without the player
-manually installing the mod, every architecture variant plus the matching
-ETLegacy mod-asset subset is bundled into one zip-format `.pk3` produced
-by upstream's `mod_pk3` target (with Vanguard-specific patches in
-`cmake/ETLBuildMod.cmake`).
+ETLegacy refuses to UDP-download loose `.so`/`.dll` modules to clients,
+so clients get the mod as one multi-arch `.pk3`. It is built by the
+Linux build with `-DBUILD_MOD_PK3=ON` (patched upstream `mod_pk3` target
+in `cmake/ETLBuildMod.cmake`):
 
-`bootstrap.sh` builds the three platforms in the right order and emits
-`build/vanguard/vanguard_vX.Y.Z.pk3` (where `vX.Y.Z` is the current
-git tag) as part of the Linux build's `ALL`
-target. To repack ad-hoc after touching a single platform's binaries:
+1. Build both Windows flavours first (above).
+2. Configure the Linux build **after** that, with `-DBUILD_MOD_PK3=ON`
+   (the DLL list is globbed at configure time), then build.
+3. Result: `build/vanguard/vanguard_<version>.pk3` with the Linux `.so`
+   files, whichever Windows DLLs were found, and the open-source mod
+   assets from `etmain/`.
 
-    cmake --build build --target mod_pk3
+The genuine Activision paks (`pak0/1/2.pk3`, `mp_bin.pk3`) are never
+packed, and they are also removed again from the staged
+`build/vanguard/` folder (which doubles as the test server's `fs_game`
+directory), even if your local `etmain/` contains them for testing.
 
-The archive contains 12 module binaries — `cgame`, `qagame`, `tvgame`,
-`ui` for Linux x86_64, Windows x86_64 and Windows x86 — plus the open-
-source ETLegacy mod assets from `etmain/` (gfx, scripts, sound, ui,
-weapons, …). It does **not** contain the genuine Activision paks
-(`pak0/1/2.pk3`, `mp_bin.pk3`) even when those are present in your
-local `etmain/` for testing — they are filtered explicitly.
+### Version string
 
-The loose binaries stay in `build/vanguard/` next to the `.pk3` so the
-dedicated server can `dlopen()` them directly; only remote clients pull
-the `.pk3` over the wire (visible as a brief "Awaiting downloads…" screen
-on first connect, then cached in their game folder).
+- Tagged commit: `vX.Y.Z` → `vanguard_vX.Y.Z.pk3`.
+- Untagged local commit: `<last tag>_dirty` (CI: the full
+  `git describe` string). This is expected for dev builds.
+- No `.git/` at all (tarball): the `VANGUARD_VERSION` file is used.
+  `scripts/release.sh` keeps it in sync; if you tag by hand, update it.
+- Override: `-DCI_ETL_TAG=vX.Y.Z -DCI_ETL_DESCRIBE=vX.Y.Z` (what
+  `release.yml` passes).
 
-The version comes from `git describe --tags` automatically — no
-manual flag needed. To override (e.g. for a dev build off an
-untagged branch) reconfigure with `CI_ETL_TAG=vX.Y.Z
-CI_ETL_DESCRIBE=vX.Y.Z cmake -B build …`. These env vars are
-upstream's `ETLVersion.cmake` overrides and become the
-`_${VERSION}.pk3` suffix.
+## Releases
 
-## Protected build (core devs only)
+Pushing a `v*` tag runs `.github/workflows/release.yml`: Windows x64 and
+x86 in parallel, then Linux + pk3, then a GitHub Release with
+`vanguard-<tag>-server.zip` and `vanguard-<tag>-client.zip`. See
+`docs/CI.md`.
 
-Requires the private WolfGuard repo cloned into `wolfguard/private/`.
+## Local test server
 
-    git clone <private-url> wolfguard/private
-    cmake -B build-protected \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DVANGUARD_WITH_WOLFGUARD=ON
-    cmake --build build-protected -j
-
-Additional output:
-
-  - `qagame_mp_x86_64.so`  (Linux)
-  - `qagame_mp_x86_64.dll` (Windows)
-
-These are the server-only, native `qagame` flavours. Distribute via
-vanguardmod.com to registered servers — never via the public `.pk3`.
-
-## Debug builds
-
-For development:
-
-    cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug
-    cmake --build build-debug -j
-
-Debug builds enable assertions, disable optimisations, and (for native
-qagame) include symbols. QVM debug builds add range checks; expect
-noticeably worse performance.
+Engine binaries (`etlded`, `etl`) and the server/client test rig are
+covered in `docs/TESTING.md`.
 
 ## Cleaning
 
-    rm -rf build build-protected build-debug
+    rm -rf build build-windows build-windows-32
 
-CMake never writes outside the build directory you give it, so cleaning
-is always this simple.
+CMake does not write outside the given build directory, except the
+pk3 step, which stages into `build/vanguard/`.
 
-## CI
+## Planned build layout (not wired yet)
 
-To be set up. Recommended layout: GitHub Actions matrix building both
-community and protected flavours on Linux and Windows, with the private
-repo cloned via a deploy key on the build host only.
+The original scaffold (preserved in `CMakeLists.scaffold.txt.bak` and
+`cmake/WolfGuard.cmake`) targets a different layout. **None of this
+works with the active root `CMakeLists.txt`** — kept here as the design
+target:
 
+- **Community build:** `cgame`/`ui`/`qagame` as QVMs, null WolfGuard
+  provider, public pk3.
+- **Protected build (core devs only):** private WolfGuard checked out
+  into `wolfguard/private/`, configured with
+  `-DVANGUARD_WITH_WOLFGUARD=ON`, producing a native server-only
+  `qagame` that is distributed to registered servers, never via the
+  public pk3.
+- Options planned for that layout: `VANGUARD_MOD_NAME` (default
+  `vanguard`), `VANGUARD_WITH_WOLFGUARD` (default `OFF`).
+
+Wiring this is BOOTSTRAP.md Step 3/4 (WolfGuard integration).
 
 ---
 

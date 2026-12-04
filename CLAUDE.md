@@ -37,19 +37,21 @@ all engine targets and most optional features are disabled):
         -DINSTALL_EXTRA=OFF
     cmake --build build -j
 
-Outputs land in `build/legacy/` (because upstream's `MODNAME` defaults to
-`legacy`, not `vanguard`):
+Outputs land in `build/vanguard/` (root `CMakeLists.txt` sets
+`MODNAME` to `vanguard`):
 
   - `cgame.mp.<arch>.so`
   - `ui.mp.<arch>.so`
   - `qagame.mp.<arch>.so`
   - `tvgame.mp.<arch>.so`
 
-The `docs/BUILDING.md` instructions describe the **intended future** Vanguard
-build (`build/vanguard/`, `*.qvm`, `-DVANGUARD_WITH_WOLFGUARD=...`). That
-flow is **not** wired into the active root `CMakeLists.txt` yet — it lives
-only in the scaffold backup and `cmake/WolfGuard.cmake`. Don't follow
-`docs/BUILDING.md` literally for current builds; use the bootstrap flags above.
+CI builds with `-DFEATURE_OMNIBOT=ON` (the flags above are the minimal
+bootstrap set). `docs/BUILDING.md` documents the real build, including
+the MinGW Windows cross builds and the multi-arch pk3; its last section
+describes the **planned** QVM/WolfGuard layout
+(`-DVANGUARD_WITH_WOLFGUARD=...`), which is not wired into the active
+root `CMakeLists.txt` yet — it lives only in the scaffold backup and
+`cmake/WolfGuard.cmake`.
 
 To rebuild from scratch after pulling upstream changes (re-runs apt and
 deletes/rebuilds `build/`):
@@ -123,8 +125,7 @@ See `docs/CODING_STYLE.md` for the full list.
   - `assets/` — Vanguard mod assets destined for the `.pk3` (currently empty)
   - `scripts/bootstrap.sh` — re-import upstream and produce a green build
   - `docs/{ARCHITECTURE,BUILDING,CODING_STYLE,WOLFGUARD}.md` — design docs
-    (note: `BUILDING.md` describes the planned scaffold build, not the
-    current bootstrap-driven build)
+    (`BUILDING.md`: current build first, planned scaffold build last)
   - `CMakeLists.scaffold.txt.bak` — original Vanguard-only top-level CMake,
     preserved for reference when wiring the layered build
 
