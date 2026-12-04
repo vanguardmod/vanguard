@@ -46,7 +46,7 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   it; weapalt with the knife behaves exactly as before there. Bots do
   not throw. Details: `docs/VG_FUN_MODE.md`.
 
-### WolfGuard bridge to the agent (v0.9.0)
+### WolfGuard bridge and enforcement (v0.9.0)
 
 - **Bridge provider (server owners: nothing changes unless you set
   `wg_bridge`):** the no-op WolfGuard provider was replaced by an open
@@ -68,11 +68,40 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   GUID — never names, IP addresses or raw GUIDs), the plausibility
   check findings, and on request per-second aim summaries, shots, hits
   and sampled raw usercmds. Verdicts from the agent are validated
-  (session id, tier, ban-id form, reason) and answered with a result;
-  KICK and above are still **refused** in this version.
+  (session id, tier, ban-id form, end time, reason) and answered with a
+  result.
+- **Enforcement (servers with an agent):** the mod now carries out the
+  agent's verdicts. KICK drops the player with
+  `Kicked by WolfGuard: <reason>`; TEMP_BAN with
+  `Banned from this server by WolfGuard until <YYYY-MM-DD HH:MM> UTC.
+  Ban ID <WG-XXXX-XXXX>. Appeal: <URL>`; GLOBAL_BAN with
+  `Banned from all VanguardMod servers by WolfGuard. Ban ID <id>.
+  Appeal: <URL>` (English only; wording still subject to the owner's
+  decision D21, kept in one file). Bots are never acted on, a verdict
+  for a player who already left is ignored. One `WolfGuard: act …` log
+  line per verdict (no names). New cvars: `wg_announce` (default 1:
+  chat line `<name> was banned by WolfGuard (<id>).` for bans; 0 off,
+  2 also kicks) and `wg_appeal_url` (command line only, default
+  `https://vanguardmod.com/bans/`).
+- **Deny cache / connect-time ban:** banned players (by SHA-256 of the
+  GUID only — no IPs) are refused when they connect and see the ban
+  message on the connect screen. The list comes from the agent and from
+  the bans carried out locally, is saved to
+  `<homepath>/vanguard/wolfguard/denycache` and keeps working while the
+  agent is down or after a server restart without it, until each ban
+  ends. `wg_denycache` lists it; `wg_denycache remove <ban id|hash>`
+  lifts a ban locally. With `wg_bridge ""` nothing of this is active.
+- **Serverinfo keys `wg_agent` / `wg_proof`:** read-only (rcon `set`
+  fails). `wg_agent` is `down` without an authenticated agent and `up`
+  (or the agent's status word) with one; `wg_proof` carries the agent's
+  address proof while connected. Both are absent with the bridge off.
 - **Banner / `wg_status`:** `Provider: bridge off (no enforcement)`,
-  `agent not connected`, `agent handshake` or `agent connected`;
-  `wg_status` adds the bridge, agent, I/O and drop counters.
+  `agent not connected (deny cache only)` or `agent connected
+  (enforcing)`; `wg_status` adds enforcement and serverinfo lines and
+  the bridge, agent, deny cache, I/O and drop counters. The public
+  `/wg_status` shows the same provider wording.
+- **Fix:** the times in `wg_players`' "recent actions" list were always
+  `00:00 UTC`.
 - **Protocol and test agent:** the full protocol is public in
   `docs/WG_BRIDGE.md`; `tools/wg_test_agent.py` (Python 3, no
   dependencies) speaks it, prints events and can send verdicts. CI runs

@@ -132,10 +132,15 @@ named pipe, mutually authenticated, using a public protocol
 `tools/wg_test_agent.py`. It is **off by default** (`wg_bridge ""`) and
 then costs nothing. The startup banner says
 `WolfGuard: phase 1 (log-only signal collection)` and
-`Provider: bridge off (no enforcement)` (or `agent connected`, …);
-`wg_status` re-prints it and lists provider, bridge, telemetry, check
-and integrity state below it. Verdicts of KICK and above are still
-refused by the mod in v0.9.0 — nothing is kicked or banned yet.
+`Provider: bridge off (no enforcement)` (or `agent connected
+(enforcing)`, …); `wg_status` re-prints it and lists provider,
+enforcement, bridge, deny cache, telemetry, check and integrity state
+below it. With an agent connected the mod carries out its verdicts
+(kick, temp ban, global ban) with a fixed message on the player's
+disconnect screen; banned GUIDs are refused at connect from a persisted
+**deny cache**, which also works while the agent is down. The
+serverinfo keys `wg_agent` / `wg_proof` (read-only) show the agent
+state. Details: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md#enforcement-v090).
 
 Phase 1 (v0.8.0) adds open, server-side signal collection that runs in
 every build. It only collects and logs — nothing is kicked or banned:
