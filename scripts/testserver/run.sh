@@ -14,16 +14,29 @@
 # (overwritten each run; tail -F it from another shell).
 #
 # Stop with Ctrl+C (sends SIGINT to etlded, which shuts down cleanly).
+#
+# Usage: run.sh [map [engine args...]]      (default map: oasis)
+#   e.g. run.sh oasis +set sv_pure 1
+# Extra engine args come AFTER `+exec server.cfg`, so they override it
+# (handy for one-off tests such as sv_pure 1 without editing the cfg).
+#
+# Paths, log location and the rcon password come from rig-env.sh (all
+# overridable via environment); rig-up.sh starts this script in the
+# background for the full server + bots + client rig (README.md).
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=scripts/testserver/rig-env.sh
+. "$SCRIPT_DIR/rig-env.sh"
+REPO_ROOT="$VG_REPO"
 cd "$REPO_ROOT"
 
-ETLDED="$REPO_ROOT/build-server/etlded.x86_64"
-LOG="$SCRIPT_DIR/server.log"
-HOMEPATH="$HOME/.etlegacy-vanguard-test"
+ETLDED="$VG_ENGINE_DIR/etlded.x86_64"
+LOG="$VG_SERVER_LOG"
+HOMEPATH="$VG_SERVER_HOME"
+MAP="${1:-oasis}"
+[ $# -gt 0 ] && shift
 
 if [ ! -x "$ETLDED" ]; then
     echo "error: $ETLDED not found or not executable" >&2
@@ -66,13 +79,22 @@ echo "   fs_basepath  : $REPO_ROOT"
 echo "   fs_game      : vanguard  (-> $REPO_ROOT/build/vanguard)"
 echo "   fs_homepath  : $HOMEPATH"
 echo "   log          : $LOG"
+echo "   map          : $MAP"
 echo
 
+# rconpassword on the command line, not in server.cfg: it is the rig's
+# documented local password (rig-env.sh, VG_RCON_PASSWORD) and keeping
+# it out of the cfg means the cfg never looks like a production
+# template with a password in it. com_ansiColor 0 keeps the log free of
+# terminal escape codes, so check.sh can grep it.
 exec "$ETLDED" \
     +set dedicated 1 \
     +set fs_basepath "$REPO_ROOT" \
     +set fs_homepath "$HOMEPATH" \
     +set fs_game vanguard \
+    +set com_ansiColor 0 \
+    +set rconpassword "$VG_RCON_PASSWORD" \
     +exec server.cfg \
-    +map oasis \
+    "$@" \
+    +map "$MAP" \
     >"$LOG" 2>&1
