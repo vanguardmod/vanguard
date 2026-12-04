@@ -29,6 +29,8 @@
 #include "wg_telemetry.h"
 #include "wg_checks.h"
 #include "wg_integrity.h"
+#include "wg_cvarrules.h"     /* v0.9.0 MOD-12: wg_cvarrules + rate/snaps check */
+#include "wg_players.h"       /* v0.9.0 MOD-15: per-player state, wg_players */
 
 /* Smallest provider table this host accepts: everything up to and
  * including snapshot_filter, i.e. the complete API-v2 table. When a
@@ -49,9 +51,6 @@
 #define WG_HOST_IFACE_HAS(p, m) \
 	((p)->struct_size >= (int)(offsetof(wg_interface_t, m) + sizeof(((wg_interface_t *)0)->m)))
 
-/* Session ids (wg_host_t.session_id): 8 hex characters per slot. */
-#define WG_HOST_SID_LEN 8
-
 typedef struct
 {
 	/* Provider for the current map, or NULL when none is linked, it was
@@ -67,15 +66,9 @@ typedef struct
 	 * antiwarp rewrites). 0 = no command seen since connect. */
 	int lastServerTime[MAX_CLIENTS];
 
-	/* Session id per slot (wg_host_t.session_id), "" for a free slot.
-	 * Mirrored into the hidden cvar wg_sid<slot> because the qagame
-	 * library is unloaded on every map change: the cvar is how the id
-	 * survives into the next map's module, which is the whole point —
-	 * "same player, next map" must keep its id, a new connection must
-	 * not. TODO(v0.9.0 merge): unify with wg_players' per-slot state
-	 * (WG_Pl_SessionId) once both land, so there is one id source. */
-	char sid[MAX_CLIENTS][WG_HOST_SID_LEN + 1];
-	int  sidCounter;
+	/* Last provider state text handed to wg_players (pointer compare:
+	 * state_text returns static strings), see WG_Host_Frame. */
+	const char *lastAgentState;
 } wg_host_state_t;
 
 static wg_host_state_t s_wg_host;
@@ -186,6 +179,16 @@ static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
 	G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\"%s\n",
 	            clientNum, wg_HostTierName(tier), id, reason,
 	            tier >= WG_TIER_KICK ? " (refused: enforcement not implemented yet)" : "");
+
+	/* v0.9.0 (MOD-15): only decisions that took effect reach the
+	 * wg_players view — today OBSERVED/FLAGGED. When the enforcement
+	 * path (MOD-4) carries out KICK and above, it records them here as
+	 * well (they then appear under "recent actions this map"). The host
+	 * service carries no source, hence the generic "agent". */
+	if (tier < WG_TIER_KICK)
+	{
+		WG_Pl_NoteAct(clientNum, tier, id, "agent");
+	}
 
 	return tier >= WG_TIER_KICK ? 1 : 0;
 }
@@ -322,40 +325,11 @@ static int wg_HostCmdArgs(char *buf, int bufSize)
 	return (int)strlen(buf);
 }
 
-/* Name of the hidden cvar that carries slot n's session id across the
- * module reload of a map change. */
-static const char *wg_HostSidCvar(int n)
-{
-	return va("wg_sid%d", n);
-}
-
-/* New id for a real (firstTime) connection: 32 bits mixed from the
- * engine clock, level time, slot, a per-module counter and rand(). It
- * only has to differ from the slot's previous id and be unlikely to
- * repeat — it is an identifier, not a secret. */
-static void wg_HostSidNew(int n)
-{
-	unsigned int h;
-	char         old[WG_HOST_SID_LEN + 1];
-
-	Q_strncpyz(old, s_wg_host.sid[n], sizeof(old));
-	do
-	{
-		h  = (unsigned int)trap_Milliseconds() * 2654435761U;
-		h ^= (unsigned int)level.time * 40503U;
-		h ^= (unsigned int)(n + 1) * 0x9e3779b9U;
-		h ^= (unsigned int)(++s_wg_host.sidCounter) * 0x85ebca6bU;
-		h ^= (unsigned int)rand() << 7;
-		Com_sprintf(s_wg_host.sid[n], sizeof(s_wg_host.sid[n]), "%08x", h);
-	}
-	while (!Q_stricmp(old, s_wg_host.sid[n]));
-	/* CVAR_ROM: rcon cannot set it; the game can (trap_Cvar_Set forces).
-	 * CVAR_TEMP: never written to a config file. */
-	trap_Cvar_Register(NULL, wg_HostSidCvar(n), "", CVAR_ROM | CVAR_TEMP);
-	trap_Cvar_Set(wg_HostSidCvar(n), s_wg_host.sid[n]);
-}
-
-/* session_id service. */
+/* session_id service. The id itself is owned by wg_players.c (one id
+ * source for the wg_players view and the agent): created in
+ * WG_Host_ClientSessionStart on a real connect, kept across map changes
+ * in wg_players' hidden per-slot cvar (qagame is reloaded on every map
+ * change), cleared on disconnect. */
 static int wg_HostSessionId(int clientNum, char *buf, int bufSize)
 {
 	if (!buf || bufSize <= 0)
@@ -368,7 +342,7 @@ static int wg_HostSessionId(int clientNum, char *buf, int bufSize)
 	{
 		return 0;
 	}
-	Q_strncpyz(buf, s_wg_host.sid[clientNum], bufSize);
+	Q_strncpyz(buf, WG_Pl_SessionId(clientNum), bufSize);
 	return (int)strlen(buf);
 }
 
@@ -448,23 +422,16 @@ void WG_Host_Init(int levelTime, int restart)
 	trap_Cvar_Register(NULL, "wg_bridge", "", CVAR_INIT);
 	trap_Cvar_Register(NULL, "wg_bridge_secret", "", CVAR_INIT);
 
-	/* Session ids of the players already on the server (they reconnect
-	 * with firstTime 0 during this map load and keep their id). */
-	{
-		int i;
-
-		for (i = 0; i < MAX_CLIENTS; i++)
-		{
-			trap_Cvar_VariableStringBuffer(wg_HostSidCvar(i), s_wg_host.sid[i],
-			                               sizeof(s_wg_host.sid[i]));
-		}
-	}
-
 	/* Open collectors first: they run in every build and must not
 	 * depend on whether a provider is accepted below. */
 	WG_Tel_Init();
 	WG_Chk_Init();
 	WG_Int_Init();
+	/* v0.9.0: cvar rule sets (the set itself is applied from the first
+	 * frame, see wg_cvarrules.c) and the per-player state, which is
+	 * reloaded from its hidden cvars because qagame was just reloaded. */
+	WG_Cvr_Init();
+	WG_Pl_Init();
 
 	p                = WG_GetProvider();
 	s_wg_host.linked = p;
@@ -525,6 +492,8 @@ void WG_Host_PrintStatus(void)
 	WG_Tel_PrintStatus();
 	WG_Chk_PrintStatus();
 	WG_Int_PrintStatus();
+	WG_Cvr_PrintStatus();
+	WG_Pl_PrintStatus();
 	/* The provider's own lines last (bridge: connection, agent, I/O and
 	 * drop counters). */
 	if (s_wg_host.provider && WG_HOST_IFACE_HAS(s_wg_host.provider, print_status)
@@ -541,14 +510,9 @@ void WG_Host_PrintStatus(void)
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot)
 {
-	/* Session id first, so the provider already sees it: new on a real
-	 * connection, kept on the reconnect of a map change (and created if
-	 * a slot somehow has none, e.g. after a server restart). */
-	if (clientNum >= 0 && clientNum < MAX_CLIENTS && (firstTime || !s_wg_host.sid[clientNum][0]))
-	{
-		wg_HostSidNew(clientNum);
-	}
-
+	/* The session id already exists here: WG_Host_ClientSessionStart
+	 * ran earlier in ClientConnect, so the bridge can send it with its
+	 * client_connect event. */
 	if (s_wg_host.provider
 	    && s_wg_host.provider->client_connect(clientNum, userinfo, firstTime ? 1 : 0,
 	                                          isBot ? 1 : 0) != 0)
@@ -558,6 +522,23 @@ char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstT
 		return "WolfGuard: connection rejected";
 	}
 	return NULL;
+}
+
+void WG_Host_ClientSessionStart(int clientNum, qboolean firstTime, qboolean isBot)
+{
+	/* v0.9.0: open (firstTime) or keep (map change) the per-player
+	 * session BEFORE ClientConnect runs ClientUserinfoChanged: the
+	 * rate/snaps check there may already produce the first finding of
+	 * the new player, which must count in the new session, not be wiped
+	 * by a reset that came later. */
+	WG_Pl_ClientConnect(clientNum, firstTime, isBot);
+	if (firstTime)
+	{
+		/* A real (re)connect starts the violation history from zero,
+		 * even if the engine re-ran ClientConnect for a slot whose
+		 * disconnect the game never saw. */
+		WG_Cvr_ClientDisconnect(clientNum);
+	}
 }
 
 void WG_Host_ClientBegin(int clientNum)
@@ -576,6 +557,8 @@ void WG_Host_ClientUserinfoChanged(int clientNum, const char *userinfo)
 		s_wg_host.provider->client_userinfo_changed(clientNum, userinfo);
 	}
 	WG_Tel_ClientUserinfo(clientNum, userinfo);
+	/* v0.9.0: server-side rate/snaps check against the active rules. */
+	WG_Cvr_ClientUserinfo(clientNum, userinfo);
 }
 
 void WG_Host_ClientDisconnect(int clientNum)
@@ -586,13 +569,14 @@ void WG_Host_ClientDisconnect(int clientNum)
 	}
 	WG_Tel_ClientDisconnect(clientNum);
 	WG_Chk_ClientDisconnect(clientNum);
+	WG_Cvr_ClientDisconnect(clientNum);
+	WG_Pl_ClientDisconnect(clientNum);
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
 	{
-		/* The slot may be reused by another player: forget the clock
-		 * and end the session (the next occupant gets a new id). */
+		/* The slot may be reused by another player: forget the clock.
+		 * (The session id is ended by WG_Pl_ClientDisconnect above,
+		 * after the provider has sent its client_disconnect with it.) */
 		s_wg_host.lastServerTime[clientNum] = 0;
-		s_wg_host.sid[clientNum][0]         = '\0';
-		trap_Cvar_Set(wg_HostSidCvar(clientNum), "");
 	}
 }
 
@@ -750,10 +734,42 @@ void WG_Host_Frame(int levelTime)
 	if (s_wg_host.provider)
 	{
 		s_wg_host.provider->frame(levelTime);
+
+		/* Keep the agent state of the wg_players view and the public
+		 * /wg_status in step with the bridge. state_text returns static
+		 * strings, so a pointer compare per frame detects a change; the
+		 * provider itself cannot call wg_players (it only talks to the
+		 * game through wg_host_t). Bridge off maps to "-" (no agent). */
+		if (WG_HOST_IFACE_HAS(s_wg_host.provider, state_text) && s_wg_host.provider->state_text)
+		{
+			const char *st = s_wg_host.provider->state_text();
+
+			if (st != s_wg_host.lastAgentState)
+			{
+				s_wg_host.lastAgentState = st;
+				if (!st || !Q_stricmp(st, "bridge off"))
+				{
+					WG_Pl_SetAgentState("-", "-");
+				}
+				else if (!Q_stricmp(st, "agent connected"))
+				{
+					WG_Pl_SetAgentState("connected", "-");
+				}
+				else if (!Q_stricmp(st, "agent handshake"))
+				{
+					WG_Pl_SetAgentState("handshake", "-");
+				}
+				else
+				{
+					WG_Pl_SetAgentState("not connected", "-");
+				}
+			}
+		}
 	}
 	WG_Tel_Frame(levelTime);
 	WG_Chk_Frame(levelTime);
 	WG_Int_Frame(levelTime);
+	WG_Cvr_Frame(levelTime);
 }
 
 /* ------------------------------------------------------------------ */

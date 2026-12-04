@@ -43,6 +43,8 @@
 #include "g_local.h"
 #include "wolfguard/wg_banner.h"
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
+#include "wolfguard/wg_cvarrules.h" /* VanguardMod v0.9.0: wg_cvarrules_apply */
+#include "wolfguard/wg_players.h"   /* VanguardMod v0.9.0: wg_players */
 #include "g_vanguard.h"           /* vg_Fun_PrintStatus (v0.7.0) */
 
 #ifdef FEATURE_OMNIBOT
@@ -2711,6 +2713,13 @@ static consoleCommandTable_t consoleCommandTable[] =
 	{ "cancelvote",                 Svcmd_CancelVote_f            },
 	{ "qsay",                       Svcmd_Qsay_f                  },
 	{ "wg_status",                  Svcmd_WG_Status_f             },
+	/* VanguardMod v0.9.0 (MOD-15): per-player WolfGuard view for rcon
+	 * and the server console; "wg_players anon" omits names. Output is
+	 * G_Printf only (never games.log), see wg_players.c. */
+	{ "wg_players",                 WG_Pl_ServerCmd               },
+	/* VanguardMod v0.9.0 (MOD-12): internal markers the mod queues
+	 * around the exec of a wg_cvarrules set (measure / refuse). */
+	{ "wg_cvarrules_apply",         WG_Cvr_ApplyCmd               },
 	{ "vg_status",                  Svcmd_VG_Status_f             },
 #ifdef FEATURE_LUA
 	{ "gLoadLua",                   Svcmd_LoadLua_f               },

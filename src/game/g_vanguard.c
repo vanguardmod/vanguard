@@ -555,7 +555,9 @@ typedef struct
 	vmCvar_t profile;
 
 	/* v0.8.1: vanguard_cup_cvarrules - whether the cup profile also
-	 * applies the shipped client cvar rule set
+	 * applies the shipped client cvar rule set. Since v0.9.0 it is
+	 * read by wg_cvarrules.c and only when wg_cvarrules is empty (the
+	 * default); an explicit wg_cvarrules wins
 	 * (configs/vanguard_cvarrules_cup.cfg). Default 1 so a cup server
 	 * gets the vetted rules without extra setup; 0 lets an organiser
 	 * run their own rules (e.g. from a g_customConfig .config) or none.
@@ -620,39 +622,14 @@ static void vg_Netcode_ApplyCupProfile(void)
 	vg_Netcode_ApplyAndVerifyCvar("g_antilag",  "1", 1);
 	vg_Netcode_ApplyAndVerifyCvar("g_antiwarp", "1", 1);
 
-	/* v0.8.1 (MOD-11): client cvar restrictions for cup matches.
-	 *
-	 * Why here: sv_cvar rules live in `level` (level.svCvars), which
-	 * G_InitGame wipes on every map load and map_restart. A one-time
-	 * exec from server.cfg therefore only covers the first map (and
-	 * fails before the first map, when qagame is not loaded yet).
-	 * vg_Netcode_Init already runs from every G_InitGame, so it is the
-	 * one place that re-applies the cup settings per map — the rules
-	 * ride along.
-	 *
-	 * Why EXEC_APPEND: the sv_cvar command needs the game module up
-	 * and `level` initialised; appending runs the file after
-	 * G_InitGame returns, and after the commands a g_customConfig
-	 * .config queued earlier in G_InitGame (G_configSet), so a
-	 * .config's sv_cvarempty cannot wipe our rules. The file itself
-	 * does not call sv_cvarempty, so the admin's own .config rules
-	 * stay and only same-named cvars are replaced by ours.
-	 *
-	 * The file is read from the mod pk3 (etmain/configs/ is packed
-	 * into it), so no extra file has to be installed. */
-	if (s_netcode.cupCvarRules.integer)
-	{
-		G_Printf("VG_Netcode: applying cup client cvar rules "
-		         "(configs/vanguard_cvarrules_cup.cfg, "
-		         "vanguard_cup_cvarrules 0 to disable)\n");
-		trap_SendConsoleCommand(EXEC_APPEND,
-		                        "exec configs/vanguard_cvarrules_cup.cfg\n");
-	}
-	else
-	{
-		G_Printf("VG_Netcode: cup client cvar rules disabled "
-		         "(vanguard_cup_cvarrules 0)\n");
-	}
+	/* v0.8.1 (MOD-11) applied the cup client cvar rules from here.
+	 * Since v0.9.0 (MOD-12) the WolfGuard module wg_cvarrules.c does it
+	 * for every profile: with wg_cvarrules "" (default) it still picks
+	 * the "cup" set exactly when this profile is cup and
+	 * vanguard_cup_cvarrules is 1, so v0.8.1 configs behave the same.
+	 * Execing here as well would apply the cup file twice, so the exec
+	 * moved there completely (one owner, one log line per map).
+	 * vanguard_cup_cvarrules stays registered below for compatibility. */
 }
 
 void vg_Netcode_Init(void)
@@ -815,6 +792,28 @@ void vg_Fun_Init(void)
 	 * Mirrored into CS_VG_FUN for cgame prediction. */
 	vg_Fun_RegisterCvar("vg_fun_fastreload_multiplier", "1.0", CVAR_ARCHIVE);
 
+	/* Throwing knives (g_vg_throwknife.c). Master toggle off by
+	 * default; vg_fun 0 locks it off regardless (vg_Fun_GetInt returns
+	 * the cup default 0). The other values are the fun-mode defaults
+	 * used once the toggle is on; each is clamped where it is read:
+	 *   _count     knives per life (0..20)
+	 *   _damage    damage per hit before hitbox region multipliers (1..500)
+	 *   _speed     launch speed in units/s (300..3000); the drop comes from
+	 *              TR_GRAVITY (fixed DEFAULT_GRAVITY, as for grenades)
+	 *   _classes   class bitmask like vg_fun_doublejump_classes (0 = all)
+	 *   _lifetime  seconds after the throw until the knife disappears (5..300)
+	 * Only _throwknives and _classes are mirrored into CS_VG_FUN: cgame
+	 * needs them to decide whether weapalt with the knife sends the
+	 * throw command or keeps its stock behaviour. Everything else is
+	 * server-only. */
+	vg_Fun_RegisterCvar("vg_fun_throwknives",          "0",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_count",    "3",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_damage",   "50",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_speed",    "1500", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_classes",  "0",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_lifetime", "30",   CVAR_ARCHIVE);
+	vg_ThrowKnife_Init();
+
 	/* v0.7.2.5: (re)publish CS_VG_FUN on every map start / restart.
 	 * Configstrings are reset on a map change while the static cache
 	 * below survives, so force a resend. */
@@ -836,6 +835,10 @@ static const char *s_vg_fun_cs_keys[] =
 	"vg_fun_doublejump_classes",
 	"vg_fun_doublejump_stamina",
 	"vg_fun_fastreload_multiplier",
+	/* Not pmove values: read by cgame's CG_AltWeapon_f to decide whether
+	 * weapalt with the knife throws it (g_vg_throwknife.c). */
+	"vg_fun_throwknives",
+	"vg_fun_throwknives_classes",
 };
 
 void vg_Fun_UpdateConfigstring(void)

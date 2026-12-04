@@ -45,7 +45,7 @@ The cvar is `CVAR_LATCH | CVAR_ARCHIVE | CVAR_SERVERINFO`:
 | `sv_fps` | engine default (20) | 40 | untouched |
 | `g_antilag` | engine default (1) | re-assert 1 | untouched |
 | `g_antiwarp` | engine default (1) | re-assert 1 | untouched |
-| Client cvar rules (v0.8.1) | none | 30 rules from `configs/vanguard_cvarrules_cup.cfg`, re-applied every map; off with `vanguard_cup_cvarrules 0` ([`CVAR_RULES.md`](CVAR_RULES.md)) | none |
+| Client cvar rules (v0.8.1) | none | 30 rules from `configs/vanguard_cvarrules_cup.cfg`, re-applied every map; off with `vanguard_cup_cvarrules 0` or `wg_cvarrules off`; since v0.9.0 any set via `wg_cvarrules <name>` ([`CVAR_RULES.md`](CVAR_RULES.md)) | none |
 | Behaviour vs v0.4.x | byte-identical | competitive tuning | admin-owned |
 
 For the **`cup`** profile, each cvar is set via `trap_Cvar_Set`
@@ -259,6 +259,24 @@ bit 128 (`PMF_VG_DOUBLEJUMPED`) — single function changed,
 ~30 LoC addition, prediction-safe via `vg_pm_cvar_int`
 helper that uses `trap_Cvar_VariableStringBuffer` (available
 in both cgame + qagame).
+
+## Throwing knives (unreleased)
+
+Cup-orthodox (vg_fun=0) has no throwing knife: `vg_fun_throwknives`
+is locked to its cup default 0 by `vg_Fun_GetInt`, the server answers
+`vg_throwknife` with "disabled", and our cgame leaves `weapalt` with
+the knife on its stock behaviour (it reads `vg_fun` from `CS_VG_FUN`).
+Fun-public (vg_fun=1 + vg_fun_throwknives=1) enables it. See
+`docs/VG_FUN_MODE.md` Throwing knives section.
+
+| Setting | Cup-orthodox (vg_fun=0) | Fun-public default | ETPro Crossfire | ETLegacy legacy6 |
+|---|---|---|---|---|
+| Throwing knives | disabled (locked) | off until `vg_fun_throwknives 1` | none | none |
+| Knives per life (`_count`) | N/A | 3 | N/A | N/A |
+| Damage per hit (`_damage`) | N/A | 50 (+ hitbox region multiplier) | N/A | N/A |
+| Launch speed (`_speed`) | N/A | 1500 u/s, gravity arc | N/A | N/A |
+| Classes (`_classes`) | N/A | 0 = all | N/A | N/A |
+| Lifetime on the ground (`_lifetime`) | N/A | 30 s after the throw | N/A | N/A |
 
 ## Movement: `g_pronedelay`
 

@@ -34,7 +34,9 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod: vg_ThrowKnife_Cmd for the command table */
 #include "../../etmain/ui/menudef.h"
+#include "wolfguard/wg_players.h"   /* VanguardMod v0.9.0: /wg_players, /wg_status */
 
 int iWeap = WS_MAX;
 
@@ -68,6 +70,22 @@ typedef struct
 	void (*pCommand)(gentity_t *ent, unsigned int dwCommand, int value);
 	const char *pszHelpInfo;
 } cmd_reference_t;
+
+/* VanguardMod v0.9.0: thin adapters from the command-table signature
+ * to the WolfGuard views in wolfguard/wg_players.c. */
+static void G_wg_players_cmd(gentity_t *ent, unsigned int dwCommand, int value)
+{
+	(void)dwCommand;
+	(void)value;
+	WG_Pl_ClientCmdPlayers(ent);
+}
+
+static void G_wg_status_cmd(gentity_t *ent, unsigned int dwCommand, int value)
+{
+	(void)dwCommand;
+	(void)value;
+	WG_Pl_ClientCmdStatus(ent);
+}
 
 // VC optimizes for dup strings :)
 static const cmd_reference_t aCommandInfo[] =
@@ -174,11 +192,22 @@ static const cmd_reference_t aCommandInfo[] =
 	{ "unlock",         CMD_USAGE_ANY_TIME,          qfalse,      qtrue,  G_lock_cmd,                          ":^7 Unlocks a player's team, allowing others to join"                                       },
 	{ "unpause",        CMD_USAGE_NO_INTERMISSION,   qfalse,      qfalse, G_pause_cmd,                         ":^7 Unpauses a match (if initiated by the issuing team)"                                    },
 	{ "unready",        CMD_USAGE_NO_INTERMISSION,   qfalse,      qtrue,  G_ready_cmd,                         ":^7 Sets your status to ^5not ready^7 to start a match"                                     },
+	/* VanguardMod fun mode: throw the held knife (g_vg_throwknife.c).
+	 * Not flood-protected through this table: it has its own 500 ms
+	 * cooldown, and counting it as a reliable command would make fast
+	 * throws trip the chat flood limit. */
+	{ "vg_throwknife",  CMD_USAGE_NO_INTERMISSION,   qtrue,       qfalse, vg_ThrowKnife_Cmd,                   ":^7 Throws your knife (fun mode: vg_fun_throwknives)"                                      },
 	{ "vote",           CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_Vote_f,                          " <n|0|y|1>:^7 Cast the vote (n|0 = no, y|1 = yes)"                                          },
 	{ "weaponstats",    CMD_USAGE_ANY_TIME,          qfalse,      qfalse, G_weaponStats_cmd,                   " [player_ID]:^7 Shows weapon accuracy stats for a player"                                   },
 	{ "where",          CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_Where_f,                         ":^7 Show the current XYZ player position"                                                   },
 	{ "ws",             CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_WeaponStat_f,                    ":^7 Shows weapon stats"                                                                     },
 	{ "wstats",         CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_wStats_f,                        ""                                                                                           },
+	/* VanguardMod v0.9.0 (MOD-15, D26): /wg_players for referees only
+	 * (per-player WolfGuard state; checked inside), /wg_status for
+	 * everyone (server-level state only). Flood protected: the
+	 * player table can be several print commands long. */
+	{ "wg_players",     CMD_USAGE_ANY_TIME,          qtrue,       qtrue,  G_wg_players_cmd,                    " [anon]:^7 WolfGuard per-player state (referees only)"                                     },
+	{ "wg_status",      CMD_USAGE_ANY_TIME,          qtrue,       qtrue,  G_wg_status_cmd,                     ":^7 WolfGuard server status"                                                                },
 	{ NULL,             CMD_USAGE_ANY_TIME,          qtrue,       qfalse, NULL,                                ""                                                                                           }
 };
 

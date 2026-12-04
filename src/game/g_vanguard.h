@@ -354,4 +354,24 @@ qboolean vg_Fun_IsActive(void);
  */
 const char *vg_Fun_ModeString(void);
 
+/* ------------------------------------------------------------------ */
+/* Throwing knives — fun-mode feature (g_vg_throwknife.c).            */
+/* Gated by vg_fun 1 + vg_fun_throwknives 1, see docs/VG_FUN_MODE.md. */
+/* ------------------------------------------------------------------ */
+
+struct gentity_s;   /* g_local.h's gentity_t; this header does not pull g_local.h */
+
+/**
+ * @brief Precache the knife models for the projectile. Called by
+ *        vg_Fun_Init on every map start; does nothing in cup mode.
+ */
+void vg_ThrowKnife_Init(void);
+
+/**
+ * @brief Handler of the client command `vg_throwknife` (aCommandInfo
+ *        table in g_cmds_ext.c, hence the table's signature). Validates
+ *        everything server-side and throws the held knife.
+ */
+void vg_ThrowKnife_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+
 #endif /* VANGUARD_G_VANGUARD_H */

@@ -135,6 +135,12 @@ if(BUILD_SERVER_MOD)
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_checks.c"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_integrity.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_integrity.c"
+		# v0.9.0: named cvar rule sets + rate/snaps check (MOD-12) and
+		# per-player state / wg_players (MOD-15).
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_cvarrules.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_cvarrules.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_players.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_players.c"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.c"
 	)
