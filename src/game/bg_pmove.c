@@ -1003,6 +1003,18 @@ static qboolean PM_CheckJump(void)
 	}
 #endif
 
+	/* VanguardMod v0.7.2.4: PM_CheckJump is now also reached from
+	 * PM_AirMove (see vg_PM_CheckAirJump). Upstream never calls it
+	 * while airborne, so an airborne call that is NOT an eligible
+	 * second jump must not fall through to the ground-jump path below
+	 * (that would allow unlimited air jumps once the 850ms delay has
+	 * expired, e.g. for a class outside vg_fun_doublejump_classes).
+	 * Placed after the VG_DJ diagnostics so VG_DJ[A] still logs. */
+	if (pm->ps->groundEntityNum == ENTITYNUM_NONE && !canDoubleJump)
+	{
+		return qfalse;
+	}
+
 	// jumping in multiplayer uses and requires sprint juice (to prevent turbo skating, sprint + jumps)
 	// don't allow jump accel
 
@@ -1488,6 +1500,33 @@ static void PM_FlyMove(void)
 }
 
 /**
+ * @brief vg_PM_CheckAirJump
+ *
+ * VanguardMod v0.7.2.4: lets an airborne player trigger the vg_fun
+ * second jump. Only calls PM_CheckJump when the cheap preconditions of
+ * its double-jump branch hold (airborne, second jump not yet used,
+ * vg_fun and vg_fun_doublejump on); PM_CheckJump itself evaluates the
+ * remaining gates (class, stamina, rising edge) and refuses any other
+ * airborne jump.
+ */
+static void vg_PM_CheckAirJump(void)
+{
+	if (pm->ps->groundEntityNum != ENTITYNUM_NONE
+	    || (pm->ps->pm_flags & PMF_VG_DOUBLEJUMPED)
+	    || pm->cmd.upmove < 10)
+	{
+		return;
+	}
+
+	if (!vg_pm_cvar_int("vg_fun", 0) || !vg_pm_cvar_int("vg_fun_doublejump", 0))
+	{
+		return;
+	}
+
+	(void)PM_CheckJump();
+}
+
+/**
  * @brief PM_AirMove
  */
 static void PM_AirMove(void)
@@ -1498,6 +1537,14 @@ static void PM_AirMove(void)
 	float     wishspeed;
 	float     scale;
 	usercmd_t cmd;
+
+	/* VanguardMod v0.7.2.4: airborne entry point for the vg_fun
+	 * double-jump. Before this, PM_CheckJump was only called from
+	 * PM_WalkMove (grounded), so its airborne second-jump branch was
+	 * unreachable. Gated on vg_fun + vg_fun_doublejump: with vg_fun=0
+	 * (cup-orthodox) nothing here runs and air movement stays
+	 * byte-identical to upstream. */
+	vg_PM_CheckAirJump();
 
 	PM_Friction();
 
