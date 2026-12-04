@@ -95,6 +95,15 @@ client value outside a rule is silently set back; nothing is kicked or
 logged yet. `vanguard_cup_cvarrules 0` turns it off. Rules, reasons and
 gotchas: [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md).
 
+Since v0.9.0 the set is chosen with `wg_cvarrules <name>` (any profile;
+the server execs `configs/vanguard_cvarrules_<name>.cfg` on every map
+load, logs `WolfGuard: cvarrules=<name> rules=<n> bytes=<b>` and refuses
+a set above 960 bytes). Empty (default) keeps the v0.8.1 behaviour,
+`off` disables it. The server also checks each player's `rate` and
+`snaps` from userinfo against the active rules and logs
+`WolfGuard: cvar_violation ... src=userinfo` (slot + GUID hash, never a
+name).
+
 ### Multi-region hitbox
 
 Bone-aligned hit testing with per-region damage (head, chest, gut,
@@ -130,6 +139,14 @@ every build. It only collects and logs — nothing is kicked or banned:
 | `wg_telemetry_salt` | auto | secret key for the GUID hashes, generated on first start and archived (`etconfig_server.cfg`); never printed. On containers/panels without a persistent `fs_homepath`, set it in `server.cfg`, otherwise the hashes change on every restart |
 | `wg_checks` | `1` | usercmd plausibility checks, log only (`WolfGuard: check=...` lines in `games.log`, player as slot + GUID hash, no names). On by default; costs a few dozen operations per human usercmd, `0` disables it |
 | `wg_integrity` | read-only | serverinfo key: `ok` or `weak:<cvars>` for `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`, `sv_wh_active 1` (a self-report, not a protection claim) |
+| `wg_cvarrules` | empty | v0.9.0: name of the client cvar rule set applied on every map load (`configs/vanguard_cvarrules_<name>.cfg`); empty = `cup` on the cup profile while `vanguard_cup_cvarrules 1`, else none; `off` = none on every profile ([`docs/CVAR_RULES.md`](docs/CVAR_RULES.md)) |
+
+| Command | Who | What it shows |
+|---------|-----|---------------|
+| `wg_status` (rcon/console) | admin | banner, provider, collectors, integrity, cvar rule set (name, rules, bytes), agent state |
+| `wg_players [anon]` (rcon/console) | admin | v0.9.0: per player slot, GUID hash, WolfGuard tier and source, per-session check/cvar counters, name (`anon` omits it); recent actions this map. Never written to `games.log` |
+| `/wg_players [anon]` (client) | referees | the same table in the referee's console; others get "not allowed" |
+| `/wg_status` (client) | everyone | server-level state only: provider, agent, integrity, cvar rule set, actions this map |
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
 

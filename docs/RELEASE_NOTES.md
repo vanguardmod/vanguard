@@ -5,6 +5,34 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+- **Cvar rule sets by name (`wg_cvarrules`, server admins):** new cvar
+  `wg_cvarrules <name>` applies `configs/vanguard_cvarrules_<name>.cfg`
+  on every map load and `map_restart`, on any netcode profile. After
+  applying, the server logs
+  `WolfGuard: cvarrules=<name> rules=<n> bytes=<b>` and refuses a set
+  larger than 960 bytes (the previous rules stay, with a `[warn]` line).
+  **Existing configs keep working:** with `wg_cvarrules` empty (default)
+  a cup server still gets the `cup` set unless
+  `vanguard_cup_cvarrules 0`; `wg_cvarrules off` disables it on every
+  profile. `wg_status` shows the active set, rule count and bytes.
+  Own sets go into `<homepath>/vanguard/configs/`. Details:
+  `docs/CVAR_RULES.md`.
+- **Server-side `rate` / `snaps` check:** whenever a player's userinfo
+  changes, the server compares `rate` and `snaps` with the active rules
+  and logs `WolfGuard: cvar_violation client=<slot> guid_hash=<hash>
+  cvar=<rate|snaps> rule=<MODE> value=<v> src=userinfo class=net
+  count=<k>` (no names; at most one line per player and cvar per 30 s).
+  Log only — nobody is kicked.
+- **`wg_players` (admins and referees):** new rcon/console command
+  `wg_players [anon]` lists every player's slot, GUID hash, WolfGuard
+  tier and its source, per-session counters of the five usercmd checks
+  and cvar violations, and the name (`anon` hides it), plus the
+  enforced WolfGuard actions of the current map. The state survives map
+  changes and is cleared when the player leaves; it is never written to
+  `games.log` or disk. In game, `/wg_players` works for logged-in
+  referees only; the new public `/wg_status` shows server-level state
+  only (provider, agent, integrity, cvar rule set, actions this map).
+  Works without a WolfGuard agent. Details: `docs/WOLFGUARD.md`.
 - **Third-party licences:** `NOTICE` now lists every third-party
   component in the repository and the release ZIPs with version,
   upstream link, path and licence, and carries the full text of the
