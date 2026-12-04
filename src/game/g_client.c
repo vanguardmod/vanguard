@@ -2573,6 +2573,34 @@ char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
 	}
 #endif
 
+	/* VanguardMod v0.9.0: WolfGuard gate. Start (or, on a map change,
+	 * keep) the per-player WolfGuard session, then ask the provider.
+	 * Placed here — after every rejection test of the game itself and
+	 * after the slot's cl_guid/session data are set, but BEFORE anything
+	 * visible happens (log line, Omni-bot event, configstring, the
+	 * "connected" line, CalculateRanks) — so a client refused by
+	 * WolfGuard (deny cache, PHASE2 MOD-5) leaves no trace in the game:
+	 * the engine does not call ClientDisconnect for a client it never
+	 * accepted. Until v0.8.x the provider was asked at the very end,
+	 * which was harmless only because the null provider never refused.
+	 * The session start must also stay before ClientUserinfoChanged
+	 * (below): the rate/snaps check there may already record the first
+	 * finding of this player. */
+	WG_Host_ClientSessionStart(clientNum, firstTime, isBot);
+	{
+		char *wgReject = WG_Host_ClientConnect(clientNum, userinfo, firstTime, isBot);
+
+		if (wgReject)
+		{
+			/* Undo the one piece of slot state set above that other code
+			 * looks at (scoreboards and CalculateRanks count clients by
+			 * pers.connected). The text is the ban message, shown on the
+			 * client's connect screen. */
+			client->pers.connected = CON_DISCONNECTED;
+			return wgReject;
+		}
+	}
+
 	// get and distribute relevent paramters
 	G_LogPrintf("ClientConnect: %i mode=%s\n", clientNum, vg_Fun_ModeString());
 
@@ -2640,11 +2668,8 @@ char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
 		}
 	}
 
-	/* VanguardMod v0.9.0: start/keep the WolfGuard per-player session
-	 * before the userinfo is evaluated (the rate/snaps check in it may
-	 * record the first finding of this player). */
-	WG_Host_ClientSessionStart(clientNum, firstTime, isBot);
-
+	/* (VanguardMod v0.9.0: the WolfGuard session start and gate moved
+	 * up, see "WolfGuard gate" above.) */
 	ClientUserinfoChanged(clientNum);
 
 	// don't do the "xxx connected" messages if they were caried over from previous level
@@ -2664,12 +2689,10 @@ char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
 	// count current clients and rank for scoreboard
 	CalculateRanks();
 
-	/* VanguardMod: notify WolfGuard about the successful connect.
-	 * A non-NULL result is the rejection text the engine shows the
-	 * client. firstTime is passed on so the provider can tell a real
-	 * join from the automatic reconnect of a map change. The null
-	 * provider never rejects — the gate is dormant in community builds. */
-	return WG_Host_ClientConnect(clientNum, userinfo, firstTime, isBot);
+	/* (VanguardMod: the WolfGuard connect hook used to be called here;
+	 * since v0.9.0 it runs before any visible effect, see "WolfGuard
+	 * gate" above.) */
+	return NULL;
 }
 
 /**

@@ -162,6 +162,14 @@ if(BUILD_SERVER_MOD)
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_bridge_io.c"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_sha256.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_sha256.c"
+		# v0.9.0 enforcement path (PHASE2 MOD-4..7), also SDK-free:
+		# wg_messages = the player-visible texts and their input checks
+		# (one place for the wording, D21), shared by the host and the
+		# bridge; wg_denycache = the persisted deny cache of the bridge.
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_messages.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_messages.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_denycache.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_denycache.c"
 	)
 	# END VANGUARDMOD v0.6.0
 

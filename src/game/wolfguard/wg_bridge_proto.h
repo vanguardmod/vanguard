@@ -76,6 +76,9 @@
 #define WGB_T_ACT_RESULT     0x1b  /* outcome of an act                    */
 #define WGB_T_STATS          0x1c  /* bridge counters, every 10 s          */
 #define WGB_T_MAP_END        0x1d  /* map/module shutdown, then close      */
+#define WGB_T_CLIENT_REJECTED 0x1e /* v0.9.0: refused at connect by the
+                                    * deny cache (never got a session)   */
+#define WGB_T_DENY_ACK       0x1f  /* v0.9.0: outcome of a deny_sync       */
 
 #define WGB_T_SUBSCRIBE      0x40
 #define WGB_T_ACT            0x41

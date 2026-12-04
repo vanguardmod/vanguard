@@ -247,10 +247,14 @@ static wg_pl_slot_t *wg_PlSlot(int n)
 
 static int wg_PlUtcMinute(void)
 {
-	qtime_t qt;
-	int     t = trap_RealTime(&qt);  /* seconds since the epoch, UTC */
+	/* Wall clock straight from the C library (Unix seconds are UTC by
+	 * definition). v0.9.0 fix: this used the return value of
+	 * trap_RealTime, which is a success flag (1), not the time — every
+	 * action was listed at "00:00 UTC". trap_RealTime would also give
+	 * the server's local time, not UTC. */
+	time_t t = time(NULL);
 
-	return (int)((unsigned int)t / 60u % 1440u);
+	return t > 0 ? (int)((unsigned long)t / 60UL % 1440UL) : 0;
 }
 
 static void wg_PlAddAction(int slot, const char *guidHash, wg_ban_tier_t tier, const char *banId,
@@ -397,11 +401,12 @@ void WG_Pl_NoteAct(int clientNum, wg_ban_tier_t tier, const char *banId, const c
 	}
 }
 
-void WG_Pl_NoteDenyCache(const char *guidHash, const char *banId)
+void WG_Pl_NoteDenyCache(const char *guidHash, wg_ban_tier_t tier, const char *banId)
 {
-	/* The tier of a deny-cache entry is a ban by definition; TEMP_BAN
-	 * is shown because the cache is the local ban list. */
-	wg_PlAddAction(-1, guidHash, WG_TIER_TEMP_BAN, banId, "denycache", 1);
+	/* v0.9.0: the tier of the cache entry (TEMP_BAN or GLOBAL_BAN) is
+	 * passed in by the host's connect-time rejection; before, TEMP_BAN
+	 * was assumed for every entry. */
+	wg_PlAddAction(-1, guidHash, tier, banId, "denycache", 1);
 }
 
 void WG_Pl_SetAgentState(const char *agent, const char *judge)
@@ -599,7 +604,10 @@ void WG_Pl_ClientCmdStatus(gentity_t *ent)
 
 	/* Server-level state only — nothing about any player (D26). */
 	wg_PlOut(&o, "WolfGuard status (server)");
-	Com_sprintf(line, sizeof(line), "  provider:   %s", WG_Host_ProviderActive() ? "active" : "null (no enforcement)");
+	/* v0.9.0: bridge/agent state plus what it means for enforcement
+	 * (same words as the startup banner). Server level only. */
+	Com_sprintf(line, sizeof(line), "  provider:   %s (%s)", WG_Host_ProviderState(),
+	            WG_Host_EnforcementText());
 	wg_PlOut(&o, line);
 	Com_sprintf(line, sizeof(line), "  agent:      %s (judge: %s)", s_wg_pl.agent, s_wg_pl.judge);
 	wg_PlOut(&o, line);

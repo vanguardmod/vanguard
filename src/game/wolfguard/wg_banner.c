@@ -29,11 +29,18 @@
  * v0.9.0: the null provider was replaced by the bridge provider
  * (wg_bridge.c). The Provider line now names the bridge state instead
  * of "null": "bridge off" (wg_bridge "", the default), "agent not
- * connected", "agent handshake" or "agent connected" — always followed
- * by "(no enforcement)", because KICK and above are still refused by
- * the host (enforcement is a later task). The bridge does not set
- * WG_PROVIDER_ACTIVE, so the "protected" variant stays unreachable and
- * the community banner (with the CI marker) is printed in every case.
+ * connected", "agent handshake" or "agent connected", followed by what
+ * that means for enforcement (WG_Host_EnforcementText): "(no
+ * enforcement)" with the bridge off, "(deny cache only)" while the
+ * agent is not connected (known bans from the persisted deny cache are
+ * still refused at connect), "(enforcing)" with the agent connected
+ * (KICK/TEMP_BAN/GLOBAL_BAN verdicts are carried out since the
+ * enforcement path, PHASE2 MOD-4). The banner is printed before the
+ * bridge starts, so a configured bridge always shows "agent not
+ * connected (deny cache only)" here; wg_status shows the live state.
+ * The bridge does not set WG_PROVIDER_ACTIVE (that variant claims a
+ * verified backend link), so the community banner (with the CI marker)
+ * is printed in every case.
  */
 
 #include "../g_local.h"           /* G_Printf */
@@ -57,9 +64,9 @@ void WG_PrintStartupBanner(void)
 	G_Printf("^7--------------------------------------------------------\n");
 
 	/* The ACTIVE branch is unreachable today: the bridge provider
-	 * (v0.9.0) leaves WG_PROVIDER_ACTIVE clear until the mod enforces
-	 * KICK and above. The branch stays (layout fixed by the v0.6.0
-	 * spec) for that point. */
+	 * (v0.9.0) leaves WG_PROVIDER_ACTIVE clear because the mod cannot
+	 * verify a backend link (see wg_interface.h). The branch stays
+	 * (layout fixed by the v0.6.0 spec) for a verified provider. */
 	if (WG_Host_ProviderActive())
 	{
 		/* Phase 1 collection still runs; on top of it an active
@@ -76,17 +83,19 @@ void WG_PrintStartupBanner(void)
 	else
 	{
 		/* Every shipped build lands here: phase 1 collects and logs
-		 * (wg_telemetry, wg_checks, wg_integrity); the bridge provider
-		 * may forward signals to a WolfGuard agent, but the host still
-		 * refuses every KICK/BAN verdict, so nothing is ever kicked or
-		 * banned. Yellow, not red: this is the intended state, not an
-		 * error. The state text is at most 19 characters, so the value
-		 * stays within the 40-column limit above. */
+		 * (wg_telemetry, wg_checks, wg_integrity) — that line stays
+		 * "log-only" because it describes the phase 1 collectors, which
+		 * never act. The bridge provider forwards signals to a WolfGuard
+		 * agent and, since v0.9.0, the host carries out its verdicts and
+		 * the deny cache; the Provider line says which of that applies.
+		 * Yellow, not red: this is the intended state, not an error.
+		 * State (<= 19) + enforcement text (<= 17) stay within the
+		 * 40-column limit above. */
 		const char *st = WG_Host_ProviderState();
 
 		G_Printf("^7  WolfGuard:    ^3phase 1 ^7(log-only signal collection)\n");
-		G_Printf("^7  Provider:     ^%s%s ^7(no enforcement)\n",
-		         !Q_stricmp(st, "agent connected") ? "2" : "9", st);
+		G_Printf("^7  Provider:     ^%s%s ^7(%s)\n",
+		         !Q_stricmp(st, "agent connected") ? "2" : "9", st, WG_Host_EnforcementText());
 		G_Printf("^7  Info:         ^5https://vanguardmod.com\n");
 		G_Printf("^7  Mode:         ^%s%s\n",
 		         vg_Fun_IsActive() ? "3" : "5",

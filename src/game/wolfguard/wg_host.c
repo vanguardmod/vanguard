@@ -31,6 +31,7 @@
 #include "wg_integrity.h"
 #include "wg_cvarrules.h"     /* v0.9.0 MOD-12: wg_cvarrules + rate/snaps check */
 #include "wg_players.h"       /* v0.9.0 MOD-15: per-player state, wg_players */
+#include "wg_messages.h"      /* v0.9.0 MOD-4: player-visible texts (one place, D21) */
 
 /* Smallest provider table this host accepts: everything up to and
  * including snapshot_filter, i.e. the complete API-v2 table. When a
@@ -69,6 +70,19 @@ typedef struct
 	/* Last provider state text handed to wg_players (pointer compare:
 	 * state_text returns static strings), see WG_Host_Frame. */
 	const char *lastAgentState;
+
+	/* v0.9.0 connect-time rejection (MOD-5): the slot whose
+	 * client_connect hook is running right now (-1 outside), and the
+	 * formatted message of an act_ex the provider issued for it. Static
+	 * storage: ClientConnect returns the pointer to the engine, which
+	 * copies the text before the next game call. */
+	int  connectSlot;
+	int  haveReject;
+	char rejectText[WG_MSG_TEXT_MAX];
+
+	/* Appeal URL base for ban messages, validated once per map from the
+	 * cvar wg_appeal_url (falls back to the compiled-in default). */
+	char appealBase[WG_MSG_APPEAL_MAX + 1];
 } wg_host_state_t;
 
 static wg_host_state_t s_wg_host;
@@ -157,40 +171,267 @@ static void wg_HostLogField(const char *in, char *buf, int size)
 	}
 }
 
-/* Phase 1: the enforcement path (kick message with ban-id and appeal
- * URL, local temp-ban list) is DESIGN.md P1.9 and depends on the open
- * decision D4 (ban-id / message format). Until then the host records
- * every request and carries out only the tiers that have no effect on
- * the player. Refusing (instead of silently ignoring) tells a provider
- * that its decision did not take effect. */
-static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
-                      const char *publicReason)
+/* Source token for the log line and wg_players: lower-case letters,
+ * digits and ":_-" only, at most 24 characters, "agent" when absent or
+ * empty after cleaning. Keeps a provider from smuggling spaces, quotes
+ * or colour codes into a log field that parsers split on blanks. */
+static void wg_HostSource(const char *in, char *out, int size)
 {
-	char id[64];
-	char reason[256];
+	int o = 0;
+
+	if (in)
+	{
+		for (; *in && o < size - 1 && o < 24; in++)
+		{
+			char c = *in;
+
+			if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ':' || c == '_' || c == '-')
+			{
+				out[o++] = c;
+			}
+		}
+	}
+	out[o] = '\0';
+	if (!o)
+	{
+		Q_strncpyz(out, "agent", size);
+	}
+}
+
+/* Should this action produce the chat line for the other players?
+ * wg_announce: 0 = never, 1 = default (TEMP_BAN/GLOBAL_BAN yes, KICK
+ * no; DESIGN §6.10.5 "default on for TEMP_BAN/GLOBAL_BAN"), 2 = also
+ * KICK. The provider's per-action flags override the default but never
+ * an admin's 0 — the server owner decides whether WolfGuard talks in
+ * the chat at all. */
+static qboolean wg_HostAnnounce(wg_ban_tier_t tier, int flags)
+{
+	int mode = trap_Cvar_VariableIntegerValue("wg_announce");
+
+	if (mode <= 0 || tier < WG_TIER_KICK)
+	{
+		return qfalse;
+	}
+	if (flags & WG_ACT_F_NO_ANNOUNCE)
+	{
+		return qfalse;
+	}
+	if (flags & WG_ACT_F_ANNOUNCE)
+	{
+		return qtrue;
+	}
+	return (tier >= WG_TIER_TEMP_BAN || mode >= 2) ? qtrue : qfalse;
+}
+
+/* Enforcement path (v0.9.0, PHASE2 MOD-4/MOD-5). The host — not the
+ * provider — formats and executes every action: the provider only names
+ * tier, ban id, reason and end time, so the message format lives in one
+ * place (wg_messages.c) and a provider cannot make the game send
+ * arbitrary text to players (trust boundary, docs/WOLFGUARD.md).
+ *
+ * Everything is validated again here even though the bridge already
+ * checked it: the host contract holds for any provider.
+ *
+ * One log line per request, the existing "WolfGuard: act ..." format
+ * plus end time, source and outcome:
+ *   WolfGuard: act client=3 tier=TEMP_BAN ban=WG-7K2M-Q9XD reason="cheat detection"
+ *              until=2026-12-06T14:00Z src=agent:local result=done
+ * The player's name is never part of it (privacy D9: games.log keeps
+ * the slot; the name is only in the engine's own disconnect line). */
+static int wg_HostActEx(int clientNum, wg_ban_tier_t tier, const char *banId,
+                        const char *publicReason, unsigned long untilUnix, int flags,
+                        const char *source)
+{
+	gclient_t     *cl;
+	char          idLog[64];
+	char          id[WG_MSG_BANID_SIZE];
+	char          reason[WG_MSG_REASON_MAX + 1];
+	char          src[32];
+	char          when[20];
+	char          msg[WG_MSG_TEXT_MAX];
+	char          name[MAX_NETNAME];
+	char          chat[WG_MSG_TEXT_MAX];
+	const char    *refuse = NULL;
+	qboolean      inConnect;
+	unsigned long now = (unsigned long)time(NULL);
+	char          *p;
 
 	if (clientNum < 0 || clientNum >= level.maxclients)
 	{
 		return 1;
 	}
+	cl        = &level.clients[clientNum];
+	inConnect = (s_wg_host.connectSlot == clientNum) ? qtrue : qfalse;
 
-	wg_HostLogField((banId && *banId) ? banId : "-", id, sizeof(id));
-	wg_HostLogField(publicReason, reason, sizeof(reason));
-	G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\"%s\n",
-	            clientNum, wg_HostTierName(tier), id, reason,
-	            tier >= WG_TIER_KICK ? " (refused: enforcement not implemented yet)" : "");
-
-	/* v0.9.0 (MOD-15): only decisions that took effect reach the
-	 * wg_players view — today OBSERVED/FLAGGED. When the enforcement
-	 * path (MOD-4) carries out KICK and above, it records them here as
-	 * well (they then appear under "recent actions this map"). The host
-	 * service carries no source, hence the generic "agent". */
-	if (tier < WG_TIER_KICK)
+	WG_Msg_SanitiseReason(publicReason, reason, sizeof(reason));
+	wg_HostSource(source, src, sizeof(src));
+	wg_HostLogField((banId && *banId) ? banId : "-", idLog, sizeof(idLog));
+	id[0] = '\0';
+	if (banId && *banId)
 	{
-		WG_Pl_NoteAct(clientNum, tier, id, "agent");
+		if (WG_Msg_ValidBanId(banId))
+		{
+			Q_strncpyz(id, banId, sizeof(id));
+		}
+		else
+		{
+			refuse = "ban id not in WG-XXXX-XXXX form";
+		}
+	}
+	/* Log form of the end time: ISO 8601 without blanks
+	 * ("2026-12-06T14:00Z"), so tools splitting the line on blanks keep
+	 * one field; "-" for no end. Rounded up to the minute exactly like
+	 * the player message, so log and message always agree. */
+	if (WG_Msg_FormatUtc(untilUnix ? untilUnix + 59UL : 0UL, when, sizeof(when)) == 0)
+	{
+		when[10] = 'T';
+		Q_strcat(when, sizeof(when), "Z");
 	}
 
-	return tier >= WG_TIER_KICK ? 1 : 0;
+	/* The order of these tests decides the reason the agent learns. */
+	if (refuse)
+	{
+		/* already set: malformed ban id */
+	}
+	else if ((int)tier < WG_TIER_OBSERVED || tier > WG_TIER_GLOBAL_BAN)
+	{
+		refuse = "unknown tier";
+	}
+	else if (cl->pers.connected == CON_DISCONNECTED)
+	{
+		refuse = "slot not connected";
+	}
+	else if (g_entities[clientNum].r.svFlags & SVF_BOT)
+	{
+		/* DESIGN §6.10.5: bots are never acted on (kicking an Omni-bot
+		 * would only make the bot manager re-add it). */
+		refuse = "bots are never acted on";
+	}
+	else if (tier == WG_TIER_TEMP_BAN && (untilUnix == 0 || untilUnix <= now))
+	{
+		/* A temp ban without a future end would be a permanent ban by
+		 * accident, or one that is over before it started. */
+		refuse = "temp ban needs a future end time";
+	}
+	else if (tier == WG_TIER_GLOBAL_BAN && untilUnix != 0 && untilUnix <= now)
+	{
+		refuse = "ban end lies in the past";
+	}
+
+	if (refuse)
+	{
+		G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\" until=%s src=%s "
+		            "result=refused (%s)\n", clientNum, wg_HostTierName(tier), idLog, reason,
+		            when, src, refuse);
+		return 1;
+	}
+
+	/* OBSERVED/FLAGGED: a log line and the wg_players tier, nothing the
+	 * player notices (unchanged since v0.8.0). */
+	if (tier < WG_TIER_KICK)
+	{
+		G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\" until=%s src=%s "
+		            "result=done\n", clientNum, wg_HostTierName(tier), idLog, reason, when, src);
+		WG_Pl_NoteAct(clientNum, tier, id, src);
+		return 0;
+	}
+
+	WG_Msg_Player((int)tier, id, reason, untilUnix, s_wg_host.appealBase, msg, sizeof(msg));
+
+	if (inConnect)
+	{
+		/* MOD-5: the client is still inside ClientConnect. Dropping it
+		 * is impossible (the engine has not accepted it yet); instead the
+		 * message becomes the rejection text the engine sends back, which
+		 * the client shows on its connect screen. No chat line: the
+		 * others never saw this player join. */
+		char gh[24];
+
+		Q_strncpyz(s_wg_host.rejectText, msg, sizeof(s_wg_host.rejectText));
+		s_wg_host.haveReject = 1;
+		WG_Tel_ClientGuidHash(clientNum, gh, sizeof(gh));
+		G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\" until=%s src=%s "
+		            "result=rejected at connect guid_hash=%s\n", clientNum, wg_HostTierName(tier),
+		            idLog, reason, when, src, gh[0] ? gh : "-");
+		WG_Pl_NoteDenyCache(gh[0] ? gh : NULL, tier, id);
+		return 0;
+	}
+
+	G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\" until=%s src=%s "
+	            "result=done\n", clientNum, wg_HostTierName(tier), idLog, reason, when, src);
+
+	/* Everything that needs the player's state happens BEFORE the drop:
+	 * trap_DropClient runs ClientDisconnect synchronously, which ends
+	 * the wg_players session and lets the slot be reused. */
+	WG_Pl_NoteAct(clientNum, tier, id, src);
+	Q_strncpyz(name, cl->pers.netname, sizeof(name));
+	for (p = name; *p; p++)
+	{
+		/* The chat line travels inside a quoted server command. */
+		if (*p == '"' || *p == '\\' || *p == '%')
+		{
+			*p = '\'';
+		}
+	}
+
+	/* The engine sends the reason as "disconnect \"<msg>\"" (the client
+	 * shows "Server Disconnected - <msg>") and prints "<name> <msg>" to
+	 * everyone else as a console line. length 0: no engine-side IP temp
+	 * ban — bans are the deny cache's job (keyed by GUID hash, D23). */
+	trap_DropClient(clientNum, msg, 0);
+
+	if (wg_HostAnnounce(tier, flags)
+	    && WG_Msg_Announce((int)tier, name, id, chat, sizeof(chat)) == 0)
+	{
+		trap_SendServerCommand(-1, va("chat \"%s\"", chat));
+		/* Echo to the server console like the game's own chat lines, so
+		 * an admin sees what the players were told. Console only, not
+		 * games.log: the line carries the player's name (D9). */
+		G_Printf("WolfGuard: chat: %s\n", chat);
+	}
+	return 0;
+}
+
+/* The original act service (API v2): act_ex without end time, with the
+ * default announcement and source "agent". */
+static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
+                      const char *publicReason)
+{
+	return wg_HostActEx(clientNum, tier, banId, publicReason, 0, 0, NULL);
+}
+
+/* serverinfo_set service (v0.9.0, MOD-7). Exactly two keys, both
+ * registered by the host as CVAR_ROM | CVAR_SERVERINFO in WG_Host_Init:
+ * trap_Cvar_Set from the module may write a ROM cvar, `set` from the
+ * console or rcon may not ("wg_agent is read only"). Values are short
+ * tokens: serverinfo is size-limited (MAX_INFO_STRING) and parsed by
+ * every server browser, so no blanks, quotes, backslashes or colour
+ * codes. */
+static int wg_HostServerinfoSet(const char *key, const char *value)
+{
+	const char *v;
+	int        n = 0;
+
+	if (!key || (strcmp(key, "wg_agent") != 0 && strcmp(key, "wg_proof") != 0))
+	{
+		return 1;
+	}
+	if (!value)
+	{
+		value = "";
+	}
+	for (v = value; *v; v++, n++)
+	{
+		char c = *v;
+
+		if (n >= 32 || !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		                 || c == '.' || c == '_' || c == ':' || c == '+' || c == '-'))
+		{
+			return 1;
+		}
+	}
+	trap_Cvar_Set(key, value);
+	return 0;
 }
 
 static int wg_HostCvarGet(const char *name, char *buf, int bufSize)
@@ -363,7 +604,10 @@ static const wg_host_t s_wg_host_services =
 	/* appended in v0.9.0 */
 	wg_HostConsolePrint,
 	wg_HostCmdArgs,
-	wg_HostSessionId
+	wg_HostSessionId,
+	/* appended in v0.9.0, enforcement path (MOD-4/5/7) */
+	wg_HostActEx,
+	wg_HostServerinfoSet
 };
 
 /* ------------------------------------------------------------------ */
@@ -421,6 +665,35 @@ void WG_Host_Init(int levelTime, int restart)
 	 * value itself never goes into a cvar. */
 	trap_Cvar_Register(NULL, "wg_bridge", "", CVAR_INIT);
 	trap_Cvar_Register(NULL, "wg_bridge_secret", "", CVAR_INIT);
+
+	/* Enforcement path (v0.9.0, MOD-4/MOD-7):
+	 *  - wg_announce: chat line when WolfGuard kicks/bans someone. 0 off,
+	 *    1 TEMP_BAN/GLOBAL_BAN (default, DESIGN §6.10.5), 2 also KICK.
+	 *    Archived: a server owner's choice, settable at any time.
+	 *  - wg_appeal_url: base of the appeal link in ban messages; the ban
+	 *    id is appended. CVAR_INIT like wg_bridge: a remote rcon user
+	 *    must not be able to send banned players to another site. The
+	 *    design lets the signed policy (via the agent) change it later;
+	 *    until then only the operator's command line can.
+	 *  - wg_agent / wg_proof: the two WolfGuard serverinfo keys, written
+	 *    only through the serverinfo_set service. ROM: `set` from the
+	 *    console or rcon fails, so nobody can fake "agent up" or a
+	 *    backend address proof. Empty = not in serverinfo at all. */
+	trap_Cvar_Register(NULL, "wg_announce", "1", CVAR_ARCHIVE);
+	trap_Cvar_Register(NULL, "wg_appeal_url", WG_MSG_APPEAL_DEFAULT, CVAR_INIT);
+	trap_Cvar_Register(NULL, "wg_agent", "", CVAR_SERVERINFO | CVAR_ROM);
+	trap_Cvar_Register(NULL, "wg_proof", "", CVAR_SERVERINFO | CVAR_ROM);
+	s_wg_host.connectSlot = -1;
+	trap_Cvar_VariableStringBuffer("wg_appeal_url", s_wg_host.appealBase,
+	                               sizeof(s_wg_host.appealBase));
+	if (!WG_Msg_ValidAppealBase(s_wg_host.appealBase))
+	{
+		/* A broken URL would end up in every ban message; fall back to
+		 * the default and say so once per map. */
+		G_LogPrintf("WolfGuard: [warn] wg_appeal_url is not a usable http(s) URL of at most %d "
+		            "characters - using %s\n", WG_MSG_APPEAL_MAX, WG_MSG_APPEAL_DEFAULT);
+		Q_strncpyz(s_wg_host.appealBase, WG_MSG_APPEAL_DEFAULT, sizeof(s_wg_host.appealBase));
+	}
 
 	/* Open collectors first: they run in every build and must not
 	 * depend on whether a provider is accepted below. */
@@ -489,6 +762,18 @@ void WG_Host_PrintStatus(void)
 	G_Printf("^7  Provider:     ^5%s^7 (%s)\n",
 	         s_wg_host.linked && s_wg_host.linked->name ? s_wg_host.linked->name : "?",
 	         s_wg_host.provider ? "running" : "not running");
+	{
+		char agent[40], proof[40];
+
+		/* v0.9.0: what the host does with verdicts, and the two public
+		 * serverinfo keys exactly as server browsers see them. */
+		trap_Cvar_VariableStringBuffer("wg_agent", agent, sizeof(agent));
+		trap_Cvar_VariableStringBuffer("wg_proof", proof, sizeof(proof));
+		G_Printf("^7  Enforcement:  %s; wg_announce %d; appeal %s\n", WG_Host_EnforcementText(),
+		         trap_Cvar_VariableIntegerValue("wg_announce"), s_wg_host.appealBase);
+		G_Printf("^7  Serverinfo:   wg_agent=%s wg_proof=%s\n", agent[0] ? agent : "-",
+		         proof[0] ? proof : "-");
+	}
 	WG_Tel_PrintStatus();
 	WG_Chk_PrintStatus();
 	WG_Int_PrintStatus();
@@ -510,18 +795,45 @@ void WG_Host_PrintStatus(void)
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot)
 {
-	/* The session id already exists here: WG_Host_ClientSessionStart
-	 * ran earlier in ClientConnect, so the bridge can send it with its
-	 * client_connect event. */
-	if (s_wg_host.provider
-	    && s_wg_host.provider->client_connect(clientNum, userinfo, firstTime ? 1 : 0,
-	                                          isBot ? 1 : 0) != 0)
+	int rc;
+
+	if (!s_wg_host.provider)
 	{
-		/* Same text as since v0.6.0; the structured message with ban-id
-		 * and appeal URL comes with the enforcement path (P1.9). */
-		return "WolfGuard: connection rejected";
+		return NULL;
 	}
-	return NULL;
+
+	/* The session id already exists here: WG_Host_ClientSessionStart
+	 * ran just before, so the bridge can send it with its client_connect
+	 * event. connectSlot marks "inside client_connect for this slot":
+	 * an act_ex for it now means "reject with this message" (MOD-5)
+	 * instead of "drop". */
+	s_wg_host.connectSlot = clientNum;
+	s_wg_host.haveReject  = 0;
+	rc                    = s_wg_host.provider->client_connect(clientNum, userinfo,
+	                                                           firstTime ? 1 : 0, isBot ? 1 : 0);
+	s_wg_host.connectSlot = -1;
+	if (rc == 0)
+	{
+		return NULL;
+	}
+
+	/* Rejected. The engine will not call ClientDisconnect for a client
+	 * it never accepted (on a map-change reconnect it drops the client,
+	 * which does call it — a second end of the session is harmless), so
+	 * end the WolfGuard session started for this slot here. */
+	WG_Pl_ClientDisconnect(clientNum);
+	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
+	{
+		s_wg_host.lastServerTime[clientNum] = 0;
+	}
+	if (s_wg_host.haveReject)
+	{
+		s_wg_host.haveReject = 0;
+		return s_wg_host.rejectText;
+	}
+	/* A provider that rejects without saying why (no act_ex): the
+	 * generic text of v0.6.0. */
+	return "WolfGuard: connection rejected";
 }
 
 void WG_Host_ClientSessionStart(int clientNum, qboolean firstTime, qboolean isBot)
@@ -811,6 +1123,23 @@ const char *WG_Host_ProviderState(void)
 		}
 	}
 	return st ? st : "?";
+}
+
+const char *WG_Host_EnforcementText(void)
+{
+	const char *st = WG_Host_ProviderState();
+
+	/* Derived from the state text so banner, wg_status and /wg_status
+	 * always agree with the Provider line next to them. */
+	if (!Q_stricmp(st, "agent connected"))
+	{
+		return "enforcing";
+	}
+	if (!Q_stricmp(st, "agent not connected") || !Q_stricmp(st, "agent handshake"))
+	{
+		return "deny cache only";
+	}
+	return "no enforcement";
 }
 
 const char *WG_Host_ProviderVersion(void)
