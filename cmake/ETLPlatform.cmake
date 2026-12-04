@@ -315,6 +315,23 @@ if(NOT APPLE)
 		else()
 			set(ARCH "arm64-v8a")
 		endif()
+	# VANGUARDMOD: 32-bit ARM Linux (armv7 / armhf, e.g. Raspberry Pi OS
+	# 32-bit). Upstream has no branch for this and falls through to the
+	# raw CMAKE_SYSTEM_PROCESSOR ("armv7l"), which yields
+	# cgame.mp.armv7l.so. The engine, however, builds the file name it
+	# looks for from ARCH_STRING, and src/qcommon/q_platform.h defines
+	# ARCH_STRING "arm" for every __arm__ Linux target (Sys_GetDLLName in
+	# src/qcommon/qcommon.h: x ".mp." ARCH_STRING DLL_EXT). So a 32-bit
+	# ARM engine loads cgame.mp.arm.so, never cgame.mp.armv7l.so; name
+	# the modules to match. Android keeps its own ABI name (q_platform.h
+	# ANDROID block: "armeabi-v7a").
+	elseif(ETL_ARM AND ETL_32BITS)
+		if(NOT ANDROID)
+			set(ARCH "arm")
+		else()
+			set(ARCH "armeabi-v7a")
+		endif()
+	# END VANGUARDMOD
 	else()
 		set(ARCH "${CMAKE_SYSTEM_PROCESSOR}")
 		message(STATUS "Warning: processor architecture not recognised (${CMAKE_SYSTEM_PROCESSOR})")

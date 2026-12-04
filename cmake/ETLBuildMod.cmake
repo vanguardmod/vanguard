@@ -7,7 +7,8 @@
 # Modifications licensed under GPL-3.0-or-later (consistent with original).
 #
 # Vanguard-specific additions: BONE_HITTESTS=1 propagation across
-# qagame compile units, multi-arch DLL bundling into vanguard_v*.pk3.
+# qagame compile units, multi-platform cgame/ui bundling into
+# vanguard_v*.pk3 (VANGUARD_EXTRA_MOD_DIRS, see the mod pk3 section).
 
 #-----------------------------------------------------------------
 # Build mod pack
@@ -301,44 +302,90 @@ if(BUILD_MOD_PK3)
 	endforeach()
 	list(SORT ETMAIN_FILE_LIST_REL)
 
-	# Vanguard: collect cross-built Windows DLLs from build-windows{,-32}/${MODNAME}
-	# so the resulting .pk3 carries every architecture (Linux .so via TARGET_FILE_NAME
-	# below, Windows x64 + x86 .dll via this glob). Empty list = degraded build that
-	# only ships Linux modules, which is a useful fallback for "linux-only" CI runs.
+	# Vanguard: collect the client modules (cgame + ui) that were built for
+	# OTHER platforms, so the resulting .pk3 carries every architecture a
+	# client may run. This Linux build contributes its own cgame/ui via
+	# $<TARGET_FILE_NAME:...> in the tar command below; everything else comes
+	# from VANGUARD_EXTRA_MOD_DIRS.
+	#
+	# VANGUARD_EXTRA_MOD_DIRS is a ;-list of directories that hold already
+	# built modules. Default = the two MinGW cross build dirs, which is what
+	# scripts/bootstrap.sh and docs/RELEASE_PROCESS.md produce locally.
+	# CI (.github/workflows/build-all.yml) overrides it with one directory per
+	# downloaded artifact (linux i386/aarch64/armv7, windows x64/x86, macos).
+	#
+	# Only cgame + ui are picked up, matched by the exact name patterns the
+	# engine asks for (Sys_GetDLLName in src/qcommon/qcommon.h):
+	#   <m>.mp.<arch>.so    Linux     (cgame.mp.aarch64.so, ...)
+	#   <m>_mp_<arch>.dll   Windows   (cgame_mp_x64.dll, ...)
+	#   <m>_mac             macOS     (one universal Mach-O, no extension)
+	# Server modules are deliberately NOT packed — the "pk3 carries ONLY the
+	# client modules" comment below explains why.
+	#
+	# The glob runs at configure time: configure AFTER the other platforms
+	# were built / downloaded, otherwise the pk3 silently lacks them. The CI
+	# packaging job double-checks the finished pk3 with
+	# scripts/ci/verify-release-layout.sh, so a release cannot go out with a
+	# missing architecture.
 	# Re-add this block when re-syncing ETLBuildMod.cmake from upstream.
-	set(VANGUARD_WIN_DLL_FILES "")
-	set(VANGUARD_WIN_DLL_NAMES "")
-	foreach(_vg_win_dir
-		"${CMAKE_CURRENT_SOURCE_DIR}/build-windows/${MODNAME}"
-		"${CMAKE_CURRENT_SOURCE_DIR}/build-windows-32/${MODNAME}")
-		if(EXISTS "${_vg_win_dir}")
-			file(GLOB _vg_dlls CONFIGURE_DEPENDS "${_vg_win_dir}/*.dll")
-			foreach(_vg_dll ${_vg_dlls})
-				list(APPEND VANGUARD_WIN_DLL_FILES "${_vg_dll}")
-				get_filename_component(_vg_name "${_vg_dll}" NAME)
-				list(APPEND VANGUARD_WIN_DLL_NAMES "${_vg_name}")
-			endforeach()
+	set(VANGUARD_EXTRA_MOD_DIRS
+		"${CMAKE_CURRENT_SOURCE_DIR}/build-windows/${MODNAME};${CMAKE_CURRENT_SOURCE_DIR}/build-windows-32/${MODNAME}"
+		CACHE STRING "Directories with prebuilt cgame/ui modules of other platforms to bundle into the mod pk3")
+	# Names of this build's own client modules. Same expression as the
+	# OUTPUT_NAME properties above plus the module suffix (".so" on Linux).
+	# A prebuilt file with the same name is skipped: the native build wins,
+	# so pointing VANGUARD_EXTRA_MOD_DIRS at a stale copy of the native
+	# platform can never overwrite the freshly built module.
+	set(_vg_native_names
+		"cgame${LIB_SUFFIX}${ARCH}${CMAKE_SHARED_MODULE_SUFFIX}"
+		"ui${LIB_SUFFIX}${ARCH}${CMAKE_SHARED_MODULE_SUFFIX}")
+	set(VANGUARD_EXTRA_MOD_FILES "")
+	set(VANGUARD_EXTRA_MOD_NAMES "")
+	foreach(_vg_dir ${VANGUARD_EXTRA_MOD_DIRS})
+		if(NOT EXISTS "${_vg_dir}")
+			# Missing dir = that platform was not built here. Not an error
+			# for local builds (e.g. Linux-only dev pk3); CI enforces the
+			# full set on the finished pk3 instead.
+			continue()
 		endif()
+		file(GLOB _vg_libs CONFIGURE_DEPENDS
+			"${_vg_dir}/cgame.mp.*.so" "${_vg_dir}/ui.mp.*.so"
+			"${_vg_dir}/cgame_mp_*.dll" "${_vg_dir}/ui_mp_*.dll"
+			"${_vg_dir}/cgame_mac" "${_vg_dir}/ui_mac")
+		foreach(_vg_lib ${_vg_libs})
+			get_filename_component(_vg_name "${_vg_lib}" NAME)
+			if(_vg_name IN_LIST _vg_native_names)
+				message(STATUS "Vanguard: skipping prebuilt ${_vg_lib} (this build produces ${_vg_name} itself)")
+				continue()
+			endif()
+			if(_vg_name IN_LIST VANGUARD_EXTRA_MOD_NAMES)
+				# Two dirs offering the same file name = ambiguous which one
+				# would end up in the pk3. Refuse rather than guess.
+				message(FATAL_ERROR "Vanguard: ${_vg_name} found in more than one of VANGUARD_EXTRA_MOD_DIRS (${VANGUARD_EXTRA_MOD_DIRS})")
+			endif()
+			list(APPEND VANGUARD_EXTRA_MOD_FILES "${_vg_lib}")
+			list(APPEND VANGUARD_EXTRA_MOD_NAMES "${_vg_name}")
+		endforeach()
 	endforeach()
-	if(VANGUARD_WIN_DLL_FILES)
-		message(STATUS "Vanguard: bundling ${VANGUARD_WIN_DLL_NAMES} into mod pk3")
+	if(VANGUARD_EXTRA_MOD_FILES)
+		message(STATUS "Vanguard: bundling ${VANGUARD_EXTRA_MOD_NAMES} into mod pk3")
 	else()
-		message(STATUS "Vanguard: no Windows cross-build DLLs found, mod pk3 will be Linux-only")
+		message(STATUS "Vanguard: no prebuilt modules of other platforms found, mod pk3 will only carry ${_vg_native_names}")
 	endif()
 
-	# Vanguard: server-side modules (qagame/tvgame) are also packed so that
-	# listen-server hosts and tv spectator setups can run self-contained from
-	# a single mod pk3. Upstream packs only cgame+ui (client-side); add these
-	# back to the list when re-syncing.
-	set(VANGUARD_SERVER_MOD_TARGETS "")
-	set(VANGUARD_SERVER_MOD_FILES "")
-	if(BUILD_SERVER_MOD)
-		list(APPEND VANGUARD_SERVER_MOD_TARGETS qagame tvgame)
-		list(APPEND VANGUARD_SERVER_MOD_FILES
-			"$<TARGET_FILE_NAME:qagame>"
-			"$<TARGET_FILE_NAME:tvgame>"
-		)
-	endif()
+	# Vanguard: the pk3 carries ONLY the client modules (cgame, ui), like
+	# upstream. Up to v0.7.x qagame/tvgame were packed as well, on the theory
+	# that listen servers could run from the pk3 alone. The engine never does
+	# that: only cgame and ui are created with extract=qtrue
+	# (src/client/cl_cgame.c VM_Create("cgame", qtrue, ...),
+	# src/client/cl_ui.c VM_Create("ui", qtrue, ...)), while
+	# src/server/sv_game.c creates qagame/tvgame with extract=qfalse, so
+	# Sys_LoadGameDll (src/sys/sys_main.c) never runs FS_CL_ExtractFromPakFile
+	# for them and only loads loose files from fs_homepath/fs_basepath.
+	# Packing them for 7 platforms would only grow the client download by
+	# ~15 MB for nothing, and it would put a server binary into the public
+	# pk3 (the protected WolfGuard qagame must never end up there). Server
+	# modules ship loose in the server ZIP instead (release workflow).
 
 	# Record the full file list so removals can be detected without reacting to edits.
 	set(ETMAIN_FILE_LIST_CONTENT "")
@@ -377,14 +424,15 @@ if(BUILD_MOD_PK3)
 		VERBATIM
 	)
 
-	# Vanguard: stage cross-built Windows DLLs into the working dir before tar.
+	# Vanguard: stage the prebuilt modules of other platforms into the working
+	# dir before tar (tar takes names relative to WORKING_DIRECTORY).
 	# Held as an injected list of COMMAND clauses so the custom_command stays
-	# linear and re-syncable. Empty when no DLLs were found at configure time.
-	set(VANGUARD_WIN_DLL_STAGE_CMD "")
-	if(VANGUARD_WIN_DLL_FILES)
-		list(APPEND VANGUARD_WIN_DLL_STAGE_CMD
+	# linear and re-syncable. Empty when nothing was found at configure time.
+	set(VANGUARD_EXTRA_MOD_STAGE_CMD "")
+	if(VANGUARD_EXTRA_MOD_FILES)
+		list(APPEND VANGUARD_EXTRA_MOD_STAGE_CMD
 			COMMAND ${CMAKE_COMMAND} -E copy_if_different
-				${VANGUARD_WIN_DLL_FILES}
+				${VANGUARD_EXTRA_MOD_FILES}
 				"${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/"
 		)
 	endif()
@@ -405,11 +453,13 @@ if(BUILD_MOD_PK3)
 		# That code reads a loose file off disk and never opens pk3s, so the
 		# brand string has to live next to the .pk3, not inside it. v0.5.2.3.
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/misc/description.txt ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/description.txt
-		# Vanguard: stage Windows DLLs (no-op if VANGUARD_WIN_DLL_FILES is empty).
-		${VANGUARD_WIN_DLL_STAGE_CMD}
-		# Vanguard: tar list extended with qagame/tvgame and Windows DLL basenames.
-		COMMAND ${CMAKE_COMMAND} -E tar c ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3 --format=zip $<TARGET_FILE_NAME:cgame> $<TARGET_FILE_NAME:ui> ${VANGUARD_SERVER_MOD_FILES} ${VANGUARD_WIN_DLL_NAMES} ${ETMAIN_FILES_SHALLOW_REL} ui/version_generated.h
-		DEPENDS cgame ui ${VANGUARD_SERVER_MOD_TARGETS} ${VANGUARD_WIN_DLL_FILES} ${ETMAIN_FILES} ${CMAKE_CURRENT_BINARY_DIR}/etmain/ui/version_generated.h ${CMAKE_CURRENT_SOURCE_DIR}/misc/description.txt remove_old_pk3_files "${ETMAIN_STAGE_STAMP}"
+		# Vanguard: stage other platforms' client modules (no-op if
+		# VANGUARD_EXTRA_MOD_FILES is empty).
+		${VANGUARD_EXTRA_MOD_STAGE_CMD}
+		# Vanguard: tar list extended with the other platforms' cgame/ui
+		# basenames (no qagame/tvgame, see above).
+		COMMAND ${CMAKE_COMMAND} -E tar c ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3 --format=zip $<TARGET_FILE_NAME:cgame> $<TARGET_FILE_NAME:ui> ${VANGUARD_EXTRA_MOD_NAMES} ${ETMAIN_FILES_SHALLOW_REL} ui/version_generated.h
+		DEPENDS cgame ui ${VANGUARD_EXTRA_MOD_FILES} ${ETMAIN_FILES} ${CMAKE_CURRENT_BINARY_DIR}/etmain/ui/version_generated.h ${CMAKE_CURRENT_SOURCE_DIR}/misc/description.txt remove_old_pk3_files "${ETMAIN_STAGE_STAMP}"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/
 		VERBATIM
 	)
