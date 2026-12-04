@@ -18,13 +18,12 @@ vendored — modify only with intent, ideally via a re-bootstrap.
 
 ETLegacy loads mod modules **only as native libraries** (`.so`/`.dll`); the
 QVM load path is compiled out (`#if 0` block in `src/qcommon/vm.c`). So
-`cgame`, `ui` and `qagame` are native in every build. VanguardMod ships in
-two flavours that share `cgame`/`ui` byte-for-byte and differ only in the
-WolfGuard provider inside `qagame`: **Community** (null provider
-`wg_stub.c`, public `.pk3`) and **Protected** (`-DFEATURE_WOLFGUARD=ON`,
-provider from `src/game/wolfguard/private/`, server-registered
-distribution). Owner decision D1: the closed judging logic lives in a
-separate WolfGuard agent process + backend, never linked into qagame.
+`cgame`, `ui` and `qagame` are native in every build. There is one build
+(since v0.8.0): `qagame` always links the null WolfGuard provider
+`wg_stub.c`. Owner decision D1: the closed judging logic lives in a
+separate WolfGuard agent process + backend, never linked into qagame;
+the former `-DFEATURE_WOLFGUARD=ON` private-provider build was removed
+and the flag now fails at configure time.
 
 ## Build
 
@@ -88,9 +87,12 @@ Everything lives in `src/game/wolfguard/`:
   - `wg_host.{c,h}` — game side: validates the provider per map, owns the
     host services, and exposes `WG_Host_*` functions that qagame calls at
     fixed sites. Game code never calls a provider hook directly.
-  - `wg_stub.c` — the null provider (community build, `FEATURE_WOLFGUARD=OFF`).
+  - `wg_stub.c` — the null provider, linked into every build.
   - `wg_banner.{c,h}` — startup banner / `wg_status`.
-  - `private/` — gitignored, protected provider (`FEATURE_WOLFGUARD=ON`).
+  - `wg_telemetry.c`, `wg_checks.c`, `wg_integrity.c` — open signal
+    collectors (telemetry, plausibility checks, serverinfo integrity).
+  - `private/` — still gitignored as a safety net; no longer used by the
+    build.
 
 Adding a hook = append a member to `wg_interface_t` (never reorder; bump
 `WG_API_VERSION` only for incompatible changes), set it in `wg_stub.c`,

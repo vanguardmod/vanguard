@@ -35,6 +35,10 @@ void WG_PrintStartupBanner(void)
 	G_Printf("^7  ^8VANGUARD^7MOD ^3%s\n", VANGUARD_VERSION);
 	G_Printf("^7--------------------------------------------------------\n");
 
+	/* Since v0.8.0 every build links the null provider, so the ACTIVE
+	 * branch is unreachable today; it stays (layout fixed by the v0.6.0
+	 * spec) for a future open bridge provider that reports
+	 * WG_PROVIDER_ACTIVE once it is connected to the WolfGuard agent. */
 	if (WG_Host_ProviderActive())
 	{
 		G_Printf("^7  WolfGuard:    ^2[ ACTIVE ]  ^9v%s\n", WG_Host_ProviderVersion());

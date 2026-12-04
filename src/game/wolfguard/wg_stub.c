@@ -7,12 +7,15 @@
  */
 
 /*
- * wg_stub.c — the null WolfGuard provider (community build).
+ * wg_stub.c — the null WolfGuard provider.
  *
- * Compiled only when FEATURE_WOLFGUARD=OFF (cmake/ETLBuildMod.cmake).
+ * Linked into every qagame (cmake/ETLBuildMod.cmake); since v0.8.0 there
+ * is no build option that replaces it with a closed provider — owner
+ * decision D1 puts the closed logic into a separate agent process that
+ * is never linked into the GPL modules. A future in-tree, open bridge
+ * provider (DESIGN.md P1.8) would replace this file in the tree itself.
  * Defines WG_GetProvider() and hands the host a complete API-v2 table in
- * which every hook does nothing, so the community qagame behaves exactly
- * like the protected one minus detection. It doubles as the reference
+ * which every hook does nothing. It doubles as the reference
  * for what a minimal compliant provider looks like: fill in api_version
  * and struct_size, keep every mandatory hook non-NULL, leave the
  * optional hot-path hooks NULL when unused.

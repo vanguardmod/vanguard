@@ -116,9 +116,11 @@ if(BUILD_SERVER_MOD)
 	# VANGUARDMOD v0.6.0: WolfGuard plugin layer.
 	# Everything in src/game/wolfguard/ is NOT picked up by
 	# ETLSources.cmake's QAGAME_SRC glob (which is `src/game/*.c`,
-	# non-recursive), so it is added here. The host side (interface,
-	# dispatch, banner) is compiled unconditionally; exactly one provider
-	# file follows below depending on FEATURE_WOLFGUARD. The old
+	# non-recursive), so it is added here. Every build is the same: host
+	# side (interface, dispatch, collectors, banner) plus the null
+	# provider wg_stub.c. The FEATURE_WOLFGUARD switch to a private
+	# provider was removed in v0.8.0 (decision D1: the closed logic is a
+	# separate agent process, see the root CMakeLists.txt). The old
 	# top-level wolfguard/ scaffold and cmake/WolfGuard.cmake were
 	# removed when the hook surface was consolidated on API v2.
 	target_sources(qagame PRIVATE
@@ -135,26 +137,11 @@ if(BUILD_SERVER_MOD)
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.c"
 	)
 
-	if(FEATURE_WOLFGUARD)
-		# Protected build path. Refuses to configure unless the private
-		# WolfGuard sources are present so a misconfigured CI doesn't
-		# silently produce a community binary while claiming protected.
-		if(NOT EXISTS "${CMAKE_SOURCE_DIR}/src/game/wolfguard/private/CMakeLists.txt")
-			message(FATAL_ERROR
-				"FEATURE_WOLFGUARD=ON requires the private WolfGuard sources at\n"
-				"src/game/wolfguard/private/. Clone vanguardmod/wolfguard into that\n"
-				"path, or build with -DFEATURE_WOLFGUARD=OFF for a community build.")
-		endif()
-		add_subdirectory("${CMAKE_SOURCE_DIR}/src/game/wolfguard/private")
-		target_compile_definitions(qagame PRIVATE WG_ENABLED=1)
-	else()
-		# Community build path. wg_stub.c defines WG_GetProvider() with
-		# the null provider table (flags without WG_PROVIDER_ACTIVE), so
-		# the banner emits the [ NOT INCLUDED ] variant.
-		target_sources(qagame PRIVATE
-			"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_stub.c"
-		)
-	endif()
+	# The provider: defines WG_GetProvider() with the null table (flags
+	# without WG_PROVIDER_ACTIVE), so the banner prints [ NOT INCLUDED ].
+	target_sources(qagame PRIVATE
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_stub.c"
+	)
 	# END VANGUARDMOD v0.6.0
 
 	set_target_properties(qagame

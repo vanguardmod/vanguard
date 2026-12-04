@@ -47,7 +47,7 @@ If you prefer to do it manually:
 
 ## Step 2 — Sanity check the community build
 
-    cmake -B build -DFEATURE_WOLFGUARD=OFF
+    cmake -B build
     cmake --build build -j
 
 Expected output in `build/vanguard/` (native libraries — ETLegacy loads
@@ -79,19 +79,14 @@ active build and have been removed.
 
 ---
 
-## Step 4 (core devs only) — Add the protected build
+## Step 4 — (removed) protected build
 
-If you have access to the private WolfGuard provider:
-
-    git clone <private-url> src/game/wolfguard/private
-    cmake -B build-protected -DFEATURE_WOLFGUARD=ON
-    cmake --build build-protected -j
-
-The private directory replaces `wg_stub.c` with its own definition of
-`WG_GetProvider()`. It is listed in `.gitignore` so an accidental `git add`
-cannot leak it into the public repo. Owner decision D1: the closed judging
-logic itself runs in a separate WolfGuard agent process, never linked into
-the GPL modules; see `docs/WOLFGUARD.md`.
+Up to v0.7 a `-DFEATURE_WOLFGUARD=ON` build linked a private provider from
+`src/game/wolfguard/private/` into qagame. That path was removed in v0.8.0
+(owner decision D1): the closed WolfGuard logic runs as a separate agent
+process next to the server and is never linked into the GPL modules, so
+there is only one qagame. Passing the old flag stops the configure step
+with an explanation. See `docs/WOLFGUARD.md`.
 
 ---
 
@@ -117,7 +112,7 @@ the GPL modules; see `docs/WOLFGUARD.md`.
 | AC hook surface (public)                 | `src/game/wolfguard/wg_interface.h` |
 | AC host side + signal collection         | `src/game/wolfguard/wg_host.c` etc. |
 | AC null provider                         | `src/game/wolfguard/wg_stub.c` |
-| AC protected provider (private)          | `src/game/wolfguard/private/`  |
+| AC closed logic (agent process)          | separate `wolfguard` repo, never linked |
 | Build options, toolchain glue            | `cmake/`                       |
 
 See `docs/ARCHITECTURE.md` for the full reasoning behind this split.

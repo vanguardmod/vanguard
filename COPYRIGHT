@@ -45,7 +45,7 @@ WolfGuard
   (src/game/wolfguard/wg_stub.c) are part of
   VanguardMod and licensed under GPL-3.0-or-later as above.
 
-  The closed-source WolfGuard private implementation (when checked
-  out under src/game/wolfguard/private/) is NOT covered by this license and
-  is distributed under separate restrictive terms — see the LICENSE
-  file inside that directory when present.
+  The closed-source WolfGuard agent and backend are separate programs
+  that talk to the server process; they are never linked into these
+  modules, are not part of this repository and are NOT covered by this
+  license (they are distributed under their own terms).

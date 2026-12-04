@@ -100,7 +100,7 @@ WolfGuard is VanguardMod's anti-cheat. The mod side is open source
 closed agent process and the vanguardmod.com backend. Bans follow one
 five-tier model shared by the mod, the website ban list and the
 manual: **observed → flagged → kick → temp ban → global ban**.
-Community builds link the no-op provider (`wg_stub.c`) and the startup
+Every build links the no-op provider (`wg_stub.c`) and the startup
 banner says `WolfGuard: [ NOT INCLUDED ]`; `wg_status` re-prints it and
 lists provider, telemetry, check and integrity state below it.
 
@@ -145,9 +145,10 @@ Output in `build/vanguard/` (`MODNAME` is `vanguard`):
   configure the Linux build with `-DBUILD_MOD_PK3=ON` →
   `build/vanguard/vanguard_<version>.pk3` (all three platforms in one
   pak; ETLegacy will not download loose `.so`/`.dll` files to clients).
-- **WolfGuard:** `-DFEATURE_WOLFGUARD=OFF` (default) links the no-op provider.
-  `ON` needs the private sources in `src/game/wolfguard/private/` and
-  fails at configure time without them.
+- **WolfGuard:** there is one build; it always links the no-op
+  provider. The former `-DFEATURE_WOLFGUARD` switch was removed in
+  v0.8.0 (the closed part is a separate agent process) and now fails
+  at configure time.
 - **Releases:** pushing a `v*` tag runs `release.yml` and publishes the
   two zips above ([`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md),
   [`docs/CI.md`](docs/CI.md)).
@@ -169,7 +170,7 @@ Output in `build/vanguard/` (`MODNAME` is `vanguard`):
 
 ## More documentation in this repo
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build flavours and trust model
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
 - [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes
 - [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md) — branding rules

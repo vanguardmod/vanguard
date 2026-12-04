@@ -35,23 +35,29 @@ backend. Which rules run on the game server and which only in the
 backend is switched per server by the owner via a signed policy
 (decision D2, DESIGN.md §6.9).
 
-## Build flavours
+## One build, closed logic out of process
 
 ETLegacy loads mod modules **only as native libraries** (`.so` /
 `.dll`): the QVM load path in `src/qcommon/vm.c` is compiled out
-(`#if 0` after `VMI_NATIVE`). Every module is therefore native in every
-build, and a server operator could always replace `qagame` with their
-own build.
+(`#if 0` after `VMI_NATIVE`). Every module is therefore native, and a
+server operator could always replace `qagame` with their own build.
 
-| Flavour    | qagame form           | WolfGuard provider             | How produced                         |
-|------------|-----------------------|--------------------------------|--------------------------------------|
-| Community  | native `.so` / `.dll` | null provider (`wg_stub.c`)    | `-DFEATURE_WOLFGUARD=OFF` (default)  |
-| Protected  | native `.so` / `.dll` | from `src/game/wolfguard/private/` | `-DFEATURE_WOLFGUARD=ON`          |
+Since v0.8.0 there is **one** build of every module. Earlier versions
+had a `-DFEATURE_WOLFGUARD=ON` "protected" flavour that linked a private
+provider from `src/game/wolfguard/private/` into qagame; it was removed
+because decision D1 keeps all closed logic out of the GPL modules. The
+old flag now stops the configure step with an explanation.
 
-Client modules (`cgame`, `ui`) are **identical** between flavours and
-live in the same `.pk3`. The open signal collection in the host side
-(telemetry, plausibility checks, integrity status) is the same in both
-flavours; a provider only adds a consumer for those signals.
+| Part | Where | Open? |
+|------|-------|-------|
+| `cgame`, `ui`, `qagame` incl. hook surface, host side, signal collectors | this repo, one build | yes (GPL) |
+| Provider inside qagame | null provider `wg_stub.c`; later an open bridge to the agent (P1.8) | yes |
+| WolfGuard agent (judge, ban cache, backend link) | separate process, `wolfguard` repo | closed |
+| Backend (policy, global bans, server trust) | vanguardmod.com | closed |
+
+The open signal collection in the host side (telemetry, plausibility
+checks, integrity status) runs on every server; the agent only adds a
+consumer for those signals.
 
 Because the server operator controls the machine, integrity cannot be
 made technically impossible to break. Instead the planned agent
@@ -62,27 +68,25 @@ trust, DESIGN.md §6.9).
 
 ## Trust model
 
-| Actor                       | Sees public repo | Sees private repo | Can ship Protected |
-|-----------------------------|------------------|-------------------|--------------------|
-| Anyone on the internet      | yes              | no                | no                 |
-| Public-repo contributors    | yes              | no                | no                 |
-| Core developers (vetted)    | yes              | yes               | yes                |
-| Server admins (registered)  | binaries         | no                | yes (binary only)  |
+| Actor                       | Sees public repo | Sees private repo | Runs the agent |
+|-----------------------------|------------------|-------------------|----------------|
+| Anyone on the internet      | yes              | no                | no             |
+| Public-repo contributors    | yes              | no                | no             |
+| Core developers (vetted)    | yes              | yes               | yes            |
+| Server admins (registered)  | yes              | no                | yes (binary only) |
 
-Server admins who want to run a protected server **never** build the
-protected qagame themselves — they download a signed binary from
-vanguardmod.com after registering their server. This keeps the private
-code on a small set of build hosts and out of every server admin's
-filesystem.
+Every server runs the same public mod build. Admins who want a
+WolfGuard-protected server register it on vanguardmod.com and install
+the signed agent binary next to the server; they never get the agent's
+source.
 
 ## Update flow
 
-1. Public mod change → public repo PR → review → merge → tag.
-2. Tagged build runs in CI on a build host that has the private repo
-   cloned in. Both community and protected artefacts are produced.
-3. Community `.pk3` is published openly. Protected qagame binaries are
-   pushed to vanguardmod.com, signed, and offered to registered servers
-   on next check-in.
+1. Public mod change → public repo PR → review → merge → tag → the
+   release workflow publishes the mod archives openly.
+2. Agent changes are built and signed from the `wolfguard` repo and
+   offered to registered servers separately. The agent checks that the
+   running mod binaries match an official release.
 
 ## Distribution strategy: self-contained `.pk3`
 

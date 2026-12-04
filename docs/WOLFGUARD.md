@@ -16,8 +16,8 @@ the backend; it is never linked into the GPL modules.
 |------|-------|-------|
 | Hook surface (`wg_interface.h`, API v2) | `src/game/wolfguard/` | yes |
 | Host side: dispatch, host services, signal collectors | `src/game/wolfguard/wg_host.c` + friends | yes |
-| Null provider (community build) | `src/game/wolfguard/wg_stub.c` | yes |
-| Protected provider (bridge to the agent) | `src/game/wolfguard/private/` (gitignored, `-DFEATURE_WOLFGUARD=ON`) | planned |
+| Null provider (linked into every build) | `src/game/wolfguard/wg_stub.c` | yes |
+| Bridge provider (talks to the agent) | in-tree, replaces `wg_stub.c` | open, planned (P1.8) |
 | Agent (judge, ban cache, backend link) | `wolfguard` repo | closed, planned |
 
 All mod modules are native libraries — ETLegacy cannot load QVMs (its
@@ -39,9 +39,11 @@ enforcement mechanism.
   `act`, `cvar_get`, `client_info`, `trace_visible`, `level_time`,
   `real_time`). It is passed to the provider's `init`.
 
-Exactly one translation unit defines `WG_GetProvider()`: `wg_stub.c` in
-the community build, the private provider in the protected build. Two
-or none is a link error.
+Exactly one translation unit defines `WG_GetProvider()`: today always
+`wg_stub.c`. The former `-DFEATURE_WOLFGUARD=ON` build with a private
+provider inside qagame was removed in v0.8.0 (D1: closed code never in
+the GPL modules); the old flag now fails at configure time. Two
+definitions or none is a link error.
 
 qagame code never calls a provider hook directly: every call site uses
 a `WG_Host_*` function from `wg_host.h`, which validates, forwards to the

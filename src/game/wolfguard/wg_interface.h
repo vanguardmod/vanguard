@@ -27,8 +27,10 @@
  * provider built against the old scaffold can be mistaken for a v2 one.
  *
  * Link-time contract: exactly one translation unit in qagame defines
- * WG_GetProvider(). In the community build that is wg_stub.c (a table of
- * no-ops); a protected build replaces wg_stub.c with its own file. Two
+ * WG_GetProvider(). Today that is always wg_stub.c (a table of no-ops);
+ * the private-provider build switch was removed in v0.8.0 (decision D1:
+ * closed logic only in the separate agent process). A future open
+ * in-tree bridge to that agent would take wg_stub.c's place. Two
  * definitions or none is a link error, which is intended: a build can
  * never silently end up with "no provider" or "two providers".
  *
@@ -299,8 +301,8 @@ typedef struct
 } wg_interface_t;
 
 /*
- * Defined by exactly one translation unit: wg_stub.c (community) or the
- * protected build's provider file. Must return a pointer to a static
+ * Defined by exactly one translation unit: wg_stub.c (or, later, an open
+ * in-tree bridge provider that replaces it). Must return a pointer to a static
  * table that stays valid for the lifetime of the module. Called once per
  * map from WG_Host_Init.
  */

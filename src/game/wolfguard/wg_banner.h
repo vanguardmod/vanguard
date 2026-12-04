@@ -5,7 +5,7 @@
 /*
  * wg_banner.h — Public entry to the WolfGuard startup banner.
  *
- * Compiled in BOTH community and protected builds. The function
+ * Part of every qagame build. The function
  * asks wg_host.c whether an active provider is linked (and its
  * version) to choose between the [ ACTIVE ] and
  * [ NOT INCLUDED ] banner variants. Output goes through G_Printf

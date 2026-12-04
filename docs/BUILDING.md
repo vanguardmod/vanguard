@@ -122,10 +122,11 @@ compiled out in `src/qcommon/vm.c`). The scaffold's WolfGuard switch
 (`cmake/WolfGuard.cmake`, `-DVANGUARD_WITH_WOLFGUARD`) was never wired in
 and has been removed.
 
-What exists instead: `-DFEATURE_WOLFGUARD=OFF` (default) links the null
-provider `src/game/wolfguard/wg_stub.c`; `-DFEATURE_WOLFGUARD=ON` requires
-a provider checked out into `src/game/wolfguard/private/`. See
-`docs/WOLFGUARD.md`.
+What exists instead: one build that always links the null provider
+`src/game/wolfguard/wg_stub.c`. The later `-DFEATURE_WOLFGUARD=ON` switch
+to a private provider (v0.6.0–v0.7.x) was removed in v0.8.0 as well
+(decision D1: the closed WolfGuard part is a separate agent process);
+passing it now stops the configure step. See `docs/WOLFGUARD.md`.
 
 ---
 
