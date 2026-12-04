@@ -1,83 +1,147 @@
 # VanguardMod
 
-A competitive Wolfenstein: Enemy Territory mod for the **ETLegacy** runtime,
-designed from the ground up for ESL/cup play. VanguardMod is **not** a fork of
-NoQuarter, NitMod, Jaymod, Silent or ETPub — it is a clean, opinionated build
-on top of the ETLegacy Mod SDK with a strong, military-toned identity.
+[![ci](https://github.com/vanguardmod/vanguard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vanguardmod/vanguard/actions/workflows/ci.yml)
+[![release](https://github.com/vanguardmod/vanguard/actions/workflows/release.yml/badge.svg)](https://github.com/vanguardmod/vanguard/actions/workflows/release.yml)
 
-VanguardMod ships in two flavours that share the same client-side code (`cgame.qvm`,
-`ui.qvm`) and differ only in the server-side `qagame` module:
+A competitive Wolfenstein: Enemy Territory mod for the
+[ETLegacy](https://www.etlegacy.com) runtime (ETLegacy 2.83.2 tree),
+built for cup/ESL play and for relaxed public servers from the same
+binaries. VanguardMod is **not** a fork of NoQuarter, NitMod, Jaymod,
+silEnT or ETPub: it is the upstream ETLegacy source with VanguardMod
+additions on top (marked `VANGUARD` / `vg_` so the diff against
+upstream stays auditable).
 
-| Build       | `qagame` form    | WolfGuard | Distribution         |
-|-------------|------------------|-----------|----------------------|
-| Community   | QVM              | null stub | public `.pk3`        |
-| Protected   | native `.so`/`.dll` | linked  | server-registered    |
-
-The Protected build is gated by server registration on
-[vanguardmod.com](https://vanguardmod.com) and ships with **WolfGuard**, an
-exclusive, closed-source anti-cheat with a centralized global ban database.
+Website: <https://vanguardmod.com>
 
 ## Status
 
-Early bootstrap — no gameplay code yet. See `BOOTSTRAP.md` for the next steps
-to bring in the ETLegacy Mod SDK source tree and produce the first build.
+<!-- Keep this section short and update it with every release: it is
+     the first thing people read, and the old README claimed
+     "no gameplay code yet" long after v0.7 shipped. -->
 
-## Build Modes
+- **Latest release: [v0.7.4](https://github.com/vanguardmod/vanguard/releases/tag/v0.7.4)**
+  (2026-12-04): mid-air double-jump with client prediction, tunable
+  fall damage (tier 2) and fast reload for Fun Mode, plus the
+  five-tier WolfGuard ban model. Cup Mode is unchanged.
+- WolfGuard anti-cheat: design decided, implementation in progress
+  (see [WolfGuard](#wolfguard) below). Public builds contain a no-op
+  stub.
 
-VanguardMod exposes a single CMake flag, `FEATURE_WOLFGUARD`, that switches
-between the two flavours described above. The community build is the default
-and produces a fully functional binary that any server operator can run.
+## Download
 
-### Community build (default)
+- **GitHub Releases:** <https://github.com/vanguardmod/vanguard/releases>.
+  Every tag has two archives:
+  - `vanguard-<tag>-server.zip` — server modules (`qagame`/`tvgame`)
+    for every [supported platform](#supported-platforms) plus the
+    multi-platform `.pk3`, with
+    `INSTALL.md` (= [`docs/INSTALL_SERVER.md`](docs/INSTALL_SERVER.md)).
+  - `vanguard-<tag>-client.zip` — only the `.pk3` clients need, with
+    `INSTALL.md` (= [`docs/INSTALL_CLIENT.md`](docs/INSTALL_CLIENT.md)).
+- **Website:** [vanguardmod.com](https://vanguardmod.com) gets a
+  downloads page (`/en/downloads`, `/de/downloads`) that lists the
+  latest mod build, the manual and the config builder, read from the
+  same GitHub releases.
+  <!-- As of 2026-12-04 the live site is still the "coming soon" page;
+       downloads, server list and ban list exist only on the website's
+       staging branch. Drop this note once they are deployed. -->
+  It is not live yet; until then use GitHub Releases.
 
-    cmake -B build
-    cmake --build build
+## Features
 
-Produces a binary without anti-cheat. Suitable for any server. The startup
-banner prints `WolfGuard:    [ NOT INCLUDED ]`. The mod runs identically
-to the protected build minus the WolfGuard hook execution.
+### Cup mode and fun mode (`vg_fun`)
 
-### Protected build (requires WolfGuard access)
+One master cvar picks the mode; it is latched, so it only changes at
+the next `map_restart` and a match can never switch mode halfway.
 
-    git clone git@github.com:vanguardmod/wolfguard.git src/game/wolfguard/private
-    cmake -B build -DFEATURE_WOLFGUARD=ON
-    cmake --build build
+| `vg_fun` | Mode | What it means |
+|---|---|---|
+| `0` (default) | cup | Every `vg_fun_*` sub-cvar is ignored and the cup default (= upstream engine value) is used. |
+| `1` | fun | The `vg_fun_*` sub-cvars are live and admins can tune them. |
 
-Restricted to servers registered at https://vanguardmod.com. The
-`src/game/wolfguard/private/` directory is in `.gitignore` and is only
-populated on trusted build hosts. Configuring with `FEATURE_WOLFGUARD=ON`
-without that directory present fails fast with a helpful error.
+Kill, connect, disconnect, weapon-stats and init log lines carry
+`mode=cup|fun`, so stats from the two modes are never mixed. Fun-mode
+features (all off / at cup values unless `vg_fun 1`):
 
-The `wg_status` server console command re-prints the WolfGuard banner at
-any time so admins can re-check the build mode of a running server.
+| Feature | Cvars | Since |
+|---|---|---|
+| Falldamage per band | `vg_fun_falldmg_dmg_10/15/25/50`, `vg_fun_falldmg_gib_health` | v0.7.1 |
+| Double-jump (per class, height, stamina) | `vg_fun_doublejump`, `vg_fun_doublejump_height`, `_classes`, `_stamina` | v0.7.2; airborne fix + cgame prediction in v0.7.4 |
+| Falldamage tier 2: landing thresholds and stun times | `vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*` | v0.7.4 |
+| Fast-reload | `vg_fun_fastreload_multiplier` | v0.7.4 |
 
-## Layout
+`vg_status` (server console) prints the mode and every registered
+sub-cvar with its cup default. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
 
-    .
-    ├── BOOTSTRAP.md              ← read this first
-    ├── CMakeLists.txt            ← top-level build entry
-    ├── cmake/                    ← CMake helpers (WolfGuard switch, etc.)
-    ├── wolfguard/                ← public AC interface + null provider
-    │   ├── wolfguard.h
-    │   ├── wolfguard_null.c
-    │   └── private/              ← (gitignored) closed-source impl, core devs only
-    ├── src/                      ← mod source (populated from ETLegacy Mod SDK)
-    │   ├── cgame/
-    │   ├── game/
-    │   ├── ui/
-    │   └── qcommon/
-    ├── assets/                   ← UI, cfg, scripts that go into the .pk3
-    ├── docs/                     ← architecture, build, style, WolfGuard design
-    ├── scripts/                  ← helper scripts
-    └── tools/                    ← QVM toolchain (lcc/q3asm) if vendored
+### Netcode profiles
 
-## Quick start (community build)
+`vanguard_netcode_profile` = `public` (default, engine values), `cup`
+(`sv_fps 40`, re-asserts `g_antilag 1` / `g_antiwarp 1` and verifies
+them) or `custom` (VanguardMod touches nothing). Latched like `vg_fun`
+and independent of it. Details: [`docs/CUP_VS_PUBLIC.md`](docs/CUP_VS_PUBLIC.md).
 
-    ./scripts/bootstrap.sh                 # pulls in the ETLegacy Mod SDK
-    cmake -B build -DVANGUARD_WITH_WOLFGUARD=OFF
+### Multi-region hitbox
+
+Bone-aligned hit testing with per-region damage (head, chest, gut,
+groin, shoulders, knees, legs): `vanguard_hitbox_mode` (latched,
+`1` = multi-region, `0` = vanilla bounding box),
+`vanguard_hitbox_strict`, `vanguard_dmg_<region>`. Format of the hit
+data: [`docs/HITS_FORMAT.md`](docs/HITS_FORMAT.md).
+
+### WolfGuard
+
+<!-- The WolfGuard paragraphs are maintained together with the
+     WolfGuard implementation work (feat/wolfguard-phase1); update them
+     there rather than here so the README matches the code. -->
+
+WolfGuard is VanguardMod's anti-cheat. The mod side is open source
+(`src/game/wolfguard/`); the judging logic will live in a separate,
+closed agent process and the vanguardmod.com backend. Bans follow one
+five-tier model shared by the mod, the website ban list and the
+manual: **observed → flagged → kick → temp ban → global ban**.
+Community builds link the no-op stub (`wg_stub.c`) and the startup
+banner says `WolfGuard: [ NOT INCLUDED ]`; `wg_status` re-prints it.
+Public hook/tier description: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
+
+## Building
+
+Full instructions: [`docs/BUILDING.md`](docs/BUILDING.md) (the same
+commands CI runs). Short version on Debian/Ubuntu:
+
+    sudo apt-get install -y build-essential cmake pkg-config git
+    git clone https://github.com/vanguardmod/vanguard.git   # full history: version comes from git describe
+    cd vanguard
+    cmake -B build \
+        -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF -DFEATURE_OMNIBOT=ON \
+        -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
+        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
+        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DINSTALL_EXTRA=OFF
     cmake --build build -j
 
-Outputs land in `build/vanguard/`.
+Output in `build/vanguard/` (`MODNAME` is `vanguard`):
+`cgame.mp.x86_64.so`, `ui.mp.x86_64.so`, `qagame.mp.x86_64.so`,
+`tvgame.mp.x86_64.so`.
+
+- **All modules are native shared libraries** (`.so` / `.dll`).
+  ETLegacy only loads mods natively; its QVM load path is compiled
+  out, so there is no QVM build.
+- **Other platforms:** Windows x64/x86 (MinGW cross), Linux
+  i386/aarch64/armv7 (multilib / cross toolchains) and macOS
+  (universal, on a Mac); see BUILDING.md and
+  [Supported platforms](#supported-platforms) below.
+- **Client `.pk3`:** build the other platforms first, then configure
+  the Linux build with `-DBUILD_MOD_PK3=ON` →
+  `build/vanguard/vanguard_<version>.pk3` (cgame + ui of every
+  platform found in one pak; ETLegacy will not download loose
+  `.so`/`.dll` files to clients).
+- **WolfGuard:** `-DFEATURE_WOLFGUARD=OFF` (default) links the stub.
+  `ON` needs the private sources in `src/game/wolfguard/private/` and
+  fails at configure time without them.
+- **Releases:** pushing a `v*` tag runs `release.yml` (which builds
+  all platforms through the reusable `build-all.yml`, the same build
+  every PR runs) and publishes the two zips above
+  ([`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md),
+  [`docs/CI.md`](docs/CI.md)).
 
 ## Supported platforms
 
@@ -99,15 +163,33 @@ the x64 build), Android (not yet), BSDs. Details, file names and the
 engine source they are derived from: `docs/BUILDING.md` → "Platform
 matrix".
 
-## Documentation
+## Testing locally
 
-- `docs/ARCHITECTURE.md` — two-repo strategy, build flavours, trust model
-- `docs/BUILDING.md`     — full build instructions and CMake options
-- `docs/WOLFGUARD.md`    — anti-cheat hook surface and detection tiers
-- `docs/CODING_STYLE.md` — naming conventions, C standard, formatting
+[`docs/TESTING.md`](docs/TESTING.md) sets up a local `etlded` server
+(`scripts/testserver/run.sh`), the client, Omni-bot bots and the
+`vanguard_dev` hitbox visualisation. You need the original ET paks
+(`pak0-2.pk3`); they are never committed.
+
+## Related repositories
+
+| Repo | What |
+|---|---|
+| [vanguardmod/docs](https://github.com/vanguardmod/docs) | The VanguardMod manual (AsciiDoc → PDF/HTML). Releases: <https://github.com/vanguardmod/docs/releases> |
+| [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Config builder: generates and validates `server.cfg` from `cup` / `public` / `scrim` profiles |
+| [vanguardmod.com](https://vanguardmod.com) | Website. Downloads, public server list and WolfGuard ban list are being rolled out (live site still shows "coming soon") |
+
+## More documentation in this repo
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repository and trust model
+  (parts still describe the old QVM plan; BUILDING.md is authoritative for the build)
+- [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
+- [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes
+- [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md) — branding rules
 
 ## License
 
-GPL-2.0-or-later — see `LICENSE`. VanguardMod inherits this from the ETLegacy
-Mod SDK lineage. WolfGuard's private implementation is **not** GPL and is
-distributed only to trusted core developers under separate terms.
+GPL-3.0-or-later, like ETLegacy, which VanguardMod is built on. See
+[`LICENSE`](LICENSE), [`COPYING.txt`](COPYING.txt) (full GPL-3.0 text),
+[`COPYRIGHT`](COPYRIGHT) and [`NOTICE`](NOTICE) (third-party
+acknowledgements). Wolfenstein: Enemy Territory game data (`pak0-2.pk3`)
+is not part of this project.
