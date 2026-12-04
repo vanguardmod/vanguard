@@ -25,11 +25,11 @@
 /*
  * g_vanguard.c — VanguardMod server-side feature module.
  *
- * Houses Vanguard-specific qagame extensions. Currently implements the
- * dev-mode subsystem (hitbox / bullet visualisation gated by the
- * vanguard_dev cvar). Future Vanguard subsystems (vg_Hitbox_*,
- * vg_Movement_*) live in this same file under their own static state
- * blocks so the upstream-resync diff stays small.
+ * Houses Vanguard-specific qagame extensions, one block per subsystem
+ * with its own static state: dev mode, multi-region hitbox, netcode
+ * profile and vg_fun. Public API and contracts are documented in
+ * g_vanguard.h. Keeping them in one file keeps the upstream-resync
+ * diff small.
  *
  * Architectural note: dev mode is server-controlled by design — the
  * 'vanguard_dev' cvar is CVAR_SERVERINFO so cgame learns of it via
@@ -771,9 +771,12 @@ void vg_Fun_Init(void)
 	vg_Fun_UpdateConfigstring();
 }
 
-/* v0.7.2.5: keys mirrored into CS_VG_FUN for cgame prediction. Must be
- * exactly the names bg_pmove.c reads through vg_pm_cvar_int (minus the
- * server-only vanguard_dev). */
+/* Keys mirrored into CS_VG_FUN for cgame prediction (v0.7.2.5). Every
+ * name bg_pmove.c reads through vg_pm_cvar_int / vg_pm_fun_float on a
+ * path that cgame also predicts must be listed here, or the client
+ * falls back to the cup default and mispredicts. Deliberately left out:
+ * vanguard_dev (server-only) and vg_fun_falldmg_delta_* / _kb_*
+ * (PM_CrashLand evaluates them only when !pm->predict). */
 static const char *s_vg_fun_cs_keys[] =
 {
 	"vg_fun",
