@@ -435,6 +435,12 @@ extern const int aReinfSeeds[MAX_REINFSEEDS];
 #define CS_TEAMRESTRICTIONS             43     ///< Class restrictions have been changed
 #define CS_UPGRADERANGE                 44     ///< Upgrade range levels have been changed
 
+/* VanguardMod v0.7.2.5: info string with the vg_fun values that bg_pmove
+ * needs on BOTH sides (vg_fun + vg_fun_doublejump_*). Written by qagame
+ * (vg_Fun_UpdateConfigstring), read by cgame for prediction. A dedicated
+ * slot instead of CS_SERVERINFO, which overflowed in v0.7.2.1/.2. */
+#define CS_VG_FUN                       45
+
 #define CS_MODELS                       64
 #define CS_SOUNDS                       (CS_MODELS +               MAX_MODELS)              ///< 320 (256)
 #define CS_SHADERS                      (CS_SOUNDS +               MAX_SOUNDS)              ///< 576 (256)

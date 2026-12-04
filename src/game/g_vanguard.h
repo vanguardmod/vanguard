@@ -277,6 +277,10 @@ extern vmCvar_t vg_fun;
  */
 void vg_Fun_Init(void);
 
+/* v0.7.2.5: publish the bg_pmove-relevant vg_fun values in CS_VG_FUN
+ * (only sends when changed). Called from vg_Fun_Init and every frame. */
+void vg_Fun_UpdateConfigstring(void);
+
 /**
  * @brief Print the full vg_fun status (mode + registered features +
  *        per-feature cup-defaults). Backs the `vg_status` server

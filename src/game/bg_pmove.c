@@ -103,7 +103,16 @@ static int vg_pm_cvar_int(const char *name, int default_value)
 {
 	char buf[64];
 
+#ifdef CGAMEDLL
+	/* VanguardMod v0.7.2.5: cgame's local cvar pool never receives the
+	 * server's vg_fun_* values, so prediction used the defaults and the
+	 * server had to correct every double-jump. Read the server-published
+	 * CS_VG_FUN configstring instead. Keys missing from it (older server,
+	 * or server-only cvars like vanguard_dev) fall back to default_value. */
+	Q_strncpyz(buf, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), name), sizeof(buf));
+#else
 	trap_Cvar_VariableStringBuffer(name, buf, sizeof(buf));
+#endif
 	if (buf[0] == '\0')
 	{
 		return default_value;

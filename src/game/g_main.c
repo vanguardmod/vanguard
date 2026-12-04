@@ -4706,6 +4706,10 @@ void G_RunFrame(int levelTime)
 	 * admin reminder). Cheap; runs every server frame. */
 	vg_DevMode_OnFrame(level.time);
 
+	/* VanguardMod v0.7.2.5: keep CS_VG_FUN in sync with the vg_fun
+	 * cvars so cgame predicts the double-jump. Sends only on change. */
+	vg_Fun_UpdateConfigstring();
+
 	level.axisAirstrikeCounter   -= level.frameTime;
 	level.alliedAirstrikeCounter -= level.frameTime;
 	level.axisArtilleryCounter   -= level.frameTime;
