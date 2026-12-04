@@ -792,6 +792,28 @@ void vg_Fun_Init(void)
 	 * Mirrored into CS_VG_FUN for cgame prediction. */
 	vg_Fun_RegisterCvar("vg_fun_fastreload_multiplier", "1.0", CVAR_ARCHIVE);
 
+	/* Throwing knives (g_vg_throwknife.c). Master toggle off by
+	 * default; vg_fun 0 locks it off regardless (vg_Fun_GetInt returns
+	 * the cup default 0). The other values are the fun-mode defaults
+	 * used once the toggle is on; each is clamped where it is read:
+	 *   _count     knives per life (0..20)
+	 *   _damage    damage per hit before hitbox region multipliers (1..500)
+	 *   _speed     launch speed in units/s (300..3000); the drop comes from
+	 *              TR_GRAVITY (fixed DEFAULT_GRAVITY, as for grenades)
+	 *   _classes   class bitmask like vg_fun_doublejump_classes (0 = all)
+	 *   _lifetime  seconds after the throw until the knife disappears (5..300)
+	 * Only _throwknives and _classes are mirrored into CS_VG_FUN: cgame
+	 * needs them to decide whether weapalt with the knife sends the
+	 * throw command or keeps its stock behaviour. Everything else is
+	 * server-only. */
+	vg_Fun_RegisterCvar("vg_fun_throwknives",          "0",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_count",    "3",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_damage",   "50",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_speed",    "1500", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_classes",  "0",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_throwknives_lifetime", "30",   CVAR_ARCHIVE);
+	vg_ThrowKnife_Init();
+
 	/* v0.7.2.5: (re)publish CS_VG_FUN on every map start / restart.
 	 * Configstrings are reset on a map change while the static cache
 	 * below survives, so force a resend. */
@@ -813,6 +835,10 @@ static const char *s_vg_fun_cs_keys[] =
 	"vg_fun_doublejump_classes",
 	"vg_fun_doublejump_stamina",
 	"vg_fun_fastreload_multiplier",
+	/* Not pmove values: read by cgame's CG_AltWeapon_f to decide whether
+	 * weapalt with the knife throws it (g_vg_throwknife.c). */
+	"vg_fun_throwknives",
+	"vg_fun_throwknives_classes",
 };
 
 void vg_Fun_UpdateConfigstring(void)

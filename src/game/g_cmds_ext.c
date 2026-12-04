@@ -34,6 +34,7 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod: vg_ThrowKnife_Cmd for the command table */
 #include "../../etmain/ui/menudef.h"
 #include "wolfguard/wg_players.h"   /* VanguardMod v0.9.0: /wg_players, /wg_status */
 
@@ -191,6 +192,11 @@ static const cmd_reference_t aCommandInfo[] =
 	{ "unlock",         CMD_USAGE_ANY_TIME,          qfalse,      qtrue,  G_lock_cmd,                          ":^7 Unlocks a player's team, allowing others to join"                                       },
 	{ "unpause",        CMD_USAGE_NO_INTERMISSION,   qfalse,      qfalse, G_pause_cmd,                         ":^7 Unpauses a match (if initiated by the issuing team)"                                    },
 	{ "unready",        CMD_USAGE_NO_INTERMISSION,   qfalse,      qtrue,  G_ready_cmd,                         ":^7 Sets your status to ^5not ready^7 to start a match"                                     },
+	/* VanguardMod fun mode: throw the held knife (g_vg_throwknife.c).
+	 * Not flood-protected through this table: it has its own 500 ms
+	 * cooldown, and counting it as a reliable command would make fast
+	 * throws trip the chat flood limit. */
+	{ "vg_throwknife",  CMD_USAGE_NO_INTERMISSION,   qtrue,       qfalse, vg_ThrowKnife_Cmd,                   ":^7 Throws your knife (fun mode: vg_fun_throwknives)"                                      },
 	{ "vote",           CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_Vote_f,                          " <n|0|y|1>:^7 Cast the vote (n|0 = no, y|1 = yes)"                                          },
 	{ "weaponstats",    CMD_USAGE_ANY_TIME,          qfalse,      qfalse, G_weaponStats_cmd,                   " [player_ID]:^7 Shows weapon accuracy stats for a player"                                   },
 	{ "where",          CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_Where_f,                         ":^7 Show the current XYZ player position"                                                   },

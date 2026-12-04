@@ -98,6 +98,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.7.2 | Double-jump (`vg_fun_doublejump_*`); airborne fix v0.7.2.4, cgame prediction via `CS_VG_FUN` v0.7.2.5 | shipped |
 | v0.7.3 | Falldamage Tier 2 (`vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*`) | shipped |
 | v0.7.4 | Fast-reload (`vg_fun_fastreload_multiplier`) | shipped |
+| unreleased | Throwing knives (`vg_fun_throwknives_*`) | merged, next release |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`) | backlog |
 
@@ -165,8 +166,9 @@ values are silently ignored.
 
 ### Diagnostic
 
-Set both `vg_fun 1` AND `g_developer 1` to see per-event damage
-log lines:
+Set both `vg_fun 1` AND `developer 1` to see per-event damage
+log lines (the qagame variable is called `g_developer`, but it is bound
+to the engine cvar `developer`; there is no `g_developer` cvar):
 
 ```
 VG_Falldmg: event=EV_FALL_DMG_10 dmg=8 (vg_fun=1, helper-resolved)
@@ -317,8 +319,9 @@ Only the master switch `vg_fun` carries `CVAR_SERVERINFO`. The
 `vg_fun_*` sub-cvars do **not**: with ~20 of them the serverinfo
 string would overflow the engine's `CS_SERVERINFO` limit.
 
-Instead, qagame packs the sub-cvars that client prediction needs
-(double-jump, fast-reload — the list `s_vg_fun_cs_keys[]` in
+Instead, qagame packs the sub-cvars that cgame needs
+(double-jump, fast-reload, the throwing-knife toggle + class mask —
+the list `s_vg_fun_cs_keys[]` in
 `g_vanguard.c`) into the dedicated configstring `CS_VG_FUN` (45) via
 `vg_Fun_UpdateConfigstring()`. The raw cvar strings are copied, so
 float values survive. The configstring is only re-sent when a value
@@ -389,3 +392,122 @@ and the introspection registry that powers `vg_status`.
 - The value is mirrored into the `CS_VG_FUN` configstring so cgame
   predicts the shorter `weaponTime` (no ready-to-fire stutter).
 
+
+## Throwing knives (unreleased)
+
+Players can throw their knife. Server side in
+`src/game/g_vg_throwknife.c`, the input hook in
+`src/cgame/cg_weapons.c::CG_AltWeapon_f`.
+
+| Cvar | Cup default | Fun default | Range | Description |
+|---|---|---|---|---|
+| `vg_fun_throwknives` | 0 | 0 | 0/1 | Master toggle (needs `vg_fun 1`) |
+| `vg_fun_throwknives_count` | 3 | 3 | 0..20 | Knives per life |
+| `vg_fun_throwknives_damage` | 50 | 50 | 1..500 | Damage per hit, before hitbox region multipliers |
+| `vg_fun_throwknives_speed` | 1500 | 1500 | 300..3000 | Launch speed in units/s |
+| `vg_fun_throwknives_classes` | 0 | 0 | bitmask | Classes allowed to throw, same bits as `vg_fun_doublejump_classes` (0 = all) |
+| `vg_fun_throwknives_lifetime` | 30 | 30 | 5..300 | Seconds after the throw until the knife disappears |
+
+Out-of-range values are clamped where they are read.
+
+### Activation
+
+```
+\rcon vg_fun 1
+\rcon map_restart
+\rcon vg_fun_throwknives 1
+```
+
+### How to throw
+
+- **Alt-fire with the knife:** `weapalt` (MOUSE2 in the default
+  config) while the knife is the held weapon. The knife has no
+  alternative weapon, so this key had no knife function before; our
+  cgame turns it into the client command `vg_throwknife` when the
+  server's `CS_VG_FUN` says the feature is on for the player's class.
+  On cup servers (and when the feature is off) weapalt keeps its stock
+  behaviour.
+- **Own bind:** `bind f vg_throwknife`. Works with any cgame: unknown
+  console commands are forwarded to the server.
+- No engine change; works with a stock ETLegacy 2.83.2 client.
+- Every throw prints `Throwing knives: <left>/<count>` in the popup
+  area; with none left: `No throwing knives left - pick one up.`
+
+### Rules
+
+- **Count per life:** the counter lives in `gclient_t`, which
+  `ClientSpawn` clears, so every spawn **and every revive** refills.
+- **Cooldown:** 500 ms between throws (anti-spam, fixed).
+- **Not while** switching weapons, mid-stab, mounted on an MG/tank,
+  in limbo, dead, spectating, or while the match is paused.
+- **Flight:** straight along the view direction with gravity (the
+  same `TR_GRAVITY` grenades use), spinning. The thrower can not hit
+  himself.
+- **Hit:** the first player or damageable entity on the path takes
+  `_damage`. Hits run through the normal multi-region hitbox code
+  (`vanguard_hitbox_mode 1`): the ray from the knife's last position
+  is tested against the capsules exactly like a bullet, so head/arm/leg
+  multipliers apply and a strict-mode graze (box but no capsule) does
+  no damage. With the legacy hitbox mode `MOD_KNIFE` is not
+  headshot-capable (upstream table), so there is no head bonus.
+- **No backstab, no covert-ops double damage, no random +0..4:** those
+  are melee rules that need the melee position check.
+- **Means of death:** the knife's own `MOD_KNIFE` / `MOD_KNIFE_KABAR`
+  ("was stabbed by"), so stats, obituaries, Lua and Omni-bot see a
+  knife kill. No new `MOD_*` value was added on purpose: the enum is
+  mirrored in `bg_misc.c`'s modTable, the cgame obituaries, the stats
+  code, Lua constants and Omni-bot. Weapon stats count each throw as
+  one knife attempt (`ws` accuracy stays ≤ 100 %).
+- **Friendly fire / spawn shield:** handled by `G_Damage` exactly as
+  for a melee knife (the thrower is inflictor and attacker).
+- **Not lag-compensated:** like every projectile in ET (grenades,
+  panzer) the knife flies in server time; lead moving targets.
+- **After the hit:** the knife drops at the victim's feet; on a wall
+  it bounces off and falls; on the floor it stays. A lying knife is
+  a pick-up: any living player who has thrown knives this life gets
+  one back by walking over it (also enemy knives). Players with a
+  full count walk over it — bots never throw, so they never collect.
+- **Despawn:** `_lifetime` seconds after the throw, wherever it is.
+  Knives that fly into the sky disappear at once.
+- **Pause:** a knife in flight while the match is paused continues
+  after the pause; the pause counts against its lifetime.
+- **Sounds:** the stock knife impact sounds/particles (from
+  `knife.weap`) play on hits and wall hits. There is no extra throw
+  or pick-up sound: a server-side `.wav` sound makes the stock cgame
+  print a "cannot find sound script" warning per event.
+- **Assets:** the stock knife models, referenced by path only
+  (`models/multiplayer/knife/knife.md3` from W:ET pak0,
+  `models/weapons2/knife_kbar/knife.md3` from the ETLegacy base pak).
+  VanguardMod ships no asset for this.
+
+### Bots, stats, WolfGuard
+
+- **Omni-bot:** bots do not throw (they never send client commands;
+  a button-based trigger like `WBUTTON_ATTACK2` was rejected because
+  bots press it for their own alt-fire). They are hit and killed
+  normally; the knife entity (`classname vg_thrown_knife`,
+  `ET_GENERAL`) is ignored by them.
+- **WolfGuard:** the open `wg_checks` only inspect usercmds (clock,
+  msec, turn rate, attack-button rhythm); the throw is a client
+  command, so nothing there can fire on it. Telemetry writes a `fire`
+  record per throw and the usual `hit` record, see
+  `docs/WG_TELEMETRY.md`.
+
+### Diagnostic
+
+With `developer 1` the server log gets one line per knife event:
+
+```
+VG_ThrowKnife: throw client=0 knife=320 weapon=1 speed=1500 damage=500
+VG_ThrowKnife: hit knife=320 attacker=0 victim=2 damage=500 mod=5 dist=150
+VG_ThrowKnife: rest knife=320 pos=(3731 7291 -495) expires_in=29550ms
+VG_ThrowKnife: pickup client=0 knife=315 left=1
+VG_ThrowKnife: expire knife=298
+```
+
+### Known limitation (dev mode only)
+
+On the test rig with `vanguard_dev 1` (client hitbox wireframes) the
+first-person weapon and the HUD head were not drawn while a thrown
+knife existed. Not reproducible with `vanguard_dev 0` (the production
+setting); not investigated further.

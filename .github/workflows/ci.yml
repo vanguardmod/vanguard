@@ -254,6 +254,26 @@ jobs:
             fi
           done
 
+      - name: Verify throwing-knife command in qagame and cgame Linux SO
+        run: |
+          # Fun-mode throwing knives. qagame must contain the client
+          # command name (aCommandInfo table in g_cmds_ext.c, handler in
+          # g_vg_throwknife.c); cgame must contain it too, because
+          # CG_AltWeapon_f sends it on weapalt with the knife. Missing in
+          # cgame = the alt-fire key silently does nothing; missing in
+          # qagame = every throw answers "unknown cmd".
+          set -euo pipefail
+          for MOD in qagame cgame; do
+            BIN=$(find build -name "${MOD}.mp.*.so" -print -quit)
+            test -n "${BIN}"
+            COUNT=$(strings -a "${BIN}" | grep -cx "vg_throwknife" || true)
+            echo "vg_throwknife in ${BIN}: ${COUNT}"
+            if [ "${COUNT}" -lt 1 ]; then
+              echo "::error::vg_throwknife command string missing from ${MOD}"
+              exit 1
+            fi
+          done
+
       - name: Verify Phase 10 perf-cache symbols in qagame Linux SO
         run: |
           # v0.7.1.1 Phase 10 perf hotfix sanity gate. The qagame
