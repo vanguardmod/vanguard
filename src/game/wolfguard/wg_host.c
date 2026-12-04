@@ -27,6 +27,8 @@
 #include "wg_telemetry.h"
 #include "wg_checks.h"
 #include "wg_integrity.h"
+#include "wg_cvarrules.h"     /* v0.9.0 MOD-12: wg_cvarrules + rate/snaps check */
+#include "wg_players.h"       /* v0.9.0 MOD-15: per-player state, wg_players */
 
 /* Smallest provider table this host accepts: everything up to and
  * including snapshot_filter, i.e. the complete API-v2 table. When a
@@ -163,6 +165,16 @@ static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
 	G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\"%s\n",
 	            clientNum, wg_HostTierName(tier), id, reason,
 	            tier >= WG_TIER_KICK ? " (refused: enforcement not implemented yet)" : "");
+
+	/* v0.9.0 (MOD-15): only decisions that took effect reach the
+	 * wg_players view — today OBSERVED/FLAGGED. When the enforcement
+	 * path (MOD-4) carries out KICK and above, it records them here as
+	 * well (they then appear under "recent actions this map"). The host
+	 * service carries no source, hence the generic "agent". */
+	if (tier < WG_TIER_KICK)
+	{
+		WG_Pl_NoteAct(clientNum, tier, id, "agent");
+	}
 
 	return tier >= WG_TIER_KICK ? 1 : 0;
 }
@@ -327,6 +339,11 @@ void WG_Host_Init(int levelTime, int restart)
 	WG_Tel_Init();
 	WG_Chk_Init();
 	WG_Int_Init();
+	/* v0.9.0: cvar rule sets (the set itself is applied from the first
+	 * frame, see wg_cvarrules.c) and the per-player state, which is
+	 * reloaded from its hidden cvars because qagame was just reloaded. */
+	WG_Cvr_Init();
+	WG_Pl_Init();
 
 	p                = WG_GetProvider();
 	s_wg_host.linked = p;
@@ -387,6 +404,8 @@ void WG_Host_PrintStatus(void)
 	WG_Tel_PrintStatus();
 	WG_Chk_PrintStatus();
 	WG_Int_PrintStatus();
+	WG_Cvr_PrintStatus();
+	WG_Pl_PrintStatus();
 }
 
 /* ------------------------------------------------------------------ */
@@ -396,6 +415,10 @@ void WG_Host_PrintStatus(void)
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot)
 {
+	/* v0.9.0: open/keep the per-player session first, so the session
+	 * id exists when the provider sees the connect. */
+	WG_Pl_ClientConnect(clientNum, firstTime, isBot);
+
 	if (s_wg_host.provider
 	    && s_wg_host.provider->client_connect(clientNum, userinfo, firstTime ? 1 : 0,
 	                                          isBot ? 1 : 0) != 0)
@@ -423,6 +446,8 @@ void WG_Host_ClientUserinfoChanged(int clientNum, const char *userinfo)
 		s_wg_host.provider->client_userinfo_changed(clientNum, userinfo);
 	}
 	WG_Tel_ClientUserinfo(clientNum, userinfo);
+	/* v0.9.0: server-side rate/snaps check against the active rules. */
+	WG_Cvr_ClientUserinfo(clientNum, userinfo);
 }
 
 void WG_Host_ClientDisconnect(int clientNum)
@@ -433,6 +458,8 @@ void WG_Host_ClientDisconnect(int clientNum)
 	}
 	WG_Tel_ClientDisconnect(clientNum);
 	WG_Chk_ClientDisconnect(clientNum);
+	WG_Cvr_ClientDisconnect(clientNum);
+	WG_Pl_ClientDisconnect(clientNum);
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
 	{
 		/* The slot may be reused by another player: forget the clock. */
@@ -589,6 +616,7 @@ void WG_Host_Frame(int levelTime)
 	WG_Tel_Frame(levelTime);
 	WG_Chk_Frame(levelTime);
 	WG_Int_Frame(levelTime);
+	WG_Cvr_Frame(levelTime);
 }
 
 /* ------------------------------------------------------------------ */

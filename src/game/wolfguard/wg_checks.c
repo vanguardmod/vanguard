@@ -63,6 +63,7 @@
 #include "../g_local.h"
 #include "wg_telemetry.h"
 #include "wg_checks.h"
+#include "wg_players.h"     /* v0.9.0: per-session counters for wg_players */
 
 /* clock_ahead: limit in ms and how many commands in a row. */
 #define WG_CHK_LEAD_MAX       250
@@ -162,6 +163,10 @@ static void wg_ChkReport(int clientNum, wg_chk_id_t id, int value, int limit)
 	char            gh[24];
 
 	s_wg_chk.total[id]++;
+	/* v0.9.0 (MOD-15): per-session counter in the wg_players view. Before
+	 * the rate limit on purpose: the view counts every finding, so its
+	 * numbers equal the sum of 1 + suppressed over the check= lines. */
+	WG_Pl_NoteCheck(clientNum, (int)id);
 
 	/* Rate limit: the first finding is logged at once, repeats at most
 	 * every WG_CHK_LOG_INTERVAL with the number skipped in between. */

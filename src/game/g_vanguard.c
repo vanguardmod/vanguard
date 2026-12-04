@@ -555,7 +555,9 @@ typedef struct
 	vmCvar_t profile;
 
 	/* v0.8.1: vanguard_cup_cvarrules - whether the cup profile also
-	 * applies the shipped client cvar rule set
+	 * applies the shipped client cvar rule set. Since v0.9.0 it is
+	 * read by wg_cvarrules.c and only when wg_cvarrules is empty (the
+	 * default); an explicit wg_cvarrules wins
 	 * (configs/vanguard_cvarrules_cup.cfg). Default 1 so a cup server
 	 * gets the vetted rules without extra setup; 0 lets an organiser
 	 * run their own rules (e.g. from a g_customConfig .config) or none.
@@ -620,39 +622,14 @@ static void vg_Netcode_ApplyCupProfile(void)
 	vg_Netcode_ApplyAndVerifyCvar("g_antilag",  "1", 1);
 	vg_Netcode_ApplyAndVerifyCvar("g_antiwarp", "1", 1);
 
-	/* v0.8.1 (MOD-11): client cvar restrictions for cup matches.
-	 *
-	 * Why here: sv_cvar rules live in `level` (level.svCvars), which
-	 * G_InitGame wipes on every map load and map_restart. A one-time
-	 * exec from server.cfg therefore only covers the first map (and
-	 * fails before the first map, when qagame is not loaded yet).
-	 * vg_Netcode_Init already runs from every G_InitGame, so it is the
-	 * one place that re-applies the cup settings per map — the rules
-	 * ride along.
-	 *
-	 * Why EXEC_APPEND: the sv_cvar command needs the game module up
-	 * and `level` initialised; appending runs the file after
-	 * G_InitGame returns, and after the commands a g_customConfig
-	 * .config queued earlier in G_InitGame (G_configSet), so a
-	 * .config's sv_cvarempty cannot wipe our rules. The file itself
-	 * does not call sv_cvarempty, so the admin's own .config rules
-	 * stay and only same-named cvars are replaced by ours.
-	 *
-	 * The file is read from the mod pk3 (etmain/configs/ is packed
-	 * into it), so no extra file has to be installed. */
-	if (s_netcode.cupCvarRules.integer)
-	{
-		G_Printf("VG_Netcode: applying cup client cvar rules "
-		         "(configs/vanguard_cvarrules_cup.cfg, "
-		         "vanguard_cup_cvarrules 0 to disable)\n");
-		trap_SendConsoleCommand(EXEC_APPEND,
-		                        "exec configs/vanguard_cvarrules_cup.cfg\n");
-	}
-	else
-	{
-		G_Printf("VG_Netcode: cup client cvar rules disabled "
-		         "(vanguard_cup_cvarrules 0)\n");
-	}
+	/* v0.8.1 (MOD-11) applied the cup client cvar rules from here.
+	 * Since v0.9.0 (MOD-12) the WolfGuard module wg_cvarrules.c does it
+	 * for every profile: with wg_cvarrules "" (default) it still picks
+	 * the "cup" set exactly when this profile is cup and
+	 * vanguard_cup_cvarrules is 1, so v0.8.1 configs behave the same.
+	 * Execing here as well would apply the cup file twice, so the exec
+	 * moved there completely (one owner, one log line per map).
+	 * vanguard_cup_cvarrules stays registered below for compatibility. */
 }
 
 void vg_Netcode_Init(void)
