@@ -3,7 +3,59 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
-## v0.7.2.3 — CS_SERVERINFO overflow fix + airborne diag (TBD)
+## v0.7.4 — Fun-mode double-jump fixed, tunable fall damage, fast reload (2026-12-04)
+
+> Bundles everything merged since v0.7.2.3 (the planned v0.7.2.4,
+> v0.7.2.5 and v0.7.3 were never tagged separately). Cup mode
+> (`vg_fun 0`, the default) behaves exactly as before — every new
+> knob below only takes effect with `vg_fun 1`.
+
+### Gameplay (Fun Mode only)
+
+- **Double-jump works mid-air.** The second jump is now reachable
+  while airborne (it was effectively unreachable before), and the
+  client predicts it: qagame publishes the prediction-relevant
+  `vg_fun_*` values in the dedicated configstring `CS_VG_FUN`
+  instead of serverinfo, so cgame and server agree and there is no
+  snap-back.
+- **Tunable fall-damage thresholds (Tier 2).** Ten new server cvars
+  `vg_fun_falldmg_delta_short|10|15|25|50|die` and
+  `vg_fun_falldmg_kb_10|15|25|50` replace the hard-coded landing
+  thresholds and knockback. Defaults equal the classic values.
+- **Fast reload.** `vg_fun_fastreload_multiplier` (default `1.0`,
+  values below 1 shorten reloads, clamped at `0.1`) — predicted on
+  the client, so the reload animation matches the server.
+
+### Fixes and polish
+
+- Profile-creation dialogs show VanguardMod branding (logo and
+  texts) instead of ETLegacy's.
+- `scripts/testserver/run.sh` works out of the box (exec bit, mod
+  symlink); stale pak files are no longer copied into the build.
+- `VANGUARD_VERSION` fallback kept in sync with the tag.
+
+### WolfGuard
+
+- `wolfguard/wolfguard.h` uses the canonical five-tier ban model
+  (OBSERVED, FLAGGED, KICK, TEMP_BAN, GLOBAL_BAN) shared with the
+  website and the manual. No runtime change yet.
+
+### Docs
+
+- `docs/BUILDING.md` describes the real build (native modules,
+  MinGW cross builds, multi-arch pk3); `docs/VG_FUN_MODE.md`
+  covers all fun-mode features and the `CS_VG_FUN` sync; code
+  comments brought up to date.
+- Full reference in the manual: https://github.com/vanguardmod/docs/releases/latest
+
+### Upgrade notes
+
+- Clients must download the new pk3 (pure server). Server configs
+  need no change; the new cvars default to classic behaviour.
+- The `VG_DJ` diagnostic log lines only appear with
+  `vanguard_dev 1`.
+
+## v0.7.2.3 — CS_SERVERINFO overflow fix + airborne diag (2026-05-03)
 
 > **Phase 13c follow-up to v0.7.2.2.** Two changes: (1) drop the
 > erroneous `CVAR_SERVERINFO` OR-in from `vg_Fun_RegisterCvar`
