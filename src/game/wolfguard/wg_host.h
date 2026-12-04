@@ -14,7 +14,8 @@
  *   1. validates the provider once per map (API version, table size),
  *   2. forwards the event to the provider, if any hook is set, and
  *   3. feeds the open signal collectors that run in every build
- *      (wg_telemetry.c, wg_checks.c; more in later phases).
+ *      (wg_telemetry.c, wg_checks.c) and the config assertions
+ *      (wg_integrity.c).
  * Keeping the call sites one-liners keeps the diff against upstream
  * ETLegacy small and makes "where does WolfGuard see X" greppable.
  *

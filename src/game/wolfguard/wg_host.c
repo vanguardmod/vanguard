@@ -26,6 +26,7 @@
 #include "wg_host.h"
 #include "wg_telemetry.h"
 #include "wg_checks.h"
+#include "wg_integrity.h"
 
 /* Smallest provider table this host accepts: everything up to and
  * including snapshot_filter, i.e. the complete API-v2 table. When a
@@ -299,6 +300,7 @@ void WG_Host_Init(int levelTime, int restart)
 	 * depend on whether a provider is accepted below. */
 	WG_Tel_Init();
 	WG_Chk_Init();
+	WG_Int_Init();
 
 	p                = WG_GetProvider();
 	s_wg_host.linked = p;
@@ -358,6 +360,7 @@ void WG_Host_PrintStatus(void)
 	         s_wg_host.provider ? "running" : "not running");
 	WG_Tel_PrintStatus();
 	WG_Chk_PrintStatus();
+	WG_Int_PrintStatus();
 }
 
 /* ------------------------------------------------------------------ */
@@ -559,6 +562,7 @@ void WG_Host_Frame(int levelTime)
 	}
 	WG_Tel_Frame(levelTime);
 	WG_Chk_Frame(levelTime);
+	WG_Int_Frame(levelTime);
 }
 
 /* ------------------------------------------------------------------ */

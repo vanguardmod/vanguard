@@ -74,13 +74,14 @@ bump `WG_API_VERSION` for incompatible changes; update `wg_stub.c`, the
 
 ## Open signal collection (host side)
 
-These run in every build, with or without a provider, and only collect
-— nothing in the mod judges.
+Added in v0.8.0. These run in every build, with or without a provider,
+and only collect — nothing in the mod judges.
 
 | Collector | Cvar (default) | Output | Spec |
 |-----------|----------------|--------|------|
 | Telemetry | `wg_telemetry` (`0`) | JSON Lines in `wolfguard/telemetry/` | `docs/WG_TELEMETRY.md` |
 | Usercmd plausibility checks | `wg_checks` (`1`) | log lines (below), `flag` telemetry records | `src/game/wolfguard/wg_checks.c` |
+| Config integrity | `wg_integrity` (read-only serverinfo key) | serverinfo + log lines (below) | `src/game/wolfguard/wg_integrity.c` |
 
 ### Usercmd plausibility checks (log only)
 
@@ -112,6 +113,31 @@ produce every value.
 
 `wg_status` prints the provider state and the collector status below the
 startup banner.
+
+### Config integrity (`wg_integrity` serverinfo key)
+
+Every 5 s the server checks `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`
+and `sv_wh_active 1` and publishes the result in the serverinfo key
+`wg_integrity` (`CVAR_SERVERINFO | CVAR_ROM`, so it cannot be set from the
+console):
+
+- `ok` — all four hold
+- `weak:<list>` — comma-separated names of the cvars that do not, e.g.
+  `weak:sv_cheats,sv_wh_active`
+
+Changes are logged:
+
+    WolfGuard: integrity ok
+    WolfGuard: integrity weak:<list>
+    WolfGuard: [warn] integrity weak:<list> - cup/protected servers should run sv_pure 1, sv_cheats 0, g_antiwarp 1, sv_wh_active 1
+
+The `[warn]` form is used when `vanguard_netcode_profile` is `cup` or an
+active WolfGuard provider is linked. `wg_status` lists each cvar.
+
+The key is a **self-report** of the server: whoever runs a modified build
+can make it say anything. It is informational for players, trackers and
+the website — it is **not** a "WolfGuard protected" claim. That status
+comes from the backend's server-trust check (DESIGN.md §6.9).
 
 ## Ban tiers
 
