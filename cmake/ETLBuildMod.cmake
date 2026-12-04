@@ -125,6 +125,8 @@ if(BUILD_SERVER_MOD)
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_interface.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_host.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_host.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_telemetry.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_telemetry.c"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.c"
 	)

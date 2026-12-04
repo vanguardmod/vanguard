@@ -125,7 +125,8 @@ typedef struct
 	                            * serverTime; 0 for the first command        */
 	int   angles[3];           /* raw 16-bit packed angles as sent            */
 	float viewangles[3];       /* angles + delta_angles in degrees (PITCH,
-	                            * YAW, ROLL) = where the player looks         */
+	                            * YAW, ROLL), -180..180 = where the player
+	                            * looks                                       */
 	int   buttons;             /* BUTTON_* bits                               */
 	int   wbuttons;            /* WBUTTON_* bits                              */
 	int   weapon;              /* selected weapon number                      */
@@ -143,7 +144,8 @@ typedef struct
 	int   levelTime;
 	int   weapon;              /* weapon_t number                             */
 	float muzzle[3];           /* trace start (world coordinates)            */
-	float viewangles[3];       /* view angles at fire time, degrees          */
+	float viewangles[3];       /* view angles at fire time, degrees,
+	                            * -180..180                                  */
 } wg_fire_t;
 
 /* A damage event that reached the hit-region classification in

@@ -24,6 +24,7 @@
 #include "../g_vanguard.h"        /* vg_Fun_ModeString, vg_Netcode_ProfileName */
 #include "version_generated.h"    /* ETL_BUILD_VERSION */
 #include "wg_host.h"
+#include "wg_telemetry.h"
 
 /* Smallest provider table this host accepts: everything up to and
  * including snapshot_filter, i.e. the complete API-v2 table. When a
@@ -182,8 +183,8 @@ static int wg_HostClientInfo(int clientNum, wg_client_info_t *out)
 	return 0;
 }
 
-/* Exposed for the host-side collectors as well (telemetry needs the same
- * "could the attacker see the target" answer). */
+/* Also exported as WG_Host_TraceVisible for the host-side collectors
+ * (telemetry records the same "could the attacker see the target"). */
 static int wg_HostTraceVisible(int viewer, int target)
 {
 	gentity_t *v, *t;
@@ -216,6 +217,11 @@ static int wg_HostTraceVisible(int viewer, int target)
 	}
 	trap_Trace(&tr, eye, NULL, NULL, t->client->ps.origin, viewer, MASK_SOLID);
 	return tr.fraction >= 1.0f ? 1 : 0;
+}
+
+int WG_Host_TraceVisible(int viewer, int target)
+{
+	return wg_HostTraceVisible(viewer, target);
 }
 
 static int wg_HostLevelTime(void)
@@ -288,6 +294,10 @@ void WG_Host_Init(int levelTime, int restart)
 
 	memset(&s_wg_host, 0, sizeof(s_wg_host));
 
+	/* Open collectors first: they run in every build and must not
+	 * depend on whether a provider is accepted below. */
+	WG_Tel_Init();
+
 	p                = WG_GetProvider();
 	s_wg_host.linked = p;
 
@@ -329,6 +339,21 @@ void WG_Host_Shutdown(int restart)
 	 * provider that already released its state. linked stays for the
 	 * banner (wg_status may still be typed between maps). */
 	s_wg_host.provider = NULL;
+
+	WG_Tel_Shutdown();
+}
+
+void WG_Host_RoundEnd(void)
+{
+	WG_Tel_RoundEnd();
+}
+
+void WG_Host_PrintStatus(void)
+{
+	G_Printf("^7  Provider:     ^5%s^7 (%s)\n",
+	         s_wg_host.linked && s_wg_host.linked->name ? s_wg_host.linked->name : "?",
+	         s_wg_host.provider ? "running" : "not running");
+	WG_Tel_PrintStatus();
 }
 
 /* ------------------------------------------------------------------ */
@@ -355,6 +380,7 @@ void WG_Host_ClientBegin(int clientNum)
 	{
 		s_wg_host.provider->client_begin(clientNum);
 	}
+	WG_Tel_ClientBegin(clientNum);
 }
 
 void WG_Host_ClientUserinfoChanged(int clientNum, const char *userinfo)
@@ -363,6 +389,7 @@ void WG_Host_ClientUserinfoChanged(int clientNum, const char *userinfo)
 	{
 		s_wg_host.provider->client_userinfo_changed(clientNum, userinfo);
 	}
+	WG_Tel_ClientUserinfo(clientNum, userinfo);
 }
 
 void WG_Host_ClientDisconnect(int clientNum)
@@ -371,6 +398,7 @@ void WG_Host_ClientDisconnect(int clientNum)
 	{
 		s_wg_host.provider->client_disconnect(clientNum);
 	}
+	WG_Tel_ClientDisconnect(clientNum);
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
 	{
 		/* The slot may be reused by another player: forget the clock. */
@@ -401,9 +429,9 @@ void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd)
 	prev = s_wg_host.lastServerTime[num];
 	s_wg_host.lastServerTime[num] = ucmd->serverTime;
 
-	/* Fast path: nobody consumes usercmds (community build: the null
-	 * provider leaves the hook NULL). One pointer test per command. */
-	if (!s_wg_host.provider || !s_wg_host.provider->usercmd)
+	/* Fast path: nobody consumes usercmds (null provider leaves the hook
+	 * NULL, telemetry off). A pointer test and a flag test per command. */
+	if (!(s_wg_host.provider && s_wg_host.provider->usercmd) && !WG_Tel_Active())
 	{
 		return;
 	}
@@ -419,8 +447,9 @@ void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd)
 	{
 		c.angles[i]     = ucmd->angles[i];
 		/* Same formula as PM_UpdateViewAngles: raw angle plus the
-		 * server-side delta (spawn/teleport offsets), in degrees. */
-		c.viewangles[i] = SHORT2ANGLE(ucmd->angles[i] + cl->ps.delta_angles[i]);
+		 * server-side delta (spawn/teleport offsets), in degrees,
+		 * normalised to -180..180 so consumers never see 0..360. */
+		c.viewangles[i] = AngleNormalize180(SHORT2ANGLE(ucmd->angles[i] + cl->ps.delta_angles[i]));
 	}
 	c.buttons     = ucmd->buttons;
 	c.wbuttons    = ucmd->wbuttons;
@@ -430,7 +459,11 @@ void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd)
 	c.upmove      = ucmd->upmove;
 	c.isBot       = (ent->r.svFlags & SVF_BOT) ? 1 : 0;
 
-	s_wg_host.provider->usercmd(&c);
+	if (s_wg_host.provider && s_wg_host.provider->usercmd)
+	{
+		s_wg_host.provider->usercmd(&c);
+	}
+	WG_Tel_Usercmd(&c);
 }
 
 void WG_Host_WeaponFire(gentity_t *ent, const vec3_t muzzle)
@@ -438,7 +471,8 @@ void WG_Host_WeaponFire(gentity_t *ent, const vec3_t muzzle)
 	wg_fire_t f;
 	int       i;
 
-	if (!s_wg_host.provider || !s_wg_host.provider->weapon_fire || !ent || !ent->client)
+	if (!ent || !ent->client
+	    || (!(s_wg_host.provider && s_wg_host.provider->weapon_fire) && !WG_Tel_Active()))
 	{
 		return;
 	}
@@ -450,9 +484,13 @@ void WG_Host_WeaponFire(gentity_t *ent, const vec3_t muzzle)
 	for (i = 0; i < 3; i++)
 	{
 		f.muzzle[i]     = muzzle[i];
-		f.viewangles[i] = ent->client->ps.viewangles[i];
+		f.viewangles[i] = AngleNormalize180(ent->client->ps.viewangles[i]);
 	}
-	s_wg_host.provider->weapon_fire(&f);
+	if (s_wg_host.provider && s_wg_host.provider->weapon_fire)
+	{
+		s_wg_host.provider->weapon_fire(&f);
+	}
+	WG_Tel_Fire(&f);
 }
 
 void WG_Host_Damage(gentity_t *targ, gentity_t *attacker, meansOfDeath_t mod, int damage,
@@ -460,7 +498,7 @@ void WG_Host_Damage(gentity_t *targ, gentity_t *attacker, meansOfDeath_t mod, in
 {
 	wg_damage_t d;
 
-	if (!s_wg_host.provider || !s_wg_host.provider->damage || !targ)
+	if (!targ || (!(s_wg_host.provider && s_wg_host.provider->damage) && !WG_Tel_Active()))
 	{
 		return;
 	}
@@ -479,7 +517,11 @@ void WG_Host_Damage(gentity_t *targ, gentity_t *attacker, meansOfDeath_t mod, in
 		 * distance at the moment the shot was evaluated. */
 		d.distance = VectorDistance(attacker->r.currentOrigin, targ->r.currentOrigin);
 	}
-	s_wg_host.provider->damage(&d);
+	if (s_wg_host.provider && s_wg_host.provider->damage)
+	{
+		s_wg_host.provider->damage(&d);
+	}
+	WG_Tel_Damage(&d);
 }
 
 qboolean WG_Host_ConsoleCommand(const char *cmd)
@@ -508,6 +550,7 @@ void WG_Host_Frame(int levelTime)
 	{
 		s_wg_host.provider->frame(levelTime);
 	}
+	WG_Tel_Frame(levelTime);
 }
 
 /* ------------------------------------------------------------------ */

@@ -2562,6 +2562,9 @@ void Svcmd_Qsay_f(void)
 static void Svcmd_WG_Status_f(void)
 {
 	WG_PrintStartupBanner();
+	/* Runtime state (provider, collectors) below the banner, whose
+	 * layout is fixed by the v0.6.0 spec and stays untouched. */
+	WG_Host_PrintStatus();
 }
 
 /**

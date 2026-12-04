@@ -2594,6 +2594,9 @@ void BeginIntermission(void)
 		return;     // already active
 	}
 
+	/* VanguardMod WolfGuard: round over — telemetry marks and flushes. */
+	WG_Host_RoundEnd();
+
 	// MAPVOTE: initialize and populate the map struct for map voting
 	if (g_gametype.integer == GT_WOLF_MAPVOTE)
 	{

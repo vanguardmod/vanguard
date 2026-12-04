@@ -14,7 +14,7 @@
  *   1. validates the provider once per map (API version, table size),
  *   2. forwards the event to the provider, if any hook is set, and
  *   3. feeds the open signal collectors that run in every build
- *      (added in later phases: telemetry, usercmd plausibility checks).
+ *      (wg_telemetry.c; more in later phases).
  * Keeping the call sites one-liners keeps the diff against upstream
  * ETLegacy small and makes "where does WolfGuard see X" greppable.
  *
@@ -81,6 +81,18 @@ qboolean WG_Host_SnapshotFilter(int entityNum, int clientNum);
 
 /* G_RunFrame, after level.time was advanced. */
 void WG_Host_Frame(int levelTime);
+
+/* BeginIntermission: the round is over (telemetry marks it and flushes).
+ * Host-internal event, not forwarded to the provider. */
+void WG_Host_RoundEnd(void);
+
+/* wg_status: provider state and collector status lines (printed below
+ * the fixed-format startup banner). */
+void WG_Host_PrintStatus(void);
+
+/* Line of sight between two clients (see wg_host_t.trace_visible):
+ * 1 visible, 0 blocked, -1 invalid. For the host-side collectors. */
+int WG_Host_TraceVisible(int viewer, int target);
 
 /* Provider identity for the startup banner and wg_status. Valid at any
  * time (before WG_Host_Init they describe the linked provider as is). */

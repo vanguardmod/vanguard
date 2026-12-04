@@ -72,6 +72,18 @@ Rules for changing the surface: append members only, never reorder;
 bump `WG_API_VERSION` for incompatible changes; update `wg_stub.c`, the
 `WG_Host_*` wrapper, the call site and this table in the same change.
 
+## Open signal collection (host side)
+
+These run in every build, with or without a provider, and only collect
+— nothing in the mod judges.
+
+| Collector | Cvar (default) | Output | Spec |
+|-----------|----------------|--------|------|
+| Telemetry | `wg_telemetry` (`0`) | JSON Lines in `wolfguard/telemetry/` | `docs/WG_TELEMETRY.md` |
+
+`wg_status` prints the provider state and the collector status below the
+startup banner.
+
 ## Ban tiers
 
 WolfGuard escalates through five tiers. Tier semantics are public; what
