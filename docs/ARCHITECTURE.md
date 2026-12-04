@@ -7,57 +7,58 @@ repositories, build flavours, and trust boundaries.
 
 VanguardMod lives in two separate Git repositories:
 
-### Public repo: `vanguardmod`
+### Public repo: `vanguard`
 
-  - Full mod source (forked/derived from the ETLegacy Mod SDK)
+  - Full mod source (derived from the ETLegacy Mod SDK)
   - `cgame`, `ui`, `qagame` — all gameplay, networking, UI code
-  - WolfGuard **public interface** (`wolfguard/wolfguard.h`)
-  - WolfGuard **null provider** (`wolfguard/wolfguard_null.c`)
+  - WolfGuard **hook surface** (`src/game/wolfguard/wg_interface.h`),
+    its **host side** (`wg_host.c`: dispatch, host services, the open
+    signal collectors) and the **null provider** (`wg_stub.c`)
   - Build system, docs, conventions
 
-  License: GPL-2.0-or-later. Forkable, auditable, contributable.
+  License: GPL-3.0-or-later. Forkable, auditable, contributable.
 
-### Private repo: `wolfguard-impl` (name TBD)
+### Private repo: `wolfguard`
 
-  - Closed-source WolfGuard implementation
-  - Detection heuristics, signatures, network code talking to the
-    vanguardmod.com backend
-  - Drops into `wolfguard/private/` of the public repo at build time
+  - Design documents for the anti-cheat (`docs/DESIGN.md`)
+  - The closed **WolfGuard agent**: a separate process on the game
+    server host that receives the signals qagame collects, judges them
+    (rules, statistics), keeps a local ban cache and talks to the
+    vanguardmod.com backend (planned, DESIGN.md phase 1, P1.8)
 
-  License: proprietary, not redistributable. Access limited to vetted
-  core developers.
+  License: proprietary. Access limited to vetted core developers.
+
+Owner decision D1 (2026-12-04): the mod stays fully open and only
+**collects signals and enforces verdicts**. The judging logic is never
+linked into the GPL modules; it lives in the agent process and in the
+backend. Which rules run on the game server and which only in the
+backend is switched per server by the owner via a signed policy
+(decision D2, DESIGN.md §6.9).
 
 ## Build flavours
 
-| Flavour    | qagame form          | WolfGuard | How produced                                        |
-|------------|----------------------|-----------|-----------------------------------------------------|
-| Community  | QVM                  | null stub | `cmake -B build -DVANGUARD_WITH_WOLFGUARD=OFF`      |
-| Protected  | native `.so` / `.dll`| linked    | private repo cloned + `-DVANGUARD_WITH_WOLFGUARD=ON`|
+ETLegacy loads mod modules **only as native libraries** (`.so` /
+`.dll`): the QVM load path in `src/qcommon/vm.c` is compiled out
+(`#if 0` after `VMI_NATIVE`). Every module is therefore native in every
+build, and a server operator could always replace `qagame` with their
+own build.
 
-Client modules (`cgame.qvm`, `ui.qvm`) are **identical** between flavours
-and live in the same `.pk3`. Only the server-side `qagame` differs:
+| Flavour    | qagame form           | WolfGuard provider             | How produced                         |
+|------------|-----------------------|--------------------------------|--------------------------------------|
+| Community  | native `.so` / `.dll` | null provider (`wg_stub.c`)    | `-DFEATURE_WOLFGUARD=OFF` (default)  |
+| Protected  | native `.so` / `.dll` | from `src/game/wolfguard/private/` | `-DFEATURE_WOLFGUARD=ON`          |
 
-  - Community servers run `qagame.qvm` from inside the `.pk3`. Anyone
-    can build it from the public repo. No anti-cheat.
-  - Protected servers register on vanguardmod.com, receive a
-    server-bound native `qagame_*.so`/`.dll`, and load that instead of
-    the QVM. WolfGuard is active.
+Client modules (`cgame`, `ui`) are **identical** between flavours and
+live in the same `.pk3`. The open signal collection in the host side
+(telemetry, plausibility checks, integrity status) is the same in both
+flavours; a provider only adds a consumer for those signals.
 
-## Why qagame goes native for the protected build
-
-QVM bytecode runs in the engine's sandbox. It has no direct memory
-access, no sockets of its own, no crypto, no file hashing beyond the
-engine's vfs. That sandbox is fine for gameplay logic, but it is far
-too restrictive for serious anti-cheat work. WolfGuard needs:
-
-  - Outbound TCP/HTTPS to the central ban DB
-  - Process and module inspection on the server host
-  - Cryptographic verification of signatures
-  - Optional native libraries (e.g. for hashing, TLS)
-
-A native `qagame` gets all of that. Because `cgame` and `ui` are
-unchanged, players join a protected server with the same `.pk3` they
-use everywhere else.
+Because the server operator controls the machine, integrity cannot be
+made technically impossible to break. Instead the planned agent
+verifies the loaded mod binaries against the official build hashes and
+answers backend challenges; a server that fails loses its "WolfGuard
+protected" status, its reports and its access to global bans (server
+trust, DESIGN.md §6.9).
 
 ## Trust model
 
@@ -127,13 +128,15 @@ Vanguard-specific patches in `cmake/ETLBuildMod.cmake`:
 
 See `docs/BUILDING.md` for the build commands.
 
-## Why not put WolfGuard into a QVM too?
+## Why is the judging logic in a separate process?
 
-Because the moment you ship the bytecode in a `.pk3`, you've shipped the
-detection logic to anyone who can run a disassembler. The whole point of
-WolfGuard's exclusivity is that the heuristics aren't public. Native +
-server-only distribution is the cheapest path to that property without
-inventing new infrastructure.
+Anything shipped inside a mod module (`.pk3` or a server-side `.so`) can
+be disassembled by whoever holds it, and linking closed code into the
+GPL modules is a licensing problem (D1). A separate agent process keeps
+the rules out of the modules, cannot crash the game server, can be
+updated without a mod release, and does its network I/O outside the
+game thread. The most valuable statistical rules never leave the
+backend at all.
 
 ## Why not use ETLegacy itself as the host (fork the engine)?
 
@@ -143,9 +146,9 @@ Considered and rejected. Forking the engine means:
   - Every ETLegacy security/portability fix becomes a manual merge.
   - Maintenance cost grows linearly with engine drift.
 
-Staying as a QVM-distributed mod (with a server-side native `qagame` for
-the protected flavour) gives us the anti-cheat depth we want without
-dragging the entire engine along for the ride.
+Staying a mod on the stock engine (open modules + closed agent process
++ backend) gives us the anti-cheat depth we want without dragging the
+entire engine along for the ride.
 
 
 ---

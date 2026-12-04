@@ -47,14 +47,16 @@ If you prefer to do it manually:
 
 ## Step 2 — Sanity check the community build
 
-    cmake -B build -DVANGUARD_WITH_WOLFGUARD=OFF
+    cmake -B build -DFEATURE_WOLFGUARD=OFF
     cmake --build build -j
 
-Expected output in `build/vanguard/`:
+Expected output in `build/vanguard/` (native libraries — ETLegacy loads
+mod modules only as `.so`/`.dll`; its QVM loader is compiled out in
+`src/qcommon/vm.c`):
 
-  - `cgame.qvm`
-  - `ui.qvm`
-  - `qagame.qvm`
+  - `cgame.mp.<arch>.so`
+  - `ui.mp.<arch>.so`
+  - `qagame.mp.<arch>.so`
 
 At this point you have a buildable, runnable but **vanilla** mod — it does
 exactly what the upstream SDK does. Every Vanguard-specific change goes on
@@ -62,40 +64,34 @@ top of this baseline from here on.
 
 ---
 
-## Step 3 — Wire WolfGuard hooks into qagame
+## Step 3 — WolfGuard hooks in qagame (done)
 
-This is a one-time integration step. Open `src/game/g_main.c` (or the
-equivalent SDK entry point) and add the WolfGuard lifecycle calls:
+This step is complete. The hook surface is `src/game/wolfguard/wg_interface.h`
+(API v2); qagame calls it through the `WG_Host_*` functions in
+`src/game/wolfguard/wg_host.c` at fixed sites (`G_InitGame`,
+`ClientConnect`, `G_RunFrame`, ...). The full list is in
+`docs/WOLFGUARD.md`. The community build links the null provider
+`src/game/wolfguard/wg_stub.c`.
 
-    #include "../../wolfguard/wolfguard.h"
-
-    // In G_InitGame:
-    WG_Init(sv_serverid->string, NULL);
-
-    // In G_ShutdownGame:
-    WG_Shutdown();
-
-    // In ClientConnect / ClientDisconnect / ClientCommand / G_RunFrame:
-    WG_OnClientConnect(...), WG_OnClientDisconnect(...), etc.
-
-In the community build these calls land in the null provider and do
-nothing. In the protected build they go to the real WolfGuard impl.
+The earlier top-level `wolfguard/` scaffold (`wolfguard.h`,
+`wolfguard_null.c`) and `cmake/WolfGuard.cmake` were never wired into the
+active build and have been removed.
 
 ---
 
 ## Step 4 (core devs only) — Add the protected build
 
-If you have access to the private WolfGuard repo:
+If you have access to the private WolfGuard provider:
 
-    git clone <private-url> wolfguard/private
-    cmake -B build-protected -DVANGUARD_WITH_WOLFGUARD=ON
+    git clone <private-url> src/game/wolfguard/private
+    cmake -B build-protected -DFEATURE_WOLFGUARD=ON
     cmake --build build-protected -j
 
-This produces a native `qagame_*.so` (Linux) or `qagame_mp_*.dll` (Windows)
-linked against WolfGuard. The QVM artefacts are still produced for clients.
-
-The `wolfguard/private/` directory is in `.gitignore` and `wolfguard/.gitignore`
-so an accidental `git add` cannot leak it into the public repo.
+The private directory replaces `wg_stub.c` with its own definition of
+`WG_GetProvider()`. It is listed in `.gitignore` so an accidental `git add`
+cannot leak it into the public repo. Owner decision D1: the closed judging
+logic itself runs in a separate WolfGuard agent process, never linked into
+the GPL modules; see `docs/WOLFGUARD.md`.
 
 ---
 
@@ -118,9 +114,10 @@ so an accidental `git add` cannot leak it into the public repo.
 | Menu definitions                         | `assets/ui/`                   |
 | Default cvars / configs                  | `assets/cfg/`                  |
 | Map rotation, mode scripts               | `assets/scripts/`              |
-| AC hook surface (public)                 | `wolfguard/wolfguard.h`        |
-| AC null provider                         | `wolfguard/wolfguard_null.c`   |
-| AC real implementation (private)         | `wolfguard/private/`           |
+| AC hook surface (public)                 | `src/game/wolfguard/wg_interface.h` |
+| AC host side + signal collection         | `src/game/wolfguard/wg_host.c` etc. |
+| AC null provider                         | `src/game/wolfguard/wg_stub.c` |
+| AC protected provider (private)          | `src/game/wolfguard/private/`  |
 | Build options, toolchain glue            | `cmake/`                       |
 
 See `docs/ARCHITECTURE.md` for the full reasoning behind this split.

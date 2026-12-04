@@ -6,8 +6,8 @@
  * wg_banner.h — Public entry to the WolfGuard startup banner.
  *
  * Compiled in BOTH community and protected builds. The function
- * inspects WG_IsAvailable and WG_Version (declared in
- * wg_interface.h) to choose between the [ ACTIVE ] and
+ * asks wg_host.c whether an active provider is linked (and its
+ * version) to choose between the [ ACTIVE ] and
  * [ NOT INCLUDED ] banner variants. Output goes through G_Printf
  * so the lines land in the server console + log just like every
  * other startup line.

@@ -55,7 +55,7 @@
 #include "g_mdx.h"
 #endif
 
-#include "wolfguard/wg_interface.h"
+#include "wolfguard/wg_host.h"
 #include "g_vanguard.h"           /* vg_Fun_ModeString (v0.7.0 stats tag) */
 
 /* VANGUARD: tighter XY footprint for competitive play.
@@ -2655,15 +2655,11 @@ char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
 	CalculateRanks();
 
 	/* VanguardMod: notify WolfGuard about the successful connect.
-	 * v0.6.0: returning non-zero from the hook rejects the client;
-	 * the message string is what the engine shows the kicked user.
-	 * Stub always returns 0 — gate is dormant in community builds. */
-	if (WG_Active->client_connect(clientNum, userinfo) != 0)
-	{
-		return "WolfGuard: connection rejected";
-	}
-
-	return NULL;
+	 * A non-NULL result is the rejection text the engine shows the
+	 * client. firstTime is passed on so the provider can tell a real
+	 * join from the automatic reconnect of a map change. The null
+	 * provider never rejects — the gate is dormant in community builds. */
+	return WG_Host_ClientConnect(clientNum, userinfo, firstTime, isBot);
 }
 
 /**
@@ -3581,7 +3577,7 @@ void ClientDisconnect(int clientNum)
 	}
 
 	/* VanguardMod: notify WolfGuard before any per-feature teardown runs. */
-	WG_Active->client_disconnect(clientNum);
+	WG_Host_ClientDisconnect(clientNum);
 
 #ifdef FEATURE_RATING
 	// rating already recorded before intermission

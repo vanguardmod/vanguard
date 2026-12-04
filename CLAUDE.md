@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this repo is
 
 VanguardMod — a competitive Wolfenstein: Enemy Territory mod for the **ETLegacy**
-runtime. It is a Vanguard-specific scaffold (`wolfguard/`, `cmake/WolfGuard.cmake`,
-`scripts/bootstrap.sh`, `docs/`) overlaid on top of the **full upstream ETLegacy
+runtime. It is a Vanguard-specific layer (`src/game/wolfguard/`, the `vg_*`
+modules, `scripts/bootstrap.sh`, `docs/`) overlaid on top of the **full upstream ETLegacy
 source tree** (`src/`, `cmake/ETL*.cmake`, `etmain/`, `vendor/`, `misc/`, the
 root `CMakeLists.txt`, `COPYING.txt`, `VERSION.txt`, `CHANGELOG.yml`). The
 upstream tree was imported by `scripts/bootstrap.sh`, not committed by hand.
@@ -16,10 +16,15 @@ The original Vanguard top-level CMake is preserved at
 upstream ETLegacy's (`project(ETLEGACY C CXX)`). Treat the upstream files as
 vendored — modify only with intent, ideally via a re-bootstrap.
 
-VanguardMod ships in two flavours that share `cgame`/`ui` byte-for-byte and
-differ only in the server-side `qagame` module: a **Community** build (QVM,
-null WolfGuard stub, public `.pk3`) and a **Protected** build (native
-`.so`/`.dll`, real WolfGuard linked, server-registered distribution only).
+ETLegacy loads mod modules **only as native libraries** (`.so`/`.dll`); the
+QVM load path is compiled out (`#if 0` block in `src/qcommon/vm.c`). So
+`cgame`, `ui` and `qagame` are native in every build. VanguardMod ships in
+two flavours that share `cgame`/`ui` byte-for-byte and differ only in the
+WolfGuard provider inside `qagame`: **Community** (null provider
+`wg_stub.c`, public `.pk3`) and **Protected** (`-DFEATURE_WOLFGUARD=ON`,
+provider from `src/game/wolfguard/private/`, server-registered
+distribution). Owner decision D1: the closed judging logic lives in a
+separate WolfGuard agent process + backend, never linked into qagame.
 
 ## Build
 
@@ -48,10 +53,8 @@ Outputs land in `build/vanguard/` (root `CMakeLists.txt` sets
 CI builds with `-DFEATURE_OMNIBOT=ON` (the flags above are the minimal
 bootstrap set). `docs/BUILDING.md` documents the real build, including
 the MinGW Windows cross builds and the multi-arch pk3; its last section
-describes the **planned** QVM/WolfGuard layout
-(`-DVANGUARD_WITH_WOLFGUARD=...`), which is not wired into the active
-root `CMakeLists.txt` yet — it lives only in the scaffold backup and
-`cmake/WolfGuard.cmake`.
+describes the original scaffold's QVM layout, which can no longer exist
+(see above) and is kept only as history.
 
 To rebuild from scratch after pulling upstream changes (re-runs apt and
 deletes/rebuilds `build/`):
@@ -76,21 +79,24 @@ via vanguardmod.com, not local sqlite) is in place.
 
 ## WolfGuard layer
 
-`wolfguard/` is the anti-cheat integration boundary. The hook surface lives
-in `wolfguard/wolfguard.h` (`WG_Init`, `WG_Shutdown`, `WG_OnClientConnect`,
-`WG_OnClientDisconnect`, `WG_OnClientCommand`, `WG_OnFrame`,
-`WG_OnSnapshotSend`, `WG_QueryClientStatus`, plus `WG_API_VERSION`).
-`wolfguard_null.c` is the community-build no-op. The real implementation
-is closed-source and lives in `wolfguard/private/` (gitignored, only on
-trusted build hosts).
+Everything lives in `src/game/wolfguard/`:
 
-`cmake/WolfGuard.cmake` exposes `vanguard_link_wolfguard(<target>)` and the
-`-DVANGUARD_WITH_WOLFGUARD=ON/OFF` switch. It is **not currently included by
-the active root CMakeLists.txt** — wiring `qagame` to call the WG hooks (per
-BOOTSTRAP.md Step 3) and including this cmake module is pending work. Adding
-or changing a hook is a coordinated change across `wolfguard.h`, the null
-provider, the private impl, and the call sites in `src/game/`, with a
-`WG_API_VERSION` bump if existing impls would break.
+  - `wg_interface.h` — the only hook surface (`WG_API_VERSION 2`): the
+    provider table `wg_interface_t`, the host-services table `wg_host_t`,
+    the payload structs and the five-tier `wg_ban_tier_t` (OBSERVED,
+    FLAGGED, KICK, TEMP_BAN, GLOBAL_BAN = 0..4).
+  - `wg_host.{c,h}` — game side: validates the provider per map, owns the
+    host services, and exposes `WG_Host_*` functions that qagame calls at
+    fixed sites. Game code never calls a provider hook directly.
+  - `wg_stub.c` — the null provider (community build, `FEATURE_WOLFGUARD=OFF`).
+  - `wg_banner.{c,h}` — startup banner / `wg_status`.
+  - `private/` — gitignored, protected provider (`FEATURE_WOLFGUARD=ON`).
+
+Adding a hook = append a member to `wg_interface_t` (never reorder; bump
+`WG_API_VERSION` only for incompatible changes), set it in `wg_stub.c`,
+add a `WG_Host_*` wrapper and the call site, and document it in
+`docs/WOLFGUARD.md`. The old top-level `wolfguard/` scaffold and
+`cmake/WolfGuard.cmake` were removed (they were never built).
 
 Never include WolfGuard headers from `cgame` or `ui`. WolfGuard is
 server-side only.
@@ -101,10 +107,10 @@ These rules apply to **Vanguard-specific additions only**. Code inherited
 from the upstream ETLegacy tree keeps its original style — do not reformat
 it to match.
 
-  - Language: **C89** for anything that ends up in a QVM (`cgame`, `ui`,
-    `qagame`). The QVM `lcc` rejects `//` comments, designated initialisers,
-    VLAs, etc. Native-only code (protected qagame, WolfGuard private) may
-    use C99/C11.
+  - Language: **C89** for `cgame`, `ui` and `qagame` (cmake builds qagame
+    with `C_STANDARD 90`; the rule dates from the QVM era and is kept for
+    consistency with the upstream SDK): no `//` comments, no designated
+    initialisers, no VLAs, declarations at block start.
   - Use `/* ... */` comments only.
   - Naming: `vg_` prefix is mandatory on Vanguard additions (`vg_DoTheThing`,
     `vg_thing_t`, `VG_THING`). It keeps diffs against upstream auditable.
@@ -120,8 +126,7 @@ See `docs/CODING_STYLE.md` for the full list.
   - `src/{cgame,game,ui,qcommon,...}` — upstream ETLegacy source (vendored)
   - `etmain/`, `vendor/`, `misc/` — upstream assets/libs/scripts (vendored)
   - `cmake/ETL*.cmake` — upstream build system (vendored)
-  - `cmake/WolfGuard.cmake` — Vanguard-only, AC switch
-  - `wolfguard/` — Vanguard public AC interface + null provider
+  - `src/game/wolfguard/` — WolfGuard interface, host side, null provider
   - `assets/` — Vanguard mod assets destined for the `.pk3` (currently empty)
   - `scripts/bootstrap.sh` — re-import upstream and produce a green build
   - `docs/{ARCHITECTURE,BUILDING,CODING_STYLE,WOLFGUARD}.md` — design docs

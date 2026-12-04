@@ -55,7 +55,7 @@
 #define Q_OSS_STR_INC
 #include "../qcommon/q_oss.h"
 
-#include "wolfguard/wg_interface.h"
+#include "wolfguard/wg_host.h"
 #include "wolfguard/wg_banner.h"
 #include "g_vanguard.h"
 
@@ -1897,16 +1897,16 @@ void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, 
 #endif
 
 	/* VanguardMod: print the WolfGuard startup banner and bring up the
-	 * provider. v0.6.0 replaced the earlier WG_Init/WG_GetInfo scaffold
-	 * with a function-pointer dispatch (wolfguard/wg_interface.h); the
-	 * banner choice between [ ACTIVE ] and [ NOT INCLUDED ] reads
-	 * WG_IsAvailable. WG_Active is always non-NULL — wg_stub.c provides
-	 * a no-op dispatch table in community builds. */
+	 * provider. The banner picks [ ACTIVE ] / [ NOT INCLUDED ] from the
+	 * linked provider table; WG_Host_Init then validates that table
+	 * (API v2, see wolfguard/wg_interface.h) and starts it. A rejected
+	 * or failing provider is logged and the map runs without one
+	 * (fail-open). Community builds link the null provider wg_stub.c. */
 	WG_PrintStartupBanner();
-	WG_Active->init();
+	WG_Host_Init(levelTime, restart);
 
 	/* VanguardMod: dev mode subsystem (vanguard_dev cvar + debug
-	 * visualisation gating). Must run after WG_Active->init() so the
+	 * visualisation gating). Must run after WG_Host_Init() so the
 	 * dev banner appears below the WolfGuard line in chronological
 	 * log order. */
 	vg_DevMode_Init();
@@ -2022,7 +2022,7 @@ void G_ShutdownGame(int restart)
 	G_WriteSessionData(restart);
 
 	/* VanguardMod: tear down the WolfGuard layer. Idempotent. */
-	WG_Active->shutdown();
+	WG_Host_Shutdown(restart);
 
 	/* VanguardMod: tear down dev mode (restores debug cvars if active). */
 	vg_DevMode_Shutdown();
@@ -4661,7 +4661,7 @@ void G_RunFrame(int levelTime)
 	level.frameTime    = level.time - level.previousTime;
 
 	/* VanguardMod: per-frame WolfGuard tick. */
-	WG_Active->frame(level.time);
+	WG_Host_Frame(level.time);
 
 	/* VanguardMod v0.7.1.1 (Phase 10 perf): rate-limited stats summary.
 	 * When vanguard_perf_stats is set, emits one VG_Perf line per

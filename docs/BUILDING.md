@@ -2,8 +2,8 @@
 
 This describes the build as it works **today** (the same commands
 `.github/workflows/ci.yml` and `release.yml` run). The planned
-QVM + protected-WolfGuard layout is at the end, under
-[Planned build layout](#planned-build-layout-not-wired-yet).
+QVM layout of the original scaffold is summarised at the end, under
+[Planned build layout](#planned-build-layout-historical).
 
 ## What gets built
 
@@ -113,24 +113,19 @@ covered in `docs/TESTING.md`.
 CMake does not write outside the given build directory, except the
 pk3 step, which stages into `build/vanguard/`.
 
-## Planned build layout (not wired yet)
+## Planned build layout (historical)
 
-The original scaffold (preserved in `CMakeLists.scaffold.txt.bak` and
-`cmake/WolfGuard.cmake`) targets a different layout. **None of this
-works with the active root `CMakeLists.txt`** — kept here as the design
-target:
+The original scaffold (preserved in `CMakeLists.scaffold.txt.bak`)
+planned QVM modules for the community build. That layout cannot exist:
+ETLegacy loads mod modules only as native libraries (the QVM loader is
+compiled out in `src/qcommon/vm.c`). The scaffold's WolfGuard switch
+(`cmake/WolfGuard.cmake`, `-DVANGUARD_WITH_WOLFGUARD`) was never wired in
+and has been removed.
 
-- **Community build:** `cgame`/`ui`/`qagame` as QVMs, null WolfGuard
-  provider, public pk3.
-- **Protected build (core devs only):** private WolfGuard checked out
-  into `wolfguard/private/`, configured with
-  `-DVANGUARD_WITH_WOLFGUARD=ON`, producing a native server-only
-  `qagame` that is distributed to registered servers, never via the
-  public pk3.
-- Options planned for that layout: `VANGUARD_MOD_NAME` (default
-  `vanguard`), `VANGUARD_WITH_WOLFGUARD` (default `OFF`).
-
-Wiring this is BOOTSTRAP.md Step 3/4 (WolfGuard integration).
+What exists instead: `-DFEATURE_WOLFGUARD=OFF` (default) links the null
+provider `src/game/wolfguard/wg_stub.c`; `-DFEATURE_WOLFGUARD=ON` requires
+a provider checked out into `src/game/wolfguard/private/`. See
+`docs/WOLFGUARD.md`.
 
 ---
 

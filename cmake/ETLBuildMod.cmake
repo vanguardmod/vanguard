@@ -114,16 +114,17 @@ if(BUILD_SERVER_MOD)
 	# END VANGUARDMOD
 
 	# VANGUARDMOD v0.6.0: WolfGuard plugin layer.
-	# wg_interface.h + wg_banner.{c,h} live in src/game/wolfguard/ and
-	# are NOT picked up by ETLSources.cmake's QAGAME_SRC glob (which is
-	# `src/game/*.c`, non-recursive). Add them via target_sources so the
-	# qagame target carries the banner unconditionally and either the
-	# stub or the real provider depending on FEATURE_WOLFGUARD. The
-	# orphan top-level wolfguard/ + cmake/WolfGuard.cmake from earlier
-	# scaffolding are deliberately untouched in this PR — separate
-	# cleanup.
+	# Everything in src/game/wolfguard/ is NOT picked up by
+	# ETLSources.cmake's QAGAME_SRC glob (which is `src/game/*.c`,
+	# non-recursive), so it is added here. The host side (interface,
+	# dispatch, banner) is compiled unconditionally; exactly one provider
+	# file follows below depending on FEATURE_WOLFGUARD. The old
+	# top-level wolfguard/ scaffold and cmake/WolfGuard.cmake were
+	# removed when the hook surface was consolidated on API v2.
 	target_sources(qagame PRIVATE
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_interface.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_host.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_host.c"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.c"
 	)
@@ -141,9 +142,9 @@ if(BUILD_SERVER_MOD)
 		add_subdirectory("${CMAKE_SOURCE_DIR}/src/game/wolfguard/private")
 		target_compile_definitions(qagame PRIVATE WG_ENABLED=1)
 	else()
-		# Community build path. wg_stub.c provides the no-op dispatch
-		# table + WG_IsAvailable=qfalse + WG_Version="n/a" so the
-		# banner emits the [ NOT INCLUDED ] variant.
+		# Community build path. wg_stub.c defines WG_GetProvider() with
+		# the null provider table (flags without WG_PROVIDER_ACTIVE), so
+		# the banner emits the [ NOT INCLUDED ] variant.
 		target_sources(qagame PRIVATE
 			"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_stub.c"
 		)

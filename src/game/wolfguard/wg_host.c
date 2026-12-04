@@ -1,0 +1,383 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 wahke <info@wahke.lu> (https://wahke.lu)
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ *
+ * This file is part of VanguardMod.
+ */
+
+/*
+ * wg_host.c — host side of the WolfGuard interface (API v2).
+ *
+ * Owns the per-map provider pointer, the host-services table handed to
+ * the provider, and the WG_Host_* dispatch functions called from
+ * qagame. See wg_host.h for the contract of each call site and
+ * wg_interface.h for the provider ABI.
+ *
+ * Fail-open by design (DESIGN.md D10): any problem with the provider
+ * (wrong API version, short table, init failure) is logged loudly and
+ * the map continues WITHOUT a provider. A broken anti-cheat module must
+ * never take a game server down or block players from joining.
+ */
+
+#include "../g_local.h"
+#include "../g_vanguard.h"        /* vg_Fun_ModeString, vg_Netcode_ProfileName */
+#include "version_generated.h"    /* ETL_BUILD_VERSION */
+#include "wg_host.h"
+
+/* Smallest provider table this host accepts: everything up to and
+ * including snapshot_filter, i.e. the complete API-v2 table. When a
+ * member is appended in a later version, keep this constant at the v2
+ * size and test struct_size before reading the new member, so v2
+ * providers keep loading. */
+#define WG_HOST_MIN_IFACE_SIZE ((int)sizeof(wg_interface_t))
+
+/* Longest line the log service accepts (G_LogPrintf formats into a
+ * 1024-byte buffer that also holds the timestamp and the prefix). */
+#define WG_HOST_LOG_MAX 900
+
+typedef struct
+{
+	/* Provider for the current map, or NULL when none is linked, it was
+	 * rejected, or its init() failed. Every dispatch tests this first. */
+	const wg_interface_t *provider;
+
+	/* What WG_GetProvider() returned, even if rejected — used only for
+	 * the banner/status text, never called through. */
+	const wg_interface_t *linked;
+
+} wg_host_state_t;
+
+static wg_host_state_t s_wg_host;
+
+/* ------------------------------------------------------------------ */
+/* Host services (wg_host_t)                                          */
+/* ------------------------------------------------------------------ */
+
+static void wg_HostLog(wg_log_level_t level, const char *text)
+{
+	char        line[WG_HOST_LOG_MAX];
+	const char  *tag;
+	char        *p;
+
+	if (!text)
+	{
+		return;
+	}
+
+	/* Copy and cut at the first newline: one call = one log line, so a
+	 * provider cannot forge extra lines (e.g. a fake "Kill:" line that
+	 * log parsers would pick up). */
+	Q_strncpyz(line, text, sizeof(line));
+	for (p = line; *p; p++)
+	{
+		if (*p == '\n' || *p == '\r')
+		{
+			*p = '\0';
+			break;
+		}
+	}
+
+	switch (level)
+	{
+	case WG_LOG_DEBUG:
+		/* Debug noise only with developer 1; not in games.log. */
+		G_DPrintf("WolfGuard: [debug] %s\n", line);
+		return;
+	case WG_LOG_WARN:
+		tag = "[warn] ";
+		break;
+	case WG_LOG_ALERT:
+		tag = "[ALERT] ";
+		break;
+	case WG_LOG_INFO:
+	default:
+		tag = "";
+		break;
+	}
+	G_LogPrintf("WolfGuard: %s%s\n", tag, line);
+}
+
+static const char *wg_HostTierName(wg_ban_tier_t tier)
+{
+	switch (tier)
+	{
+	case WG_TIER_OBSERVED:   return "OBSERVED";
+	case WG_TIER_FLAGGED:    return "FLAGGED";
+	case WG_TIER_KICK:       return "KICK";
+	case WG_TIER_TEMP_BAN:   return "TEMP_BAN";
+	case WG_TIER_GLOBAL_BAN: return "GLOBAL_BAN";
+	default:                 return "UNKNOWN";
+	}
+}
+
+/* Phase 1: the enforcement path (kick message with ban-id and appeal
+ * URL, local temp-ban list) is DESIGN.md P1.9 and depends on the open
+ * decision D4 (ban-id / message format). Until then the host records
+ * every request and carries out only the tiers that have no effect on
+ * the player. Refusing (instead of silently ignoring) tells a provider
+ * that its decision did not take effect. */
+static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
+                      const char *publicReason)
+{
+	if (clientNum < 0 || clientNum >= level.maxclients)
+	{
+		return 1;
+	}
+
+	G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\"%s\n",
+	            clientNum, wg_HostTierName(tier),
+	            (banId && *banId) ? banId : "-",
+	            publicReason ? publicReason : "",
+	            tier >= WG_TIER_KICK ? " (refused: enforcement not implemented yet)" : "");
+
+	return tier >= WG_TIER_KICK ? 1 : 0;
+}
+
+static int wg_HostCvarGet(const char *name, char *buf, int bufSize)
+{
+	if (!buf || bufSize <= 0)
+	{
+		return 0;
+	}
+	buf[0] = '\0';
+	if (!name || !*name)
+	{
+		return 0;
+	}
+	trap_Cvar_VariableStringBuffer(name, buf, bufSize);
+	return (int)strlen(buf);
+}
+
+static int wg_HostClientInfo(int clientNum, wg_client_info_t *out)
+{
+	gclient_t *cl;
+
+	if (!out)
+	{
+		return 1;
+	}
+	memset(out, 0, sizeof(*out));
+	if (clientNum < 0 || clientNum >= level.maxclients)
+	{
+		return 1;
+	}
+
+	cl             = &level.clients[clientNum];
+	out->connected = (int)cl->pers.connected;
+	if (cl->pers.connected == CON_DISCONNECTED)
+	{
+		return 0;
+	}
+	out->isBot = (g_entities[clientNum].r.svFlags & SVF_BOT) ? 1 : 0;
+	out->team  = (int)cl->sess.sessionTeam;
+	out->ping  = cl->ps.ping;
+	Q_strncpyz(out->name, cl->pers.netname, sizeof(out->name));
+	Q_strncpyz(out->guid, cl->pers.cl_guid, sizeof(out->guid));
+	Q_strncpyz(out->ip, cl->pers.client_ip, sizeof(out->ip));
+	return 0;
+}
+
+/* Exposed for the host-side collectors as well (telemetry needs the same
+ * "could the attacker see the target" answer). */
+static int wg_HostTraceVisible(int viewer, int target)
+{
+	gentity_t *v, *t;
+	vec3_t    eye, dest;
+	trace_t   tr;
+
+	if (viewer < 0 || viewer >= level.maxclients || target < 0 || target >= level.maxclients)
+	{
+		return -1;
+	}
+	v = &g_entities[viewer];
+	t = &g_entities[target];
+	if (!v->inuse || !t->inuse || !v->client || !t->client)
+	{
+		return -1;
+	}
+
+	VectorCopy(v->client->ps.origin, eye);
+	eye[2] += v->client->ps.viewheight;
+
+	/* Target eyes first (the usual aim point), then the origin (body
+	 * centre) — either being in line of sight counts as visible.
+	 * MASK_SOLID: world brushes only, so other players never block. */
+	VectorCopy(t->client->ps.origin, dest);
+	dest[2] += t->client->ps.viewheight;
+	trap_Trace(&tr, eye, NULL, NULL, dest, viewer, MASK_SOLID);
+	if (tr.fraction >= 1.0f)
+	{
+		return 1;
+	}
+	trap_Trace(&tr, eye, NULL, NULL, t->client->ps.origin, viewer, MASK_SOLID);
+	return tr.fraction >= 1.0f ? 1 : 0;
+}
+
+static int wg_HostLevelTime(void)
+{
+	return level.time;
+}
+
+static int wg_HostRealTime(void)
+{
+	return trap_Milliseconds();
+}
+
+/* The services table. Static and const: the provider gets a pointer that
+ * stays valid for the whole module lifetime and cannot modify it.
+ * Positional initialiser — order must match wg_host_t. */
+static const wg_host_t s_wg_host_services =
+{
+	WG_API_VERSION,
+	sizeof(wg_host_t),
+	wg_HostLog,
+	wg_HostAct,
+	wg_HostCvarGet,
+	wg_HostClientInfo,
+	wg_HostTraceVisible,
+	wg_HostLevelTime,
+	wg_HostRealTime
+};
+
+/* ------------------------------------------------------------------ */
+/* Provider validation                                                */
+/* ------------------------------------------------------------------ */
+
+/* Returns NULL if the table is usable, else a short reason for the log. */
+static const char *wg_HostRejectReason(const wg_interface_t *p)
+{
+	if (!p)
+	{
+		return "WG_GetProvider() returned NULL";
+	}
+	if (p->api_version != WG_API_VERSION)
+	{
+		return va("API version %d, host expects %d", p->api_version, WG_API_VERSION);
+	}
+	if (p->struct_size < WG_HOST_MIN_IFACE_SIZE)
+	{
+		return va("table size %d, host needs at least %d", p->struct_size,
+		          WG_HOST_MIN_IFACE_SIZE);
+	}
+	/* Mandatory hooks. The hot-path and phase-2/3 hooks are optional
+	 * and tested at each call. */
+	if (!p->init || !p->shutdown || !p->client_connect || !p->client_begin
+	    || !p->client_userinfo_changed || !p->client_disconnect || !p->client_command
+	    || !p->frame)
+	{
+		return "a mandatory hook is NULL";
+	}
+	return NULL;
+}
+
+/* ------------------------------------------------------------------ */
+/* Lifecycle                                                          */
+/* ------------------------------------------------------------------ */
+
+void WG_Host_Init(int levelTime, int restart)
+{
+	const wg_interface_t *p;
+	const char           *reason;
+	wg_init_info_t       info;
+	char                 mapname[MAX_QPATH];
+
+	memset(&s_wg_host, 0, sizeof(s_wg_host));
+
+	p                = WG_GetProvider();
+	s_wg_host.linked = p;
+
+	reason = wg_HostRejectReason(p);
+	if (reason)
+	{
+		G_LogPrintf("WolfGuard: [ALERT] provider rejected (%s) - running without "
+		            "WolfGuard on this map\n", reason);
+		return;
+	}
+
+	trap_Cvar_VariableStringBuffer("mapname", mapname, sizeof(mapname));
+
+	memset(&info, 0, sizeof(info));
+	info.levelTime  = levelTime;
+	info.restart    = restart;
+	info.mapname    = mapname;
+	info.modVersion = ETL_BUILD_VERSION;
+	info.mode       = vg_Fun_ModeString();
+	info.netcode    = vg_Netcode_ProfileName();
+
+	if (p->init(&s_wg_host_services, &info) != 0)
+	{
+		G_LogPrintf("WolfGuard: [ALERT] provider \"%s\" failed to start - running "
+		            "without WolfGuard on this map\n", p->name ? p->name : "?");
+		return;
+	}
+
+	s_wg_host.provider = p;
+}
+
+void WG_Host_Shutdown(int restart)
+{
+	if (s_wg_host.provider)
+	{
+		s_wg_host.provider->shutdown(restart);
+	}
+	/* Drop the pointer so a late call during teardown cannot reach a
+	 * provider that already released its state. linked stays for the
+	 * banner (wg_status may still be typed between maps). */
+	s_wg_host.provider = NULL;
+}
+
+/* ------------------------------------------------------------------ */
+/* Event dispatch                                                     */
+/* ------------------------------------------------------------------ */
+
+char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
+                            qboolean isBot)
+{
+	if (s_wg_host.provider
+	    && s_wg_host.provider->client_connect(clientNum, userinfo, firstTime ? 1 : 0,
+	                                          isBot ? 1 : 0) != 0)
+	{
+		/* Same text as since v0.6.0; the structured message with ban-id
+		 * and appeal URL comes with the enforcement path (P1.9). */
+		return "WolfGuard: connection rejected";
+	}
+	return NULL;
+}
+
+void WG_Host_ClientDisconnect(int clientNum)
+{
+	if (s_wg_host.provider)
+	{
+		s_wg_host.provider->client_disconnect(clientNum);
+	}
+}
+
+void WG_Host_Frame(int levelTime)
+{
+	if (s_wg_host.provider)
+	{
+		s_wg_host.provider->frame(levelTime);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Provider identity                                                  */
+/* ------------------------------------------------------------------ */
+
+/* Reads the linked table directly (not s_wg_host) so the banner, which
+ * is printed BEFORE WG_Host_Init, already shows the right variant. */
+qboolean WG_Host_ProviderActive(void)
+{
+	const wg_interface_t *p = WG_GetProvider();
+
+	return (p && p->api_version == WG_API_VERSION && (p->flags & WG_PROVIDER_ACTIVE))
+	       ? qtrue : qfalse;
+}
+
+const char *WG_Host_ProviderVersion(void)
+{
+	const wg_interface_t *p = WG_GetProvider();
+
+	return (p && p->version) ? p->version : "n/a";
+}
