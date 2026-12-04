@@ -86,7 +86,7 @@ Two independent layers. Both must pass before any game event is sent.
   assigns to files created by such a service.) The pipe is opened with
   identification-only impersonation rights.
 
-A refused peer is logged once:
+A refused peer is logged once per map load:
 `WolfGuard: [warn] bridge: refused peer: peer uid 1001 is not the bridge directory owner uid 998`.
 
 The agent should do the same in the other direction and accept only
@@ -327,7 +327,9 @@ path is a later step. The agent always learns the real outcome from
 ```
 
 - Log lines (console and `games.log`), each problem logged once until
-  it changes: `bridge: agent connected (...)`, `bridge: agent
+  it changes (the memory is per map load: the game module, and with it
+  the bridge, is reloaded on every map change and `map_restart`, so a
+  persistent problem shows up once at the start of each map): `bridge: agent connected (...)`, `bridge: agent
   disconnected`, `bridge: agent not connected (agent not running),
   retrying with backoff`, `bridge: refused peer: ...`, `bridge: agent
   failed authentication ...`, `bridge: agent refused the connection:

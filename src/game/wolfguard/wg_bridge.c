@@ -303,7 +303,10 @@ static void wgb_Log(wg_log_level_t lvl, const char *text)
 
 /* Log a connection problem once: repeated identical problems (the agent
  * stays absent, the secret stays wrong) are not repeated at every
- * retry. A successful connection clears the memory. */
+ * retry. A successful connection clears the memory. The memory lives
+ * in module state, so it is per map load (qagame is reloaded on every
+ * map change): a persistent problem is logged once per map, which is
+ * deliberate — an admin reading one map's log still sees it. */
 static void wgb_Problem(wg_log_level_t lvl, const char *text)
 {
 	if (strcmp(text, s_wgb.lastProblem) == 0)
