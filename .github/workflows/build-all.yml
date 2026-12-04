@@ -208,9 +208,9 @@ jobs:
         run: scripts/ci/verify-mod-libs.sh "${{ matrix.platform }}" build-mod/vanguard
 
       # Per-leg intermediate; the package job merges every leg into the
-      # one "debug-symbols" artifact, so 1 day is enough. Windows legs
-      # normally have nothing to upload (MinGW DLLs are linked with -s,
-      # the strip script leaves them alone) — hence `ignore`.
+      # one "debug-symbols" artifact, so 1 day is enough. `ignore`: a
+      # leg whose modules had no DWARF at all (the strip script then
+      # leaves them unchanged and copies nothing) has nothing to upload.
       - name: Upload unstripped modules (intermediate)
         uses: actions/upload-artifact@v4
         with:
@@ -485,9 +485,8 @@ jobs:
 
       # ---------------------------------------------------------------
       # debug-symbols — the unstripped originals of every module the
-      # strip steps changed (all four Linux architectures, the macOS
-      # universal module; Windows only if a DLL ever carries DWARF
-      # again), one sub-directory per platform:
+      # strip steps changed (today: all 7 platforms — the MinGW DLLs
+      # carry DWARF too), one sub-directory per platform:
       #   debug-symbols/<platform>/<module file name>
       # Same file names as the shipped modules, so a developer can swap
       # one in on a test box or point gdb at it for a core dump from a

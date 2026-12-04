@@ -32,20 +32,25 @@
 #            .symtab (function names in a backtrace) both stay — this is
 #            deliberately NOT a full `strip`, so a crash log from a
 #            release build still shows function names.
-#   windows-* nothing in practice: MinGW release DLLs are already linked
-#            with -s (cmake/ETLPlatform.cmake). The script still checks
-#            for .debug_* sections and strips them with the MinGW strip
-#            if a future flag change brings DWARF back.
+#   windows-* `<triple>-strip --strip-debug`, but only if the DLL has
+#            .debug_* sections. cmake/ETLPlatform.cmake has `-s` link
+#            flags for MinGW, yet the first CI run with this script
+#            (v0.8.0 prep) found DWARF in every mod DLL (15-55 % of the
+#            file), so in practice they are stripped too. The PE export
+#            table (dllEntry/vmMain) is not touched by --strip-debug.
+#            A DLL without DWARF is left byte-identical.
 #   macos    `strip -x` (Apple strip; handles both slices of the
 #            universal binary in one go): drops local symbols only;
 #            global symbols, including the exported dllEntry/vmMain, stay.
 #            The Release build has no -g, and macOS keeps DWARF in the
 #            object files anyway, so the gain here is small; it is done
-#            for consistency. Apple strip refreshes the ad-hoc
-#            ("linker-signed") code signature arm64 needs to load the
-#            module; the script verifies that and re-signs ad-hoc as a
-#            fallback, because an unsigned arm64 module would not load on
-#            Apple Silicon at all.
+#            for consistency (~3-10 % per module). Stripping invalidates
+#            the ad-hoc ("linker-signed") code signature ld64 puts on the
+#            arm64 slice — observed on the macos-latest runner — and an
+#            unsigned arm64 module would not load on Apple Silicon at
+#            all. The script therefore checks `codesign --verify` and
+#            re-signs ad-hoc (`codesign --force --sign -`), the same kind
+#            of signature the linker made.
 #
 # Tool choice: the binutils that match the target (they are already on
 # every runner because the compiler toolchain depends on them, so no new
@@ -173,9 +178,9 @@ for module in "${MODULES[@]}"; do
 		linux-*|windows-*)
 			secs="$(debug_sections "${f}")"
 			if [ -z "${secs}" ]; then
-				# Expected for the MinGW DLLs (already linked with -s):
-				# leave the file byte-identical and keep no debug copy,
-				# there is nothing to debug with.
+				# Nothing to strip (e.g. a DLL that really was linked
+				# with -s): leave the file byte-identical and keep no
+				# debug copy, there is nothing to debug with.
 				printf '   %-24s %12s %12s  (no DWARF, unchanged)\n' "${name}" "${before}" "${before}"
 				continue
 			fi
@@ -195,10 +200,12 @@ for module in "${MODULES[@]}"; do
 			cp -p "${f}" "${DEBUG_DIR}/${name}" || { fail "cannot copy ${name} to ${DEBUG_DIR}"; continue; }
 			"${STRIP}" -x "${f}" || { fail "strip -x ${name} failed"; continue; }
 			# arm64 macOS refuses to map code without a valid signature.
-			# Apple strip normally refreshes the linker's ad-hoc
-			# signature; if it did not, re-sign ad-hoc (the same kind of
-			# signature the linker produced, so nothing changes for
-			# Gatekeeper / the engine's library loading).
+			# Apple strip leaves the linker's ad-hoc signature invalid
+			# (seen in CI for all four modules), so this branch is the
+			# normal path: re-sign ad-hoc — the same kind of signature
+			# the linker produced, so nothing changes for Gatekeeper or
+			# the engine's library loading. The check stays conditional
+			# in case a future Xcode strip re-signs by itself.
 			if ! codesign --verify "${f}" 2>/dev/null; then
 				echo "   ${name}: signature invalid after strip, re-signing ad-hoc"
 				codesign --force --sign - "${f}" || fail "codesign ${name} failed"

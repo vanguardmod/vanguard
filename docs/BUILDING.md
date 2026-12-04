@@ -272,8 +272,8 @@ strips it before packaging, with `scripts/ci/strip-mod-libs.sh`:
 |---|---|---|
 | Linux x86_64 / i386 / aarch64 | `strip --strip-debug` | the runner's binutils `strip` |
 | Linux armv7 | `strip --strip-debug` | `arm-linux-gnueabihf-strip` (comes with the cross gcc) |
-| Windows x64 / x86 | nothing — MinGW release DLLs are already linked with `-s`; the script only strips if `.debug_*` sections ever show up | `<triple>-strip` |
-| macOS | `strip -x` (local symbols only; the Release build has no `-g`, so the gain is small); the ad-hoc code signature is checked and re-made if needed | Apple `strip`, `codesign` |
+| Windows x64 / x86 | `strip --strip-debug` if the DLL has `.debug_*` sections — today it does (15-55 % of each DLL), despite the `-s` link flags in `cmake/ETLPlatform.cmake`; the PE export table stays | `x86_64-w64-mingw32-strip` / `i686-w64-mingw32-strip` |
+| macOS | `strip -x` (local symbols only; the Release build has no `-g`, so the gain is small, ~3-10 %), then ad-hoc re-sign (`codesign --force --sign -`): strip invalidates the linker's ad-hoc signature, and arm64 Macs refuse unsigned code | Apple `strip`, `codesign` |
 
 `--strip-debug` removes only the `.debug_*` sections: the dynamic
 symbol table (the engine finds `dllEntry`/`vmMain` through it) and the
@@ -282,9 +282,11 @@ normal symbol table (function names in crash backtraces) stay, so
 stripped files, and `verify-release-layout.sh` fails the run if any ELF
 or PE module in the pk3/server ZIP still carries `.debug_*` sections.
 
-Measured on Linux x86_64 (v0.8.0 prep): `cgame` 6.8 MB → 1.9 MB,
-`qagame` 4.5 MB → 1.4 MB, `ui` 1.5 MB → 0.5 MB, `tvgame` 0.85 MB →
-0.25 MB.
+Measured in CI (v0.8.0 prep): Linux `cgame` 6.8 MB → 1.9 MB, `qagame`
+4.5 MB → 1.4 MB (every Linux arch about the same); Windows `cgame`
+2.3 MB → 1.9 MB, `qagame` 3.9 MB → 3.3 MB; macOS `cgame` 3.1 MB →
+2.9 MB. The pk3 went from 33.5 MB to 21.8 MB, the server ZIP from
+76.8 MB to 57.7 MB.
 
 The unstripped originals are kept as the CI artifact **`debug-symbols`**
 (`debug-symbols/<platform>/<same file name>`; 7 days for PR/main runs,
