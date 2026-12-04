@@ -75,10 +75,10 @@ void WG_Pl_NoteCvar(int clientNum, int n);
  * (the player leaves the server). banId may be NULL or "". */
 void WG_Pl_NoteAct(int clientNum, wg_ban_tier_t tier, const char *banId, const char *src);
 
-/* A connection refused by the deny cache (no slot yet): listed under
- * recent actions with src "denycache". guidHash = the 16-hex pseudonym
- * or NULL. */
-void WG_Pl_NoteDenyCache(const char *guidHash, const char *banId);
+/* A connection refused at connect (deny cache, MOD-5; no slot yet):
+ * listed under recent actions with src "denycache". guidHash = the
+ * 16-hex pseudonym or NULL; tier = the entry's TEMP_BAN/GLOBAL_BAN. */
+void WG_Pl_NoteDenyCache(const char *guidHash, wg_ban_tier_t tier, const char *banId);
 
 /* Agent link state for the views, set by the bridge provider when it
  * changes, e.g. ("connected", "both"). NULL or "" -> "-". */

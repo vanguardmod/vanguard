@@ -132,5 +132,11 @@ gitignored `build-server` symlink).
   screenshot + client log. In game `xdotool mousedown 1` fires the weapon.
 - **Stop everything when done** (`rig-down.sh`): a forgotten client keeps
   rendering on the shared display with software GL and burns a CPU core.
+- **A rebuilt `qagame` needs a server restart** (`rig-up.sh`), not just a
+  map change: on Linux the engine's `dlclose` does not unload
+  `qagame.mp.x86_64.so` (it contains C++ `STB_GNU_UNIQUE` symbols), so
+  the next `dlopen` on map change returns the copy already in memory and
+  the old code keeps running. The game re-initialises its state in
+  `G_InitGame` either way, so this only matters for testing new code.
 - `bot maxbots` counts the human player.
 - Server and client use separate homepaths and never touch `~/.etlegacy`.

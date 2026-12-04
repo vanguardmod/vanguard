@@ -451,6 +451,32 @@ void WGB_IO_ModulePath(char *out, size_t outSize)
 #endif
 }
 
+/* Deny-cache directory (see wg_bridge_io.h). 0750: owner and group
+ * (the game-server account and its admins), nobody else. EEXIST is
+ * success: the directory is created once and then reused. */
+int WGB_IO_MakeDir(const char *path)
+{
+	struct stat st;
+
+	if (mkdir(path, 0750) == 0)
+	{
+		return 0;
+	}
+	return (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) ? 0 : -1;
+}
+
+/* POSIX rename() replaces dst atomically when both are on the same
+ * file system, which they are (same directory). */
+int WGB_IO_ReplaceFile(const char *src, const char *dst)
+{
+	if (rename(src, dst) == 0)
+	{
+		return 0;
+	}
+	remove(src);
+	return -1;
+}
+
 #else /* _WIN32 */
 /* ================================================================== */
 /* Windows: named pipe                                                */
@@ -792,6 +818,34 @@ void WGB_IO_ModulePath(char *out, size_t outSize)
 		tmp[n] = '\0';
 		wgb_Copy(out, outSize, tmp);
 	}
+}
+
+/* Windows: CreateDirectoryA; an existing directory is success. The
+ * directory inherits the ACL of fs_homepath/<fs_game> (the game
+ * server account's own profile or install directory). */
+int WGB_IO_MakeDir(const char *path)
+{
+	DWORD a;
+
+	if (CreateDirectoryA(path, NULL))
+	{
+		return 0;
+	}
+	a = GetFileAttributesA(path);
+	return (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) ? 0 : -1;
+}
+
+/* rename() on Windows fails when dst exists; MoveFileExA with
+ * REPLACE_EXISTING is the atomic replacement there (same volume),
+ * WRITE_THROUGH returns only after the move reached the disk. */
+int WGB_IO_ReplaceFile(const char *src, const char *dst)
+{
+	if (MoveFileExA(src, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+	{
+		return 0;
+	}
+	DeleteFileA(src);
+	return -1;
 }
 
 #endif /* _WIN32 */

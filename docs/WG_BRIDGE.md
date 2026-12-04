@@ -12,7 +12,9 @@ The mod side is open source and lives in `src/game/wolfguard/`:
 
 | File | Role |
 |------|------|
-| `wg_bridge.c` | the bridge provider (connection state, events, verdict validation) |
+| `wg_bridge.c` | the bridge provider (connection state, events, verdict validation, deny cache use) |
+| `wg_denycache.c/.h` | the deny cache: table, entry syntax, file (§7.2) |
+| `wg_messages.c/.h` | the texts a player sees and their input checks (shared with the game host) |
 | `wg_bridge_proto.c/.h` | framing and key/value encoding (this document in code) |
 | `wg_bridge_io.c/.h` | Unix socket / named pipe, peer check, random bytes, secret file |
 | `wg_sha256.c/.h` | SHA-256 and HMAC-SHA-256 (FIPS 180-4, RFC 2104) |
@@ -204,7 +206,7 @@ validated (range, format) before use.
 | 0x03 | `auth_ok` | agent → mod |
 | 0x04 | `error` | both (`reason=`), sender closes afterwards |
 | 0x05 / 0x06 | `ping` / `pong` | both; `pong` answers `ping`, no fields |
-| 0x10–0x1d | events | mod → agent (§6) |
+| 0x10–0x1f | events | mod → agent (§6) |
 | 0x40–0x45 | requests | agent → mod (§7) |
 
 Handshake fields:
@@ -245,6 +247,8 @@ Always sent once connected:
 | 0x1b | `act_result` | `id` (echo of the request), `slot`, `sid`, `tier`, `result` (`done` / `refused` / `stale` / `invalid`), `detail` |
 | 0x1c | `stats` | every 10 s: `t`, `frames`, `bytes`, `queued`, `drop_cmd`, `drop_aim`, `drop_fire`, `drop_damage`, `connects`, `overflow_closes` |
 | 0x1d | `map_end` | `t`, `restart`; the connection closes right after |
+| 0x1e | `client_rejected` | `slot`, `guid_sha256`, `ban_id` (`-` = none), `tier`, `t` — a connect refused by the deny cache (§7.2). The player never got a session, so there is no `client_connect` for it. (v0.9.0) |
+| 0x1f | `deny_ack` | answer to every `deny_sync`: `mode`, `last`, `added`, `removed`, `invalid`, `entries` (live cache size now), `staged` (entries collected of an unfinished multi-frame full sync) (v0.9.0) |
 
 Right after the handshake the mod sends `server`, then for every
 occupied slot `client_connect` (with `snapshot=1`) and, for players
@@ -285,9 +289,9 @@ Every dropped frame is counted per class (`stats` event and
 | Type | Name | Fields |
 |------|------|--------|
 | 0x40 | `subscribe` | `classes` (comma list of `check`, `aim`, `fire`, `damage`, `cmd`; replaces the previous set; unknown names ignored), `cmd_every` (1–1000: send every N-th usercmd, default 8), `cmd_slot` (repeatable: a slot number or `all`; when present at all it replaces the previous selection) |
-| 0x41 | `act` | `id` (optional, echoed), `slot`, `sid`, `tier` (`OBSERVED`, `FLAGGED`, `KICK`, `TEMP_BAN`, `GLOBAL_BAN` or 0–4), `ban_id`, `reason`, `until` (optional end time of a temporary ban, Unix seconds) |
-| 0x42 | `deny_sync` | `mode` (`full`/`delta`), `entry` (repeatable). Accepted and acknowledged in the log; the mod's deny cache is not part of this version. |
-| 0x43 | `status` | `agent`, `proof` (short status strings, shown by `wg_status`) |
+| 0x41 | `act` | `id` (optional, echoed), `slot`, `sid`, `tier` (`OBSERVED`, `FLAGGED`, `KICK`, `TEMP_BAN`, `GLOBAL_BAN` or 0–4), `ban_id`, `reason`, `until` (end of the ban, Unix seconds UTC: required for `TEMP_BAN`, optional for `GLOBAL_BAN`, ignored otherwise), `announce` (optional `0`/`1`: suppress / request the chat line for this action; absent = the server's `wg_announce` default), `source` (optional, `a-z` and `_`, at most 16: where the verdict comes from, e.g. `local`, `backend`, `banlist`; shown as `agent:<source>` in the log and in `wg_players`) |
+| 0x42 | `deny_sync` | the agent's ban list for this server, §7.2: `mode` (`full`/`delta`), `last` (`0`/`1`, full syncs only), `entry` (repeatable), `remove` (repeatable, delta only) |
+| 0x43 | `status` | `agent`, `proof`: short status words, shown by `wg_status` and published as the serverinfo keys `wg_agent` / `wg_proof` (only `[A-Za-z0-9._:+-]`, at most 32 characters are kept) |
 | 0x44 | `log` | `level` (`debug`/`info`/`warn`/`alert`), `text` → one server log line `WolfGuard: bridge: agent: <text>` |
 | 0x45 | `console_reply` | `text` (repeatable, one console line each) — the answer to a forwarded `console` command |
 
@@ -303,28 +307,100 @@ In this order; the first failing rule produces the `act_result`:
 5. `ban_id`, if present, has the public form `WG-XXXX-XXXX` (upper-case
    Crockford base32: digits and letters without I, L, O, U) → else
    `invalid`. `TEMP_BAN` and `GLOBAL_BAN` require one.
-6. `reason` is reduced to printable ASCII without colour codes, at most
-   48 characters.
-7. the action is handed to the game's WolfGuard host, which formats and
-   executes it: `done` or `refused`.
+6. `until` is a Unix time; for `TEMP_BAN` it is present and in the
+   future, for `GLOBAL_BAN` absent/`0` or in the future → else
+   `invalid`. `announce` is `0`/`1`, `source` a short lower-case token →
+   else `invalid`.
+7. `reason` is reduced to printable ASCII without colour codes, quotes,
+   backslash, `%` or `;`, at most 48 characters.
+8. the action is handed to the game's WolfGuard host, which checks it
+   again, formats the player message and executes it: `done` or
+   `refused`.
 
-In v0.9.0 the host carries out `OBSERVED` and `FLAGGED` (one log line
-`WolfGuard: act …`) and **refuses `KICK` and above** — the enforcement
-path is a later step. The agent always learns the real outcome from
-`act_result`; it must never assume a verdict took effect.
+What the host does per tier (since v0.9.0): `OBSERVED`/`FLAGGED` one log
+line `WolfGuard: act …`; `KICK` drops the player with the kick message;
+`TEMP_BAN` and `GLOBAL_BAN` drop the player with the ban message **and**
+add the player's `guid_sha256` to the deny cache (`act_result` detail
+`deny cache entry added`), so he is refused at every connect until the
+ban ends. Messages and the optional chat line are described in
+[`WOLFGUARD.md`](WOLFGUARD.md#enforcement-v090). The agent always learns
+the real outcome from `act_result`; it must never assume a verdict took
+effect. (Before v0.9.0's enforcement path the host refused `KICK` and
+above.)
+
+### 7.2 Deny cache (`deny_sync`)
+
+The mod keeps a bounded table (4096 entries) of players who must not
+join: the agent's ban list for this server plus the bans the mod carried
+out. It is checked synchronously when a client connects; a match is
+refused with the ban message on the connect screen and reported as
+`client_rejected`. The table is persisted on the game server
+(`fs_homepath/<fs_game>/wolfguard/denycache`) and keeps working while
+the agent is down or after a server restart without it, until the
+entries expire. Bots are never checked.
+
+Entry syntax (the `entry` value, also one line of the cache file):
+
+```
+<guid_sha256>,<ban_id or ->,<TEMP_BAN|GLOBAL_BAN>,<until>,<reason>
+```
+
+- `guid_sha256`: 64 hex characters, the same key as in the lifecycle
+  events (no raw GUID, no IP — the protocol never carries them, so the
+  cache has no IP entries).
+- `ban_id`: `WG-XXXX-XXXX`, or `-` for "Ban ID pending".
+- tier: `TEMP_BAN` or `GLOBAL_BAN` (or `3` / `4`); other tiers are
+  invalid (a kick leaves nothing behind).
+- `until`: Unix seconds UTC, `0` = no end; `TEMP_BAN` needs a non-zero
+  end. Expired entries are dropped.
+- `reason`: the rest of the line (may contain commas), sanitised like a
+  verdict's reason.
+
+Malformed entries are skipped and counted (`invalid` in `deny_ack`).
+
+- `mode=full`: the entries are the **complete** list and replace the
+  cache. A list larger than one frame (about 400 entries per 64 KiB) is
+  sent as several `full` frames with `last=0` and a final one with
+  `last=1` (the default). The mod collects them and swaps the complete
+  list in at once — a connect in between is checked against the old
+  complete list. An unfinished sequence is discarded when the
+  connection drops. The agent must include the bans it issued through
+  `act` (they are part of its list); a `full` frame without entries
+  empties the cache.
+- `mode=delta`: `entry` adds or replaces (same `guid_sha256`), `remove=<guid_sha256>`
+  deletes.
+
+Every `deny_sync` is answered with `deny_ack` and logged as
+`WolfGuard: bridge: deny_sync full|delta: +<added> -<removed> invalid=<n>, cache now <n> entries`.
 
 ## 8. Status on the server
 
-- Startup banner: `Provider: bridge off | agent not connected | agent
-  handshake | agent connected (no enforcement)`.
+- Startup banner: `Provider: bridge off (no enforcement)`, `agent not
+  connected (deny cache only)`, `agent handshake (deny cache only)` or
+  `agent connected (enforcing)`. The banner of a map is printed before
+  the bridge connects, so a configured bridge shows `agent not
+  connected` there; `wg_status` shows the live state.
+- Serverinfo keys (read-only, see §7 `status`): `wg_agent` = `down`
+  while no agent is authenticated, `up` or the agent's status word when
+  connected; `wg_proof` = the agent's proof value while connected. Both
+  absent with `wg_bridge ""`.
 - `wg_status` (server console / rcon) adds:
 
 ```
+  Enforcement:  enforcing; wg_announce 1; appeal https://vanguardmod.com/bans/
+  Serverinfo:   wg_agent=ok wg_proof=-
+  ...
   Bridge:       agent connected at /run/wolfguard/wg.sock
   Agent:        wg-test-agent/1.0, protocol 1, status ok
   Bridge I/O:   661 frames, 77619 bytes sent, 0 queued, connects=1 auth_failures=0 overflow_closes=0
+  Deny cache:   1 entries, 0 connects refused this map, file ok
   Drops (hot):  cmd=0 aim=0 fire=0 damage=0
 ```
+
+- `wg_denycache` lists the deny cache, `wg_denycache remove <WG-XXXX-XXXX
+  | guid_sha256 prefix of >= 8 hex>` removes entries locally (logged;
+  works without the agent). It is handled by the mod and never
+  forwarded.
 
 - Log lines (console and `games.log`), each problem logged once until
   it changes (the memory is per map load: the game module, and with it
@@ -334,7 +410,11 @@ path is a later step. The agent always learns the real outcome from
   retrying with backoff`, `bridge: refused peer: ...`, `bridge: agent
   failed authentication ...`, `bridge: agent refused the connection:
   ...`, `bridge: handshake timed out ...`, `bridge: agent is not
-  reading (queue full), reconnecting`.
+  reading (queue full), reconnecting`; deny cache: `bridge: deny cache:
+  <n> active entries loaded`, `bridge: deny cache <path> ignored: ...`
+  (corrupt file, once), `bridge: deny cache: cannot save ...`,
+  `bridge: deny_sync ...`, `bridge: deny cache: <n> entries removed by
+  console command (...)`.
 
 ## 9. Trying it out
 
@@ -347,8 +427,13 @@ tools/wg_test_agent.py --socket /tmp/wg/wg.sock --subscribe check,aim,fire,damag
 ```
 
 Type `help` in the test agent for its commands, e.g. `players`,
-`act 3 OBSERVED - cheat detection`, `sub check,aim,cmd 4 all`,
-`stall 20`. Its switches `--wrong-secret`, `--skip-verify`,
+`act 3 OBSERVED - cheat detection`, `act 3 KICK - announce=1 cheat
+detection`, `act 3 TEMP_BAN WG-7K2M-Q9XE until=+2h source=local cheat
+detection`, `act 3 GLOBAL_BAN WG-7K2M-Q9XD`, `deny 1000 300` (full sync
+of 1000 synthetic entries in frames of 300), `deny-add 3 TEMP_BAN -
++10m`, `deny-remove 3` (by slot — the agent remembers a kicked player's
+hash — or by `guid_sha256`), `deny-clear`, `status ok proof123`,
+`sub check,aim,cmd 4 all`, `stall 20`. Its switches `--wrong-secret`, `--skip-verify`,
 `--no-hello` and `--stall-after` provoke the failure paths described
 above. The automated version of all of this is
 `tests/wolfguard/run_tests.sh`.

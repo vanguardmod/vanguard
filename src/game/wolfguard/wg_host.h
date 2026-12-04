@@ -36,17 +36,22 @@ void WG_Host_Init(int levelTime, int restart);
 /* G_ShutdownGame. Stops the provider. Idempotent. */
 void WG_Host_Shutdown(int restart);
 
-/* End of ClientConnect. Returns NULL to accept, or the rejection text
- * the engine shows the client (char *, not const, because ClientConnect
- * returns char *). */
+/* ClientConnect, right after WG_Host_ClientSessionStart (v0.9.0: moved
+ * from the very end of ClientConnect to before any visible effect, so a
+ * rejected client never produced a "connected" line, a configstring or
+ * an Omni-bot event). Returns NULL to accept, or the rejection text the
+ * engine shows the client: the formatted ban message when the provider
+ * rejected through act_ex (connect-time ban, MOD-5), else a generic
+ * text. On rejection the host has already ended the WolfGuard session it
+ * started for the slot; the caller only resets the slot's connection
+ * state. char *, not const, because ClientConnect returns char *. */
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot);
 
-/* ClientConnect, after every engine/mod rejection test and right before
- * its ClientUserinfoChanged call (v0.9.0). Starts or keeps the
- * per-player WolfGuard session (wg_players); firstTime as in
- * ClientConnect. Not forwarded to the provider (it gets client_connect
- * at the end of ClientConnect as before). */
+/* ClientConnect, after every engine/mod rejection test (v0.9.0).
+ * Starts or keeps the per-player WolfGuard session (wg_players);
+ * firstTime as in ClientConnect. Not forwarded to the provider (it gets
+ * client_connect through WG_Host_ClientConnect right after). */
 void WG_Host_ClientSessionStart(int clientNum, qboolean firstTime, qboolean isBot);
 
 /* End of ClientBegin (also re-entered on team and map changes). */
@@ -120,5 +125,13 @@ const char *WG_Host_ProviderVersion(void);
  * "bridge off", "agent not connected", "agent handshake", "agent
  * connected"; "null" for a provider without a state_text hook. */
 const char *WG_Host_ProviderState(void);
+
+/* What the provider state means for enforcement (v0.9.0), appended to
+ * the banner's Provider line and shown by /wg_status:
+ * "no enforcement" (bridge off or no provider), "deny cache only"
+ * (bridge configured, agent not connected: known bans from the
+ * persisted deny cache are still refused at connect) or "enforcing"
+ * (agent connected: verdicts are carried out). */
+const char *WG_Host_EnforcementText(void);
 
 #endif /* VANGUARD_GAME_WOLFGUARD_WG_HOST_H */

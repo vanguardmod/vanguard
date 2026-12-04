@@ -201,11 +201,14 @@ typedef struct
 
 	/* The ONLY way for a provider to act on a player. The host formats
 	 * and executes the action, so the kick message format lives in one
-	 * place (manual ch. 08, decision D4). banId and publicReason may be
-	 * NULL. Returns 0 when the action was carried out, non-zero when the
-	 * host refused it. Phase-1 hosts carry out OBSERVED/FLAGGED (logged)
-	 * and refuse KICK and above until the enforcement path (DESIGN.md
-	 * P1.9) exists. */
+	 * place (wg_messages.c; manual ch. 08, decisions D4/D21). banId and
+	 * publicReason may be NULL. Returns 0 when the action was carried
+	 * out, non-zero when the host refused it.
+	 * Hosts before v0.9.0 carried out OBSERVED/FLAGGED (logged) and
+	 * refused KICK and above. Since v0.9.0 this is act_ex (below) with
+	 * no end time, default announcement and source "agent" — so a
+	 * TEMP_BAN through this entry point is refused (it needs an end
+	 * time); use act_ex. */
 	int (*act)(int clientNum, wg_ban_tier_t tier, const char *banId,
 	           const char *publicReason);
 
@@ -248,19 +251,66 @@ typedef struct
 	 * out-of-process consumer tell "same player, next map" from "slot
 	 * reused by someone else". Returns the length, 0 for a free slot. */
 	int (*session_id)(int clientNum, char *buf, int bufSize);
+
+	/* ---- appended in v0.9.0 (enforcement path, PHASE2 MOD-4/5/7); a
+	 * provider must test struct_size before using these. ---- */
+
+	/* Extended act service: like act, plus
+	 *   untilUnix  end of a TEMP_BAN (Unix seconds, UTC). Required and
+	 *              in the future for TEMP_BAN; optional for GLOBAL_BAN
+	 *              (0 = no end); ignored for the other tiers.
+	 *   flags      WG_ACT_F_* below (chat announcement override).
+	 *   source     short token for the views and the log line, e.g.
+	 *              "agent:local", "agent:banlist", "denycache"; NULL =
+	 *              "agent". Lower-case letters, digits, ':', '_', '-'.
+	 * The host validates everything again (tier, ban id form, reason
+	 * sanitising, bots never, end time), formats the player message from
+	 * the templates in wg_messages.c and:
+	 *   OBSERVED/FLAGGED  one log line, nothing else;
+	 *   KICK and above    log line, wg_players entry, the player is
+	 *                     dropped with the message, optional chat line.
+	 * Connect-time rejection (MOD-5): called from inside the provider's
+	 * client_connect for the connecting slot, the host does NOT drop
+	 * anything; it keeps the formatted message, and when client_connect
+	 * then returns non-zero the client is refused with exactly that text
+	 * (shown on the connect screen) instead of the generic one.
+	 * Returns 0 when carried out, non-zero when refused. */
+	int (*act_ex)(int clientNum, wg_ban_tier_t tier, const char *banId,
+	              const char *publicReason, unsigned long untilUnix, int flags,
+	              const char *source);
+
+	/* Publish one of the WolfGuard serverinfo keys. Only "wg_agent" and
+	 * "wg_proof" are accepted — any other key is refused (non-zero), so
+	 * a provider can never touch other server settings this way. Both
+	 * are read-only cvars (CVAR_ROM | CVAR_SERVERINFO): visible to
+	 * server browsers and the backend's getstatus query, but `set` over
+	 * rcon fails. value: at most 32 characters of [A-Za-z0-9._:+-], ""
+	 * removes the key from serverinfo. Returns 0 when set. */
+	int (*serverinfo_set)(const char *key, const char *value);
 } wg_host_t;
+
+/* wg_host_t.act_ex flags. Neither bit = the server's wg_announce
+ * default (TEMP_BAN/GLOBAL_BAN announced, KICK not). The server admin's
+ * wg_announce 0 always wins: no chat line at all. */
+#define WG_ACT_F_ANNOUNCE    0x1  /* request the chat line for this action  */
+#define WG_ACT_F_NO_ANNOUNCE 0x2  /* suppress the chat line for this action */
 
 /* ------------------------------------------------------------------ */
 /* Provider table (host calls these)                                  */
 /* ------------------------------------------------------------------ */
 
 /* wg_interface_t.flags */
-#define WG_PROVIDER_ACTIVE 0x1 /* an enforcing provider: banner shows "Provider:
-                                * active" / "Build mode: protected". The bridge
-                                * provider leaves this clear while enforcement of
-                                * KICK and above is not implemented (it is
-                                * refused by wg_host.c), so the banner never
-                                * claims protection that does not exist. */
+#define WG_PROVIDER_ACTIVE 0x1 /* reserved for a backend-verified provider:
+                                * banner shows "Provider: active", "Backend:
+                                * api.vanguardmod.com" / "Build mode:
+                                * protected". The bridge provider leaves it
+                                * clear even though v0.9.0 enforces verdicts:
+                                * the mod cannot verify that the agent behind
+                                * the socket is linked to the backend (that is
+                                * the agent's trust proof, wg_proof), so the
+                                * banner states the bridge/agent state and
+                                * "(enforcing)" instead of claiming a backend
+                                * link. */
 
 typedef struct
 {
@@ -280,9 +330,15 @@ typedef struct
 	 * every map change, so per-map state must be released here. */
 	void (*shutdown)(int restart);
 
-	/* End of ClientConnect (accepted by all other checks). firstTime is
-	 * zero when the connect is the automatic reconnect of a map change.
-	 * Non-zero return rejects the client with a generic message. */
+	/* ClientConnect, after the game's own checks (password, IP bans,
+	 * Lua) accepted the client and its slot state was set up (cl_guid
+	 * and session id known), but before anything visible happened (no
+	 * "connected" line, no configstring, no bot event) — since v0.9.0;
+	 * before it ran at the very end. firstTime is zero when the connect
+	 * is the automatic reconnect of a map change. Non-zero return
+	 * rejects the client: with the message of an act_ex the provider
+	 * issued for this slot during this call (connect-time ban, MOD-5),
+	 * otherwise with a generic message. */
 	int (*client_connect)(int clientNum, const char *userinfo, int firstTime,
 	                      int isBot);
 
@@ -343,7 +399,8 @@ typedef struct
 	void (*print_status)(void);
 
 	/* Short state text for the startup banner's Provider line, at most
-	 * 40 characters, e.g. "bridge off" or "agent connected". Static
+	 * 40 characters, e.g. "bridge off" or "agent connected" (the host
+	 * appends the enforcement state, see WG_Host_EnforcementText). Static
 	 * storage; may be called before init (then it describes the
 	 * configuration). May be NULL. */
 	const char *(*state_text)(void);

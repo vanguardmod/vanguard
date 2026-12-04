@@ -64,16 +64,31 @@
  * address or the raw cl_guid. Players are identified by slot, session
  * id and SHA-256(cl_guid) (the key the WolfGuard ban list uses).
  *
+ * Enforcement (v0.9.0, PHASE2 MOD-4..7):
+ *   - verdicts (act) of every tier are validated here and carried out by
+ *     the host (host->act_ex), which formats the player message;
+ *   - the deny cache (wg_denycache.c) holds the agent's ban list
+ *     (deny_sync) plus the bans carried out on this server, is persisted
+ *     to fs_homepath/<fs_game>/wolfguard/denycache and is checked in
+ *     client_connect, so a banned GUID is refused at connect — also
+ *     while the agent is down or after a server restart without it;
+ *   - the serverinfo keys wg_agent / wg_proof follow the agent link
+ *     (host->serverinfo_set, the host accepts no other key).
+ * Bots are never acted on; a verdict with a stale session id is ignored.
+ *
  * C89 (qagame is compiled as C90). Main game thread only.
  */
 
 #include <stddef.h>   /* NULL, size_t, offsetof */
 #include <string.h>
+#include <time.h>     /* time(): ban end times are Unix seconds (UTC) */
 
 #include "wg_interface.h"
 #include "wg_bridge_proto.h"
 #include "wg_bridge_io.h"
 #include "wg_sha256.h"
+#include "wg_messages.h"    /* v0.9.0: ban id / reason checks shared with the host */
+#include "wg_denycache.h"   /* v0.9.0: MOD-6 deny cache */
 
 /* ------------------------------------------------------------------ */
 /* Limits and timings                                                 */
@@ -104,7 +119,12 @@
 #define WGB_BACKOFF_MAX     30000     /* ... doubling up to 30 s                */
 #define WGB_STATS_MS        10000     /* stats event interval                   */
 #define WGB_AIM_MS          1000      /* aim summary window (as telemetry)      */
-#define WGB_REASON_MAX      48        /* public reason, DESIGN §6.10.5          */
+#define WGB_REASON_MAX      WG_MSG_REASON_MAX /* public reason, DESIGN §6.10.5 */
+/* Deny cache (MOD-6): a changed cache is written at most this often
+ * (a burst of delta syncs costs one write), and expired entries are
+ * pruned at this interval. Both are real-time based. */
+#define WGB_DC_SAVE_MS      2000
+#define WGB_DC_PRUNE_MS     60000
 
 /* Labels that make the two MACs of the handshake different, so a MAC
  * seen in one direction can never be replayed in the other. */
@@ -201,10 +221,31 @@ typedef struct
 	unsigned long   connects, overflowCloses, authFailures;
 	int             lastStats;    /* real_time of the last stats event      */
 
-	/* Agent-reported values (status frame), shown in wg_status. The
-	 * serverinfo keys wg_agent/wg_proof are MOD-7, not here. */
+	/* Agent-reported values (status frame), shown in wg_status and
+	 * published as the serverinfo keys wg_agent/wg_proof (MOD-7). */
 	char            agentStatus[64];
 	char            agentProof[64];
+	/* What was last handed to host->serverinfo_set, so the cvars are
+	 * only written when a value really changes. */
+	char            pubAgent[40];
+	char            pubProof[40];
+	int             pubDone;
+
+	/* Deny cache (MOD-6, wg_denycache.h). dc is the live table that
+	 * client_connect checks; dcStage collects a full sync that spans
+	 * several frames and replaces dc only when its last frame arrived,
+	 * so a connect in between never sees a half-filled cache. */
+	wg_dc_table_t   dc;
+	wg_dc_table_t   dcStage;
+	int             dcStaging;    /* a multi-frame full sync is running   */
+	int             dcDirty;      /* changed since the last save          */
+	int             dcLastSave;   /* real_time of the last save attempt   */
+	int             dcLastPrune;  /* real_time of the last prune          */
+	int             dcLoadState;  /* 0 loaded, 1 no file, -1 corrupt      */
+	char            dcPath[WGB_PATH_MAX + 64];
+	unsigned long   dcRejects;    /* connects refused this map            */
+	unsigned long   dcFull;       /* sync/insert refusals (table full)    */
+	char            dcLastErr[96];
 
 	/* Last problem logged, so a persisting failure (agent absent, wrong
 	 * secret) is logged once and not at every retry. */
@@ -439,11 +480,80 @@ static int wgb_Now(void)
 	return s_wgb.host ? s_wgb.host->real_time() : 0;
 }
 
+/* Does the host table contain member m? (Append-only ABI rule.) */
+#define WGB_HOST_HAS(h, m) \
+	((h)->struct_size >= (int)(offsetof(wg_host_t, m) + sizeof(((wg_host_t *)0)->m)))
+
+/* Reduce an agent-supplied status value to a serverinfo-safe token:
+ * [A-Za-z0-9._:+-], at most 32 characters (the host's rule; anything
+ * else would be refused there). */
+static void wgb_InfoToken(const char *in, char *out, size_t size)
+{
+	size_t o = 0;
+
+	for (; in && *in && o + 1 < size && o < 32; in++)
+	{
+		char c = *in;
+
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.'
+		    || c == '_' || c == ':' || c == '+' || c == '-')
+		{
+			out[o++] = c;
+		}
+	}
+	out[o] = '\0';
+}
+
+/* MOD-7: keep the serverinfo keys in step with the bridge.
+ *   wg_agent  "down" while the bridge is configured but no agent is
+ *             authenticated (fail-open: the server plays on, only the
+ *             persisted deny cache is enforced); when connected, the
+ *             agent's own status word (status frame, e.g. "ok"), or
+ *             "up" when it sent none.
+ *   wg_proof  the agent's address-proof token while connected (the
+ *             backend reads it with a getstatus query, design §6.10.2),
+ *             otherwise empty = not in serverinfo.
+ * With wg_bridge "" nothing is ever written (the bridge stays inert and
+ * the keys stay absent). */
+static void wgb_Publish(void)
+{
+	char agent[40], proof[40];
+
+	if (!s_wgb.on || !s_wgb.host || !WGB_HOST_HAS(s_wgb.host, serverinfo_set))
+	{
+		return;
+	}
+	if (s_wgb.state == WGB_ST_READY)
+	{
+		wgb_InfoToken(s_wgb.agentStatus, agent, sizeof(agent));
+		if (!agent[0])
+		{
+			wgb_Copy(agent, sizeof(agent), "up");
+		}
+		wgb_InfoToken(s_wgb.agentProof, proof, sizeof(proof));
+	}
+	else
+	{
+		wgb_Copy(agent, sizeof(agent), "down");
+		proof[0] = '\0';
+	}
+	if (s_wgb.pubDone && !strcmp(agent, s_wgb.pubAgent) && !strcmp(proof, s_wgb.pubProof))
+	{
+		return;
+	}
+	s_wgb.host->serverinfo_set("wg_agent", agent);
+	s_wgb.host->serverinfo_set("wg_proof", proof);
+	wgb_Copy(s_wgb.pubAgent, sizeof(s_wgb.pubAgent), agent);
+	wgb_Copy(s_wgb.pubProof, sizeof(s_wgb.pubProof), proof);
+	s_wgb.pubDone = 1;
+}
+
 static void wgb_SetState(wgb_state_t st)
 {
 	s_wgb.state      = st;
 	s_wgb.stateSince = wgb_Now();
 	wgb_UpdateHooks();
+	wgb_Publish();
 }
 
 /* Close the connection and schedule the next attempt. wasError selects
@@ -480,6 +590,10 @@ static void wgb_Disconnect(const char *why, int wasError)
 		s_wgb.backoff = s_wgb.backoff * 2 > WGB_BACKOFF_MAX ? WGB_BACKOFF_MAX : s_wgb.backoff * 2;
 	}
 	s_wgb.subs = WGB_C_DEFAULT;
+	/* A multi-frame full deny sync that did not finish is discarded;
+	 * the live cache stays as it was (the agent re-syncs after the
+	 * reconnect). */
+	s_wgb.dcStaging = 0;
 	wgb_SetState(WGB_ST_IDLE);
 }
 
@@ -570,6 +684,140 @@ static void wgb_GuidHash(const wg_client_info_t *ci, char out[65])
 	}
 	WG_Sha256(ci->guid, n, d);
 	WG_HexEncode(d, sizeof(d), out);
+}
+
+/* Binary SHA-256 of the slot's cl_guid, the deny-cache key. Returns 0,
+ * or -1 when the client has no GUID (bots, broken clients): such a
+ * client can neither be found in nor added to the cache. */
+static int wgb_GuidHashBin(const wg_client_info_t *ci, unsigned char out[32])
+{
+	size_t n = strlen(ci->guid);
+
+	if (n == 0)
+	{
+		return -1;
+	}
+	WG_Sha256(ci->guid, n, out);
+	return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Deny cache (MOD-6)                                                 */
+/* ------------------------------------------------------------------ */
+
+/* Wall clock in Unix seconds (UTC). Ban end times are absolute (the
+ * agent sends them as Unix seconds, the file stores them), unlike the
+ * engine's millisecond clocks, which restart with the process. */
+static unsigned long wgb_UnixNow(void)
+{
+	time_t t = time(NULL);
+
+	return t > 0 ? (unsigned long)t : 0UL;
+}
+
+/* fs_homepath/<fs_game>/wolfguard/denycache — the mod's own directory
+ * in the server's home path, next to its logs and configs; one cache per
+ * game directory, so two servers sharing a homepath with different mods
+ * never mix. '/' works as separator on Windows too. */
+static void wgb_DcSetPath(void)
+{
+	char home[WGB_PATH_MAX], game[64];
+
+	s_wgb.host->cvar_get("fs_homepath", home, sizeof(home));
+	s_wgb.host->cvar_get("fs_game", game, sizeof(game));
+	wgb_Copy(s_wgb.dcPath, sizeof(s_wgb.dcPath), home[0] ? home : ".");
+	wgb_Cat(s_wgb.dcPath, sizeof(s_wgb.dcPath), "/");
+	/* Empty fs_game = the base game directory (cannot happen for a mod
+	 * loaded as fs_game vanguard, but keeps the path well-formed). */
+	wgb_Cat(s_wgb.dcPath, sizeof(s_wgb.dcPath), game[0] ? game : "etmain");
+	wgb_Cat(s_wgb.dcPath, sizeof(s_wgb.dcPath), "/wolfguard/denycache");
+}
+
+/* Map start: load the persisted cache. qagame is reloaded on every map
+ * change, so this is also how the cache survives a map change, and it
+ * is why a ban keeps working after a server restart without the agent
+ * (PHASE2 MOD-6 acceptance). Missing file = empty cache, silently;
+ * corrupt file = empty cache plus ONE warning (the agent's next full
+ * sync rebuilds it; the file is overwritten at the next save). */
+static void wgb_DcLoad(void)
+{
+	char err[96], msg[WGB_PATH_MAX + 200];
+	int  rc;
+
+	wgb_DcSetPath();
+	rc                = WG_Dc_Load(&s_wgb.dc, s_wgb.dcPath, wgb_UnixNow(), err, sizeof(err));
+	s_wgb.dcLoadState = rc;
+	if (rc < 0)
+	{
+		wgb_Copy(msg, sizeof(msg), "deny cache ");
+		wgb_Cat(msg, sizeof(msg), s_wgb.dcPath);
+		wgb_Cat(msg, sizeof(msg), " ignored: ");
+		wgb_Cat(msg, sizeof(msg), err);
+		wgb_Log(WG_LOG_WARN, msg);
+	}
+	else if (rc == 0)
+	{
+		wgb_Copy(msg, sizeof(msg), "deny cache: ");
+		wgb_CatLong(msg, sizeof(msg), s_wgb.dc.n);
+		wgb_Cat(msg, sizeof(msg), " active entries loaded");
+		wgb_Log(WG_LOG_INFO, msg);
+	}
+	s_wgb.dcLastPrune = wgb_Now();
+}
+
+/* Write the cache if it changed. Rate-limited by WGB_DC_SAVE_MS unless
+ * force (shutdown). A failure is logged once per distinct error and
+ * retried at the next interval; the in-memory cache keeps working. */
+static void wgb_DcSave(int force)
+{
+	char err[96], msg[WGB_PATH_MAX + 200];
+
+	if (!s_wgb.dcDirty || !s_wgb.dcPath[0])
+	{
+		return;
+	}
+	if (!force && wgb_Now() - s_wgb.dcLastSave < WGB_DC_SAVE_MS)
+	{
+		return;
+	}
+	s_wgb.dcLastSave = wgb_Now();
+	if (WG_Dc_Save(&s_wgb.dc, s_wgb.dcPath, wgb_UnixNow(), err, sizeof(err)) != 0)
+	{
+		if (strcmp(err, s_wgb.dcLastErr) != 0)
+		{
+			wgb_Copy(s_wgb.dcLastErr, sizeof(s_wgb.dcLastErr), err);
+			wgb_Copy(msg, sizeof(msg), "deny cache: cannot save ");
+			wgb_Cat(msg, sizeof(msg), s_wgb.dcPath);
+			wgb_Cat(msg, sizeof(msg), ": ");
+			wgb_Cat(msg, sizeof(msg), err);
+			wgb_Log(WG_LOG_WARN, msg);
+		}
+		return;
+	}
+	s_wgb.dcLastErr[0] = '\0';
+	s_wgb.dcDirty      = 0;
+	s_wgb.dcLoadState  = 0;
+}
+
+/* Insert into a table, counting and reporting a full table once per
+ * map (silently forgetting a ban would be worse than refusing it with a
+ * visible warning; the agent keeps its own list either way). */
+static int wgb_DcPut(wg_dc_table_t *t, const wg_dc_entry_t *e)
+{
+	if (WG_Dc_Put(t, e) == 0)
+	{
+		return 0;
+	}
+	if (s_wgb.dcFull++ == 0)
+	{
+		char msg[96];
+
+		wgb_Copy(msg, sizeof(msg), "deny cache full (");
+		wgb_CatLong(msg, sizeof(msg), WG_DC_MAX);
+		wgb_Cat(msg, sizeof(msg), " entries) - further entries refused");
+		wgb_Log(WG_LOG_WARN, msg);
+	}
+	return -1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -816,55 +1064,12 @@ static void wgb_OnSubscribe(const unsigned char *p, size_t n)
 	wgb_UpdateHooks();
 }
 
-/* Canonical public ban id: WG-XXXX-XXXX in Crockford base32 upper case
- * (digits and letters without I, L, O, U), as the website issues them. */
-static int wgb_ValidBanId(const char *s)
-{
-	int i;
-
-	if (strlen(s) != 12 || s[0] != 'W' || s[1] != 'G' || s[2] != '-' || s[7] != '-')
-	{
-		return 0;
-	}
-	for (i = 3; i < 12; i++)
-	{
-		char c = s[i];
-
-		if (i == 7)
-		{
-			continue;
-		}
-		if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')) || c == 'I' || c == 'L'
-		    || c == 'O' || c == 'U')
-		{
-			return 0;
-		}
-	}
-	return 1;
-}
-
-/* Public reason: printable ASCII, colour codes (^X) removed, at most
- * WGB_REASON_MAX characters — a buggy or hostile agent cannot inject
- * formatting or newlines into a kick message (DESIGN §6.10.5). */
-static void wgb_SanitiseReason(const char *in, char *out, size_t size)
-{
-	size_t o = 0;
-
-	while (*in && o + 1 < size && o < WGB_REASON_MAX)
-	{
-		if (*in == '^' && in[1])
-		{
-			in += 2;
-			continue;
-		}
-		if ((unsigned char)*in >= 0x20 && (unsigned char)*in <= 0x7e)
-		{
-			out[o++] = *in;
-		}
-		in++;
-	}
-	out[o] = '\0';
-}
+/* Ban id and public reason checks: shared with the host and the deny
+ * cache (wg_messages.c), so all three agree on what is valid. The host
+ * checks again; the bridge checks first so the agent gets a precise
+ * act_result ("invalid") instead of a generic "refused by the host". */
+#define wgb_ValidBanId(s)                WG_Msg_ValidBanId(s)
+#define wgb_SanitiseReason(in, out, sz)  WG_Msg_SanitiseReason((in), (out), (sz))
 
 static int wgb_ParseTier(const char *v)
 {
@@ -912,18 +1117,52 @@ static void wgb_SendActResult(const char *id, int slot, const char *sid, int tie
 	wgb_Send(&f, WGB_T_ACT_RESULT, -1);
 }
 
+/* Strict unsigned decimal for "until" (Unix seconds): digits only, at
+ * most WG_MSG_TIME_MAX. WGB_ParseInt works on long, which is 32 bits on
+ * Windows and would end in 2038. Returns 0 on success. */
+static int wgb_ParseUnix(const char *v, unsigned long *out)
+{
+	unsigned long t = 0;
+
+	if (!*v || strlen(v) > 10)
+	{
+		return -1;
+	}
+	for (; *v; v++)
+	{
+		if (*v < '0' || *v > '9' || t > (WG_MSG_TIME_MAX - (unsigned long)(*v - '0')) / 10UL)
+		{
+			return -1;
+		}
+		t = t * 10UL + (unsigned long)(*v - '0');
+	}
+	*out = t;
+	return 0;
+}
+
 /* An act (verdict) from the agent: validate everything, then hand it to
- * host->act, which decides what is carried out (since v0.8.0 OBSERVED
- * and FLAGGED are logged, KICK and above are refused until the
- * enforcement path exists). The outcome always goes back as act_result,
- * so the agent never assumes a verdict took effect when it did not. */
+ * the host, which formats and executes it (since v0.9.0 all five tiers:
+ * KICK and above drop the player with the message of wg_messages.c).
+ * The outcome always goes back as act_result, so the agent never
+ * assumes a verdict took effect when it did not.
+ *
+ * Fields beyond protocol-1 v0.9.0-bridge: until (ban end, Unix s),
+ * announce (0/1: chat line override; absent = server default), source
+ * (local/backend/banlist/...: shown as "agent:<source>" in the log and
+ * wg_players). All optional, unknown values rejected, not guessed. */
 static void wgb_OnAct(const unsigned char *p, size_t n)
 {
 	char             id[40], slotS[16], sid[24], tierS[24], banId[24], reasonIn[256];
+	char             untilS[24], annS[8], srcIn[24], src[40];
 	char             reason[WGB_REASON_MAX + 1];
 	wg_client_info_t ci;
-	long             slot = -1;
-	int              tier;
+	wg_dc_entry_t    de;
+	unsigned char    gh[32];
+	int              haveGuid;
+	long             slot = -1, ann = -1;
+	unsigned long    until = 0, now = wgb_UnixNow();
+	int              tier, flags = 0, rc;
+	size_t           i;
 
 	if (WGB_KvGet(p, n, "id", id, sizeof(id)) < 0)
 	{
@@ -972,20 +1211,108 @@ static void wgb_OnAct(const unsigned char *p, size_t n)
 		wgb_SendActResult(id, (int)slot, sid, tier, "invalid", "ban tiers need a ban_id");
 		return;
 	}
+	/* End time: required and in the future for TEMP_BAN, optional for
+	 * GLOBAL_BAN (0 / absent = no end). The host re-checks. */
+	if (WGB_KvGet(p, n, "until", untilS, sizeof(untilS)) >= 0 && untilS[0]
+	    && wgb_ParseUnix(untilS, &until) != 0)
+	{
+		wgb_SendActResult(id, (int)slot, sid, tier, "invalid", "until is not a Unix time");
+		return;
+	}
+	if (tier == WG_TIER_TEMP_BAN && until <= now)
+	{
+		wgb_SendActResult(id, (int)slot, sid, tier, "invalid", "TEMP_BAN needs until in the future");
+		return;
+	}
+	if (tier == WG_TIER_GLOBAL_BAN && until != 0 && until <= now)
+	{
+		wgb_SendActResult(id, (int)slot, sid, tier, "invalid", "until lies in the past");
+		return;
+	}
+	if (WGB_KvGet(p, n, "announce", annS, sizeof(annS)) >= 0
+	    && WGB_ParseInt(annS, 0, 1, &ann) != 0)
+	{
+		wgb_SendActResult(id, (int)slot, sid, tier, "invalid", "announce must be 0 or 1");
+		return;
+	}
+	flags = (ann == 1) ? WG_ACT_F_ANNOUNCE : (ann == 0) ? WG_ACT_F_NO_ANNOUNCE : 0;
+	/* source: a short lower-case token; prefixed with "agent:" so the
+	 * views can never show an agent verdict as the mod's own. */
+	wgb_Copy(src, sizeof(src), "agent");
+	if (WGB_KvGet(p, n, "source", srcIn, sizeof(srcIn)) >= 0 && srcIn[0])
+	{
+		for (i = 0; srcIn[i]; i++)
+		{
+			if (!((srcIn[i] >= 'a' && srcIn[i] <= 'z') || srcIn[i] == '_'))
+			{
+				break;
+			}
+		}
+		if (srcIn[i] || i > 16)
+		{
+			wgb_SendActResult(id, (int)slot, sid, tier, "invalid", "source must be a-z/_");
+			return;
+		}
+		wgb_Cat(src, sizeof(src), ":");
+		wgb_Cat(src, sizeof(src), srcIn);
+	}
 	if (WGB_KvGet(p, n, "reason", reasonIn, sizeof(reasonIn)) < 0)
 	{
 		reasonIn[0] = '\0';
 	}
 	wgb_SanitiseReason(reasonIn, reason, sizeof(reason));
 
-	if (s_wgb.host->act((int)slot, (wg_ban_tier_t)tier, banId[0] ? banId : NULL, reason) == 0)
+	/* The GUID hash must be taken BEFORE the act: KICK and above drop
+	 * the player synchronously, after which the slot is empty. */
+	haveGuid = (wgb_GuidHashBin(&ci, gh) == 0);
+
+	if (WGB_HOST_HAS(s_wgb.host, act_ex))
 	{
-		wgb_SendActResult(id, (int)slot, sid, tier, "done", "");
+		rc = s_wgb.host->act_ex((int)slot, (wg_ban_tier_t)tier, banId[0] ? banId : NULL, reason,
+		                        until, flags, src);
 	}
 	else
 	{
-		wgb_SendActResult(id, (int)slot, sid, tier, "refused", "refused by the host");
+		/* Pre-v0.9.0 host (mismatched build): only the plain service. */
+		rc = s_wgb.host->act((int)slot, (wg_ban_tier_t)tier, banId[0] ? banId : NULL, reason);
 	}
+	if (rc != 0)
+	{
+		wgb_SendActResult(id, (int)slot, sid, tier, "refused", "refused by the host");
+		return;
+	}
+
+	/* A ban that was carried out also goes into the deny cache (design
+	 * §6.10.5: "drop + deny-cache entry"), so the player is refused at
+	 * every connect until it ends — with or without the agent. */
+	if (tier == WG_TIER_TEMP_BAN || tier == WG_TIER_GLOBAL_BAN)
+	{
+		if (!haveGuid)
+		{
+			wgb_SendActResult(id, (int)slot, sid, tier, "done", "no cl_guid: not added to the deny cache");
+			return;
+		}
+		memset(&de, 0, sizeof(de));
+		memcpy(de.hash, gh, sizeof(de.hash));
+		wgb_Copy(de.banId, sizeof(de.banId), banId);
+		de.tier  = tier;
+		de.until = until;
+		wgb_Copy(de.reason, sizeof(de.reason), reason);
+		if (wgb_DcPut(&s_wgb.dc, &de) != 0)
+		{
+			wgb_SendActResult(id, (int)slot, sid, tier, "done", "deny cache full: not cached");
+			return;
+		}
+		if (s_wgb.dcStaging)
+		{
+			/* Keep a running multi-frame full sync consistent too. */
+			wgb_DcPut(&s_wgb.dcStage, &de);
+		}
+		s_wgb.dcDirty = 1;
+		wgb_SendActResult(id, (int)slot, sid, tier, "done", "deny cache entry added");
+		return;
+	}
+	wgb_SendActResult(id, (int)slot, sid, tier, "done", "");
 }
 
 static void wgb_OnStatus(const unsigned char *p, size_t n)
@@ -1000,6 +1327,8 @@ static void wgb_OnStatus(const unsigned char *p, size_t n)
 	{
 		wgb_Copy(s_wgb.agentProof, sizeof(s_wgb.agentProof), v);
 	}
+	/* MOD-7: the same values become the serverinfo keys. */
+	wgb_Publish();
 }
 
 static void wgb_OnLog(const unsigned char *p, size_t n)
@@ -1049,29 +1378,132 @@ static void wgb_OnConsoleReply(const unsigned char *p, size_t n)
 	}
 }
 
-/* deny_sync: the deny cache itself is task MOD-6 (not in this build).
- * The frame is accepted and acknowledged in the log once per map, so an
- * agent can already exercise the message. */
+/* deny_sync (MOD-6): the agent's ban list for this server.
+ *
+ *   mode=full   the entries are the complete list and replace the cache.
+ *               A list too big for one 64 KiB frame (~400 entries per
+ *               frame) is sent as several full frames with last=0 and a
+ *               final one with last=1 (default 1): they are collected in
+ *               a staging table and swapped in at once, so a connect in
+ *               between is checked against the complete old list, never
+ *               a half-filled new one. The agent must include the bans
+ *               it issued itself (they are part of "its" list).
+ *   mode=delta  entry= adds or replaces, remove=<guid_sha256> deletes.
+ *
+ * entry = <guid_sha256>,<ban_id|->,<TEMP_BAN|GLOBAL_BAN>,<until>,<reason>
+ * (wg_denycache.h). Malformed entries are skipped and counted; the
+ * outcome goes back as deny_ack and into one log line per sync. */
 static void wgb_OnDenySync(const unsigned char *p, size_t n)
 {
-	static int logged;
-	char       v[WGB_MAX_VALUE + 1];
-	size_t     pos = 0;
-	long       entries = 0;
-	char       msg[160];
+	char          v[WGB_MAX_VALUE + 1], mode[16], lastS[8], msg[200];
+	size_t        pos;
+	long          last = 1;
+	unsigned long added = 0, removed = 0, invalid = 0;
+	unsigned char h[32];
+	wg_dc_entry_t e;
+	wg_dc_table_t *dst;
+	wgb_frame_t   f;
 
+	if (WGB_KvGet(p, n, "mode", mode, sizeof(mode)) < 0
+	    || (strcmp(mode, "full") != 0 && strcmp(mode, "delta") != 0))
+	{
+		wgb_Log(WG_LOG_WARN, "deny_sync without mode=full|delta ignored");
+		return;
+	}
+	if (WGB_KvGet(p, n, "last", lastS, sizeof(lastS)) >= 0 && WGB_ParseInt(lastS, 0, 1, &last) != 0)
+	{
+		last = 1;
+	}
+
+	if (!strcmp(mode, "full"))
+	{
+		/* First frame of a full sync: start a fresh staging table. */
+		if (!s_wgb.dcStaging)
+		{
+			WG_Dc_Clear(&s_wgb.dcStage);
+			s_wgb.dcStaging = 1;
+		}
+		dst = &s_wgb.dcStage;
+	}
+	else
+	{
+		dst = &s_wgb.dc;
+		pos = 0;
+		while (WGB_KvNext(p, n, &pos, "remove", v, sizeof(v)) >= 0)
+		{
+			if (WG_HexDecode(v, strlen(v), h, sizeof(h)) != 0)
+			{
+				invalid++;
+				continue;
+			}
+			removed += (unsigned long)WG_Dc_Remove(&s_wgb.dc, h);
+			if (s_wgb.dcStaging)
+			{
+				WG_Dc_Remove(&s_wgb.dcStage, h);
+			}
+		}
+	}
+
+	pos = 0;
 	while (WGB_KvNext(p, n, &pos, "entry", v, sizeof(v)) >= 0)
 	{
-		entries++;
+		if (WG_Dc_ParseEntry(v, &e) != 0)
+		{
+			invalid++;
+			continue;
+		}
+		if (wgb_DcPut(dst, &e) == 0)
+		{
+			added++;
+			/* A delta during a running full sync must survive the swap. */
+			if (dst == &s_wgb.dc && s_wgb.dcStaging)
+			{
+				wgb_DcPut(&s_wgb.dcStage, &e);
+			}
+		}
 	}
-	if (!logged)
+
+	if (!strcmp(mode, "full") && last)
 	{
-		logged = 1;
-		wgb_Copy(msg, sizeof(msg), "deny_sync received (");
-		wgb_CatLong(msg, sizeof(msg), entries);
-		wgb_Cat(msg, sizeof(msg), " entries) - no deny cache in this build yet, ignored");
-		wgb_Log(WG_LOG_INFO, msg);
+		/* Complete: the staged list becomes the cache in one step. */
+		memcpy(&s_wgb.dc, &s_wgb.dcStage, sizeof(s_wgb.dc));
+		s_wgb.dcStaging = 0;
 	}
+	if (dst == &s_wgb.dc || (!strcmp(mode, "full") && last))
+	{
+		WG_Dc_Prune(&s_wgb.dc, wgb_UnixNow());
+		s_wgb.dcDirty = 1;
+	}
+
+	/* One line per sync frame: deny syncs are rare (agent start, list
+	 * changes), and an admin wants to see that the list arrived. */
+	wgb_Copy(msg, sizeof(msg), "deny_sync ");
+	wgb_Cat(msg, sizeof(msg), mode);
+	if (!strcmp(mode, "full") && !last)
+	{
+		wgb_Cat(msg, sizeof(msg), " (part)");
+	}
+	wgb_Cat(msg, sizeof(msg), ": +");
+	wgb_CatLong(msg, sizeof(msg), (long)added);
+	wgb_Cat(msg, sizeof(msg), " -");
+	wgb_CatLong(msg, sizeof(msg), (long)removed);
+	wgb_Cat(msg, sizeof(msg), " invalid=");
+	wgb_CatLong(msg, sizeof(msg), (long)invalid);
+	wgb_Cat(msg, sizeof(msg), ", cache now ");
+	wgb_CatLong(msg, sizeof(msg), s_wgb.dc.n);
+	wgb_Cat(msg, sizeof(msg), " entries");
+	wgb_Log(invalid ? WG_LOG_WARN : WG_LOG_INFO, msg);
+
+	/* deny_ack: the agent learns what the mod actually holds now. */
+	WGB_FrameBegin(&f, s_wgb.fbuf, sizeof(s_wgb.fbuf));
+	WGB_FrameStr(&f, "mode", mode);
+	WGB_FrameInt(&f, "last", last);
+	WGB_FrameInt(&f, "added", (long)added);
+	WGB_FrameInt(&f, "removed", (long)removed);
+	WGB_FrameInt(&f, "invalid", (long)invalid);
+	WGB_FrameInt(&f, "entries", s_wgb.dc.n);
+	WGB_FrameInt(&f, "staged", s_wgb.dcStaging ? s_wgb.dcStage.n : 0);
+	wgb_Send(&f, WGB_T_DENY_ACK, -1);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1358,10 +1790,6 @@ static void wgb_Receive(void)
 /* Provider hooks                                                     */
 /* ------------------------------------------------------------------ */
 
-/* Does the host table contain member m? (Append-only ABI rule.) */
-#define WGB_HOST_HAS(h, m) \
-	((h)->struct_size >= (int)(offsetof(wg_host_t, m) + sizeof(((wg_host_t *)0)->m)))
-
 static int wgb_Init(const wg_host_t *host, const wg_init_info_t *info)
 {
 	char tmp[WGB_PATH_MAX];
@@ -1407,6 +1835,11 @@ static int wgb_Init(const wg_host_t *host, const wg_init_info_t *info)
 	}
 
 	s_wgb.on = 1;
+	/* MOD-6: the persisted deny cache applies from the first connect of
+	 * the map on, agent or not (fail-open for gameplay, but a known ban
+	 * stays enforced until it expires). Only with a configured bridge:
+	 * wg_bridge "" means "WolfGuard bridge off", completely inert. */
+	wgb_DcLoad();
 	wgb_SetState(WGB_ST_IDLE);
 	/* First attempt right away, so the agent is connected within the
 	 * first frames of the map. */
@@ -1434,12 +1867,71 @@ static void wgb_Shutdown(int restart)
 			wgb_Drain(WGB_QUEUE_CAP);
 		}
 	}
+	/* Persist a changed deny cache now: the next map's module loads it
+	 * from disk a moment later, and a server quit must not lose bans. */
+	if (s_wgb.on)
+	{
+		wgb_DcSave(1);
+	}
 	WGB_IO_Close(&s_wgb.io);
 	memset(s_wgb.key, 0, sizeof(s_wgb.key));
 	s_wgb.state = WGB_ST_OFF;
 	s_wgb.on    = 0;
 	wgb_UpdateHooks();
 	s_wgb.host = NULL;
+}
+
+/* MOD-5: refuse a client whose GUID hash is in the deny cache. Runs
+ * synchronously inside client_connect (one SHA-256, one table scan), so
+ * the banned player sees the ban message on the connect screen instead
+ * of after loading the map. Bots are never checked (never acted on).
+ * Also applies to the automatic reconnect of a map change: a player
+ * banned through a deny_sync while playing is refused at the next map.
+ * Returns 1 when the client must be refused. */
+static int wgb_DenyCheck(int clientNum, int isBot)
+{
+	wg_client_info_t    ci;
+	const wg_dc_entry_t *e;
+	unsigned char       h[32];
+	char                hex[65];
+	wgb_frame_t         f;
+
+	if (isBot || s_wgb.dc.n == 0 || s_wgb.host->client_info(clientNum, &ci) != 0 || ci.isBot
+	    || wgb_GuidHashBin(&ci, h) != 0)
+	{
+		return 0;
+	}
+	e = WG_Dc_Find(&s_wgb.dc, h, wgb_UnixNow());
+	if (!e)
+	{
+		return 0;
+	}
+	s_wgb.dcRejects++;
+
+	/* Tell the agent (if connected): the player never gets a session,
+	 * so this is the only trace it sees of the attempt. */
+	if (s_wgb.state == WGB_ST_READY)
+	{
+		WG_HexEncode(h, sizeof(h), hex);
+		WGB_FrameBegin(&f, s_wgb.fbuf, sizeof(s_wgb.fbuf));
+		WGB_FrameInt(&f, "slot", clientNum);
+		WGB_FrameStr(&f, "guid_sha256", hex);
+		WGB_FrameStr(&f, "ban_id", e->banId[0] ? e->banId : "-");
+		WGB_FrameInt(&f, "tier", e->tier);
+		WGB_FrameInt(&f, "t", s_wgb.host->level_time());
+		wgb_Send(&f, WGB_T_CLIENT_REJECTED, -1);
+	}
+
+	/* The host formats the message (same templates as a live ban) and,
+	 * because this runs inside client_connect, keeps it as the
+	 * rejection text instead of dropping anyone. A host without act_ex
+	 * still refuses the client, with its generic text. */
+	if (WGB_HOST_HAS(s_wgb.host, act_ex))
+	{
+		s_wgb.host->act_ex(clientNum, (wg_ban_tier_t)e->tier, e->banId[0] ? e->banId : NULL,
+		                   e->reason, e->until, WG_ACT_F_NO_ANNOUNCE, "denycache");
+	}
+	return 1;
 }
 
 static int wgb_ClientConnect(int clientNum, const char *userinfo, int firstTime, int isBot)
@@ -1449,6 +1941,13 @@ static int wgb_ClientConnect(int clientNum, const char *userinfo, int firstTime,
 	{
 		return 0;
 	}
+	if (wgb_DenyCheck(clientNum, isBot))
+	{
+		/* No session, no client_connect event: the client never joins.
+		 * Forget whatever was cached for the slot. */
+		s_wgb.sid[clientNum][0] = '\0';
+		return 1;
+	}
 	/* Fresh state for the slot (a new player may have taken it). */
 	memset(&s_wgb.aim[clientNum], 0, sizeof(s_wgb.aim[clientNum]));
 	s_wgb.cmdCount[clientNum] = 0;
@@ -1457,7 +1956,6 @@ static int wgb_ClientConnect(int clientNum, const char *userinfo, int firstTime,
 	{
 		wgb_SendConnect(clientNum, firstTime, isBot, 0);
 	}
-	/* Never rejects: connect-time rejection is task MOD-5. */
 	return 0;
 }
 
@@ -1705,6 +2203,136 @@ static void wgb_Damage(const wg_damage_t *d)
 	wgb_Send(&f, WGB_T_DAMAGE, WGB_DROP_DAMAGE);
 }
 
+/* Server command wg_denycache (MOD-6), handled by the bridge itself so
+ * it also works while the agent is down — which is exactly when an admin
+ * may need it (e.g. a wrong ban must be lifted and the agent cannot
+ * sync):
+ *   wg_denycache                      list the entries (at most 64)
+ *   wg_denycache remove <WG-id|hash>  delete by ban id, or by GUID hash
+ *                                     (full 64 hex or a prefix of >= 8)
+ * The list shows only the first 16 hex digits of the hash (the raw GUID
+ * is never known to the mod's cache). A removal is local: the agent's
+ * next full sync brings back what its list still contains — a global
+ * ban is lifted on the website, not here (design: rcon stays local). */
+static void wgb_DenyCacheCmd(const char *line)
+{
+	void        (*pr)(const char *) = s_wgb.host->console_print;
+	char        out[300], hex[65], when[20], arg[80];
+	const char  *a;
+	int         i, removed = 0;
+	size_t      alen;
+
+	if (!pr)
+	{
+		return;
+	}
+	/* argv[1] / argv[2] from the dispatched command line. */
+	a = strchr(line, ' ');
+	while (a && *a == ' ')
+	{
+		a++;
+	}
+	if (!a || !*a)
+	{
+		wgb_Copy(out, sizeof(out), "deny cache: ");
+		wgb_CatLong(out, sizeof(out), s_wgb.dc.n);
+		wgb_Cat(out, sizeof(out), " entries (");
+		wgb_Cat(out, sizeof(out), s_wgb.dcPath);
+		wgb_Cat(out, sizeof(out), ")");
+		pr(out);
+		for (i = 0; i < s_wgb.dc.n && i < 64; i++)
+		{
+			const wg_dc_entry_t *e = &s_wgb.dc.e[i];
+
+			WG_HexEncode(e->hash, sizeof(e->hash), hex);
+			hex[16] = '\0';
+			WG_Msg_FormatUtc(e->until, when, sizeof(when));
+			wgb_Copy(out, sizeof(out), "  ");
+			wgb_Cat(out, sizeof(out), hex);
+			wgb_Cat(out, sizeof(out), e->tier == WG_TIER_GLOBAL_BAN ? " GLOBAL_BAN " : " TEMP_BAN   ");
+			wgb_Cat(out, sizeof(out), e->banId[0] ? e->banId : "(pending)   ");
+			wgb_Cat(out, sizeof(out), " until ");
+			wgb_Cat(out, sizeof(out), e->until ? when : "-");
+			wgb_Cat(out, sizeof(out), " \"");
+			wgb_Cat(out, sizeof(out), e->reason);
+			wgb_Cat(out, sizeof(out), "\"");
+			pr(out);
+		}
+		if (s_wgb.dc.n > 64)
+		{
+			pr("  ... (list cut at 64 entries)");
+		}
+		return;
+	}
+	if (strncmp(a, "remove ", 7) != 0)
+	{
+		pr("usage: wg_denycache [remove <WG-XXXX-XXXX | guid_sha256 or a prefix of >= 8 hex>]");
+		return;
+	}
+	a += 7;
+	while (*a == ' ')
+	{
+		a++;
+	}
+	wgb_Copy(arg, sizeof(arg), a);
+	alen = strlen(arg);
+	while (alen > 0 && arg[alen - 1] == ' ')
+	{
+		arg[--alen] = '\0';
+	}
+	if (wgb_ValidBanId(arg))
+	{
+		removed = WG_Dc_RemoveBanId(&s_wgb.dc, arg);
+	}
+	else if (alen >= 8 && alen <= 64)
+	{
+		for (i = s_wgb.dc.n - 1; i >= 0; i--)
+		{
+			size_t k;
+
+			WG_HexEncode(s_wgb.dc.e[i].hash, 32, hex);
+			for (k = 0; k < alen; k++)
+			{
+				char c = arg[k];
+
+				if (c >= 'A' && c <= 'F')
+				{
+					c = (char)(c - 'A' + 'a');
+				}
+				if (c != hex[k])
+				{
+					break;
+				}
+			}
+			if (k == alen)
+			{
+				removed += WG_Dc_Remove(&s_wgb.dc, s_wgb.dc.e[i].hash);
+			}
+		}
+	}
+	else
+	{
+		pr("wg_denycache: give a ban id WG-XXXX-XXXX or at least 8 hex digits of the GUID hash");
+		return;
+	}
+	if (removed)
+	{
+		s_wgb.dcDirty = 1;
+		wgb_DcSave(1);
+	}
+	/* Logged (games.log), not only printed: lifting a ban by hand is an
+	 * admin action that must be traceable. */
+	wgb_Copy(out, sizeof(out), "deny cache: ");
+	wgb_CatLong(out, sizeof(out), removed);
+	wgb_Cat(out, sizeof(out), " entries removed by console command (");
+	wgb_Cat(out, sizeof(out), arg);
+	wgb_Cat(out, sizeof(out), "), ");
+	wgb_CatLong(out, sizeof(out), s_wgb.dc.n);
+	wgb_Cat(out, sizeof(out), " left");
+	wgb_Log(WG_LOG_INFO, out);
+	pr(out);
+}
+
 /* A server console / rcon command the mod does not know. wg_* commands
  * are the agent's namespace (DESIGN §6.10.5 "agent-handled wg_*
  * commands"): forwarded when connected; the agent answers with
@@ -1718,6 +2346,13 @@ static int wgb_ConsoleCommand(const char *cmd)
 	    || cmd[2] != '_')
 	{
 		return 0;
+	}
+	/* The bridge's own command (MOD-6) is never forwarded. */
+	if (!strcmp(cmd + 3, "denycache"))
+	{
+		s_wgb.host->cmd_args(line, sizeof(line));
+		wgb_DenyCacheCmd(line);
+		return 1;
 	}
 	if (s_wgb.state != WGB_ST_READY)
 	{
@@ -1744,6 +2379,18 @@ static void wgb_Frame(int levelTime)
 		return;
 	}
 	now = wgb_Now();
+
+	/* Deny cache upkeep, independent of the agent link: drop expired
+	 * entries once a minute, write a changed cache at most every 2 s. */
+	if (now - s_wgb.dcLastPrune >= WGB_DC_PRUNE_MS)
+	{
+		s_wgb.dcLastPrune = now;
+		if (WG_Dc_Prune(&s_wgb.dc, wgb_UnixNow()) > 0)
+		{
+			s_wgb.dcDirty = 1;
+		}
+	}
+	wgb_DcSave(0);
 
 	switch (s_wgb.state)
 	{
@@ -1896,6 +2543,22 @@ static void wgb_PrintStatus(void)
 	wgb_CatLong(line, sizeof(line), (long)s_wgb.overflowCloses);
 	pr(line);
 
+	/* MOD-6 deny cache: size, file state, refusals this map. */
+	wgb_Copy(line, sizeof(line), "^7  Deny cache:   ");
+	wgb_CatLong(line, sizeof(line), s_wgb.dc.n);
+	wgb_Cat(line, sizeof(line), " entries, ");
+	wgb_CatLong(line, sizeof(line), (long)s_wgb.dcRejects);
+	wgb_Cat(line, sizeof(line), " connects refused this map, file ");
+	wgb_Cat(line, sizeof(line), s_wgb.dcLoadState < 0 ? "^3corrupt (ignored)^7" : s_wgb.dcDirty ? "pending write"
+	        : s_wgb.dcLoadState == 1 ? "none yet" : "ok");
+	if (s_wgb.dcLastErr[0])
+	{
+		wgb_Cat(line, sizeof(line), " ^3(");
+		wgb_Cat(line, sizeof(line), s_wgb.dcLastErr);
+		wgb_Cat(line, sizeof(line), ")^7");
+	}
+	pr(line);
+
 	wgb_Copy(line, sizeof(line), "^7  Drops (hot):  cmd=");
 	wgb_CatLong(line, sizeof(line), (long)s_wgb.drops[WGB_DROP_CMD]);
 	wgb_Cat(line, sizeof(line), " aim=");
@@ -1915,7 +2578,8 @@ static wg_interface_t s_wgb_iface =
 	sizeof(wg_interface_t),
 	"bridge",
 	"proto1",
-	0,                       /* flags: not WG_PROVIDER_ACTIVE, see wg_interface.h */
+	0,                       /* flags: not WG_PROVIDER_ACTIVE (that variant claims a
+	                          * verified backend link), see wg_interface.h */
 	wgb_Init,
 	wgb_Shutdown,
 	wgb_ClientConnect,

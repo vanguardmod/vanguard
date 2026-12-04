@@ -171,6 +171,24 @@ profile (your own file goes into
 default) keeps the behaviour above.
 Rule table and details: [`CVAR_RULES.md`](CVAR_RULES.md).
 
+**WolfGuard agent (v0.9.0+, optional).** Without further setup the
+server runs WolfGuard's open checks only (log only, nothing is kicked).
+To connect a WolfGuard agent running on the same machine, start the
+server with its socket path on the **command line** (these cvars cannot
+be set over rcon):
+
+```bash
+./etlded +set fs_game vanguard +set wg_bridge /run/wolfguard/wg.sock +map oasis
+```
+
+Then the mod carries out the agent's verdicts (kick, temp ban, global
+ban), and refuses banned players at connect from its deny cache
+`<homepath>/vanguard/wolfguard/denycache` — also while the agent is
+down. `set wg_announce 0` in `server.cfg` turns off the chat line
+announcing bans. `wg_status` shows the state, `wg_denycache` the cached
+bans. Protocol and setup details:
+[`WG_BRIDGE.md`](WG_BRIDGE.md), [`WOLFGUARD.md`](WOLFGUARD.md).
+
 ## Upgrading from a previous VanguardMod version
 
 ```bash
@@ -182,6 +200,9 @@ unzip /tmp/vanguard-v0.4.4-server.zip
 ```
 
 Back up any of your own `.cfg` files in `vanguard/` before the `rm`.
+If your server's homepath is the install directory (no separate
+`fs_homepath`), also keep `vanguard/wolfguard/` — it holds the WolfGuard
+deny cache (v0.9.0+) and telemetry.
 If you unpack over an existing install instead of replacing it, delete
 the previous `vanguard_v*.pk3` yourself (otherwise clients are offered
 both), and when coming from v0.7.x also the loose `cgame*` / `ui*`

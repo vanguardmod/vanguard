@@ -96,4 +96,24 @@ void WGB_IO_DefaultSecretPath(const char *bridgePath, char *out, size_t outSize)
  * hash), or "" when it cannot be determined. */
 void WGB_IO_ModulePath(char *out, size_t outSize);
 
+/* ---- v0.9.0 (MOD-6): files of the deny cache ----
+ *
+ * The deny cache (wg_denycache.c) is written with plain C stdio, like
+ * the secret file is read. Only the two steps that differ per OS live
+ * here. Both are called rarely (at most every few seconds, and only
+ * when the cache changed), never per frame. */
+
+/* Create directory path if it does not exist (one level; the parent
+ * must exist). Mode 0750 on Unix: the cache names ban ids and hashed
+ * GUIDs, other local users have no business reading it. Returns 0 when
+ * the directory exists afterwards, -1 otherwise. */
+int WGB_IO_MakeDir(const char *path);
+
+/* Atomically replace dst by src (src is a fully written temporary file
+ * in the same directory): POSIX rename(), Windows MoveFileExA with
+ * MOVEFILE_REPLACE_EXISTING. A crash during the write therefore leaves
+ * either the old or the new file, never a half-written one. Returns 0
+ * on success, -1 otherwise (src is then removed). */
+int WGB_IO_ReplaceFile(const char *src, const char *dst);
+
 #endif /* VANGUARD_GAME_WOLFGUARD_WG_BRIDGE_IO_H */
