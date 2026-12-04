@@ -142,7 +142,7 @@ build looks like this (colour codes removed):
 ========================================================
   VANGUARDMOD v0.9.x
 --------------------------------------------------------
-  WolfGuard:    phase 1 (log-only signal collection)
+  WolfGuard:    phase 2 bridge (verdicts via agent)
   Provider:     bridge off (no enforcement)
   Info:         https://vanguardmod.com
   Mode:         cup-orthodox
@@ -151,9 +151,14 @@ build looks like this (colour codes removed):
 ```
 
 `Mode` is `fun-public` with `vg_fun 1`. The two WolfGuard lines say what
-actually runs: the open phase 1 collectors (telemetry, checks,
-integrity) are compiled into every build and only log — hence
-"log-only" on the first line. Since v0.9.0 the `Provider` line shows the
+actually runs. The first line is static: every build is the phase 2
+bridge — the open phase 1 collectors (telemetry, checks, integrity) run
+underneath and only log, and every kick or ban the mod carries out is an
+agent's verdict (live, or remembered in the deny cache); the mod never
+decides one itself. Whether that applies right now is the second line's
+job. (v0.9.0-rc1 and v0.8.x printed `phase 1 (log-only signal
+collection)` here, which contradicted `agent connected (enforcing)` on
+the line below it; changed for v0.9.0.) Since v0.9.0 the `Provider` line shows the
 bridge state — `bridge off` (`wg_bridge ""`, the default), `agent not
 connected`, `agent handshake` or `agent connected` — followed by what it
 means for enforcement:
@@ -233,7 +238,10 @@ What it is and is not, from WolfGuard's point of view:
   cheaters.
 - **Mostly silent.** No kick, no player message. The server sees only
   `rate` and `snaps` (userinfo) and logs a `cvar_violation` with
-  `src=userinfo` for them — slot and GUID hash, never a name. Group A of
+  `src=userinfo` for them — slot and GUID hash, never a name — judged
+  only after a 10 s grace period from `ClientBegin`, so the client's
+  connect-time defaults (before cgame applied the rules) are not
+  logged (see `CVAR_RULES.md`). Group A of
   the set ("tripwires": `CVAR_CHEAT` renderer cvars a stock client
   cannot change) only becomes useful once clients report their values —
   that compliance report (`src=client`) is planned for v0.9.x (MOD-13).
@@ -434,7 +442,9 @@ A ban without an id (the agent offline, its id pool empty) shows `Ban ID
 pending. See https://vanguardmod.com/bans` instead; the bridge itself
 requires an id for both ban tiers. The end time is shown rounded **up**
 to the full minute, so a player who waits until the shown time is
-always let in. The client shows the text as `Server Disconnected -
+always let in — the same minute in the player message, the `act` log
+line and the `wg_denycache` list (one helper, `WG_Msg_FormatUtcCeil`;
+v0.9.0-rc1's list rounded down and could show a minute earlier). The client shows the text as `Server Disconnected -
 <text>`; the engine also prints `<name> <text>` to the other players'
 consoles (engine behaviour for every kick).
 

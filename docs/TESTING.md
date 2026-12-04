@@ -81,7 +81,7 @@ removed):
     ========================================================
       VANGUARDMOD v0.8.x
     --------------------------------------------------------
-      WolfGuard:    phase 1 (log-only signal collection)
+      WolfGuard:    phase 2 bridge (verdicts via agent)
       Provider:     bridge off (no enforcement)
       ...
     Game Initialization completed in 0.<...> seconds

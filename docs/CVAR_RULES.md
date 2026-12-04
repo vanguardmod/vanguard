@@ -88,7 +88,8 @@ stay, and a rule for the same cvar is replaced by ours (e.g.
 `rate` and `snaps` are the two restricted cvars the server can see
 itself: the client sends them in its userinfo, and the server uses
 exactly those values. Whenever a player's userinfo changes (and once
-for every player after a set was applied) the server compares them
+for every player after a set was applied) — but only after the
+player's **grace period** (below) — the server compares them
 with the active `sv_cvar` rules for `rate` / `snaps` — from any source,
 named set or `.config` — using the same semantics as the client
 (including "a bound of 0 means no bound"). A value that **changes into**
@@ -102,11 +103,23 @@ a violating one is logged:
   rate-limited ones; at most one line per slot and cvar per 30 s.
 - Re-sending the same bad value (e.g. a name change) is not a new
   finding. Bots are skipped.
-- An honest client snaps its value right after it received the rules,
-  so one line at connect for a player with an old config is normal —
-  and again after every map change, because the client puts its own
-  values back when a map ends and snaps them again on the next one.
-  A repeated finding means the value keeps coming back (a bind or
+- **Grace period: 10 s after the player enters the map**
+  (`ClientBegin`, on every map). At connect the server only knows the
+  client's own defaults (e.g. `snaps 20`): the rules reach the client
+  in the gamestate, and its cgame applies them (every frame) only once
+  it runs. Without the grace every player with a default config was
+  logged at connect (v0.9.0-rc1). The value that counts is the one the
+  client has at the **end** of the grace, not the connect-time one;
+  after that every change into a bad value is logged at once. Why 10 s:
+  cgame applies the rules in its first frame, but the engine's
+  `sv_userInfoFloodProtect` (on by default) holds a userinfo update up
+  to 5 s if the client sent another one shortly before (common right
+  at connect); 10 s covers that plus loading and latency. A team
+  change does not restart the grace.
+- So an honest client is never logged — also not after a map change,
+  where the client puts its own values back and snaps them again
+  inside the next grace. A finding means the value was still wrong
+  10 s after entering, or changed into a bad one later (a bind or
   script, or a client that ignores the rules).
 - Log only: nobody is kicked. The finding also counts in the `cv`
   column of `wg_players`.

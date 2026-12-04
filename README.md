@@ -131,7 +131,7 @@ named pipe, mutually authenticated, using a public protocol
 ([`docs/WG_BRIDGE.md`](docs/WG_BRIDGE.md)); an open test agent ships as
 `tools/wg_test_agent.py`. It is **off by default** (`wg_bridge ""`) and
 then costs nothing. The startup banner says
-`WolfGuard: phase 1 (log-only signal collection)` and
+`WolfGuard: phase 2 bridge (verdicts via agent)` and
 `Provider: bridge off (no enforcement)` (or `agent connected
 (enforcing)`, …); `wg_status` re-prints it and lists provider,
 enforcement, bridge, deny cache, telemetry, check and integrity state
