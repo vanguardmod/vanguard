@@ -36,6 +36,17 @@ if [ ! -e "$REPO_ROOT/etmain/pak0.pk3" ]; then
     exit 1
 fi
 
+# fs_basepath is the repo root, so fs_game "vanguard" is <repo>/vanguard/.
+# The build lands in build/vanguard/; link it (gitignored) if not present.
+if [ ! -e "$REPO_ROOT/vanguard" ]; then
+    if [ ! -f "$REPO_ROOT/build/vanguard/qagame.mp.x86_64.so" ]; then
+        echo "error: build/vanguard/qagame.mp.x86_64.so missing — build the mod first (docs/TESTING.md)" >&2
+        exit 1
+    fi
+    ln -s build/vanguard "$REPO_ROOT/vanguard"
+    echo ">> created symlink vanguard -> build/vanguard"
+fi
+
 mkdir -p "$HOMEPATH/vanguard"
 
 # Stage server.cfg into a path the engine actually searches (fs_homepath/fs_game/).
