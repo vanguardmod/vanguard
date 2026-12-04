@@ -87,13 +87,18 @@ and only collect — nothing in the mod judges.
 
 ### Usercmd plausibility checks (log only)
 
-Run on every command of every human client (bots are skipped). They
+On by default (`wg_checks 1`, owner decision). They run on every
+command of every human client (bots are skipped) and cost a few dozen
+integer/float operations per command, no I/O. The near-zero-cost path
+is only `wg_checks 0` + `wg_telemetry 0` + the null provider. They
 **never kick or change anything**; they only write a line to the console
 and `games.log`:
 
-    WolfGuard: check=<name> client=<slot> name="<player>" value=<v> limit=<l> suppressed=<k>
+    WolfGuard: check=<name> client=<slot> guid_hash=<16 hex|-> value=<v> limit=<l> suppressed=<k>
 
-`"` in player names is replaced by `'`. Each check logs at most once per
+The player is identified by slot and by the same salted GUID pseudonym
+telemetry uses (see `docs/WG_TELEMETRY.md`, Privacy), never by name or
+raw GUID (owner decision D9); `-` means the client has no GUID. Each check logs at most once per
 player per 30 s; `suppressed` counts the findings of that kind skipped
 since the previous line. At map end a summary line is written when
 anything was found:
@@ -135,6 +140,13 @@ Changes are logged:
 
 The `[warn]` form is used when `vanguard_netcode_profile` is `cup` or an
 active WolfGuard provider is linked. `wg_status` lists each cvar.
+
+Log volume: one line per map load (first evaluation 1 s into the map,
+after the engine has applied `sv_cheats`) and one line per change in
+between — never a line per check interval. A cup server that stays
+"weak" therefore writes one `[warn]` line per map. The key adds about
+20 bytes to the serverinfo string (`\wg_integrity\weak:sv_pure,sv_cheats,sv_wh_active`
+at most ~50).
 
 The key is a **self-report** of the server: whoever runs a modified build
 can make it say anything. It is informational for players, trackers and

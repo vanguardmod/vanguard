@@ -250,6 +250,19 @@ static void wg_TelGuidHash(const char *guid, char *out, int size)
 	out[WG_TEL_HASH_HEX] = '\0';
 }
 
+void WG_Tel_ClientGuidHash(int clientNum, char *out, int size)
+{
+	if (size > 0)
+	{
+		out[0] = '\0';
+	}
+	if (clientNum < 0 || clientNum >= level.maxclients)
+	{
+		return;
+	}
+	wg_TelGuidHash(level.clients[clientNum].pers.cl_guid, out, size);
+}
+
 /* Fill wg_telemetry_salt with a fresh random value if it is empty.
  *
  * Once set, the value is archived (CVAR_ARCHIVE -> etconfig.cfg) and
@@ -622,6 +635,19 @@ static void wg_TelUpdateCvar(void)
 		s_wg_tel.level = 0;
 		s_wg_tel.count = 0;
 		return;
+	}
+	if (s_wg_tel.file && s_wg_tel.level > 0)
+	{
+		/* 1 <-> 2 while a file is open: the file stays, but from here on
+		 * "cmd" lines start or stop. Without a marker an analysis could
+		 * not tell "level 1 from now on" from "player stopped sending
+		 * commands", so the switch is recorded in time order (the ring
+		 * is flushed first by wg_TelDirect). */
+		char line[WG_TEL_LINE];
+
+		Com_sprintf(line, sizeof(line), "{\"type\":\"level\",\"t\":%d,\"level\":%d,\"prev\":%d}",
+		            level.time, lvl, s_wg_tel.level);
+		wg_TelDirect(line);
 	}
 	s_wg_tel.level = lvl;
 	/* Accumulators may hold data from before the change; start fresh. */

@@ -61,7 +61,9 @@ static wg_host_state_t s_wg_host;
 /* Host services (wg_host_t)                                          */
 /* ------------------------------------------------------------------ */
 
-static void wg_HostLog(wg_log_level_t level, const char *text)
+/* "lvl", not "level": a parameter named level would shadow the global
+ * level_locals_t level of g_local.h inside this function. */
+static void wg_HostLog(wg_log_level_t lvl, const char *text)
 {
 	char        line[WG_HOST_LOG_MAX];
 	const char  *tag;
@@ -85,7 +87,7 @@ static void wg_HostLog(wg_log_level_t level, const char *text)
 		}
 	}
 
-	switch (level)
+	switch (lvl)
 	{
 	case WG_LOG_DEBUG:
 		/* Debug noise only with developer 1; not in games.log. */
@@ -118,12 +120,6 @@ static const char *wg_HostTierName(wg_ban_tier_t tier)
 	}
 }
 
-/* Phase 1: the enforcement path (kick message with ban-id and appeal
- * URL, local temp-ban list) is DESIGN.md P1.9 and depends on the open
- * decision D4 (ban-id / message format). Until then the host records
- * every request and carries out only the tiers that have no effect on
- * the player. Refusing (instead of silently ignoring) tells a provider
- * that its decision did not take effect. */
 /* Copy provider text into buf for a single quoted log field: newlines
  * (would forge extra log lines) and double quotes (would break the
  * quoting) are replaced. */
@@ -145,6 +141,12 @@ static void wg_HostLogField(const char *in, char *buf, int size)
 	}
 }
 
+/* Phase 1: the enforcement path (kick message with ban-id and appeal
+ * URL, local temp-ban list) is DESIGN.md P1.9 and depends on the open
+ * decision D4 (ban-id / message format). Until then the host records
+ * every request and carries out only the tiers that have no effect on
+ * the player. Refusing (instead of silently ignoring) tells a provider
+ * that its decision did not take effect. */
 static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
                       const char *publicReason)
 {

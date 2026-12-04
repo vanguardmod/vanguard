@@ -61,8 +61,9 @@ on `begin`/`present` lines, by `guid_hash`:
 
     guid_hash = first 16 hex chars (lowercase) of HMAC-SHA1(key = wg_telemetry_salt, message = cl_guid)
 
-- `wg_telemetry_salt` is a per-server secret (`CVAR_ARCHIVE`, so it is
-  saved in `etconfig.cfg`). If it is empty at map start the server
+- `wg_telemetry_salt` is a per-server secret (`CVAR_ARCHIVE`; a
+  dedicated server saves it in `etconfig_server.cfg` in
+  `fs_homepath/<fs_game>/`). If it is empty at map start the server
   generates a random 32-hex value and logs only
   `WolfGuard: generated a new telemetry salt (wg_telemetry_salt, archived)`;
   the value itself is never printed, written to telemetry or put in
@@ -72,6 +73,14 @@ on `begin`/`present` lines, by `guid_hash`:
   have different salts, so their files cannot be joined on the hash.
 - Changing or deleting the salt starts a new pseudonym space; old and
   new hashes no longer match.
+- **Containers, game panels, any setup where `fs_homepath` is not
+  persistent:** the archived value is lost on every restart, a new salt
+  is generated and all pseudonyms change (players can then no longer be
+  followed across restarts). On such hosts set a fixed value in
+  `server.cfg`, e.g. `set wg_telemetry_salt "<32 random hex chars>"`
+  (`openssl rand -hex 16`), and keep that file private.
+- The same pseudonym appears in the `WolfGuard: check=...` lines of
+  `games.log` (`guid_hash=`), so findings can be matched with telemetry.
 - Clients without a GUID (bots) get an empty `guid_hash`.
 - HMAC-SHA1 is used because SHA-1 is the hash already linked into
   qagame; as a keyed pseudonym function it is unaffected by SHA-1
@@ -186,6 +195,21 @@ see `docs/WOLFGUARD.md`).
 ### `round_end`
 
 Intermission started. Only `t`.
+
+### `level` — `wg_telemetry` changed between 1 and 2
+
+Written when the level changes while the file stays open, so readers
+know from which `t` on `cmd` lines are (or are no longer) written. The
+header's `level` is the value at opening. Switching to `0` closes the
+file instead (footer).
+
+| Field | Meaning |
+|-------|---------|
+| `level` | new level (`1` or `2`) |
+| `prev` | level before the change |
+
+Readers should ignore record types they do not know; new types are
+added without a format bump (like new fields).
 
 ### `footer` — last line when the file is closed cleanly
 

@@ -16,8 +16,9 @@
  * WolfGuard agent. Nothing here judges anything.
  *
  * Controlled by the cvar wg_telemetry (default 0 = off). With 0 every
- * entry point returns after one integer test and no file is opened, so
- * a default server behaves and performs exactly as before.
+ * entry point returns after one integer test and no file is opened. (The
+ * separate plausibility checks, wg_checks, are on by default and have
+ * their own small per-command cost.)
  *
  * The file format is documented in docs/WG_TELEMETRY.md — keep both in
  * sync (and bump WG_TEL_FORMAT for incompatible changes).
@@ -62,6 +63,15 @@ void WG_Tel_Damage(const wg_damage_t *dmg);
 /* A plausibility-check finding (wg_checks.c) as a "flag" record. check
  * is a fixed identifier (no escaping needed). */
 void WG_Tel_Flag(int clientNum, const char *check, int value, int limit);
+
+/* Salted GUID pseudonym of a client (16 lowercase hex chars, the same
+ * value telemetry writes as "guid_hash"), or "" when the slot has no
+ * cl_guid. Works with wg_telemetry 0 as well: the salt is registered
+ * and generated in WG_Tel_Init regardless of the level. Used by
+ * wg_checks.c so its games.log lines identify a player the same
+ * privacy-preserving way as telemetry (owner decision D9).
+ * size must be at least 17. */
+void WG_Tel_ClientGuidHash(int clientNum, char *out, int size);
 
 /* Lines for wg_status. */
 void WG_Tel_PrintStatus(void);
