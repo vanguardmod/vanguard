@@ -24,6 +24,14 @@
  *   flood: 20 human slots at full usercmd rate, to fill the queue while
  *   the agent stalls (drop-policy test).
  *
+ * v0.9.0 (enforcement path): the fake host also offers act_ex and
+ * serverinfo_set like wg_host.c. act_ex prints ACT:... and carries out
+ * every tier (the real host's message formatting and drop are tested on
+ * the rig; here the bridge side is under test). A non-zero
+ * client_connect prints REJECT:slot=N — that is the deny cache at work.
+ * The deny cache file lives under $WG_HOME/vanguard/wolfguard/ (cvar
+ * fs_homepath), so the scripts can test persistence across runs.
+ *
  * POSIX only (nanosleep, clock_gettime); it is a test tool, not part of
  * qagame.
  */
@@ -65,6 +73,23 @@ static int h_act(int c, wg_ban_tier_t t, const char *id, const char *reason)
 	return t >= WG_TIER_KICK ? 1 : 0;
 }
 
+/* v0.9.0 act_ex: print everything the bridge passes, carry it out. */
+static int h_act_ex(int c, wg_ban_tier_t t, const char *id, const char *reason,
+                    unsigned long until, int flags, const char *src)
+{
+	printf("ACT:client=%d tier=%d ban=%s reason=%s until=%lu flags=%d src=%s\n", c, (int)t,
+	       id ? id : "-", reason ? reason : "", until, flags, src ? src : "-");
+	fflush(stdout);
+	return 0;
+}
+
+static int h_serverinfo_set(const char *key, const char *value)
+{
+	printf("INFO:%s=%s\n", key, value);
+	fflush(stdout);
+	return 0;
+}
+
 static int h_cvar_get(const char *name, char *buf, int size)
 {
 	const char *v = "";
@@ -84,6 +109,14 @@ static int h_cvar_get(const char *name, char *buf, int size)
 	else if (!strcmp(name, "wg_integrity"))
 	{
 		v = "ok";
+	}
+	else if (!strcmp(name, "fs_homepath"))
+	{
+		v = getenv("WG_HOME") ? getenv("WG_HOME") : "/nonexistent";
+	}
+	else if (!strcmp(name, "fs_game"))
+	{
+		v = "vanguard";
 	}
 	strncpy(buf, v, (size_t)size - 1);
 	buf[size - 1] = '\0';
@@ -160,7 +193,8 @@ static int h_session_id(int c, char *buf, int size)
 static const wg_host_t s_host =
 {
 	WG_API_VERSION, sizeof(wg_host_t), h_log, h_act, h_cvar_get, h_client_info, h_trace,
-	h_level_time, h_real_time, h_console_print, h_cmd_args, h_session_id
+	h_level_time, h_real_time, h_console_print, h_cmd_args, h_session_id,
+	h_act_ex, h_serverinfo_set
 };
 
 static void sleep_ms(long ms)
@@ -209,7 +243,13 @@ int main(int argc, char **argv)
 
 	for (c = 0; c < s_slots; c++)
 	{
-		p->client_connect(c, "\\rate\\25000\\snaps\\20", 1, c == 1);
+		if (p->client_connect(c, "\\rate\\25000\\snaps\\20", 1, c == 1) != 0)
+		{
+			/* Refused (deny cache): the game never begins this client. */
+			printf("REJECT:slot=%d\n", c);
+			fflush(stdout);
+			continue;
+		}
 		p->client_begin(c);
 	}
 

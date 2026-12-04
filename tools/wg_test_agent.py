@@ -34,8 +34,13 @@ What it does:
     MAC is wrong, optionally restricting peers to given uids;
   * prints every event, one line each: "<time> <server#> <type> k=v ...";
   * accepts commands on stdin (interactive, or from a FIFO on the rig):
-    act, sub, deny, status, log, reply, players, stall, close, quit
-    (type "help");
+    act, sub, deny, deny-add, deny-remove, deny-clear, status, log,
+    reply, players, stall, close, quit (type "help");
+  * v0.9.0 (enforcement path): verdicts of every tier with an end time
+    ("until=+1h"), the chat-announcement flag ("announce=0|1") and a
+    source; real deny_sync full syncs (also split over several frames)
+    and deltas; it remembers each slot's guid_sha256 so a slot number can
+    name a player after he was kicked (to unban him again).
   * test switches to provoke the failure paths the mod must handle:
     --wrong-secret, --skip-verify, --stall-after, --no-hello.
 
@@ -76,6 +81,7 @@ T = {
     "server": 0x10, "client_connect": 0x11, "client_begin": 0x12, "client_userinfo": 0x13,
     "client_disconnect": 0x14, "check": 0x15, "aim": 0x16, "fire": 0x17, "damage": 0x18,
     "cmd": 0x19, "console": 0x1a, "act_result": 0x1b, "stats": 0x1c, "map_end": 0x1d,
+    "client_rejected": 0x1e, "deny_ack": 0x1f,
     "subscribe": 0x40, "act": 0x41, "deny_sync": 0x42, "status": 0x43, "log": 0x44,
     "console_reply": 0x45,
 }
@@ -125,6 +131,20 @@ def mac(key, label, agent_nonce, mod_nonce):
     return hmac.new(key, label + agent_nonce + mod_nonce, hashlib.sha256).digest()
 
 
+def parse_until(v):
+    """'+90' (seconds), '+15m', '+2h', '+1d' relative to now, an absolute
+    Unix time, or 'none'/'0' (no end). Returns the protocol value as str,
+    or '' for "do not send the field"."""
+    if v in ("none", ""):
+        return ""
+    if v.startswith("+"):
+        mult = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+        unit = v[-1] if v[-1] in mult else "s"
+        num = v[1:-1] if v[-1] in mult else v[1:]
+        return str(int(time.time()) + int(num) * mult[unit])
+    return str(int(v))
+
+
 # ---------------------------------------------------------------------
 # One connection from a qagame (one map of one server)
 # ---------------------------------------------------------------------
@@ -139,6 +159,8 @@ class Conn:
         self.nonce = os.urandom(32)
         self.mod_nonce = b""
         self.players = {}              # slot -> dict(sid, guid_sha256, bot, team)
+        # (the agent-wide Agent.known keeps slot -> last guid_sha256 even
+        # after a disconnect, so "deny-remove <slot>" works after a ban)
         self.counts = {}               # event type -> count
         self.stalled_until = 0.0
         self.act_id = 0
@@ -215,6 +237,11 @@ class Conn:
             self.players[first(f, "slot")] = {"sid": first(f, "sid"),
                                               "guid_sha256": first(f, "guid_sha256"),
                                               "bot": first(f, "bot"), "team": "-"}
+            if first(f, "guid_sha256") not in ("", "-"):
+                a.known[first(f, "slot")] = first(f, "guid_sha256")
+        elif name == "client_rejected":
+            if first(f, "guid_sha256") not in ("", "-"):
+                a.known[first(f, "slot")] = first(f, "guid_sha256")
         elif name == "client_begin":
             p = self.players.setdefault(first(f, "slot"), {"sid": first(f, "sid")})
             p["team"] = first(f, "team")
@@ -248,6 +275,7 @@ class Agent:
         self.cmds = queue.Queue()
         self.lock = threading.Lock()
         self.last_summary = time.time()
+        self.known = {}                # slot -> last guid_sha256 seen (any connection)
 
     def say(self, text):
         with self.lock:
@@ -341,9 +369,12 @@ class Agent:
         cmd, rest = parts[0], parts[1:]
         c = self.current()
         if cmd == "help":
-            self.say("commands: act <slot> <tier> [ban_id|-] [reason...] | act-sid <slot> <sid> <tier> "
-                     "[ban_id|-] [reason...] | sub <classes> [cmd_every] [cmd_slot...] | "
-                     "deny <n> | status <agent> [proof] | log <level> <text> | reply <text> | "
+            self.say("commands: act <slot> <tier> [ban_id|-] [until=+1h|<unix>|none] [announce=0|1] "
+                     "[source=x] [reason...] | act-sid <slot> <sid> <tier> ... | "
+                     "sub <classes> [cmd_every] [cmd_slot...] | deny <n> [per_frame] (full sync of n "
+                     "synthetic entries) | deny-add <slot|guid_sha256> <TEMP_BAN|GLOBAL_BAN> "
+                     "[ban_id|-] [until] [reason...] | deny-remove <slot|guid_sha256> | deny-clear | "
+                     "status <agent> [proof] | log <level> <text> | reply <text> | "
                      "players | counts | stall <seconds> | close | quit")
             return True
         if cmd == "quit":
@@ -361,15 +392,33 @@ class Agent:
                     sid, rest = rest[1], rest[2:]
                 tier = rest[0]
                 ban = rest[1] if len(rest) > 1 and rest[1] != "-" else ""
-                reason = " ".join(rest[2:]) if len(rest) > 2 else "admin decision"
-            except IndexError:
-                self.say("usage: act <slot> <tier> [ban_id|-] [reason...]")
+                words = rest[2:]
+                # Optional key=value options before the reason.
+                opts = {}
+                while words and "=" in words[0] and words[0].split("=", 1)[0] in (
+                        "until", "announce", "source"):
+                    k, v = words.pop(0).split("=", 1)
+                    opts[k] = v
+                reason = " ".join(words) if words else "admin decision"
+                # A temporary ban needs an end time (the mod refuses one
+                # without); default 24 h like the design's local default
+                # (D24) unless "until=none" asks to test that refusal.
+                until = parse_until(opts.get("until", "+24h" if tier in ("TEMP_BAN", "3") else "none"))
+            except (IndexError, ValueError):
+                self.say("usage: act <slot> <tier> [ban_id|-] [until=..] [announce=0|1] "
+                         "[source=x] [reason...]")
                 return True
             c.act_id += 1
             fields = [("id", "t%d" % c.act_id), ("slot", slot), ("sid", sid), ("tier", tier),
                       ("reason", reason)]
             if ban:
                 fields.append(("ban_id", ban))
+            if until:
+                fields.append(("until", until))
+            if "announce" in opts:
+                fields.append(("announce", opts["announce"]))
+            if "source" in opts:
+                fields.append(("source", opts["source"]))
             c.send("act", fields)
             self.say("#%d act sent: %s" % (c.num, " ".join("%s=%s" % kv for kv in fields)))
         elif cmd == "sub":
@@ -380,14 +429,45 @@ class Agent:
                 fields.append(("cmd_slot", s))
             c.send("subscribe", fields)
         elif cmd == "deny":
-            # Stub entries in the documented layout; the mod's deny cache
-            # is a later task, the mod acknowledges the frame in its log.
+            # Full sync of n synthetic GLOBAL_BAN entries (GUIDs nobody
+            # has), split into frames of per_frame entries with last=0 on
+            # all but the final frame — exercises the mod's staging.
             n = int(rest[0]) if rest else 1
-            fields = [("mode", "full")]
-            for i in range(n):
-                fields.append(("entry", "%s,WG-TEST-%04d,TEMP_BAN,0,test" % (
-                    hashlib.sha256(b"guid%d" % i).hexdigest(), i)))
-            c.send("deny_sync", fields)
+            per = int(rest[1]) if len(rest) > 1 else 400
+            entries = ["%s,WG-TEST-%04d,GLOBAL_BAN,0,test" % (
+                hashlib.sha256(b"guid%d" % i).hexdigest(), i) for i in range(n)]
+            chunks = [entries[i:i + per] for i in range(0, len(entries), per)] or [[]]
+            for k, chunk in enumerate(chunks):
+                fields = [("mode", "full"), ("last", 1 if k == len(chunks) - 1 else 0)]
+                fields += [("entry", e) for e in chunk]
+                c.send("deny_sync", fields)
+            self.say("#%d deny_sync full: %d entries in %d frame(s)" % (c.num, n, len(chunks)))
+        elif cmd == "deny-clear":
+            # An empty full sync: the mod's cache becomes empty.
+            c.send("deny_sync", [("mode", "full"), ("last", 1)])
+            self.say("#%d deny_sync full: 0 entries (cache cleared)" % c.num)
+        elif cmd in ("deny-add", "deny-remove"):
+            try:
+                who = rest[0]
+                gh = self.known.get(who, who) if len(who) != 64 else who
+                if len(gh) != 64:
+                    raise ValueError("unknown slot %s" % who)
+                if cmd == "deny-remove":
+                    c.send("deny_sync", [("mode", "delta"), ("remove", gh)])
+                    self.say("#%d deny_sync delta: remove %s..." % (c.num, gh[:16]))
+                    return True
+                tier = rest[1]
+                ban = rest[2] if len(rest) > 2 else "-"
+                until = parse_until(rest[3]) if len(rest) > 3 else (
+                    parse_until("+24h") if tier == "TEMP_BAN" else "0")
+                reason = " ".join(rest[4:]) or "admin decision"
+            except (IndexError, ValueError) as e:
+                self.say("usage: deny-add <slot|guid_sha256> <TEMP_BAN|GLOBAL_BAN> [ban_id|-] "
+                         "[until] [reason...] / deny-remove <slot|guid_sha256> (%s)" % e)
+                return True
+            c.send("deny_sync", [("mode", "delta"),
+                                 ("entry", "%s,%s,%s,%s,%s" % (gh, ban, tier, until or "0", reason))])
+            self.say("#%d deny_sync delta: add %s... %s %s" % (c.num, gh[:16], tier, ban))
         elif cmd == "status":
             fields = [("agent", rest[0] if rest else "ok")]
             if len(rest) > 1:
@@ -487,6 +567,9 @@ def selftest():
     plen, ftype = HDR.unpack_from(frame)
     assert ftype == 0x41 and plen == len(frame) - 6
     assert decode_payload(frame[6:]) == [("slot", "3"), ("reason", "a?b")]
+    now = int(time.time())
+    assert abs(int(parse_until("+1h")) - (now + 3600)) <= 2
+    assert parse_until("none") == "" and parse_until("1700000000") == "1700000000"
     print("selftest ok")
     return 0
 
