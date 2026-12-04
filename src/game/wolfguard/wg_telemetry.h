@@ -58,6 +58,10 @@ void WG_Tel_Usercmd(const wg_usercmd_t *cmd);
 void WG_Tel_Fire(const wg_fire_t *fire);
 void WG_Tel_Damage(const wg_damage_t *dmg);
 
+/* A plausibility-check finding (wg_checks.c) as a "flag" record. check
+ * is a fixed identifier (no escaping needed). */
+void WG_Tel_Flag(int clientNum, const char *check, int value, int limit);
+
 /* Lines for wg_status. */
 void WG_Tel_PrintStatus(void);
 

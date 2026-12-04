@@ -80,6 +80,35 @@ These run in every build, with or without a provider, and only collect
 | Collector | Cvar (default) | Output | Spec |
 |-----------|----------------|--------|------|
 | Telemetry | `wg_telemetry` (`0`) | JSON Lines in `wolfguard/telemetry/` | `docs/WG_TELEMETRY.md` |
+| Usercmd plausibility checks | `wg_checks` (`1`) | log lines (below), `flag` telemetry records | `src/game/wolfguard/wg_checks.c` |
+
+### Usercmd plausibility checks (log only)
+
+Run on every command of every human client (bots are skipped). They
+**never kick or change anything**; they only write a line to the console
+and `games.log`:
+
+    WolfGuard: check=<name> client=<slot> name="<player>" value=<v> limit=<l> suppressed=<k>
+
+`"` in player names is replaced by `'`. Each check logs at most once per
+player per 30 s; `suppressed` counts the findings of that kind skipped
+since the previous line. At map end a summary line is written when
+anything was found:
+
+    WolfGuard: checks summary clock_ahead=<n> clock_drift=<n> msec_spikes=<n> turn_rate=<n> fire_periodic=<n>
+
+| Check | Fires when | `value` / `limit` |
+|-------|-----------|-------------------|
+| `clock_ahead` | 5 commands in a row with `serverTime` more than 250 ms ahead of the server clock (stock clients trail it by ~40–160 ms) | lead in ms / 250 |
+| `clock_drift` | two consecutive 10 s windows in which the commands cover more than 115 % of the elapsed server time | per mille / 1150 |
+| `msec_spikes` | 20 or more commands in one 10 s window that each cover more than 250 ms | count / 20 |
+| `turn_rate` | one command turns the raw view by ≥ 90° at ≥ 15° per ms | degrees / 90 |
+| `fire_periodic` | 10 consecutive attack-press intervals (40–1000 ms) that differ by at most 1 ms (fire macro) | interval ms / 1 |
+
+The thresholds are first guesses chosen for zero false positives in
+normal play; phase-1 telemetry is meant to confirm or tune them. Movement
+values and view pitch are not checked: a stock client can legitimately
+produce every value.
 
 `wg_status` prints the provider state and the collector status below the
 startup banner.

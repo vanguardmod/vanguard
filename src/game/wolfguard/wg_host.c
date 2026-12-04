@@ -25,6 +25,7 @@
 #include "version_generated.h"    /* ETL_BUILD_VERSION */
 #include "wg_host.h"
 #include "wg_telemetry.h"
+#include "wg_checks.h"
 
 /* Smallest provider table this host accepts: everything up to and
  * including snapshot_filter, i.e. the complete API-v2 table. When a
@@ -297,6 +298,7 @@ void WG_Host_Init(int levelTime, int restart)
 	/* Open collectors first: they run in every build and must not
 	 * depend on whether a provider is accepted below. */
 	WG_Tel_Init();
+	WG_Chk_Init();
 
 	p                = WG_GetProvider();
 	s_wg_host.linked = p;
@@ -340,6 +342,7 @@ void WG_Host_Shutdown(int restart)
 	 * banner (wg_status may still be typed between maps). */
 	s_wg_host.provider = NULL;
 
+	WG_Chk_Shutdown();
 	WG_Tel_Shutdown();
 }
 
@@ -354,6 +357,7 @@ void WG_Host_PrintStatus(void)
 	         s_wg_host.linked && s_wg_host.linked->name ? s_wg_host.linked->name : "?",
 	         s_wg_host.provider ? "running" : "not running");
 	WG_Tel_PrintStatus();
+	WG_Chk_PrintStatus();
 }
 
 /* ------------------------------------------------------------------ */
@@ -399,6 +403,7 @@ void WG_Host_ClientDisconnect(int clientNum)
 		s_wg_host.provider->client_disconnect(clientNum);
 	}
 	WG_Tel_ClientDisconnect(clientNum);
+	WG_Chk_ClientDisconnect(clientNum);
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
 	{
 		/* The slot may be reused by another player: forget the clock. */
@@ -430,8 +435,9 @@ void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd)
 	s_wg_host.lastServerTime[num] = ucmd->serverTime;
 
 	/* Fast path: nobody consumes usercmds (null provider leaves the hook
-	 * NULL, telemetry off). A pointer test and a flag test per command. */
-	if (!(s_wg_host.provider && s_wg_host.provider->usercmd) && !WG_Tel_Active())
+	 * NULL, telemetry and checks off). A few tests per command. */
+	if (!(s_wg_host.provider && s_wg_host.provider->usercmd) && !WG_Tel_Active()
+	    && !WG_Chk_Active())
 	{
 		return;
 	}
@@ -464,6 +470,7 @@ void WG_Host_Usercmd(gentity_t *ent, const usercmd_t *ucmd)
 		s_wg_host.provider->usercmd(&c);
 	}
 	WG_Tel_Usercmd(&c);
+	WG_Chk_Usercmd(&c);
 }
 
 void WG_Host_WeaponFire(gentity_t *ent, const vec3_t muzzle)
@@ -551,6 +558,7 @@ void WG_Host_Frame(int levelTime)
 		s_wg_host.provider->frame(levelTime);
 	}
 	WG_Tel_Frame(levelTime);
+	WG_Chk_Frame(levelTime);
 }
 
 /* ------------------------------------------------------------------ */

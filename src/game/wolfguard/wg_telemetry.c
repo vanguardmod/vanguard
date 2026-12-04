@@ -712,6 +712,21 @@ void WG_Tel_Damage(const wg_damage_t *d)
 	}
 }
 
+void WG_Tel_Flag(int clientNum, const char *check, int value, int limit)
+{
+	char line[WG_TEL_LINE];
+
+	if (!s_wg_tel.level || !check)
+	{
+		return;
+	}
+	Com_sprintf(line, sizeof(line),
+	            "{\"type\":\"flag\",\"t\":%d,\"c\":%d,\"check\":\"%s\",\"value\":%d,"
+	            "\"limit\":%d}",
+	            level.time, clientNum, check, value, limit);
+	wg_TelDirect(line);
+}
+
 void WG_Tel_PrintStatus(void)
 {
 	if (!s_wg_tel.level)
