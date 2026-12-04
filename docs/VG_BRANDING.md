@@ -84,10 +84,9 @@ The mod-list color-coding pattern was inspired by **Nitmod** (by
 jaquboss). VanguardMod's implementation is a clean-room
 re-implementation:
 
-- Concept observed via `strings` extraction from Nitmod's
-  `ui_mp_*.so` binary.
-- No code, data structures, or display strings copied from the
-  Nitmod binary.
+- Concept: colour-coding mod names in the Mods menu, as seen in
+  Nitmod's in-game Mods menu as a player.
+- No code, data structures, or display strings copied from Nitmod.
 - Per-mod color choices are VanguardMod's own decisions based on
   each mod's known community brand colors.
 - Hook-point design (`UI_FeederItemText case FEEDER_MODS`) is
