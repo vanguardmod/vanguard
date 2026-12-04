@@ -181,6 +181,14 @@ world damage and hits on non-player entities are not recorded.
 | `dist` | attacker origin to victim origin in game units, at the antilag-rewound position |
 | `vis` | line of sight from the attacker's eyes to the victim's eyes or origin through world geometry: `1` visible, `0` blocked, `-1` unknown |
 
+Fun mode note: with `vg_fun 1` and `vg_fun_throwknives 1` a knife
+`hit` (`mod` = `MOD_KNIFE` / `MOD_KNIFE_KABAR`) can come from a thrown
+knife, so its `dist` can be far beyond melee range. Every throw writes
+a `fire` record with the knife weapon (`w` 1 or 48) first, taken at
+the thrower's eye position and view angles. The open `wg_checks` only
+look at usercmds and are not affected (the throw is a client command,
+not a button).
+
 ### `flag` — a usercmd plausibility check fired
 
 Written when `wg_checks` logs a finding (rate-limited like the log line,

@@ -3,6 +3,21 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
+## Unreleased
+
+- **Throwing knives (fun mode only):** with `vg_fun 1` and
+  `vg_fun_throwknives 1`, players throw the held knife with the
+  alt-fire key (`weapalt`, MOUSE2 by default) or a bind to
+  `vg_throwknife`. The knife flies on a gravity arc, deals
+  `vg_fun_throwknives_damage` (default 50, hitbox region multipliers
+  apply), counts as a knife kill (`MOD_KNIFE` / `MOD_KNIFE_KABAR`),
+  then lies on the ground: walking over it refills one knife. Knives
+  per life `vg_fun_throwknives_count` (default 3), disappear after
+  `vg_fun_throwknives_lifetime` seconds (default 30); class filter
+  `vg_fun_throwknives_classes`. Cup servers (`vg_fun 0`) cannot enable
+  it; weapalt with the knife behaves exactly as before there. Bots do
+  not throw. Details: `docs/VG_FUN_MODE.md`.
+
 ## v0.8.1 — Cup cvar rules, banner (2026-12-04)
 
 > Small follow-up to v0.8.0. Cup servers get a vetted set of client
