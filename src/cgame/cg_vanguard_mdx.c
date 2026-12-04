@@ -23,6 +23,46 @@
  */
 
 /*
+ * Third-party notice (added for license attribution, no code change).
+ *
+ * WHY this block is here: the bone walk below is a port of the MDX
+ * skeleton math in src/game/g_mdx.c (mdx_calculate_bone_lerp,
+ * mdx_load), which Christopher Lais ("Zinx Verituse") wrote under the
+ * permissive license reproduced verbatim below. That license asks that
+ * altered versions are marked as such and that the notice stays with
+ * every source distribution, so the ported file carries it too, not
+ * only the original. This file is an altered version (origin-only
+ * port for cgame by VanguardMod); see also NOTICE, Part A and C.3.
+ *
+ *     Copyright (C) 2003-2005 Christopher Lais (aka "Zinx Verituse")
+ *     and is covered by the following license:
+ *
+ *     ***
+ *     This software is provided 'as-is', without any express or implied
+ *     warranty.  In no event will the authors be held liable for any damages
+ *     arising from the use of this software.
+ *
+ *     Permission is granted to anyone to use this software for any purpose,
+ *     including commercial applications, and to alter it and redistribute it
+ *     freely, subject to the following restrictions:
+ *
+ *     1. The origin of this software must not be misrepresented; you must not
+ *     claim that you wrote the original software.
+ *
+ *     2. Altered source versions must be plainly marked as such, and must not be
+ *     misrepresented as being the original software.
+ *
+ *     3. Modified source for this software, as used in any binaries you have
+ *     distributed, must be provided on request, free of charge and/or penalty.
+ *
+ *     4. This notice may not be removed or altered from any source distribution.
+ *     ***
+ *
+ *     5. This software has been altered by NQ & ET: Legacy team and must not be
+ *     misrepresented as being the original software.
+ */
+
+/*
  * VanguardMod cgame MDX skeleton loader (Phase 6 Strategy I).
  *
  * Loads MDX files directly in cgame and computes bone positions

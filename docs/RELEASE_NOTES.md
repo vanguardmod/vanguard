@@ -17,6 +17,15 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   `vg_fun_throwknives_classes`. Cup servers (`vg_fun 0`) cannot enable
   it; weapalt with the knife behaves exactly as before there. Bots do
   not throw. Details: `docs/VG_FUN_MODE.md`.
+- **Third-party licences:** `NOTICE` now lists every third-party
+  component in the repository and the release ZIPs with version,
+  upstream link, path and licence, and carries the full text of the
+  permissive licences compiled into the modules (cJSON, Paul E. Jones'
+  SHA-1, the Zinx Verituse MDX math). New entries: LuaSQL, tinydir,
+  the SHA-1 code, the pk3 fonts (SIL OFL 1.1), a CC BY 4.0 sound, MD4,
+  MD5, puff, and the Omni-bot runtime, for which no licence is stated
+  upstream. `vendor/luasql/LICENSE` adds the LuaSQL licence its source
+  files refer to. The release builds are unchanged.
 
 ## v0.8.1 — Cup cvar rules, banner (2026-12-04)
 
