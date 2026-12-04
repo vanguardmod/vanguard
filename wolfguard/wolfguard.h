@@ -72,10 +72,24 @@ typedef enum {
 } wg_result_t;
 
 typedef enum {
-    WG_TIER_OBSERVED   = 0,   /* logged only, no action                  */
-    WG_TIER_KICK       = 1,   /* kicked from this match                  */
-    WG_TIER_TEMP_BAN   = 2,   /* time-limited server ban                 */
-    WG_TIER_GLOBAL_BAN = 3    /* global ban via vanguardmod.com backend  */
+    /*
+     * Canonical five-tier model (owner decision 2026-12-04). The same five
+     * tiers, in the same order, are used by the website (App\Enums\BanTier,
+     * stored as the upper-case names below), the manual (ch. 08) and
+     * docs/WOLFGUARD.md. Keep all four in sync when this changes.
+     * Values are ordered by severity so "tier >= WG_TIER_KICK" means
+     * "enforcing". OBSERVED and FLAGGED never affect the player.
+     */
+    WG_TIER_OBSERVED   = 0,   /* logged only, no consequence (OBSERVED)  */
+    WG_TIER_FLAGGED    = 1,   /* queued for human review, no action yet
+                                 (FLAGGED)                               */
+    WG_TIER_KICK       = 2,   /* kicked from the current match, may
+                                 rejoin (KICK)                           */
+    WG_TIER_TEMP_BAN   = 3,   /* time-limited ban on this server only
+                                 (TEMP_BAN)                              */
+    WG_TIER_GLOBAL_BAN = 4    /* ban on every VanguardMod server via the
+                                 vanguardmod.com backend, publicly listed
+                                 (GLOBAL_BAN)                            */
 } wg_ban_tier_t;
 
 /* ------------------------------------------------------------------ */
