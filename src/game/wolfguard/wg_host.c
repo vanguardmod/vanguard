@@ -124,18 +124,42 @@ static const char *wg_HostTierName(wg_ban_tier_t tier)
  * every request and carries out only the tiers that have no effect on
  * the player. Refusing (instead of silently ignoring) tells a provider
  * that its decision did not take effect. */
+/* Copy provider text into buf for a single quoted log field: newlines
+ * (would forge extra log lines) and double quotes (would break the
+ * quoting) are replaced. */
+static void wg_HostLogField(const char *in, char *buf, int size)
+{
+	char *p;
+
+	Q_strncpyz(buf, in ? in : "", size);
+	for (p = buf; *p; p++)
+	{
+		if (*p == '\n' || *p == '\r')
+		{
+			*p = ' ';
+		}
+		else if (*p == '"')
+		{
+			*p = '\'';
+		}
+	}
+}
+
 static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
                       const char *publicReason)
 {
+	char id[64];
+	char reason[256];
+
 	if (clientNum < 0 || clientNum >= level.maxclients)
 	{
 		return 1;
 	}
 
+	wg_HostLogField((banId && *banId) ? banId : "-", id, sizeof(id));
+	wg_HostLogField(publicReason, reason, sizeof(reason));
 	G_LogPrintf("WolfGuard: act client=%d tier=%s ban=%s reason=\"%s\"%s\n",
-	            clientNum, wg_HostTierName(tier),
-	            (banId && *banId) ? banId : "-",
-	            publicReason ? publicReason : "",
+	            clientNum, wg_HostTierName(tier), id, reason,
 	            tier >= WG_TIER_KICK ? " (refused: enforcement not implemented yet)" : "");
 
 	return tier >= WG_TIER_KICK ? 1 : 0;

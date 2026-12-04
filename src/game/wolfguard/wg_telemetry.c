@@ -56,7 +56,9 @@
 /* Output batching: lines are collected here and written with one
  * trap_FS_Write per ~16 KiB instead of one per line. */
 #define WG_TEL_WBUF        16384
-#define WG_TEL_LINE        512
+/* Longest line: a begin/present line with a fully escaped 35-byte name
+ * and 32-byte GUID (6 output bytes per input byte) is ~510 bytes. */
+#define WG_TEL_LINE        1024
 
 /* Aim summaries are emitted per player once this many ms of level time
  * have passed since the last one (and the player sent commands). */
