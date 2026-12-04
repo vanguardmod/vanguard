@@ -27,15 +27,21 @@ break.
 
 ## Ban tiers
 
-WolfGuard escalates through four tiers. Tier semantics are public; what
-triggers each tier is not.
+WolfGuard escalates through five tiers. Tier semantics are public; what
+triggers each tier is not. The same model (same names, same order) is used
+by the website ban database and the manual, chapter 08.
 
-| Tier              | Action                                                        |
-|-------------------|---------------------------------------------------------------|
-| `WG_TIER_OBSERVED`| Logged for review. Player notices nothing.                    |
-| `WG_TIER_KICK`    | Player kicked from the current match. Can rejoin.             |
-| `WG_TIER_TEMP_BAN`| Time-limited ban on this server's WolfGuard-trusted network.  |
-| `WG_TIER_GLOBAL_BAN`| Permanent ban applied across all WolfGuard-protected servers via the central DB. |
+| Tier                 | Action                                                        |
+|----------------------|---------------------------------------------------------------|
+| `WG_TIER_OBSERVED`   | Logged only. Player notices nothing.                          |
+| `WG_TIER_FLAGGED`    | Queued for review by a human. No action against the player yet. |
+| `WG_TIER_KICK`       | Player kicked from the current match. Can rejoin.             |
+| `WG_TIER_TEMP_BAN`   | Time-limited ban on this server only.                         |
+| `WG_TIER_GLOBAL_BAN` | Ban on every VanguardMod server via the vanguardmod.com backend; publicly listed. |
+
+A hardware-ID based "network ban" is deliberately not part of the model
+for now (it needs client-side hardware fingerprinting and a privacy
+decision first).
 
 Global bans are issued conservatively and reviewed by a small set of
 trusted admins before they become permanent. The model is intentionally
