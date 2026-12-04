@@ -311,18 +311,29 @@ revealed all explosion MODs were dealing 0 damage. The fix is
 a Phase 8.0a-pattern extension — same architectural class as
 the v0.5.2.2 NULL-guard for self-damage MODs.
 
-## Cvar sync (v0.7.2.1+)
+## Cvar sync (v0.7.2.3+)
 
-All `vg_fun_*` cvars registered via `vg_Fun_RegisterCvar` now
-have `CVAR_SERVERINFO` flag automatically applied. This enables
-client-prediction in shared `bg_pmove.c` (e.g. double-jump,
-falldamage thresholds) to read correct values via
-`trap_Cvar_VariableStringBuffer`.
+Only the master switch `vg_fun` carries `CVAR_SERVERINFO`. The
+`vg_fun_*` sub-cvars do **not**: with ~20 of them the serverinfo
+string would overflow the engine's `CS_SERVERINFO` limit.
 
-The flag affects propagation only — cvar VALUES are unchanged,
-admins still set them server-side. Visible via `/serverinfo`
-to connected clients (gameplay transparency, no security
-concern for `vg_fun_*` cvars).
+Instead, qagame packs the sub-cvars that client prediction needs
+(double-jump, fast-reload — the list `s_vg_fun_cs_keys[]` in
+`g_vanguard.c`) into the dedicated configstring `CS_VG_FUN` (45) via
+`vg_Fun_UpdateConfigstring()`. The raw cvar strings are copied, so
+float values survive. The configstring is only re-sent when a value
+actually changed.
+
+On the client, shared `bg_pmove.c` reads them through
+`vg_pm_cvar_int()` / `vg_pm_fun_float()`, which use
+`CG_ConfigString(CS_VG_FUN)` in cgame and the cvar directly in
+qagame. Server-only sub-cvars (falldamage thresholds/knockback, damage
+values) are not sent at all: `PM_CrashLand`'s damage path runs only
+on the server (`!pm->predict`).
+
+History: v0.7.2.1 first set `CVAR_SERVERINFO` on every `vg_fun_*`
+cvar; v0.7.2.3 replaced that with `CS_VG_FUN` because of the
+serverinfo overflow.
 
 This fix shipped in v0.7.2.1 after v0.7.2 production-test
 revealed `vg_fun_doublejump_*` cvars were not reaching cgame's
