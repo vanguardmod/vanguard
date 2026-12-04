@@ -19,18 +19,18 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.8.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.1)**
+- **Latest release: [v0.9.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.9.0)**
+  (2026-12-04): WolfGuard bridge — the mod can carry out verdicts
+  (kick, temp/global ban, ban check at connect via a deny cache) from a
+  WolfGuard agent on the same machine. **The agent is not publicly
+  available yet**; without one (the default) nothing is kicked or
+  banned and servers run like v0.8.1 plus new admin tools (`wg_players`,
+  `wg_denycache`, `/wg_status`, `wg_cvarrules`). Fun servers can enable
+  throwing knives. Cup Mode is unchanged.
+- **Previous:** [v0.8.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.1)
   (2026-12-04): cup servers apply 30 client cvar restrictions on every
   map (see [Cup client cvar rules](#cup-client-cvar-rules)); clearer
-  WolfGuard startup banner. Public servers are unchanged.
-- **Previous:** [v0.8.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.0)
-  (2026-12-04): WolfGuard phase 1 — open, server-side signal
-  collection (telemetry, log-only plausibility checks, the
-  `wg_integrity` serverinfo key); it only collects and logs, no
-  detection or bans yet (see [WolfGuard](#wolfguard) below). Builds
-  for every [supported platform](#supported-platforms) (Linux
-  x86_64/i386/aarch64/armv7, Windows x64/x86, macOS universal), with
-  debug info stripped for smaller downloads.
+  WolfGuard startup banner.
 
 ## Download
 
@@ -73,7 +73,7 @@ features (all off / at cup values unless `vg_fun 1`):
 | Double-jump (per class, height, stamina) | `vg_fun_doublejump`, `vg_fun_doublejump_height`, `_classes`, `_stamina` | v0.7.2; airborne fix + cgame prediction in v0.7.4 |
 | Falldamage tier 2: landing thresholds and stun times | `vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*` | v0.7.4 |
 | Fast-reload | `vg_fun_fastreload_multiplier` | v0.7.4 |
-| Throwing knives (weapalt / MOUSE2 with the knife, pick-up refills) | `vg_fun_throwknives`, `_count`, `_damage`, `_speed`, `_classes`, `_lifetime` | unreleased |
+| Throwing knives (weapalt / MOUSE2 with the knife, pick-up refills) | `vg_fun_throwknives`, `_count`, `_damage`, `_speed`, `_classes`, `_lifetime` | v0.9.0 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).

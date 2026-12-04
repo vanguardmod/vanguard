@@ -98,7 +98,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.7.2 | Double-jump (`vg_fun_doublejump_*`); airborne fix v0.7.2.4, cgame prediction via `CS_VG_FUN` v0.7.2.5 | shipped |
 | v0.7.3 | Falldamage Tier 2 (`vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*`) | shipped |
 | v0.7.4 | Fast-reload (`vg_fun_fastreload_multiplier`) | shipped |
-| unreleased | Throwing knives (`vg_fun_throwknives_*`) | merged, next release |
+| v0.9.0 | Throwing knives (`vg_fun_throwknives_*`) | shipped |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`) | backlog |
 
@@ -393,7 +393,7 @@ and the introspection registry that powers `vg_status`.
   predicts the shorter `weaponTime` (no ready-to-fire stutter).
 
 
-## Throwing knives (unreleased)
+## Throwing knives (v0.9.0)
 
 Players can throw their knife. Server side in
 `src/game/g_vg_throwknife.c`, the input hook in

@@ -3,122 +3,112 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
-## Unreleased
+## v0.9.0 — WolfGuard bridge and enforcement, throwing knives (2026-12-04)
 
-- **Cvar rule sets by name (`wg_cvarrules`, server admins):** new cvar
-  `wg_cvarrules <name>` applies `configs/vanguard_cvarrules_<name>.cfg`
-  on every map load and `map_restart`, on any netcode profile. After
-  applying, the server logs
-  `WolfGuard: cvarrules=<name> rules=<n> bytes=<b>` and refuses a set
-  larger than 960 bytes (the previous rules stay, with a `[warn]` line).
-  **Existing configs keep working:** with `wg_cvarrules` empty (default)
-  a cup server still gets the `cup` set unless
-  `vanguard_cup_cvarrules 0`; `wg_cvarrules off` disables it on every
-  profile. `wg_status` shows the active set, rule count and bytes.
-  Own sets go into `<homepath>/vanguard/configs/`. Details:
-  `docs/CVAR_RULES.md`.
-- **Server-side `rate` / `snaps` check:** whenever a player's userinfo
-  changes, the server compares `rate` and `snaps` with the active rules
-  and logs `WolfGuard: cvar_violation client=<slot> guid_hash=<hash>
-  cvar=<rate|snaps> rule=<MODE> value=<v> src=userinfo class=net
-  count=<k>` (no names; at most one line per player and cvar per 30 s).
-  Log only — nobody is kicked.
-- **`wg_players` (admins and referees):** new rcon/console command
-  `wg_players [anon]` lists every player's slot, GUID hash, WolfGuard
-  tier and its source, per-session counters of the five usercmd checks
-  and cvar violations, and the name (`anon` hides it), plus the
-  enforced WolfGuard actions of the current map. The state survives map
-  changes and is cleared when the player leaves; it is never written to
-  `games.log` or disk. In game, `/wg_players` works for logged-in
-  referees only; the new public `/wg_status` shows server-level state
-  only (provider, agent, integrity, cvar rule set, actions this map).
-  Works without a WolfGuard agent. Details: `docs/WOLFGUARD.md`.
-- **Throwing knives (fun mode only):** with `vg_fun 1` and
-  `vg_fun_throwknives 1`, players throw the held knife with the
-  alt-fire key (`weapalt`, MOUSE2 by default) or a bind to
-  `vg_throwknife`. The knife flies on a gravity arc, deals
-  `vg_fun_throwknives_damage` (default 50, hitbox region multipliers
-  apply), counts as a knife kill (`MOD_KNIFE` / `MOD_KNIFE_KABAR`),
-  then lies on the ground: walking over it refills one knife. Knives
-  per life `vg_fun_throwknives_count` (default 3), disappear after
-  `vg_fun_throwknives_lifetime` seconds (default 30); class filter
-  `vg_fun_throwknives_classes`. Cup servers (`vg_fun 0`) cannot enable
-  it; weapalt with the knife behaves exactly as before there. Bots do
-  not throw. Details: `docs/VG_FUN_MODE.md`.
+> The mod can now carry out anti-cheat verdicts from a **WolfGuard
+> agent** (kick, temporary ban, global ban, ban check at connect) — but
+> only on servers that run such an agent next to the game server. **The
+> WolfGuard agent is not publicly available yet.** Without one (every
+> server today, and the default) nothing is kicked or banned by
+> WolfGuard: the mod plays like v0.8.1, plus new admin tools, a
+> server-side `rate`/`snaps` log check and optional throwing knives for
+> fun servers. Cup mode plays exactly as before.
 
-### WolfGuard bridge and enforcement (v0.9.0)
+### For players
 
-- **Bridge provider (server owners: nothing changes unless you set
-  `wg_bridge`):** the no-op WolfGuard provider was replaced by an open
-  bridge that connects the server to a WolfGuard agent process on the
-  same machine (Unix socket on Linux/macOS, named pipe on Windows). It
-  is off by default (`wg_bridge ""`): no socket, no log line, no extra
-  cost. New cvars, both command-line only (`CVAR_INIT`): `wg_bridge`
-  (socket path / pipe name) and `wg_bridge_secret` (path of the secret
-  file; default `bridge.secret` next to the socket).
-- **Authenticated, non-blocking:** the agent must run as the owner of
-  the bridge directory (peer check) and prove knowledge of the secret it
-  writes at every start (HMAC-SHA-256 challenge in both directions).
-  The game never waits: bounded queue, per-frame budgets, reconnect
-  with backoff (1 s → 30 s). If the agent reads too slowly, raw input
-  samples and aim/shot/hit events are dropped first (counted), player
-  join/leave events and verdict results never.
-- **Events and privacy:** the agent receives map/server info, player
-  connect/begin/userinfo/disconnect (slot, session id, SHA-256 of the
-  GUID — never names, IP addresses or raw GUIDs), the plausibility
-  check findings, and on request per-second aim summaries, shots, hits
-  and sampled raw usercmds. Verdicts from the agent are validated
-  (session id, tier, ban-id form, end time, reason) and answered with a
-  result.
-- **Enforcement (servers with an agent):** the mod now carries out the
-  agent's verdicts. KICK drops the player with
-  `Kicked by WolfGuard: <reason>`; TEMP_BAN with
-  `Banned from this server by WolfGuard until <YYYY-MM-DD HH:MM> UTC.
-  Ban ID <WG-XXXX-XXXX>. Appeal: <URL>`; GLOBAL_BAN with
-  `Banned from all VanguardMod servers by WolfGuard. Ban ID <id>.
-  Appeal: <URL>` (English only; wording still subject to the owner's
-  decision D21, kept in one file). Bots are never acted on, a verdict
-  for a player who already left is ignored. One `WolfGuard: act …` log
-  line per verdict (no names). New cvars: `wg_announce` (default 1:
-  chat line `<name> was banned by WolfGuard (<id>).` for bans; 0 off,
-  2 also kicks) and `wg_appeal_url` (command line only, default
-  `https://vanguardmod.com/bans/`).
-- **Deny cache / connect-time ban:** banned players (by SHA-256 of the
-  GUID only — no IPs) are refused when they connect and see the ban
-  message on the connect screen. The list comes from the agent and from
-  the bans carried out locally, is saved to
-  `<homepath>/vanguard/wolfguard/denycache` and keeps working while the
-  agent is down or after a server restart without it, until each ban
-  ends. `wg_denycache` lists it; `wg_denycache remove <ban id|hash>`
-  lifts a ban locally. With `wg_bridge ""` nothing of this is active.
-- **Serverinfo keys `wg_agent` / `wg_proof`:** read-only (rcon `set`
-  fails). `wg_agent` is `down` without an authenticated agent and `up`
-  (or the agent's status word) with one; `wg_proof` carries the agent's
-  address proof while connected. Both are absent with the bridge off.
-- **Banner / `wg_status`:** `Provider: bridge off (no enforcement)`,
-  `agent not connected (deny cache only)` or `agent connected
-  (enforcing)`; `wg_status` adds enforcement and serverinfo lines and
-  the bridge, agent, deny cache, I/O and drop counters. The public
-  `/wg_status` shows the same provider wording.
-- **Fix:** the times in `wg_players`' "recent actions" list were always
-  `00:00 UTC`.
-- **Protocol and test agent:** the full protocol is public in
-  `docs/WG_BRIDGE.md`; `tools/wg_test_agent.py` (Python 3, no
-  dependencies) speaks it, prints events and can send verdicts. CI runs
-  the bridge against it (`tests/wolfguard/run_tests.sh`), plus the NIST
-  and RFC 4231 vectors for the in-tree SHA-256/HMAC.
+- **Throwing knives (fun servers only):** on servers with `vg_fun 1`
+  and `vg_fun_throwknives 1`, throw the held knife with the alt-fire
+  key (`weapalt`, MOUSE2 by default) or a bind to `vg_throwknife`. It
+  flies on an arc, counts as a knife kill, then lies on the ground —
+  walk over it to get it back. Default 3 knives per life. Cup servers
+  cannot enable it; there `weapalt` with the knife works as before.
+  Bots do not throw.
+- **`/wg_status`** (console, everyone): shows the server's WolfGuard
+  state — provider, agent, integrity, cvar rule set, actions this map.
+- **If a server with a WolfGuard agent removes you**, you see one of:
+  `Kicked by WolfGuard: <reason>`;
+  `Banned from this server by WolfGuard until <YYYY-MM-DD HH:MM> UTC. Ban ID <WG-XXXX-XXXX>. Appeal: <URL>`;
+  `Banned from all VanguardMod servers by WolfGuard. Ban ID <id>. Appeal: <URL>`.
+  A ban is also shown on the connect screen when you try to rejoin.
+  **This wording is not final** and may change in a later release.
 
-### Other
+### For server admins
 
-- **Third-party licences:** `NOTICE` now lists every third-party
-  component in the repository and the release ZIPs with version,
-  upstream link, path and licence, and carries the full text of the
-  permissive licences compiled into the modules (cJSON, Paul E. Jones'
-  SHA-1, the Zinx Verituse MDX math). New entries: LuaSQL, tinydir,
-  the SHA-1 code, the pk3 fonts (SIL OFL 1.1), a CC BY 4.0 sound, MD4,
-  MD5, puff, and the Omni-bot runtime, for which no licence is stated
-  upstream. `vendor/luasql/LICENSE` adds the LuaSQL licence its source
-  files refer to. The release builds are unchanged.
+New cvars:
+
+| Cvar | Default | What it does |
+|------|---------|--------------|
+| `wg_bridge` | empty (off) | socket path (Linux/macOS) or pipe name (Windows) of a local WolfGuard agent. **Command line only.** Empty = no socket, no enforcement, no deny cache |
+| `wg_bridge_secret` | `bridge.secret` next to the socket | path of the agent's secret file. Command line only |
+| `wg_announce` | `1` | chat line `<name> was banned by WolfGuard (<id>).` for bans; `0` off, `2` also for kicks |
+| `wg_appeal_url` | `https://vanguardmod.com/bans/` | base of the appeal link in ban messages (the ban id is appended). Command line only |
+| `wg_cvarrules` | empty | client cvar rule set by name on any profile: `configs/vanguard_cvarrules_<name>.cfg`; empty = as in v0.8.1 (`cup` on cup servers), `off` = none anywhere |
+| `vg_fun_throwknives` | `0` | throwing knives on/off (needs `vg_fun 1`) |
+| `vg_fun_throwknives_count` / `_damage` / `_speed` / `_classes` / `_lifetime` | `3` / `50` / `1500` / `0` (all) / `30` s | knives per life, damage (hitbox multipliers apply), launch speed, class bitmask, seconds until a thrown knife disappears |
+
+New commands:
+
+- **`wg_players [anon]`** (rcon/console; in game for logged-in
+  referees): per player slot, GUID hash, WolfGuard tier, per-session
+  check and cvar-violation counters and name (`anon` hides it), plus the
+  WolfGuard actions of the current map. Never written to `games.log`
+  or disk.
+- **`wg_denycache`** lists cached bans; **`wg_denycache remove <ban
+  id|hash>`** lifts one on this server.
+- **`wg_status`** now also shows the bridge, agent, enforcement, deny
+  cache and cvar rule set state.
+
+What else changes on your server:
+
+- **Startup banner:** `Provider: bridge off (no enforcement)` without
+  `wg_bridge` (the default), `agent not connected (deny cache only)` or
+  `agent connected (enforcing)` with it.
+- **New log lines in `games.log`:**
+  `WolfGuard: cvarrules=<name> rules=<n> bytes=<b>` after every map
+  load with a rule set (sets over 960 bytes are refused with a `[warn]`
+  line), and `WolfGuard: cvar_violation client=<slot> guid_hash=<hash>
+  cvar=<rate|snaps> …` when a player's `rate`/`snaps` breaks the active
+  rules (at most one line per player and cvar per 30 s; log only, no
+  kick). With an agent, one `WolfGuard: act …` line per verdict. No
+  names, no IP addresses.
+- **With an agent connected** (`wg_bridge` set and the agent
+  authenticated): the mod carries out the agent's verdicts (bots are
+  never acted on) and refuses banned players at connect. Banned
+  players are identified by a SHA-256 hash of their GUID only — no IPs.
+  The bans are kept in the **deny cache file
+  `<homepath>/vanguard/wolfguard/denycache`**, which keeps working
+  while the agent is down and across restarts, until each ban ends.
+  The serverinfo keys `wg_agent` (`up`/`down`) and `wg_proof` appear
+  (read-only), only with `wg_bridge` set.
+- **The bridge is open:** the protocol is documented in
+  `docs/WG_BRIDGE.md`, and `tools/wg_test_agent.py` (Python 3, no
+  dependencies) is a test agent that speaks it — for testing, not an
+  anti-cheat. The agent only gets slot numbers, session ids and GUID
+  hashes, never names, IPs or raw GUIDs. Authentication: owner check
+  on the socket directory plus an HMAC-SHA-256 challenge. The game
+  never waits for the agent.
+- **Licensing:** `NOTICE` now lists every third-party component in the
+  repository and in the release ZIPs (version, link, path, licence)
+  with the full text of the permissive licences compiled into the
+  modules; `vendor/luasql/LICENSE` was added. The Omni-bot runtime in
+  the server ZIP carries no licence statement upstream; it is
+  redistributed unchanged as ETLegacy distributes it. The shipped
+  binaries are unaffected.
+
+### Upgrade notes (v0.8.x → v0.9.0)
+
+- Same ZIP layout as v0.8.x: replace the `vanguard/` contents as
+  usual and delete the old `vanguard_v0.8.*.pk3` (see
+  `INSTALL.md` "Upgrading").
+- **No config change is needed.** Without `wg_bridge` there is no
+  enforcement and no deny cache; cup servers keep their cvar rules.
+- If you parse `games.log`: expect the new `WolfGuard: cvarrules=` and
+  `WolfGuard: cvar_violation` lines.
+- If your homepath is the install directory, keep
+  `vanguard/wolfguard/` when replacing files (deny cache, telemetry).
+- `wg_bridge`, `wg_bridge_secret` and `wg_appeal_url` are set at
+  server start (`+set` on the command line); they cannot be changed
+  over rcon.
 
 ## v0.8.1 — Cup cvar rules, banner (2026-12-04)
 
