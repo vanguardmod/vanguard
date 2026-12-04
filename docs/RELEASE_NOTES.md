@@ -3,7 +3,12 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
-## Unreleased
+## v0.8.1 — Cup cvar rules, banner (2026-12-04)
+
+> Small follow-up to v0.8.0. Cup servers get a vetted set of client
+> cvar restrictions; the WolfGuard startup banner wording is fixed.
+> Public and custom servers play exactly as before.
+
 
 - **Cup client cvar rules (cup servers, please read):** with
   `vanguard_netcode_profile cup` the server now applies 30 client cvar
