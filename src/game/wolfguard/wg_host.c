@@ -20,6 +20,8 @@
  * never take a game server down or block players from joining.
  */
 
+#include <stddef.h>               /* offsetof */
+
 #include "../g_local.h"
 #include "../g_vanguard.h"        /* vg_Fun_ModeString, vg_Netcode_ProfileName */
 #include "version_generated.h"    /* ETL_BUILD_VERSION */
@@ -41,6 +43,14 @@
  * 1024-byte buffer that also holds the timestamp and the prefix). */
 #define WG_HOST_LOG_MAX 900
 
+/* Does the provider table p contain member m? Members appended after
+ * API v2 (check, print_status, state_text) are read only when the
+ * provider's struct_size covers them, so a provider compiled against
+ * the shorter v0.8 table keeps loading (append-only ABI rule of
+ * wg_interface.h). */
+#define WG_HOST_IFACE_HAS(p, m) \
+	((p)->struct_size >= (int)(offsetof(wg_interface_t, m) + sizeof(((wg_interface_t *)0)->m)))
+
 typedef struct
 {
 	/* Provider for the current map, or NULL when none is linked, it was
@@ -55,6 +65,10 @@ typedef struct
 	 * per-command msec independent of the game's own commandTime (which
 	 * antiwarp rewrites). 0 = no command seen since connect. */
 	int lastServerTime[MAX_CLIENTS];
+
+	/* Last provider state text handed to wg_players (pointer compare:
+	 * state_text returns static strings), see WG_Host_Frame. */
+	const char *lastAgentState;
 } wg_host_state_t;
 
 static wg_host_state_t s_wg_host;
@@ -274,6 +288,64 @@ static int wg_HostRealTime(void)
 	return trap_Milliseconds();
 }
 
+/* console_print service: console only, never games.log — wg_status
+ * output and agent console replies are answers to an admin, not events
+ * a log parser should see. Cut at the first newline like log(). */
+static void wg_HostConsolePrint(const char *text)
+{
+	char line[WG_HOST_LOG_MAX];
+	char *p;
+
+	if (!text)
+	{
+		return;
+	}
+	Q_strncpyz(line, text, sizeof(line));
+	for (p = line; *p; p++)
+	{
+		if (*p == '\n' || *p == '\r')
+		{
+			*p = '\0';
+			break;
+		}
+	}
+	G_Printf("%s\n", line);
+}
+
+/* cmd_args service: the whole command line being dispatched (argv[0]
+ * plus arguments). Used by the bridge to forward unknown wg_* console
+ * commands to the agent. */
+static int wg_HostCmdArgs(char *buf, int bufSize)
+{
+	if (!buf || bufSize <= 0)
+	{
+		return 0;
+	}
+	Q_strncpyz(buf, ConcatArgs(0), bufSize);
+	return (int)strlen(buf);
+}
+
+/* session_id service. The id itself is owned by wg_players.c (one id
+ * source for the wg_players view and the agent): created in
+ * WG_Host_ClientSessionStart on a real connect, kept across map changes
+ * in wg_players' hidden per-slot cvar (qagame is reloaded on every map
+ * change), cleared on disconnect. */
+static int wg_HostSessionId(int clientNum, char *buf, int bufSize)
+{
+	if (!buf || bufSize <= 0)
+	{
+		return 0;
+	}
+	buf[0] = '\0';
+	if (clientNum < 0 || clientNum >= level.maxclients
+	    || level.clients[clientNum].pers.connected == CON_DISCONNECTED)
+	{
+		return 0;
+	}
+	Q_strncpyz(buf, WG_Pl_SessionId(clientNum), bufSize);
+	return (int)strlen(buf);
+}
+
 /* The services table. Static and const: the provider gets a pointer that
  * stays valid for the whole module lifetime and cannot modify it.
  * Positional initialiser — order must match wg_host_t. */
@@ -287,7 +359,11 @@ static const wg_host_t s_wg_host_services =
 	wg_HostClientInfo,
 	wg_HostTraceVisible,
 	wg_HostLevelTime,
-	wg_HostRealTime
+	wg_HostRealTime,
+	/* appended in v0.9.0 */
+	wg_HostConsolePrint,
+	wg_HostCmdArgs,
+	wg_HostSessionId
 };
 
 /* ------------------------------------------------------------------ */
@@ -333,6 +409,18 @@ void WG_Host_Init(int levelTime, int restart)
 	char                 mapname[MAX_QPATH];
 
 	memset(&s_wg_host, 0, sizeof(s_wg_host));
+
+	/* Bridge configuration (v0.9.0). Registered here, by the host, with
+	 * CVAR_INIT: settable on the server command line (or in a config
+	 * executed before the first map), never via rcon afterwards — an
+	 * rcon user must not be able to point the bridge at a fake agent.
+	 * The bridge provider only reads them through cvar_get. Empty
+	 * wg_bridge (default) = bridge off. wg_bridge_secret empty = the
+	 * file bridge.secret next to the socket (Windows: under
+	 * %ProgramData%\WolfGuard\bridge). Both hold PATHS; the secret
+	 * value itself never goes into a cvar. */
+	trap_Cvar_Register(NULL, "wg_bridge", "", CVAR_INIT);
+	trap_Cvar_Register(NULL, "wg_bridge_secret", "", CVAR_INIT);
 
 	/* Open collectors first: they run in every build and must not
 	 * depend on whether a provider is accepted below. */
@@ -406,6 +494,13 @@ void WG_Host_PrintStatus(void)
 	WG_Int_PrintStatus();
 	WG_Cvr_PrintStatus();
 	WG_Pl_PrintStatus();
+	/* The provider's own lines last (bridge: connection, agent, I/O and
+	 * drop counters). */
+	if (s_wg_host.provider && WG_HOST_IFACE_HAS(s_wg_host.provider, print_status)
+	    && s_wg_host.provider->print_status)
+	{
+		s_wg_host.provider->print_status();
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -415,6 +510,9 @@ void WG_Host_PrintStatus(void)
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot)
 {
+	/* The session id already exists here: WG_Host_ClientSessionStart
+	 * ran earlier in ClientConnect, so the bridge can send it with its
+	 * client_connect event. */
 	if (s_wg_host.provider
 	    && s_wg_host.provider->client_connect(clientNum, userinfo, firstTime ? 1 : 0,
 	                                          isBot ? 1 : 0) != 0)
@@ -475,7 +573,9 @@ void WG_Host_ClientDisconnect(int clientNum)
 	WG_Pl_ClientDisconnect(clientNum);
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
 	{
-		/* The slot may be reused by another player: forget the clock. */
+		/* The slot may be reused by another player: forget the clock.
+		 * (The session id is ended by WG_Pl_ClientDisconnect above,
+		 * after the provider has sent its client_disconnect with it.) */
 		s_wg_host.lastServerTime[clientNum] = 0;
 	}
 }
@@ -600,6 +700,15 @@ void WG_Host_Damage(gentity_t *targ, gentity_t *attacker, meansOfDeath_t mod, in
 	WG_Tel_Damage(&d);
 }
 
+void WG_Host_CheckFinding(int clientNum, const char *check, int value, int limit)
+{
+	if (s_wg_host.provider && WG_HOST_IFACE_HAS(s_wg_host.provider, check)
+	    && s_wg_host.provider->check)
+	{
+		s_wg_host.provider->check(clientNum, check, value, limit);
+	}
+}
+
 qboolean WG_Host_ConsoleCommand(const char *cmd)
 {
 	if (s_wg_host.provider && s_wg_host.provider->console_command
@@ -625,6 +734,37 @@ void WG_Host_Frame(int levelTime)
 	if (s_wg_host.provider)
 	{
 		s_wg_host.provider->frame(levelTime);
+
+		/* Keep the agent state of the wg_players view and the public
+		 * /wg_status in step with the bridge. state_text returns static
+		 * strings, so a pointer compare per frame detects a change; the
+		 * provider itself cannot call wg_players (it only talks to the
+		 * game through wg_host_t). Bridge off maps to "-" (no agent). */
+		if (WG_HOST_IFACE_HAS(s_wg_host.provider, state_text) && s_wg_host.provider->state_text)
+		{
+			const char *st = s_wg_host.provider->state_text();
+
+			if (st != s_wg_host.lastAgentState)
+			{
+				s_wg_host.lastAgentState = st;
+				if (!st || !Q_stricmp(st, "bridge off"))
+				{
+					WG_Pl_SetAgentState("-", "-");
+				}
+				else if (!Q_stricmp(st, "agent connected"))
+				{
+					WG_Pl_SetAgentState("connected", "-");
+				}
+				else if (!Q_stricmp(st, "agent handshake"))
+				{
+					WG_Pl_SetAgentState("handshake", "-");
+				}
+				else
+				{
+					WG_Pl_SetAgentState("not connected", "-");
+				}
+			}
+		}
 	}
 	WG_Tel_Frame(levelTime);
 	WG_Chk_Frame(levelTime);
@@ -644,6 +784,33 @@ qboolean WG_Host_ProviderActive(void)
 
 	return (p && p->api_version == WG_API_VERSION && (p->flags & WG_PROVIDER_ACTIVE))
 	       ? qtrue : qfalse;
+}
+
+const char *WG_Host_ProviderState(void)
+{
+	const wg_interface_t *p = WG_GetProvider();
+	const char           *st;
+	char                 bridge[8];
+
+	if (!p || p->api_version != WG_API_VERSION || !WG_HOST_IFACE_HAS(p, state_text)
+	    || !p->state_text)
+	{
+		return "null";
+	}
+	st = p->state_text();
+	/* The banner of a new map is printed before WG_Host_Init, i.e.
+	 * before the bridge read its configuration: it then reports "bridge
+	 * off" even when wg_bridge is set. Correct that here — a configured
+	 * bridge that has not connected yet is "agent not connected". */
+	if (!s_wg_host.provider && st && !Q_stricmp(st, "bridge off"))
+	{
+		trap_Cvar_VariableStringBuffer("wg_bridge", bridge, sizeof(bridge));
+		if (bridge[0])
+		{
+			return "agent not connected";
+		}
+	}
+	return st ? st : "?";
 }
 
 const char *WG_Host_ProviderVersion(void)

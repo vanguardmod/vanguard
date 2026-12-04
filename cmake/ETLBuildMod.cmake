@@ -118,10 +118,11 @@ if(BUILD_SERVER_MOD)
 	# Everything in src/game/wolfguard/ is NOT picked up by
 	# ETLSources.cmake's QAGAME_SRC glob (which is `src/game/*.c`,
 	# non-recursive), so it is added here. Every build is the same: host
-	# side (interface, dispatch, collectors, banner) plus the null
-	# provider wg_stub.c. The FEATURE_WOLFGUARD switch to a private
-	# provider was removed in v0.8.0 (decision D1: the closed logic is a
-	# separate agent process, see the root CMakeLists.txt). The old
+	# side (interface, dispatch, collectors, banner) plus the bridge
+	# provider below (the null provider wg_stub.c until v0.8.x). The
+	# FEATURE_WOLFGUARD switch to a private provider was removed in
+	# v0.8.0 (decision D1: the closed logic is a separate agent
+	# process, see the root CMakeLists.txt). The old
 	# top-level wolfguard/ scaffold and cmake/WolfGuard.cmake were
 	# removed when the hook surface was consolidated on API v2.
 	target_sources(qagame PRIVATE
@@ -144,11 +145,23 @@ if(BUILD_SERVER_MOD)
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.c"
 	)
 
-	# The provider: defines WG_GetProvider() with the null table (flags
-	# without WG_PROVIDER_ACTIVE), so the banner prints
-	# "WolfGuard: phase 1 (log-only signal collection)" / "Provider: null".
+	# The provider (v0.9.0): the open bridge to the separate WolfGuard
+	# agent process, which replaced the null provider wg_stub.c. Defines
+	# WG_GetProvider(); inert while the cvar wg_bridge is empty (the
+	# default). It leaves WG_PROVIDER_ACTIVE clear, so the banner still
+	# prints "WolfGuard: phase 1 (log-only signal collection)". The
+	# bridge_* files are SDK-free C so tests/wolfguard/ can compile them
+	# standalone; wg_bridge_io.c is the only one with OS headers.
+	# No new library: SHA-256/HMAC are in-tree (wg_sha256.c), and the
+	# Windows security calls are resolved from advapi32 at run time.
 	target_sources(qagame PRIVATE
-		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_stub.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_bridge.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_bridge_proto.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_bridge_proto.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_bridge_io.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_bridge_io.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_sha256.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_sha256.c"
 	)
 	# END VANGUARDMOD v0.6.0
 

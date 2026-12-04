@@ -13,7 +13,8 @@ VanguardMod lives in two separate Git repositories:
   - `cgame`, `ui`, `qagame` — all gameplay, networking, UI code
   - WolfGuard **hook surface** (`src/game/wolfguard/wg_interface.h`),
     its **host side** (`wg_host.c`: dispatch, host services, the open
-    signal collectors) and the **null provider** (`wg_stub.c`)
+    signal collectors) and the **bridge provider** (`wg_bridge.c`,
+    the open, documented connection to the agent — `docs/WG_BRIDGE.md`)
   - Build system, docs, conventions
 
   License: GPL-3.0-or-later. Forkable, auditable, contributable.
@@ -51,7 +52,7 @@ old flag now stops the configure step with an explanation.
 | Part | Where | Open? |
 |------|-------|-------|
 | `cgame`, `ui`, `qagame` incl. hook surface, host side, signal collectors | this repo, one build | yes (GPL) |
-| Provider inside qagame | null provider `wg_stub.c`; later an open bridge to the agent (P1.8) | yes |
+| Provider inside qagame | bridge provider `wg_bridge.c` (v0.9.0; protocol in `docs/WG_BRIDGE.md`, test agent `tools/wg_test_agent.py`) | yes |
 | WolfGuard agent (judge, ban cache, backend link) | separate process, `wolfguard` repo | closed |
 | Backend (policy, global bans, server trust) | vanguardmod.com | closed |
 

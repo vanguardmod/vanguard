@@ -25,6 +25,15 @@
  * the provider separately (null = nothing ever kicks or bans). The
  * phrase "log-only signal collection" is also the marker CI greps for
  * in the binary (.github/workflows/ci.yml); change both together.
+ *
+ * v0.9.0: the null provider was replaced by the bridge provider
+ * (wg_bridge.c). The Provider line now names the bridge state instead
+ * of "null": "bridge off" (wg_bridge "", the default), "agent not
+ * connected", "agent handshake" or "agent connected" — always followed
+ * by "(no enforcement)", because KICK and above are still refused by
+ * the host (enforcement is a later task). The bridge does not set
+ * WG_PROVIDER_ACTIVE, so the "protected" variant stays unreachable and
+ * the community banner (with the CI marker) is printed in every case.
  */
 
 #include "../g_local.h"           /* G_Printf */
@@ -47,10 +56,10 @@ void WG_PrintStartupBanner(void)
 	G_Printf("^7  ^8VANGUARD^7MOD ^3%s\n", VANGUARD_VERSION);
 	G_Printf("^7--------------------------------------------------------\n");
 
-	/* Since v0.8.0 every build links the null provider, so the ACTIVE
-	 * branch is unreachable today; it stays (layout fixed by the v0.6.0
-	 * spec) for a future open bridge provider that reports
-	 * WG_PROVIDER_ACTIVE once it is connected to the WolfGuard agent. */
+	/* The ACTIVE branch is unreachable today: the bridge provider
+	 * (v0.9.0) leaves WG_PROVIDER_ACTIVE clear until the mod enforces
+	 * KICK and above. The branch stays (layout fixed by the v0.6.0
+	 * spec) for that point. */
 	if (WG_Host_ProviderActive())
 	{
 		/* Phase 1 collection still runs; on top of it an active
@@ -67,12 +76,17 @@ void WG_PrintStartupBanner(void)
 	else
 	{
 		/* Every shipped build lands here: phase 1 collects and logs
-		 * (wg_telemetry, wg_checks, wg_integrity), and the null
-		 * provider (wg_stub.c) guarantees nothing is ever kicked or
+		 * (wg_telemetry, wg_checks, wg_integrity); the bridge provider
+		 * may forward signals to a WolfGuard agent, but the host still
+		 * refuses every KICK/BAN verdict, so nothing is ever kicked or
 		 * banned. Yellow, not red: this is the intended state, not an
-		 * error. */
+		 * error. The state text is at most 19 characters, so the value
+		 * stays within the 40-column limit above. */
+		const char *st = WG_Host_ProviderState();
+
 		G_Printf("^7  WolfGuard:    ^3phase 1 ^7(log-only signal collection)\n");
-		G_Printf("^7  Provider:     ^9null ^7(no enforcement)\n");
+		G_Printf("^7  Provider:     ^%s%s ^7(no enforcement)\n",
+		         !Q_stricmp(st, "agent connected") ? "2" : "9", st);
 		G_Printf("^7  Info:         ^5https://vanguardmod.com\n");
 		G_Printf("^7  Mode:         ^%s%s\n",
 		         vg_Fun_IsActive() ? "3" : "5",

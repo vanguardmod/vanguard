@@ -19,7 +19,9 @@ vendored — modify only with intent, ideally via a re-bootstrap.
 ETLegacy loads mod modules **only as native libraries** (`.so`/`.dll`); the
 QVM load path is compiled out (`#if 0` block in `src/qcommon/vm.c`). So
 `cgame`, `ui` and `qagame` are native in every build. There is one build
-(since v0.8.0): `qagame` always links the null WolfGuard provider
+(since v0.8.0): `qagame` always links the in-tree WolfGuard provider —
+since v0.9.0 the open bridge `wg_bridge.c` (inert while `wg_bridge` is
+empty; protocol in `docs/WG_BRIDGE.md`), before that the null provider
 `wg_stub.c`. Owner decision D1: the closed judging logic lives in a
 separate WolfGuard agent process + backend, never linked into qagame;
 the former `-DFEATURE_WOLFGUARD=ON` private-provider build was removed
@@ -87,7 +89,12 @@ Everything lives in `src/game/wolfguard/`:
   - `wg_host.{c,h}` — game side: validates the provider per map, owns the
     host services, and exposes `WG_Host_*` functions that qagame calls at
     fixed sites. Game code never calls a provider hook directly.
-  - `wg_stub.c` — the null provider, linked into every build.
+  - `wg_bridge.c` — the provider linked into every build: the open
+    bridge to the separate agent process (v0.9.0, replaced the null
+    provider `wg_stub.c`). `wg_bridge_proto.{c,h}` (framing, key/value),
+    `wg_bridge_io.{c,h}` (socket/pipe, peer check; the only file with OS
+    headers), `wg_sha256.{c,h}` (SHA-256/HMAC, in-tree). All SDK-free so
+    `tests/wolfguard/run_tests.sh` builds them without the game.
   - `wg_banner.{c,h}` — startup banner / `wg_status`.
   - `wg_telemetry.c`, `wg_checks.c`, `wg_integrity.c` — open signal
     collectors (telemetry, plausibility checks, serverinfo integrity).
@@ -95,7 +102,7 @@ Everything lives in `src/game/wolfguard/`:
     build.
 
 Adding a hook = append a member to `wg_interface_t` (never reorder; bump
-`WG_API_VERSION` only for incompatible changes), set it in `wg_stub.c`,
+`WG_API_VERSION` only for incompatible changes), set it in `wg_bridge.c`,
 add a `WG_Host_*` wrapper and the call site, and document it in
 `docs/WOLFGUARD.md`. The old top-level `wolfguard/` scaffold and
 `cmake/WolfGuard.cmake` were removed (they were never built).
@@ -128,7 +135,9 @@ See `docs/CODING_STYLE.md` for the full list.
   - `src/{cgame,game,ui,qcommon,...}` — upstream ETLegacy source (vendored)
   - `etmain/`, `vendor/`, `misc/` — upstream assets/libs/scripts (vendored)
   - `cmake/ETL*.cmake` — upstream build system (vendored)
-  - `src/game/wolfguard/` — WolfGuard interface, host side, null provider
+  - `src/game/wolfguard/` — WolfGuard interface, host side, bridge provider
+  - `tests/wolfguard/` — bridge unit + end-to-end tests (`run_tests.sh`)
+  - `tools/wg_test_agent.py` — open test agent for the bridge protocol
   - `assets/` — Vanguard mod assets destined for the `.pk3` (currently empty)
   - `scripts/bootstrap.sh` — re-import upstream and produce a green build
   - `docs/{ARCHITECTURE,BUILDING,CODING_STYLE,WOLFGUARD}.md` — design docs

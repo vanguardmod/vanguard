@@ -16,9 +16,9 @@ the backend; it is never linked into the GPL modules.
 |------|-------|-------|
 | Hook surface (`wg_interface.h`, API v2) | `src/game/wolfguard/` | yes |
 | Host side: dispatch, host services, signal collectors | `src/game/wolfguard/wg_host.c` + friends | yes |
-| Null provider (linked into every build) | `src/game/wolfguard/wg_stub.c` | yes |
-| Bridge provider (talks to the agent) | in-tree, replaces `wg_stub.c` | open, planned (P1.8) |
-| Agent (judge, ban cache, backend link) | `wolfguard` repo | closed, planned |
+| Bridge provider (linked into every build, talks to the agent) | `src/game/wolfguard/wg_bridge*.c`, protocol in [`WG_BRIDGE.md`](WG_BRIDGE.md) | yes (v0.9.0; replaced the null provider `wg_stub.c`) |
+| Open test agent | `tools/wg_test_agent.py` | yes |
+| Agent (judge, ban cache, backend link) | separate program | closed, planned |
 
 All mod modules are native libraries — ETLegacy cannot load QVMs (its
 QVM loader is compiled out in `src/qcommon/vm.c`). There is no sandbox
@@ -37,11 +37,13 @@ enforcement mechanism.
   a provider (fail-open, decision D10).
 - **`wg_host_t`** — services the host offers the provider (`log`,
   `act`, `cvar_get`, `client_info`, `trace_visible`, `level_time`,
-  `real_time`). It is passed to the provider's `init`.
+  `real_time`; appended in v0.9.0: `console_print`, `cmd_args`,
+  `session_id`). It is passed to the provider's `init`.
 
-Exactly one translation unit defines `WG_GetProvider()`: today always
-`wg_stub.c`. The former `-DFEATURE_WOLFGUARD=ON` build with a private
-provider inside qagame was removed in v0.8.0 (D1: closed code never in
+Exactly one translation unit defines `WG_GetProvider()`: since v0.9.0
+the bridge provider `wg_bridge.c` (until v0.8.x the null provider
+`wg_stub.c`, a table of no-ops). The former `-DFEATURE_WOLFGUARD=ON`
+build with a private provider inside qagame was removed in v0.8.0 (D1: closed code never in
 the GPL modules); the old flag now fails at configure time. Two
 definitions or none is a link error.
 
@@ -64,15 +66,23 @@ provider and feeds the open signal collectors.
 | `console_command` *(optional)* | `ConsoleCommand`, only for commands the mod does not know | per rcon/console command |
 | `frame` | `G_RunFrame` | every server frame |
 | `snapshot_filter` *(optional, phase 3)* | `G_SnapshotCallbackExt` | per entity with a snapshot callback, per client, per snapshot |
+| `check` *(optional, v0.9.0)* | `wg_checks.c`, when it writes a `check=` line | per (rate-limited) finding |
+| `print_status` *(optional, v0.9.0)* | `wg_status` | on demand |
+| `state_text` *(optional, v0.9.0)* | startup banner, `Provider:` line | per banner |
 
 Optional hooks may be NULL; the host then skips them with one pointer
-test, which is why the null provider leaves them NULL. Not yet in the
-table: `binary_message` (client channel, DESIGN.md phase 2) — it will be
-appended when phase 2 starts.
+test. The bridge leaves `usercmd`, `weapon_fire` and `damage` NULL
+until a connected agent subscribes to events that need them (it changes
+those members of its table at run time; the host reads the table at
+every call). Members appended in v0.9.0 are only read when the
+provider's `struct_size` covers them, so no `WG_API_VERSION` bump was
+needed. Not yet in the table: `binary_message` (client channel, phase
+2B) — it will be appended when that phase starts.
 
 Rules for changing the surface: append members only, never reorder;
-bump `WG_API_VERSION` for incompatible changes; update `wg_stub.c`, the
-`WG_Host_*` wrapper, the call site and this table in the same change.
+bump `WG_API_VERSION` for incompatible changes; update `wg_bridge.c`,
+the `WG_Host_*` wrapper, the call site and this table in the same
+change.
 
 ## Open signal collection (host side)
 
@@ -90,7 +100,9 @@ and only collect — nothing in the mod judges.
 On by default (`wg_checks 1`, owner decision). They run on every
 command of every human client (bots are skipped) and cost a few dozen
 integer/float operations per command, no I/O. The near-zero-cost path
-is only `wg_checks 0` + `wg_telemetry 0` + the null provider. They
+is only `wg_checks 0` + `wg_telemetry 0` + the bridge off (`wg_bridge ""`,
+the default; with an agent connected, only subscribed event classes
+cost anything). They
 **never kick or change anything**; they only write a line to the console
 and `games.log`:
 
@@ -128,10 +140,10 @@ build looks like this (colour codes removed):
 
 ```
 ========================================================
-  VANGUARDMOD v0.8.x
+  VANGUARDMOD v0.9.x
 --------------------------------------------------------
   WolfGuard:    phase 1 (log-only signal collection)
-  Provider:     null (no enforcement)
+  Provider:     bridge off (no enforcement)
   Info:         https://vanguardmod.com
   Mode:         cup-orthodox
   Build mode:   community
@@ -140,11 +152,16 @@ build looks like this (colour codes removed):
 
 `Mode` is `fun-public` with `vg_fun 1`. The two WolfGuard lines say what
 actually runs: the open phase 1 collectors (telemetry, checks,
-integrity) are compiled into every build, and the null provider
-guarantees that nothing is kicked or banned. v0.8.0 printed
+integrity) are compiled into every build. Since v0.9.0 the `Provider`
+line shows the bridge state — `bridge off` (`wg_bridge ""`, the
+default), `agent not connected`, `agent handshake` or `agent
+connected` — and keeps saying `(no enforcement)`, because the host still
+refuses KICK and above. (v0.8.x printed `Provider: null (no
+enforcement)`.) v0.8.0 printed
 `WolfGuard: [ NOT INCLUDED ]` / `Protection: disabled` here, which read as
 "this build has no WolfGuard" and was reworded afterwards. A build with
-an active provider (none is shipped) prints
+an enforcing provider (none is shipped; the bridge does not set
+`WG_PROVIDER_ACTIVE`) prints
 `WolfGuard: phase 1 + active provider`, `Provider: active v<version>`,
 `Backend: api.vanguardmod.com` and `Build mode: protected` instead.
 
@@ -313,15 +330,71 @@ A provider:
 
   1. Fills `api_version = WG_API_VERSION` and
      `struct_size = sizeof(wg_interface_t)`, sets `WG_PROVIDER_ACTIVE`
-     in `flags` (the null provider leaves it clear, which selects the
-     `Provider: null (no enforcement)` banner variant).
+     in `flags` only when it enforces verdicts (the bridge leaves it
+     clear, which selects the `... (no enforcement)` banner variant).
   2. Keeps every mandatory hook non-NULL; the hot-path hooks
      (`usercmd`, `weapon_fire`, `damage`), `console_command` and
      `snapshot_filter` may be NULL.
-  3. Runs on the main game thread only and never blocks — network I/O
-     belongs into the agent process.
+  3. Runs on the main game thread only and never blocks — judging and
+     any network I/O to the backend belong into the agent process; the
+     bridge's local socket I/O is non-blocking and budgeted per frame.
   4. Treats every pointer it receives as valid only for the duration of
      the call (the `wg_host_t` table excepted: valid until `shutdown`).
+
+## Bridge to the WolfGuard agent (v0.9.0)
+
+The provider in every build is the **bridge**: open code that connects
+`qagame` to a separate WolfGuard agent process on the same host over a
+Unix domain socket (Linux, macOS) or a named pipe (Windows). The full
+protocol — byte layout, limits, authentication, every event and
+request — is public: [`WG_BRIDGE.md`](WG_BRIDGE.md). Any program that
+implements it can be the agent; `tools/wg_test_agent.py` (Python 3,
+standard library only) is the open reference used for testing.
+
+| Cvar | Default | Meaning |
+|------|---------|---------|
+| `wg_bridge` | `""` | socket path / pipe name of the agent; empty = bridge off |
+| `wg_bridge_secret` | `""` | path of the secret file; empty = `bridge.secret` next to the socket (Windows: `%ProgramData%\WolfGuard\bridge\bridge.secret`) |
+
+Both are `CVAR_INIT` (command line only, not rcon).
+
+What the bridge guarantees:
+
+- **Inert by default.** With `wg_bridge ""` there is no socket, no log
+  line and no per-usercmd work; the server behaves exactly like v0.8.x.
+- **Never blocks the game.** Non-blocking I/O, a bounded 256 KiB queue
+  drained at most 32 KiB per frame, budgets for reading, reconnect with
+  backoff (1 s doubling to 30 s). Overflow drops raw usercmds first,
+  then aim/fire/damage, never lifecycle events or verdict results;
+  drops are counted in `wg_status` and in the `stats` event.
+- **Mutual authentication.** OS peer check (the agent must run as the
+  owner of the bridge directory: `SO_PEERCRED`, `getpeereid`, pipe
+  server account) plus an HMAC-SHA-256 challenge over fresh nonces with
+  the 32-byte secret the agent writes at every start. SHA-256 and HMAC
+  are implemented in-tree (`wg_sha256.c`, tested against the NIST and
+  RFC 4231 vectors); no new library.
+- **No personal data on the wire.** No names, no IP addresses, no raw
+  GUIDs — players are slot + session id + SHA-256(cl_guid).
+- **Verdicts stay validated by the mod.** Session id, tier, ban-id form
+  and reason are checked before `host.act`; the agent gets an
+  `act_result` for every verdict. In v0.9.0 the host still refuses KICK
+  and above (enforcement is a later step), exactly as before.
+- **One connection per map.** The `qagame` library is reloaded on every
+  map change, so the bridge reconnects each map; session ids survive
+  the map change (host service `session_id`, backed by the per-slot
+  state of `wg_players`).
+
+`wg_status` shows the bridge state, the agent's name and reported
+status, I/O counters and per-class drop counters; see
+[`WG_BRIDGE.md`](WG_BRIDGE.md) §8 for the lines and the log messages.
+Unknown server-console commands that start with `wg_` are forwarded to
+a connected agent (its answer is printed on the console).
+
+Tests: `tests/wolfguard/run_tests.sh` (run by CI) — crypto vectors, the
+wire codec, and the real bridge code against the test agent: off,
+agent absent, every event class, verdict paths, privacy, wrong secret
+in both directions, wrong peer uid, handshake timeout, agent restart
+and queue overflow.
 
 ## Trust boundary
 
@@ -337,7 +410,9 @@ arguments and the host services. In particular:
   - Log lines written through `wg_host_t.log` are cut at the first
     newline, so a provider cannot forge other log entries.
   - The IP address is available to the provider via `client_info`
-    (ban checks need it) but is never written to telemetry files.
+    (ban checks may need it) but is never written to telemetry files,
+    and the bridge does not forward it (nor names or raw GUIDs) to the
+    agent.
 
 The mod remains the single source of truth for "what happens to the
 player"; WolfGuard only supplies signals and verdicts.

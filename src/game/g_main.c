@@ -2012,6 +2012,13 @@ void G_ShutdownGame(int restart)
 
 	G_DebugCloseSkillLog();
 
+	/* VanguardMod: tear down the WolfGuard layer. Idempotent. Runs
+	 * BEFORE games.log is closed below (until v0.9.0 it ran after it):
+	 * its shutdown writes log lines — the wg_checks "checks summary"
+	 * and the bridge's map_end/disconnect — that were silently lost
+	 * because G_LogPrintf has no file any more at that point. */
+	WG_Host_Shutdown(restart);
+
 	if (level.logFile)
 	{
 		G_LogPrintf("ShutdownGame:\n");
@@ -2029,9 +2036,6 @@ void G_ShutdownGame(int restart)
 
 	// write all the client session data so we can get it back
 	G_WriteSessionData(restart);
-
-	/* VanguardMod: tear down the WolfGuard layer. Idempotent. */
-	WG_Host_Shutdown(restart);
 
 	/* VanguardMod: tear down dev mode (restores debug cvars if active). */
 	vg_DevMode_Shutdown();
