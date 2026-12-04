@@ -34,6 +34,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"        /* vg_Fun_GetInt + vg_fun (v0.7.1 falldamage) */
+#include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -1735,6 +1736,16 @@ void ClientThink(int clientNum)
 	usercmd_t newcmd;
 
 	trap_GetUsercmd(clientNum, &newcmd);
+
+	/* VanguardMod WolfGuard: every received command, exactly as the
+	 * client sent it — before antiwarp queues it and before
+	 * ClientThink_real clamps serverTime — so timing signals see the
+	 * client's real clock. Cost: with the default wg_checks 1 every
+	 * human command runs the log-only plausibility checks (a few dozen
+	 * integer/float ops, no I/O). Only wg_checks 0 + wg_telemetry 0 +
+	 * the null provider is the near-zero path (one store + a few flag
+	 * tests). */
+	WG_Host_Usercmd(ent, &newcmd);
 
 #ifdef ALLOW_GSYNC
 	if (!g_synchronousClients.integer)

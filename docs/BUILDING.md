@@ -2,8 +2,8 @@
 
 This describes the build as it works **today** (the same commands
 `.github/workflows/build-all.yml` runs for CI and releases). The planned
-QVM + protected-WolfGuard layout is at the end, under
-[Planned build layout](#planned-build-layout-not-wired-yet).
+QVM layout of the original scaffold is summarised at the end, under
+[Planned build layout](#planned-build-layout-historical).
 
 ## What gets built
 
@@ -249,8 +249,7 @@ target in `cmake/ETLBuildMod.cmake`):
 Up to v0.7.x the pk3 also contained `qagame`/`tvgame` for Linux x86_64
 and Windows. They were never loaded from there (see "Why exactly these
 file names"), so since v0.8.0 they are left out: smaller client
-download, and no server binary in the public pk3 (important for the
-protected WolfGuard qagame). The server ZIP no longer contains loose
+download (roughly 2 MB per platform less). The server ZIP no longer contains loose
 `cgame`/`ui` either — a server never loads them, clients take them from
 the pk3.
 
@@ -290,24 +289,20 @@ covered in `docs/TESTING.md`.
 CMake does not write outside the given build directory, except the
 pk3 step, which stages into `build/vanguard/`.
 
-## Planned build layout (not wired yet)
+## Planned build layout (historical)
 
-The original scaffold (preserved in `CMakeLists.scaffold.txt.bak` and
-`cmake/WolfGuard.cmake`) targets a different layout. **None of this
-works with the active root `CMakeLists.txt`** — kept here as the design
-target:
+The original scaffold (preserved in `CMakeLists.scaffold.txt.bak`)
+planned QVM modules for the community build. That layout cannot exist:
+ETLegacy loads mod modules only as native libraries (the QVM loader is
+compiled out in `src/qcommon/vm.c`). The scaffold's WolfGuard switch
+(`cmake/WolfGuard.cmake`, `-DVANGUARD_WITH_WOLFGUARD`) was never wired in
+and has been removed.
 
-- **Community build:** `cgame`/`ui`/`qagame` as QVMs, null WolfGuard
-  provider, public pk3.
-- **Protected build (core devs only):** private WolfGuard checked out
-  into `wolfguard/private/`, configured with
-  `-DVANGUARD_WITH_WOLFGUARD=ON`, producing a native server-only
-  `qagame` that is distributed to registered servers, never via the
-  public pk3.
-- Options planned for that layout: `VANGUARD_MOD_NAME` (default
-  `vanguard`), `VANGUARD_WITH_WOLFGUARD` (default `OFF`).
-
-Wiring this is BOOTSTRAP.md Step 3/4 (WolfGuard integration).
+What exists instead: one build that always links the null provider
+`src/game/wolfguard/wg_stub.c`. The later `-DFEATURE_WOLFGUARD=ON` switch
+to a private provider (v0.6.0–v0.7.x) was removed in v0.8.0 as well
+(decision D1: the closed WolfGuard part is a separate agent process);
+passing it now stops the configure step. See `docs/WOLFGUARD.md`.
 
 ---
 

@@ -91,8 +91,8 @@ case "${KIND}" in
 		check_modules "" cgame ui
 		# Server modules must NOT be in the public pk3: the engine never
 		# loads them from there (sv_game.c: VM_Create(..., qfalse, ...)),
-		# they would only bloat every client download, and the protected
-		# WolfGuard qagame must never be redistributed this way.
+		# and they would only bloat every client download (~2 MB per
+		# platform). Catches a regression of the v0.8.0 pk3 layout.
 		if grep -Eq '^(qagame|tvgame)' "${WORK}/list"; then
 			fail "contains server modules: $(grep -E '^(qagame|tvgame)' "${WORK}/list" | tr '\n' ' ')"
 		fi

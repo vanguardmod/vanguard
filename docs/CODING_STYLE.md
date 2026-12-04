@@ -7,12 +7,15 @@ additions follow the rules below.
 
 ## Language
 
-  - **QVM-bound code** (anything that ends up in `cgame.qvm`, `ui.qvm`,
-    or `qagame.qvm`): C89 only. The QVM toolchain's `lcc` does not
-    accept C99 niceties like designated initialisers, `//` comments
-    inside macros, or variable-length arrays. Stay portable.
-  - **Native-only code** (protected `qagame` and the WolfGuard private
-    impl): C99 is fine. C11 is acceptable where it pays off.
+  - **Mod modules** (`cgame`, `ui`, `qagame`): C89 only — no designated
+    initialisers, no `//` comments, no variable-length arrays,
+    declarations at the start of a block. ETLegacy loads these modules
+    only as native libraries (the QVM loader is compiled out in
+    `src/qcommon/vm.c`), so this is no longer a QVM-compiler limit; it
+    is kept because the upstream SDK is C89 and cmake builds qagame with
+    `C_STANDARD 90`.
+  - **Code outside the mod modules** (tools, the separate WolfGuard
+    agent in its own repo): use what that project specifies.
 
 When in doubt, write C89. It always works.
 
@@ -63,8 +66,7 @@ collisions when merging upstream changes.
 
 ## Comments
 
-  - `/* ... */` only. `//` is C99 and breaks QVM builds in some
-    contexts.
+  - `/* ... */` only. `//` is C99 and not valid C89.
   - Comment **why**, not what. The code says what.
   - Doxygen-style is welcome on public APIs; not required elsewhere.
   - Document a public `vg_*` function once, in its header

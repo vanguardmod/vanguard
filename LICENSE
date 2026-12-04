@@ -26,9 +26,10 @@ itself licensed under GPL-3.0-or-later. See NOTICE for the full
 acknowledgment chain back to id Software's original Wolfenstein:
 Enemy Territory GPL Source Code release.
 
-The WolfGuard private implementation (under wolfguard/private/, when
-present on a trusted build host) is NOT covered by this license. It
-is distributed under separate, restrictive terms only to trusted
-core developers and is not redistributable. The public WolfGuard
-interface (wolfguard/wolfguard.h) and the no-op community provider
-(wolfguard/wolfguard_null.c) ARE covered by this license.
+The closed-source WolfGuard agent and backend are separate programs that
+communicate with the server process; they are never linked into the
+VanguardMod modules, are not part of this repository and are NOT covered
+by this license (they are distributed under their own terms). The public WolfGuard
+interface (src/game/wolfguard/wg_interface.h), its host side and the
+no-op community provider (src/game/wolfguard/wg_stub.c) ARE covered by
+this license.

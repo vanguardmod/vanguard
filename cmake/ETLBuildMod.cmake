@@ -115,40 +115,34 @@ if(BUILD_SERVER_MOD)
 	# END VANGUARDMOD
 
 	# VANGUARDMOD v0.6.0: WolfGuard plugin layer.
-	# wg_interface.h + wg_banner.{c,h} live in src/game/wolfguard/ and
-	# are NOT picked up by ETLSources.cmake's QAGAME_SRC glob (which is
-	# `src/game/*.c`, non-recursive). Add them via target_sources so the
-	# qagame target carries the banner unconditionally and either the
-	# stub or the real provider depending on FEATURE_WOLFGUARD. The
-	# orphan top-level wolfguard/ + cmake/WolfGuard.cmake from earlier
-	# scaffolding are deliberately untouched in this PR — separate
-	# cleanup.
+	# Everything in src/game/wolfguard/ is NOT picked up by
+	# ETLSources.cmake's QAGAME_SRC glob (which is `src/game/*.c`,
+	# non-recursive), so it is added here. Every build is the same: host
+	# side (interface, dispatch, collectors, banner) plus the null
+	# provider wg_stub.c. The FEATURE_WOLFGUARD switch to a private
+	# provider was removed in v0.8.0 (decision D1: the closed logic is a
+	# separate agent process, see the root CMakeLists.txt). The old
+	# top-level wolfguard/ scaffold and cmake/WolfGuard.cmake were
+	# removed when the hook surface was consolidated on API v2.
 	target_sources(qagame PRIVATE
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_interface.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_host.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_host.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_telemetry.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_telemetry.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_checks.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_checks.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_integrity.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_integrity.c"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banner.c"
 	)
 
-	if(FEATURE_WOLFGUARD)
-		# Protected build path. Refuses to configure unless the private
-		# WolfGuard sources are present so a misconfigured CI doesn't
-		# silently produce a community binary while claiming protected.
-		if(NOT EXISTS "${CMAKE_SOURCE_DIR}/src/game/wolfguard/private/CMakeLists.txt")
-			message(FATAL_ERROR
-				"FEATURE_WOLFGUARD=ON requires the private WolfGuard sources at\n"
-				"src/game/wolfguard/private/. Clone vanguardmod/wolfguard into that\n"
-				"path, or build with -DFEATURE_WOLFGUARD=OFF for a community build.")
-		endif()
-		add_subdirectory("${CMAKE_SOURCE_DIR}/src/game/wolfguard/private")
-		target_compile_definitions(qagame PRIVATE WG_ENABLED=1)
-	else()
-		# Community build path. wg_stub.c provides the no-op dispatch
-		# table + WG_IsAvailable=qfalse + WG_Version="n/a" so the
-		# banner emits the [ NOT INCLUDED ] variant.
-		target_sources(qagame PRIVATE
-			"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_stub.c"
-		)
-	endif()
+	# The provider: defines WG_GetProvider() with the null table (flags
+	# without WG_PROVIDER_ACTIVE), so the banner prints [ NOT INCLUDED ].
+	target_sources(qagame PRIVATE
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_stub.c"
+	)
 	# END VANGUARDMOD v0.6.0
 
 	set_target_properties(qagame
@@ -383,9 +377,8 @@ if(BUILD_MOD_PK3)
 	# Sys_LoadGameDll (src/sys/sys_main.c) never runs FS_CL_ExtractFromPakFile
 	# for them and only loads loose files from fs_homepath/fs_basepath.
 	# Packing them for 7 platforms would only grow the client download by
-	# ~15 MB for nothing, and it would put a server binary into the public
-	# pk3 (the protected WolfGuard qagame must never end up there). Server
-	# modules ship loose in the server ZIP instead (release workflow).
+	# ~15 MB for nothing. Server modules ship loose in the server ZIP
+	# instead (.github/workflows/build-all.yml, package job).
 
 	# Record the full file list so removals can be detected without reacting to edits.
 	set(ETMAIN_FILE_LIST_CONTENT "")

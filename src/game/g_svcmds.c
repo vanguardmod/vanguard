@@ -42,6 +42,7 @@
 
 #include "g_local.h"
 #include "wolfguard/wg_banner.h"
+#include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_vanguard.h"           /* vg_Fun_PrintStatus (v0.7.0) */
 
 #ifdef FEATURE_OMNIBOT
@@ -2561,6 +2562,9 @@ void Svcmd_Qsay_f(void)
 static void Svcmd_WG_Status_f(void)
 {
 	WG_PrintStartupBanner();
+	/* Runtime state (provider, collectors) below the banner, whose
+	 * layout is fixed by the v0.6.0 spec and stays untouched. */
+	WG_Host_PrintStatus();
 }
 
 /**
@@ -2717,6 +2721,14 @@ qboolean ConsoleCommand(void)
 			consoleCommandTable[i].cmd();
 			return qtrue;
 		}
+	}
+
+	/* VanguardMod WolfGuard: unknown to the mod — offer it to the
+	 * provider last, so it can add wg_* admin commands but never shadow
+	 * a mod command. */
+	if (WG_Host_ConsoleCommand(cmd))
+	{
+		return qtrue;
 	}
 
 	return qfalse;

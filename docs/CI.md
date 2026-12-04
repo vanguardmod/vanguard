@@ -333,10 +333,10 @@ add them as separate tickets when needed:
 - **Runtime smoke tests on non-x86 platforms.** CI proves the
   ARM/macOS modules are well-formed (name, architecture, exports), not
   that they play; nobody loads them in an engine in CI.
-- **WolfGuard private-build CI.** The closed-source WolfGuard
-  implementation lives in `wolfguard/private/` (gitignored, only
-  on trusted build hosts). A separate, secret-protected workflow
-  would be needed to build the protected variant.
+- **WolfGuard agent CI.** Since v0.8.0 there is no protected qagame
+  variant (decision D1); the closed WolfGuard agent is a separate
+  program built in its own repository, so this repo's CI only ever
+  builds the one open qagame.
 - **Cgame static analysis.** No `clang-tidy` / `cppcheck` /
   `scan-build` step. Adding one is cheap and catches a class of
   bugs the current CI silently accepts.

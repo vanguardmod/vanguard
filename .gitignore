@@ -71,10 +71,10 @@ etmain/pak1.pk3
 etmain/pak2.pk3
 etmain/mp_bin.pk3
 
-# Closed-source WolfGuard implementation (only on trusted core devs' machines).
-# v0.6.0 moved the integration into src/game/wolfguard/ alongside the public
-# stub. The orphan top-level wolfguard/private/ entry is kept until that
-# top-level scaffold is removed in a separate cleanup PR.
+# Former location of a closed-source WolfGuard provider. The build no
+# longer uses it (v0.8.0, decision D1: the closed part is a separate agent
+# process), but both paths stay ignored so a stale private checkout from
+# the v0.6/v0.7 era can never be committed by accident.
 wolfguard/private/
 src/game/wolfguard/private/
 

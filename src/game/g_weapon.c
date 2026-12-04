@@ -34,6 +34,7 @@
  */
 
 #include "g_local.h"
+#include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_lua.h"
 
 #ifdef FEATURE_OMNIBOT
@@ -4364,6 +4365,11 @@ void FireWeapon(gentity_t *ent)
 			}
 		}
 	}
+
+	/* VanguardMod WolfGuard: a real shot (dead, mounted and binocular
+	 * artillery cases returned above). muzzleTrace was just computed by
+	 * CalcMuzzlePoints. */
+	WG_Host_WeaponFire(ent, muzzleTrace);
 
 	// fire the specific weapon
 	if (weapFireTable[ent->s.weapon].fire)
