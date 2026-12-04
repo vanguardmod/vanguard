@@ -3,6 +3,19 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
+## Unreleased
+
+- **Startup banner / `wg_status`:** the WolfGuard lines now say what
+  runs in every build: `WolfGuard: phase 1 (log-only signal collection)`
+  and `Provider: null (no enforcement)`. v0.8.0 printed
+  `WolfGuard: [ NOT INCLUDED ]` / `Protection: disabled`, which read as
+  "no WolfGuard in this build". Nothing else changed.
+- **Releases:** macOS is now an optional platform in the release
+  pipeline. If the macOS build is late, the release is published with
+  the other six platforms and says so; macOS is added afterwards as an
+  extra `zzz_vanguard_modules_<version>.pk3` (the main pk3 is never
+  changed). Details: `docs/RELEASE_PROCESS.md` "macOS backfill".
+
 ## v0.8.0 — WolfGuard phase 1 and every platform (2026-12-04)
 
 > Two big pieces: the first open part of the WolfGuard anti-cheat

@@ -13,14 +13,17 @@
 #
 #   2. all-platforms — calls the reusable build-all.yml, i.e. the very
 #      same build the release uses: every platform ET: Legacy ships
-#      (Linux x86_64/i386/aarch64/armv7, Windows x64/x86, macOS
+#      (Linux x86_64/i386/aarch64/armv7, Windows x64/x86, and — via the
+#      optional sibling job `macos` (build-macos.yml) — macOS
 #      universal), the multi-platform pk3, the server/client ZIPs, and
 #      the per-platform verification (file name the engine loads,
 #      `file` architecture, exported dllEntry/vmMain, Omni-bot glue,
-#      "every platform present" layout check). A PR that breaks e.g.
-#      the macOS or ARM build fails here, before merge — not at release
-#      time. The resulting ZIPs are downloadable from the run
-#      (artifact "release-zips") for inspection.
+#      "every required platform present" layout check). A PR that
+#      breaks e.g. the ARM or Windows build fails here, before merge —
+#      not at release time. A broken macOS build shows up as a red
+#      (non-blocking) `macOS` job; see the comment on that job. The
+#      resulting ZIPs are downloadable from the run (artifact
+#      "release-zips") for inspection.
 #
 # Triggers from any push to main and any PR targeting main.
 
@@ -345,5 +348,32 @@ jobs:
   all-platforms:
     name: All platforms
     uses: ./.github/workflows/build-all.yml
+    # actions: read — build-all's package job reads this run's job list to
+    # wait (bounded) for the optional macOS job below.
+    permissions:
+      contents: read
+      actions: read
+    with:
+      tag: ""
+
+  # -------------------------------------------------------------------
+  # macos — the OPTIONAL macOS universal build (build-macos.yml), a
+  # sibling of all-platforms in the same run. Not a merge blocker:
+  #   * it has continue-on-error, so a failed/cancelled macOS build does
+  #     not make the run red (the job itself still shows its result,
+  #     and build-all's package job warns "packaging WITHOUT ... macOS");
+  #   * nothing needs it, and all-platforms only waits a bounded time
+  #     (macos_wait_minutes) for its artifact;
+  #   * timeout-minutes 30 bounds a running build. A macOS job that is
+  #     still QUEUED keeps the run "in progress", but every required
+  #     result (build-linux, all-platforms) is already final by then.
+  # There are no required status checks on main, so the merge rule is:
+  # merge when build-linux and all-platforms are green. A RED macos
+  # result with a real compile error must still be fixed before the
+  # next release (it would ship without macOS otherwise).
+  # -------------------------------------------------------------------
+  macos:
+    name: macOS
+    uses: ./.github/workflows/build-macos.yml
     with:
       tag: ""

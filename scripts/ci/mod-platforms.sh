@@ -25,8 +25,10 @@
 # "_mac"). A module with any other name is simply never loaded, so the
 # CI checks the names, not just "some .so exists".
 
-# Every platform a release must carry, in a stable order (used for the
-# "is anything missing" check in the packaging job and for log output).
+# Every platform a COMPLETE release carries, in a stable order (used for
+# the "is anything missing" check in the packaging job and for log
+# output). Which of them may be missing temporarily: VG_OPTIONAL_PLATFORMS
+# below.
 #
 # Deliberately NOT listed (see docs/BUILDING.md "Platform matrix"):
 #   windows-arm64 — q_platform.h maps every _WIN64 target to
@@ -48,6 +50,31 @@ VG_PLATFORMS=(
 	windows-x86
 	macos
 )
+
+# Platforms a release may ship WITHOUT (subset of VG_PLATFORMS).
+#
+# macos only: GitHub-hosted macOS runners can sit in the queue until the
+# job is cancelled (it cost the v0.8.0 tag run its release), so macOS is
+# built by the separate, non-blocking .github/workflows/build-macos.yml
+# and packaging goes ahead without it after a bounded wait. Every other
+# platform stays REQUIRED: the verification scripts reject a pk3/ZIP that
+# lacks one of them, and only the platforms listed here can be skipped
+# (VG_SKIP_PLATFORMS in verify-release-layout.sh). A release without
+# macOS is completed later by scripts/ci/backfill-macos.sh.
+# shellcheck disable=SC2034  # used by the scripts that source this file
+VG_OPTIONAL_PLATFORMS=(
+	macos
+)
+
+# vg_is_optional <platform>
+# Exit 0 if <platform> is listed in VG_OPTIONAL_PLATFORMS.
+vg_is_optional() {
+	local p
+	for p in "${VG_OPTIONAL_PLATFORMS[@]}"; do
+		[ "${p}" = "$1" ] && return 0
+	done
+	return 1
+}
 
 # vg_mod_file <platform> <module>
 # Print the file name the engine looks for, for module

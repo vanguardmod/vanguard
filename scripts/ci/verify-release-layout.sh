@@ -25,6 +25,16 @@
 # files are stripped, the unstripped copies live in the separate
 # "debug-symbols" CI artifact (scripts/ci/strip-mod-libs.sh).
 #
+# Optional platforms: by default EVERY platform must be present. Set
+#   VG_SKIP_PLATFORMS="macos"
+# to accept an archive that lacks the listed platforms. Only platforms in
+# VG_OPTIONAL_PLATFORMS (scripts/ci/mod-platforms.sh) may be skipped;
+# naming a required platform there is itself an error, so the required
+# set (Linux x86_64/i386/aarch64/armv7, Windows x64/x86) can never be
+# waived by accident. build-all.yml sets it only when the macOS job did
+# not deliver in time. A skipped platform that IS present is still fully
+# verified.
+#
 # Needs: unzip, file, readelf (binutils), and llvm-nm/llvm-objdump (apt
 # package "llvm") to read the Mach-O and PE files on a Linux runner.
 
@@ -49,6 +59,31 @@ FAILED=0
 fail() {
 	echo "::error::${KIND} $(basename "${ARCHIVE}"): $*"
 	FAILED=1
+}
+
+# Parse VG_SKIP_PLATFORMS (comma or space separated) into SKIP[]. A
+# required platform in the list is a hard error, see the header.
+SKIP=()
+VG_SKIP_PLATFORMS="${VG_SKIP_PLATFORMS:-}"
+for p in ${VG_SKIP_PLATFORMS//,/ }; do
+	if ! vg_mod_file "${p}" cgame >/dev/null; then
+		echo "::error::VG_SKIP_PLATFORMS: unknown platform '${p}'"
+		exit 2
+	fi
+	if ! vg_is_optional "${p}"; then
+		echo "::error::VG_SKIP_PLATFORMS: '${p}' is a required platform and cannot be skipped"
+		exit 2
+	fi
+	SKIP+=("${p}")
+done
+
+# is_skipped <platform> — exit 0 if the platform may be absent.
+is_skipped() {
+	local p
+	for p in ${SKIP[@]+"${SKIP[@]}"}; do
+		[ "${p}" = "$1" ] && return 0
+	done
+	return 1
 }
 
 WORK="$(mktemp -d)"
@@ -91,6 +126,19 @@ check_modules() {
 	local platform module name missing
 	for platform in "${VG_PLATFORMS[@]}"; do
 		missing=0
+		# An allowed-to-be-missing platform that is completely absent is
+		# reported, not failed. If even one of its modules is present, it
+		# is checked like any other platform (half a platform is a bug).
+		if is_skipped "${platform}"; then
+			local any=0
+			for module in "$@"; do
+				has_entry "${prefix}$(vg_mod_file "${platform}" "${module}")" && any=1
+			done
+			if [ "${any}" -eq 0 ]; then
+				echo "::warning::${KIND} $(basename "${ARCHIVE}"): ${platform} not included (optional platform, VG_SKIP_PLATFORMS)"
+				continue
+			fi
+		fi
 		mkdir -p "${WORK}/${platform}"
 		for module in "$@"; do
 			name="$(vg_mod_file "${platform}" "${module}")"
@@ -148,4 +196,4 @@ if [ "${FAILED}" -ne 0 ]; then
 	echo "== ${KIND} ${ARCHIVE}: FAILED"
 	exit 1
 fi
-echo "== ${KIND} ${ARCHIVE}: OK (platforms: ${VG_PLATFORMS[*]})"
+echo "== ${KIND} ${ARCHIVE}: OK (platforms: ${VG_PLATFORMS[*]}${SKIP[0]+; allowed to be missing: ${SKIP[*]}})"

@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+#
+# build-macos — reusable workflow: build the OPTIONAL macOS universal
+# (x86_64 + arm64) modules and upload them as artifact "mod-macos".
+#
+# WHY macOS is its own workflow and not a leg of build-all.yml's matrix:
+# GitHub-hosted macOS runners sometimes sit in the queue for a long
+# time and get cancelled there. The v0.8.0 tag run lost its macOS leg
+# that way while it was still queued; because the package job needed the
+# whole matrix, package and publish were skipped and there was no release
+# at all. The required platforms (Linux x86_64/i386/aarch64/armv7,
+# Windows x64/x86) must never wait for that queue again.
+#
+# So the callers (ci.yml, release.yml) start this workflow as a SIBLING
+# of build-all.yml, in the same workflow run:
+#   * build-all.yml's package job does not `need` this job. It polls the
+#     run's job list for "Build macos (optional)" for a bounded time
+#     (input macos_wait_minutes there) and bundles mod-macos if this job
+#     succeeded in time; otherwise it packages without macOS and says so
+#     (output `macos: missing`). Artifacts are run-scoped, so the package
+#     job can download "mod-macos" as soon as this job has finished.
+#   * release.yml attaches the macOS modules later (same run, when this
+#     job finishes late) or in a manual backfill run at an existing tag
+#     (input `ref`); see scripts/ci/backfill-macos.sh.
+#
+# The job name "Build macos (optional)" is what build-all.yml searches
+# for: change both together.
+#
+# continue-on-error: a failing or cancelled macOS build must not turn a
+# PR or a release run red: the required platforms decide that. The job
+# itself still shows its own result, so a real macOS compile error is
+# visible on the PR; the package job also prints a warning when macOS is
+# missing from the pk3.
+
+name: build-macos
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: >-
+          Release tag (vX.Y.Z) to pin the embedded version string to, as in
+          build-all.yml. Empty for CI runs (version from `git describe`).
+        type: string
+        required: false
+        default: ""
+      ref:
+        description: >-
+          Git ref to build. Empty = the commit that triggered the run.
+          A backfill passes refs/tags/<tag> so the modules are built from
+          exactly the released source, not from main.
+        type: string
+        required: false
+        default: ""
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    # Exact name searched for by build-all.yml (package job, "Wait for
+    # the optional macOS modules") and release.yml. Do not rename alone.
+    name: Build macos (optional)
+    runs-on: macos-latest
+    # Limits RUNNING time only (a ~5-10 minute build; universal = two
+    # compiles). Queue time is not counted by GitHub; that is why nothing
+    # required waits on this job.
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Checkout (full history for git describe)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      # Same flag set as build-all.yml's legs and docs/BUILDING.md. One
+      # universal binary for Intel + Apple Silicon Macs, like ET: Legacy's
+      # own macOS engine. FORCE_OMNIBOT=ON: CMakeLists.txt's
+      # cmake_dependent_option does not list APPLE, but the Omni-bot
+      # runtime ships a universal omnibot_et_mac.so and BotLoadLibrary.cpp
+      # has a macOS path.
+      - name: Configure
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          VFLAGS=()
+          if [ -n "${TAG}" ]; then
+            # Pin the version so the module's embedded version string
+            # matches the release tag exactly (cmake/ETLVersion.cmake).
+            VFLAGS=(-DCI_ETL_TAG="${TAG}" -DCI_ETL_DESCRIBE="${TAG}")
+          fi
+          cmake -B build-mod \
+            '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64' \
+            -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON \
+            ${VFLAGS[@]+"${VFLAGS[@]}"} \
+            -DBUILD_MOD_PK3=OFF \
+            -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
+            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
+            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+            -DINSTALL_EXTRA=OFF
+
+      - name: Build
+        run: cmake --build build-mod --parallel 4
+
+      # Strip before verify/upload, exactly like the other legs (see
+      # build-all.yml and scripts/ci/strip-mod-libs.sh).
+      - name: Strip debug info (originals kept for debug-symbols)
+        run: scripts/ci/strip-mod-libs.sh macos build-mod/vanguard debug-symbols/macos
+
+      - name: Verify modules (name, architecture, exports, Omni-bot)
+        run: scripts/ci/verify-mod-libs.sh macos build-mod/vanguard
+
+      # Unstripped originals. build-all.yml merges them into
+      # "debug-symbols" when macOS made it into the package; when macOS
+      # finished late or in a backfill run this artifact is the only copy,
+      # so tag builds keep it as long as the merged one (90 days).
+      - name: Upload unstripped modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-macos
+          path: debug-symbols/macos/
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.tag != '' && 90 || 1 }}
+
+      - name: Upload modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-macos
+          path: build-mod/vanguard/*_mac
+          if-no-files-found: error
+          retention-days: 7

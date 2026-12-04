@@ -16,8 +16,15 @@ shared libraries** — there is no QVM build at the moment.
 
 Every release ships the mod for every platform ET: Legacy 2.83.2
 itself ships an engine for, plus 32-bit ARM Linux as best effort. CI
-(`.github/workflows/build-all.yml`) builds and verifies all of them on
+(`.github/workflows/build-all.yml`, macOS in
+`.github/workflows/build-macos.yml`) builds and verifies all of them on
 every PR and every release tag.
+
+All platforms are **required** except macOS, which is **optional**: a
+release is never published without one of the required platforms, but
+it is published without macOS when the macOS runner is late, and macOS
+is added to it afterwards (`docs/CI.md` "Timeouts and the macOS runner
+queue", `docs/RELEASE_PROCESS.md` "macOS backfill").
 
 | Platform | CI runner / toolchain | Module file names (`<m>` = cgame, ui, qagame, tvgame) | Omni-bot | Status |
 |---|---|---|---|---|
@@ -27,7 +34,7 @@ every PR and every release tag.
 | Linux armv7 (32-bit ARM, armhf) | `ubuntu-22.04`, `arm-linux-gnueabihf` cross (`cmake/Toolchain-cross-armhf-linux.cmake`) | `<m>.mp.arm.so` | **no** (no 32-bit ARM bot library exists) | built + verified, best effort: ET: Legacy publishes no armv7 engine, only self-compiled engines use it |
 | Windows x64 | `ubuntu-22.04`, MinGW-w64 cross | `<m>_mp_x64.dll` | yes (`FORCE_OMNIBOT=ON`) | built + verified |
 | Windows x86 (32-bit) | `ubuntu-22.04`, MinGW-w64 cross, `CROSS_COMPILE32=ON` | `<m>_mp_x86.dll` | yes (`FORCE_OMNIBOT=ON`) | built + verified |
-| macOS (Intel + Apple Silicon) | `macos-latest`, Apple clang, `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` | `<m>_mac` (one universal Mach-O, **no** extension) | yes (`FORCE_OMNIBOT=ON`, runtime `omnibot_et_mac.so`) | built + verified |
+| macOS (Intel + Apple Silicon) | `macos-latest`, Apple clang, `CMAKE_OSX_ARCHITECTURES="x86_64;arm64"` | `<m>_mac` (one universal Mach-O, **no** extension) | yes (`FORCE_OMNIBOT=ON`, runtime `omnibot_et_mac.so`) | built + verified; **optional** in releases (may come by backfill, see above) |
 | Windows ARM64 | — | — | — | **N/A**: ET: Legacy ships no Windows ARM64 engine, and the engine would name the module `cgame_mp_x64.dll` anyway (below). Windows-on-ARM runs the x64 engine under emulation, which loads our x64 DLLs. |
 | Android (arm64-v8a) | — | would be `lib<m>.mp.android.arm64-v8a.so` | — | **not built yet** (needs the Android NDK; open item) |
 | FreeBSD / OpenBSD / NetBSD | — | `<m>.mp.fbsd.<arch>.so` etc. | — | **N/A**: no official ET: Legacy builds |
@@ -256,6 +263,18 @@ download (roughly 2 MB per platform less). The server ZIP no longer contains loo
 `cgame`/`ui` either — a server never loads them, clients take them from
 the pk3.
 
+**Release completed by the macOS backfill** (macOS missed packaging):
+the main pk3 and the server ZIP lack the `_mac` modules at first; the
+backfill then adds to both ZIPs
+
+    vanguard/zzz_vanguard_modules_<ver>.pk3   cgame + ui for all 7 platforms
+    vanguard/qagame_mac  vanguard/tvgame_mac  (server ZIP only)
+
+and leaves `vanguard_<ver>.pk3` byte-identical. Why a second pk3 with
+all platforms instead of a rebuilt main pk3 or a mac-only pk3
+(`sv_pure` and re-download reasons): `docs/RELEASE_PROCESS.md` "macOS
+backfill".
+
 The genuine Activision paks (`pak0/1/2.pk3`, `mp_bin.pk3`) are never
 packed, and they are also removed again from the staged
 `build/vanguard/` folder (which doubles as the test server's `fs_game`
@@ -316,11 +335,12 @@ To get the same files as CI locally:
 ## Releases
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls
-`.github/workflows/build-all.yml` (six platform builds in parallel,
-then Linux x86_64 + debug-info strip + pk3 + ZIPs + layout
-verification) and then creates
-a draft GitHub Release with `vanguard-<tag>-server.zip` and
-`vanguard-<tag>-client.zip`. Every PR runs the same `build-all.yml`
+`.github/workflows/build-all.yml` (five required platform builds in
+parallel, then Linux x86_64 + debug-info strip + pk3 + ZIPs + layout
+verification) next to the optional `.github/workflows/build-macos.yml`,
+and then creates a draft GitHub Release with
+`vanguard-<tag>-server.zip` and `vanguard-<tag>-client.zip` (macOS
+included if it was ready in time, otherwise added later). Every PR runs the same `build-all.yml`
 through `ci.yml`. See `docs/CI.md` and `docs/RELEASE_PROCESS.md`.
 
 ## Local test server

@@ -1,12 +1,21 @@
 # CI / CD
 
-VanguardMod has three GitHub Actions workflows:
+VanguardMod has four GitHub Actions workflows:
 
 | File | Trigger | Purpose |
 |------|---------|---------|
-| `.github/workflows/build-all.yml` | `workflow_call` only (reusable) | builds all 7 platforms, the multi-platform pk3 and the server/client ZIPs, and verifies them |
-| `.github/workflows/ci.yml` | push to main, PRs targeting main | fast Linux feature gates (`build-linux`) + the full `build-all` |
-| `.github/workflows/release.yml` | push of any tag matching `v*` | `build-all` with the version pinned to the tag + GitHub Release with the ZIP assets |
+| `.github/workflows/build-all.yml` | `workflow_call` only (reusable) | builds the 6 required platforms, the multi-platform pk3 and the server/client ZIPs (+ macOS if `build-macos` delivered in time), and verifies them |
+| `.github/workflows/build-macos.yml` | `workflow_call` only (reusable) | the optional macOS universal build (`Build macos (optional)`, `continue-on-error`) |
+| `.github/workflows/ci.yml` | push to main, PRs targeting main | fast Linux feature gates (`build-linux`) + `build-all` + `build-macos` |
+| `.github/workflows/release.yml` | push of any tag matching `v*`; manual run with an existing tag | `build-all` + `build-macos` with the version pinned to the tag + GitHub Release; manual run = macOS backfill |
+
+**Required vs optional platforms.** Linux x86_64/i386/aarch64/armv7 and
+Windows x64/x86 are required: a missing or broken one fails the run and
+blocks the release. macOS is optional (see "Timeouts and the macOS
+runner queue" below for why): it never blocks packaging or a release,
+and a release without it is completed later (`docs/RELEASE_PROCESS.md`
+"macOS backfill"). The split lives in `scripts/ci/mod-platforms.sh`
+(`VG_OPTIONAL_PLATFORMS`).
 
 Runners: `ubuntu-22.04` (Linux x86_64/i386/armv7 and the MinGW
 Windows cross builds), `ubuntu-22.04-arm` (Linux aarch64, native) and
@@ -33,8 +42,9 @@ git tag v0.4.4
 git push origin v0.4.4
 ```
 
-The tag-push triggers `release.yml`. Within ~6–7 minutes a draft
-release will appear at
+The tag-push triggers `release.yml`. Within ~6–7 minutes (at most ~35
+if the macOS runner is slow to start, see below) a draft release will
+appear at
 `https://github.com/${REPO}/releases/tag/v0.4.4` with two assets:
 
 - `vanguard-v0.4.4-server.zip` — `qagame`/`tvgame` for all 7
@@ -55,24 +65,36 @@ the env var to `"false"` to publish straight away.
 
 ```
  ci.yml (PR / main)                 release.yml (tag v*)
-   ├─ build-linux (feature gates)     ├─ build ──────────┐
-   └─ all-platforms ─────────┐        └─ publish (needs build:
-                             ▼              changelog + GitHub Release)
-                 build-all.yml (reusable)
-   build matrix, parallel, fail-fast off:
+   ├─ build-linux (feature gates)     ├─ plan
+   ├─ all-platforms ─────────┐        ├─ build ─────────────┐ (build-all)
+   └─ macos ··········┐      │        ├─ macos ···········┐ │ (build-macos)
+                      ·      │        ├─ publish (needs build; changelog
+                      ·      │        │   + GitHub Release, macOS note)
+                      ·      │        └─ complete (needs publish + macos;
+                      ·      │            only if macOS missed packaging:
+                      ·      │            scripts/ci/backfill-macos.sh)
+                      ·      ▼
+                      · build-all.yml (reusable)
+   build matrix, parallel, fail-fast off (REQUIRED platforms):
      linux-i386     ubuntu-22.04      gcc-multilib
      linux-aarch64  ubuntu-22.04-arm  native
      linux-armv7    ubuntu-22.04      arm-linux-gnueabihf cross
      windows-x64    ubuntu-22.04      MinGW cross
      windows-x86    ubuntu-22.04      MinGW cross
-     macos          macos-latest      universal x86_64+arm64
        each: configure → build → strip-mod-libs.sh → verify-mod-libs.sh
              → artifact mod-<platform> (stripped)
              + artifact debug-<platform> (unstripped originals, 1 day)
-                             │
-                             ▼
-   package (ubuntu-22.04, needs all legs):
+                      ·      │
+   build-macos.yml    ·      │
+     macos  macos-latest  universal x86_64+arm64, continue-on-error,
+            same steps → artifact mod-macos / debug-macos
+                      ·      ▼
+   package (ubuntu-22.04, needs the required legs only):
      download mod-* → prebuilt/mod-<platform>/
+     wait ≤ macos_wait_minutes (30) for "Build macos (optional)":
+       success → download mod-macos, bundle it   (output macos=included)
+       else    → package without macOS, warn     (output macos=missing,
+                 verify with VG_SKIP_PLATFORMS=macos)
      fetch Omni-bot runtime (cached)
      cmake -B build -DBUILD_MOD_PK3=ON -DVANGUARD_EXTRA_MOD_DIRS=prebuilt/...
      build linux-x86_64 + pk3
@@ -82,6 +104,11 @@ the env var to `"false"` to publish straight away.
      artifact release-zips (+ layout listing on the run summary page)
      download debug-* → artifact debug-symbols (7 days; 90 for tags)
 ```
+
+`release.yml` run manually (Actions → release → Run workflow, input
+`tag`) is the **macOS backfill**: `plan` (tag and release must exist) →
+`macos` (built at `refs/tags/<tag>`) → `complete`. Details and the pk3
+reasoning: `docs/RELEASE_PROCESS.md` "macOS backfill".
 
 ### Debug info stripping and the `debug-symbols` artifact
 
@@ -109,12 +136,16 @@ its own into one **`debug-symbols`** artifact
 platforms' `cgame`/`ui` with a `file(GLOB)` over
 `VANGUARD_EXTRA_MOD_DIRS`, evaluated **at configure time**. So the
 artifacts must be on disk before `cmake -B build` runs — hence
-`needs: build`. A missing artifact would not break cmake; it would
-silently produce a pk3 without that platform. That is what
-`scripts/ci/verify-release-layout.sh` exists for: it fails the run
-with e.g. `::error::pk3 vanguard_v0.8.0.pk3: missing cgame_mac
-(macos)`, and `release.yml`'s publish job only runs after a fully
-green build — no partial releases.
+`needs: build` (and the macOS wait step before configure). A missing
+artifact would not break cmake; it would silently produce a pk3 without
+that platform. That is what `scripts/ci/verify-release-layout.sh` exists
+for: it fails the run with e.g. `::error::pk3 vanguard_v0.8.1.pk3:
+missing cgame.mp.arm.so (linux-armv7)`, and `release.yml`'s publish job
+only runs after a fully green build — a release never lacks a required
+platform. Only platforms listed in `VG_OPTIONAL_PLATFORMS` (macOS) can
+be excused, via `VG_SKIP_PLATFORMS=macos`, which the package job sets
+only when the macOS job did not deliver; naming a required platform
+there is itself an error.
 
 ### Per-platform verification
 
@@ -140,13 +171,36 @@ source-level features, which are identical on every platform.
 ### Timeouts and the macOS runner queue
 
 Every job has a `timeout-minutes` (20 for Linux/Windows legs, 30 for
-macOS and package), so a hung build fails instead of blocking for the
-6-hour GitHub default. Time spent *waiting* for a runner is not
-covered by that; GitHub-hosted macOS runners for public repos usually
-start within a minute or two. If macOS ever queues for long, the run
-simply waits — cancel and re-run, there is no partial result. `ci.yml`
-cancels superseded runs of the same PR (`concurrency`), so pushes do
-not pile up macOS jobs.
+macOS, 75 for package = 30 build + up to 45 macOS wait), so a hung
+build fails instead of blocking for the 6-hour GitHub default. Time
+spent *waiting* for a runner is not covered by `timeout-minutes`.
+
+That gap is what broke the v0.8.0 tag run: its macOS job was cancelled
+while still queued, the package job (which then needed every leg) was
+skipped, and so was publishing. Since then:
+
+- macOS runs in its own workflow (`build-macos.yml`), next to
+  `build-all`, and nothing `needs` it. The package job polls the run's
+  job list (`gh api .../runs/<id>/jobs?filter=latest`, needs
+  `actions: read`) for **`Build macos (optional)`** for at most
+  `macos_wait_minutes` (default 30, clamped to 45) after the required
+  legs are done. Normally macOS has finished by then and is bundled.
+- If it has not (queued, failed, cancelled), packaging continues
+  without it; the run summary and a `::warning::` say so, and
+  `release.yml` publishes with a "macOS: not included yet" note and
+  completes the release later (same run or manual backfill).
+- `build-macos.yml` has `continue-on-error: true`, so a failed macOS
+  build does not turn a PR or release run red. The job itself still
+  shows its red result.
+
+**PRs:** `main` has no required status checks. Merge when
+`Build Linux x86_64` and `All platforms / …` are green. The `macOS /
+Build macos (optional)` check is informational: if it is red because
+of a real compile error, fix it before the next release (otherwise
+that release ships without macOS until backfilled); if it is only
+still queued, it does not block the merge. `ci.yml` cancels superseded
+runs of the same PR (`concurrency`), so pushes do not pile up macOS
+jobs.
 
 ### Omni-bot runtime fetch
 
