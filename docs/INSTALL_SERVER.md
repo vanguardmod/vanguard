@@ -1,9 +1,12 @@
 # Installing VanguardMod on a Server
 
 This guide covers installing the VanguardMod server-side files on
-an existing ETLegacy server (Linux or Windows). Both platforms use
-the same archive layout — pick the binaries that match your host's
-architecture.
+an existing ETLegacy server (Linux, Windows or macOS). All platforms
+use the same archive: it carries the server modules for every
+supported platform, and the engine automatically loads the one that
+matches your host. Supported: Linux x86_64, i386, aarch64 (ARM64),
+armv7 (32-bit ARM, best effort, no bots), Windows x64 and x86, macOS
+(universal, Intel + Apple Silicon).
 
 ## Prerequisites
 
@@ -12,7 +15,7 @@ architecture.
   full game install; it does not replace the engine.
 - Pure-server enabled (`sv_pure 1`), which is the default for
   competitive setups. Pure-server is what makes clients download
-  the multi-arch `.pk3` from the server on connect.
+  the multi-platform `.pk3` from the server on connect.
 - The unpacked archive on hand: `vanguard-vX.Y.Z-server.zip`.
 
 ## Quick install (Linux)
@@ -22,16 +25,23 @@ architecture.
 cd /path/to/etlegacy-server
 unzip /tmp/vanguard-vX.Y.Z-server.zip
 
-# 2. The unzip places a vanguard/ directory containing 12 module
-#    binaries plus the multi-arch vanguard_vX.Y.Z.pk3 — verify:
+# 2. The unzip places a vanguard/ directory containing the server
+#    modules (qagame + tvgame) for every platform plus the
+#    multi-platform vanguard_vX.Y.Z.pk3 — verify:
 ls vanguard/
-#   cgame.mp.x86_64.so   qagame.mp.x86_64.so   tvgame.mp.x86_64.so
-#   ui.mp.x86_64.so      cgame_mp_x64.dll      qagame_mp_x64.dll
-#   tvgame_mp_x64.dll    ui_mp_x64.dll         cgame_mp_x86.dll
-#   qagame_mp_x86.dll    tvgame_mp_x86.dll     ui_mp_x86.dll
-#   vanguard_vX.Y.Z.pk3
+#   qagame.mp.x86_64.so   tvgame.mp.x86_64.so   (Linux x86_64)
+#   qagame.mp.i386.so     tvgame.mp.i386.so     (Linux 32-bit)
+#   qagame.mp.aarch64.so  tvgame.mp.aarch64.so  (Linux ARM64)
+#   qagame.mp.arm.so      tvgame.mp.arm.so      (Linux 32-bit ARM)
+#   qagame_mp_x64.dll     tvgame_mp_x64.dll     (Windows 64-bit)
+#   qagame_mp_x86.dll     tvgame_mp_x86.dll     (Windows 32-bit)
+#   qagame_mac            tvgame_mac            (macOS universal)
+#   vanguard_vX.Y.Z.pk3   description.txt       omni-bot/
+#   (You may delete the files of platforms you don't run.)
 
 # 3. Launch the server with +set fs_game vanguard
+#    (etlded.x86_64, etlded.i386, etlded.aarch64 ... — whatever your
+#    ETLegacy install ships)
 ./etlded.x86_64 +set fs_game vanguard +exec server.cfg
 ```
 
@@ -45,7 +55,7 @@ etlegacy-server\
 ├── etlded.exe
 ├── etmain\
 └── vanguard\
-    ├── (12 module binaries)
+    ├── (qagame/tvgame for every platform)
     └── vanguard_vX.Y.Z.pk3
 ```
 
@@ -55,12 +65,20 @@ The server will load `qagame_mp_x64.dll` (or `qagame_mp_x86.dll`
 on 32-bit builds) directly via `dlopen`/`LoadLibrary`. The
 `.pk3` is what gets shipped to connecting clients on a pure server.
 
+## Quick install (macOS)
+
+Same archive. Put the `vanguard/` directory next to `etmain/` of your
+ETLegacy macOS install and start the dedicated server with
+`+set fs_game vanguard`. The server loads `qagame_mac`, a universal
+binary that runs natively on Intel and Apple Silicon Macs.
+
 ## What's in the archive
 
 | File | Purpose |
 |------|---------|
-| `vanguard/*.so`, `vanguard/*.dll` | Loose module binaries — the server `dlopen`s these |
-| `vanguard/vanguard_vX.Y.Z.pk3` | Multi-arch redistributable — clients download this on connect |
+| `vanguard/qagame*`, `vanguard/tvgame*` | Loose server modules for every platform — the server `dlopen`s the one for its platform |
+| `vanguard/vanguard_vX.Y.Z.pk3` | Multi-platform client modules (cgame + ui) + assets — clients download this on connect |
+| `vanguard/description.txt` | Mod name shown in the ETLegacy mod menu |
 | `vanguard/omni-bot/` | Omni-bot runtime (Linux .so, Windows .dll, macOS .so) |
 | `LICENSE` | GPL-3.0-or-later license summary |
 | `COPYRIGHT` | Copyright holders |
@@ -71,11 +89,12 @@ on 32-bit builds) directly via `dlopen`/`LoadLibrary`. The
 
 The archive ships the Omni-bot runtime under `vanguard/omni-bot/`
 for every supported server platform — Linux x86_64
-(`omnibot_et.x86_64.so`), 32-bit Linux (`omnibot_et.so`),
-Windows x64 (`omnibot_et_x64.dll`), Windows x86
+(`omnibot_et.x86_64.so`), 32-bit Linux (`omnibot_et.so`), Linux
+ARM64 (`omnibot_et.aarch64.so`), Windows x64 (`omnibot_et_x64.dll`), Windows x86
 (`omnibot_et.dll`), and macOS (`omnibot_et_mac.so`). qagame
 `dlopen`s the matching binary on map start; nothing else needs
-to be downloaded.
+to be downloaded. Exception: there is no Omni-bot build for 32-bit
+ARM (armv7), so bots are not available on such servers.
 
 To enable bots, add to your `server.cfg`:
 
@@ -100,8 +119,9 @@ If `bot help` is silent, the server log will say either
 ETLegacy refuses to UDP-download loose `.so`/`.dll` modules to
 clients on connect (security feature). On a pure server the client
 must get the modules out of a hash-checked `.pk3`. The
-`vanguard_vX.Y.Z.pk3` in this archive bundles all 12 module
-binaries plus the matching ETLegacy mod assets, so a client
+`vanguard_vX.Y.Z.pk3` in this archive bundles the client modules
+(cgame + ui) for every supported platform plus the matching mod
+assets, so a client
 joining your pure server can connect even with no prior knowledge
 of VanguardMod.
 

@@ -79,6 +79,26 @@ any time so admins can re-check the build mode of a running server.
 
 Outputs land in `build/vanguard/`.
 
+## Supported platforms
+
+Every release (and every PR, as a CI check) is built for all platforms
+ET: Legacy ships an engine for:
+
+| Platform | Client (`cgame`/`ui` in the pk3) | Server (`qagame`/`tvgame` in the server ZIP) | Bots (Omni-bot) |
+|---|---|---|---|
+| Linux x86_64 | yes | yes | yes |
+| Linux i386 (32-bit) | yes | yes | yes |
+| Linux aarch64 (ARM64) | yes | yes | yes |
+| Linux armv7 (32-bit ARM) — best effort, self-compiled engines only | yes | yes | no |
+| Windows x64 | yes | yes | yes |
+| Windows x86 (32-bit) | yes | yes | yes |
+| macOS, universal (Intel + Apple Silicon) | yes | yes | yes |
+
+Not built: Windows ARM64 (no such ET: Legacy engine; Windows-on-ARM runs
+the x64 build), Android (not yet), BSDs. Details, file names and the
+engine source they are derived from: `docs/BUILDING.md` → "Platform
+matrix".
+
 ## Documentation
 
 - `docs/ARCHITECTURE.md` — two-repo strategy, build flavours, trust model
