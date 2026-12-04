@@ -237,8 +237,8 @@ recent actions this map: none
 | `guid_hash` | the salted 16-hex pseudonym of the `check=` lines; `-` without GUID |
 | `tier` | highest tier of this session: `-`, `OBSERVED`, `FLAGGED`. KICK and above remove the player and are listed under *recent actions this map* (slot, GUID hash, tier, ban id, source, time UTC; a deny-cache rejection appears there with source `denycache`) |
 | `src` | `mod` (a local check or cvar finding — raises the display state to `OBSERVED` only), `agent` / `agent:local` / `agent:backend` / `agent:banlist`, `rcon`, `denycache` |
-| `ca cd ms tr fp` | findings of `clock_ahead`, `clock_drift`, `msec_spikes`, `turn_rate`, `fire_periodic` this session, **including** rate-limited ones — per check, the sum of `1 + suppressed` over the `check=` lines of that slot |
-| `cv` | cvar violations this session (today: `rate` / `snaps` from userinfo) |
+| `ca cd ms tr fp` | findings of `clock_ahead`, `clock_drift`, `msec_spikes`, `turn_rate`, `fire_periodic` this session as reported in `games.log`: per check, the sum of `1 + suppressed` over the `check=` lines of that slot (added when a line is written; findings still waiting for their next rate-limited line are not counted yet) |
+| `cv` | cvar violations this session as reported in `games.log`: the sum of the `count=` increments of the slot's `cvar_violation` lines (today: `rate` / `snaps` from userinfo) |
 | `name` | current name, display only; omitted with `anon` |
 
 Bots show `-` in every column (they are never checked). Without an
@@ -279,7 +279,10 @@ tier, ban_id, src)` records a tier that took effect (the host's `act`
 service calls it for `OBSERVED`/`FLAGGED` with `src=agent`),
 `WG_Pl_NoteDenyCache(guid_hash, ban_id)` a connect refused by the deny
 cache, `WG_Pl_SetAgentState(agent, judge)` the header state, and
-`WG_Pl_SessionId(slot)` returns the 8-hex per-session id.
+`WG_Pl_SessionId(slot)` returns the 8-hex per-session id. The session
+is opened by `WG_Host_ClientSessionStart`, called in `ClientConnect`
+right before its `ClientUserinfoChanged`, so the first `rate`/`snaps`
+finding of a new player already counts in the new session.
 
 ## Ban tiers
 

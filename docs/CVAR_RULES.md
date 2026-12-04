@@ -49,17 +49,18 @@ checksum); put it next to it in the homepath.
 
 **What happens at map load:** at the first server frame the mod
 decides the set, checks that the file exists, and queues
-`exec configs/vanguard_cvarrules_<name>.cfg` (after the commands of a
-`.config`). Right after the file has run it measures the
-`CS_SVCVAR` configstring and logs once per map (console and
-`games.log`):
+`exec configs/vanguard_cvarrules_<name>.cfg`. Half a second after the
+file has run (when the commands of a `.config` and the `map_restart`
+it queues have settled) it measures the `CS_SVCVAR` configstring and
+logs once per map (console and `games.log`):
 
     WolfGuard: cvarrules=<name> rules=<n> bytes=<b>
 
 `rules` and `bytes` describe the whole configstring the clients get,
 including rules from a `.config`. Above **960 bytes** the set is
-**refused**: the rules in force before the exec (e.g. from a `.config`)
-are restored and the server logs
+**refused**: every rule the set added is removed again and every rule
+it changed gets its previous value back (rules from a `.config` or typed
+by hand stay), and the server logs
 
     WolfGuard: [warn] cvarrules=<name> refused: <b> bytes > 960 - previous rules kept (rules=<n> bytes=<b>)
 
@@ -102,7 +103,9 @@ a violating one is logged:
 - Re-sending the same bad value (e.g. a name change) is not a new
   finding. Bots are skipped.
 - An honest client snaps its value right after it received the rules,
-  so one line at connect for a player with an old config is normal.
+  so one line at connect for a player with an old config is normal —
+  and again after every map change, because the client puts its own
+  values back when a map ends and snaps them again on the next one.
   A repeated finding means the value keeps coming back (a bind or
   script, or a client that ignores the rules).
 - Log only: nobody is kicked. The finding also counts in the `cv`
@@ -204,3 +207,22 @@ Cup profile, one client, 6 bots: `CS_SVCVAR` 633 bytes / 30 rules;
 change (`oasis` → `battery`) and after `map_restart`;
 `vanguard_cup_cvarrules 0` left only `defaultpublic.config`'s 4 rules.
 The budget warning and the drop warning fired as described.
+
+## Verified on the test rig (v0.9.0)
+
+One client, 6 bots, `g_customConfig defaultpublic`:
+
+- Cup profile, `wg_cvarrules ""`: `WolfGuard: cvarrules=cup rules=30
+  bytes=633` on every load (v0.8.1 behaviour kept, file executed once
+  per module instance).
+- Public profile with an own 2-rule set (`rate IN 25000 45000`,
+  `snaps EQ 40`) from the homepath: logged `rules=4 bytes=86`
+  (together with the `.config`'s rules) after `oasis` → `battery` →
+  `radar` → `oasis` and `map_restart`, without any `.config` line for
+  it.
+- A 40-rule set: `refused: 1011 bytes > 960 - previous rules kept
+  (rules=4 bytes=80)`, `wg_status` shows `set=-` and the refusal.
+  `wg_cvarrules off` → `cvarrules none`, back to `""` → `cup` again.
+- Client started with `rate 5000`: `cvar_violation ... cvar=rate
+  rule=IN value=5000 src=userinfo class=net count=1`, `cv` = 1 in
+  `wg_players`; no player name in any WolfGuard line.
