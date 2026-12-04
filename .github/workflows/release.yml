@@ -26,6 +26,11 @@
 # fails the run if any platform is missing from the pk3 or the server
 # ZIP (scripts/ci/verify-release-layout.sh); `publish` only runs if it
 # succeeded, so there is no partial release.
+#
+# The modules in both ZIPs are stripped of debug info (build-all.yml,
+# scripts/ci/strip-mod-libs.sh). The unstripped originals are the
+# build's "debug-symbols" artifact (90 days for tag runs); `publish`
+# downloads only "release-zips", so they never become release assets.
 
 name: release
 

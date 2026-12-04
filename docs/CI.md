@@ -66,18 +66,42 @@ the env var to `"false"` to publish straight away.
      windows-x64    ubuntu-22.04      MinGW cross
      windows-x86    ubuntu-22.04      MinGW cross
      macos          macos-latest      universal x86_64+arm64
-       each: configure → build → verify-mod-libs.sh → artifact mod-<platform>
+       each: configure → build → strip-mod-libs.sh → verify-mod-libs.sh
+             → artifact mod-<platform> (stripped)
+             + artifact debug-<platform> (unstripped originals, 1 day)
                              │
                              ▼
    package (ubuntu-22.04, needs all legs):
      download mod-* → prebuilt/mod-<platform>/
      fetch Omni-bot runtime (cached)
      cmake -B build -DBUILD_MOD_PK3=ON -DVANGUARD_EXTRA_MOD_DIRS=prebuilt/...
-     build linux-x86_64 + pk3 → verify-mod-libs.sh linux-x86_64
+     build linux-x86_64 + pk3
+     strip-mod-libs.sh linux-x86_64, regenerate pk3 → verify-mod-libs.sh linux-x86_64
      verify-release-layout.sh pk3
      assemble server + client ZIP → verify-release-layout.sh server-zip/client-zip
      artifact release-zips (+ layout listing on the run summary page)
+     download debug-* → artifact debug-symbols (7 days; 90 for tags)
 ```
+
+### Debug info stripping and the `debug-symbols` artifact
+
+Since v0.8.0 the shipped modules are stripped of debug info
+(`scripts/ci/strip-mod-libs.sh`; per-platform tools and the reasoning
+are in its header and in `docs/BUILDING.md` "Debug info"). Each build
+leg strips **before** `verify-mod-libs.sh`, so the verified files are
+exactly the shipped files, and the export/Omni-bot checks prove that
+stripping kept the dynamic symbols. The package job strips its own
+linux-x86_64 build and regenerates the pk3 (it was zipped from the
+unstripped cgame/ui during the build). `verify-release-layout.sh` then
+rejects any ELF/PE module with `.debug_*` sections in the pk3 or the
+server ZIP.
+
+The unstripped originals travel separately: every leg uploads
+`debug-<platform>` (retention 1 day), the package job merges them with
+its own into one **`debug-symbols`** artifact
+(`debug-symbols/<platform>/<module>`), kept 7 days for PR/main runs and
+90 days for release tags. `release.yml`'s publish job only downloads
+`release-zips`, so debug files cannot end up in a GitHub Release.
 
 ### Why the package job must come last
 
@@ -97,6 +121,8 @@ green build — no partial releases.
 `scripts/ci/verify-mod-libs.sh <platform> <dir>` runs in every build
 leg and again (via `verify-release-layout.sh`) on the files extracted
 from the finished pk3/ZIP:
+
+(in the build legs this runs on the already *stripped* modules)
 
 - exact file name the engine loads (`Sys_GetDLLName`),
 - `file` architecture (bitness + instruction set; both slices of the

@@ -190,6 +190,9 @@ architectures — the `;` is a shell command separator otherwise.
     scripts/ci/verify-mod-libs.sh <platform> <build dir>/vanguard
     # e.g. scripts/ci/verify-mod-libs.sh linux-armv7 build-linux-armv7/vanguard
 
+It also works on stripped modules (CI runs it after
+`scripts/ci/strip-mod-libs.sh`, see "Debug info" below).
+
 Platform names: `linux-x86_64`, `linux-i386`, `linux-aarch64`,
 `linux-armv7`, `windows-x64`, `windows-x86`, `macos`. Install `llvm`
 (for `llvm-nm`/`llvm-objdump`) to check PE and Mach-O files on Linux.
@@ -258,6 +261,46 @@ packed, and they are also removed again from the staged
 `build/vanguard/` folder (which doubles as the test server's `fs_game`
 directory), even if your local `etmain/` contains them for testing.
 
+### Debug info: stripped in releases (since v0.8.0)
+
+Linux builds compile with `-ggdb` in every build type
+(`cmake/ETLPlatform.cmake`), so about 70 % of each Linux `.so` is DWARF
+debug info. A local build keeps it (you want it while developing). CI
+strips it before packaging, with `scripts/ci/strip-mod-libs.sh`:
+
+| Platform | What CI does | Tool |
+|---|---|---|
+| Linux x86_64 / i386 / aarch64 | `strip --strip-debug` | the runner's binutils `strip` |
+| Linux armv7 | `strip --strip-debug` | `arm-linux-gnueabihf-strip` (comes with the cross gcc) |
+| Windows x64 / x86 | nothing — MinGW release DLLs are already linked with `-s`; the script only strips if `.debug_*` sections ever show up | `<triple>-strip` |
+| macOS | `strip -x` (local symbols only; the Release build has no `-g`, so the gain is small); the ad-hoc code signature is checked and re-made if needed | Apple `strip`, `codesign` |
+
+`--strip-debug` removes only the `.debug_*` sections: the dynamic
+symbol table (the engine finds `dllEntry`/`vmMain` through it) and the
+normal symbol table (function names in crash backtraces) stay, so
+`nm -D` still lists both entry points. `verify-mod-libs.sh` runs on the
+stripped files, and `verify-release-layout.sh` fails the run if any ELF
+or PE module in the pk3/server ZIP still carries `.debug_*` sections.
+
+Measured on Linux x86_64 (v0.8.0 prep): `cgame` 6.8 MB → 1.9 MB,
+`qagame` 4.5 MB → 1.4 MB, `ui` 1.5 MB → 0.5 MB, `tvgame` 0.85 MB →
+0.25 MB.
+
+The unstripped originals are kept as the CI artifact **`debug-symbols`**
+(`debug-symbols/<platform>/<same file name>`; 7 days for PR/main runs,
+90 days for tag runs). They are never put into the release ZIPs. To
+debug a crash of a release build, download that artifact from the
+release run, then either drop the unstripped file in place of the
+shipped one on a test box, or point gdb at it for a core dump:
+`gdb <engine binary> <core>` with `set solib-search-path
+<dir with the unstripped files>` before loading the core (stripping
+keeps the GNU build-id, so gdb can tell it is the same build).
+
+To get the same files as CI locally:
+
+    scripts/ci/strip-mod-libs.sh linux-x86_64 build/vanguard /tmp/vg-debug
+    rm -f build/vanguard/vanguard_*.pk3 && cmake --build build --target mod_pk3
+
 ### Version string
 
 - Tagged commit: `vX.Y.Z` → `vanguard_vX.Y.Z.pk3`.
@@ -272,7 +315,8 @@ directory), even if your local `etmain/` contains them for testing.
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls
 `.github/workflows/build-all.yml` (six platform builds in parallel,
-then Linux x86_64 + pk3 + ZIPs + layout verification) and then creates
+then Linux x86_64 + debug-info strip + pk3 + ZIPs + layout
+verification) and then creates
 a draft GitHub Release with `vanguard-<tag>-server.zip` and
 `vanguard-<tag>-client.zip`. Every PR runs the same `build-all.yml`
 through `ci.yml`. See `docs/CI.md` and `docs/RELEASE_PROCESS.md`.

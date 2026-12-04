@@ -117,13 +117,26 @@ git push origin v0.8.0-rc1
 - Check the run: all `Build <platform>` jobs green, the `package` job's
   summary page lists cgame/ui for all 7 platforms in the pk3 and
   qagame/tvgame for all 7 in the server ZIP.
-- Download the draft's ZIPs and spot-check (`unzip -l`, `file`), and
+- Download the draft's ZIPs and spot-check (`unzip -l`, `file`; the
+  Linux modules must say "not stripped" but **not** "with debug_info" —
+  debug info is stripped in CI since v0.8.0, see below), and
   ideally load the pk3 on at least one non-Linux client (Mac or
   Windows) — CI proves the binaries are well-formed, not that they
   play.
 - Afterwards delete the draft release and the rc tag
   (`git push --delete origin v0.8.0-rc1`), or keep the pre-release if
   testers should use it. Then tag the real `v0.8.0`.
+
+### Debug symbols of a release
+
+The modules in the release ZIPs are stripped of debug info
+(`scripts/ci/strip-mod-libs.sh`, `docs/BUILDING.md` "Debug info"); the
+unstripped originals are the **`debug-symbols`** artifact of the tag's
+release run (Actions → the `release` run → Artifacts), kept for 90
+days. If a release is expected to be around longer than that, download
+the artifact after the run and keep it with the release records — it
+cannot be rebuilt bit-for-bit later, and a crash backtrace from a
+player's core dump needs exactly those files.
 
 ### What still needs editing per release
 

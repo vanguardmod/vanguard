@@ -41,6 +41,11 @@
 #   build (matrix: 6 platforms, parallel) ──► package (linux-x86_64
 #                                               build + pk3 + ZIPs +
 #                                               layout verification)
+#
+# Debug info (since v0.8.0): every module is stripped before it is
+# verified and packaged (scripts/ci/strip-mod-libs.sh); the unstripped
+# originals become the separate "debug-symbols" artifact, which is
+# never part of release-zips. See docs/CI.md.
 
 name: build-all
 
@@ -73,7 +78,9 @@ jobs:
   # -------------------------------------------------------------------
   # build — one leg per non-native platform. Each leg configures with
   # BUILD_MOD_PK3=OFF (the pk3 is assembled once, in `package`), builds
-  # cgame/ui/qagame/tvgame, verifies them with
+  # cgame/ui/qagame/tvgame, strips their debug info
+  # (scripts/ci/strip-mod-libs.sh, originals -> artifact
+  # debug-<platform>), verifies the stripped files with
   # scripts/ci/verify-mod-libs.sh (exact engine file name, `file`
   # architecture, exported dllEntry/vmMain, Omni-bot glue), and uploads
   # them as artifact mod-<platform>.
@@ -185,8 +192,32 @@ jobs:
       - name: Build
         run: cmake --build build-mod --parallel 4
 
+      # Strip debug info BEFORE verifying and uploading, so the files
+      # that get verified are byte-for-byte the files that ship. The
+      # Linux modules carry -ggdb DWARF (~70 % of each .so); the
+      # untouched originals go to debug-symbols/<platform>/ and from
+      # there into the separate debug artifact below — never into
+      # mod-<platform>, the pk3 or a ZIP. Tool per platform and the
+      # macOS/Windows details: header of scripts/ci/strip-mod-libs.sh.
+      - name: Strip debug info (originals kept for debug-symbols)
+        run: scripts/ci/strip-mod-libs.sh "${{ matrix.platform }}" build-mod/vanguard "debug-symbols/${{ matrix.platform }}"
+
+      # Runs on the STRIPPED modules: proves strip kept the dynamic
+      # symbol table (dllEntry/vmMain exports) and the Omni-bot glue.
       - name: Verify modules (name, architecture, exports, Omni-bot)
         run: scripts/ci/verify-mod-libs.sh "${{ matrix.platform }}" build-mod/vanguard
+
+      # Per-leg intermediate; the package job merges every leg into the
+      # one "debug-symbols" artifact, so 1 day is enough. Windows legs
+      # normally have nothing to upload (MinGW DLLs are linked with -s,
+      # the strip script leaves them alone) — hence `ignore`.
+      - name: Upload unstripped modules (intermediate)
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-${{ matrix.platform }}
+          path: debug-symbols/${{ matrix.platform }}/
+          if-no-files-found: ignore
+          retention-days: 1
 
       - name: Upload modules
         uses: actions/upload-artifact@v4
@@ -208,12 +239,14 @@ jobs:
   # configure (the module list is globbed at configure time) and handed
   # to cmake via VANGUARD_EXTRA_MOD_DIRS.
   #
-  # Produces (artifact "release-zips"):
+  # Produces (artifact "release-zips", stripped modules only):
   #   vanguard-<version>-server.zip  qagame+tvgame for every platform,
   #                                  the pk3, description.txt, Omni-bot
   #   vanguard-<version>-client.zip  the pk3 + description.txt
   # and fails if any platform is missing from either (verify-release-
   # layout.sh), so a release can never go out without e.g. macOS.
+  # Also produces artifact "debug-symbols" (unstripped originals of all
+  # platforms, see the last steps).
   # -------------------------------------------------------------------
   package:
     name: Build linux-x86_64 + package
@@ -297,6 +330,21 @@ jobs:
 
       - name: Build linux-x86_64 + generate pk3
         run: cmake --build build --parallel 4
+
+      # Same strip as in the build legs, for the modules built here.
+      # The pk3 was already zipped from the UNSTRIPPED cgame/ui by the
+      # build above, so it is deleted and regenerated: mod_pk3's custom
+      # command depends on the cgame/ui files, and deleting its output
+      # forces it to re-run. cgame/ui themselves are NOT relinked (the
+      # stripped .so is newer than its objects), so the pk3 now carries
+      # the stripped x86_64 modules. verify-release-layout.sh below
+      # fails the run if any module in the pk3/ZIP still has DWARF.
+      - name: Strip linux-x86_64 debug info + regenerate pk3
+        run: |
+          set -euo pipefail
+          scripts/ci/strip-mod-libs.sh linux-x86_64 build/vanguard debug-symbols/linux-x86_64
+          rm -f build/vanguard/vanguard_*.pk3
+          cmake --build build --parallel 4 --target mod_pk3
 
       - name: Verify linux-x86_64 modules
         run: scripts/ci/verify-mod-libs.sh linux-x86_64 build/vanguard
@@ -434,3 +482,52 @@ jobs:
             vanguard-${{ steps.version.outputs.version }}-client.zip
           if-no-files-found: error
           retention-days: 7
+
+      # ---------------------------------------------------------------
+      # debug-symbols — the unstripped originals of every module the
+      # strip steps changed (all four Linux architectures, the macOS
+      # universal module; Windows only if a DLL ever carries DWARF
+      # again), one sub-directory per platform:
+      #   debug-symbols/<platform>/<module file name>
+      # Same file names as the shipped modules, so a developer can swap
+      # one in on a test box or point gdb at it for a core dump from a
+      # release build. Deliberately a separate artifact: release.yml's
+      # publish job only downloads "release-zips", so these files can
+      # never reach a GitHub Release.
+      # ---------------------------------------------------------------
+      - name: Download unstripped modules of the other platforms
+        uses: actions/download-artifact@v4
+        with:
+          pattern: debug-*
+          # One sub-directory per artifact: debug-download/debug-<platform>/.
+          path: debug-download
+
+      - name: Collect debug symbols
+        run: |
+          set -euo pipefail
+          # Rename debug-download/debug-<platform>/ to
+          # debug-symbols/<platform>/, next to linux-x86_64 from the
+          # strip step above. A missing directory is fine (a Windows
+          # leg with nothing to strip uploads no artifact).
+          shopt -s nullglob
+          for d in debug-download/debug-*/; do
+            p="$(basename "${d}")"
+            p="${p#debug-}"
+            mkdir -p "debug-symbols/${p}"
+            cp -p "${d}"* "debug-symbols/${p}/"
+          done
+          ls -lR debug-symbols
+
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-symbols
+          path: debug-symbols/
+          if-no-files-found: error
+          # Short-lived by design (owner decision): 7 days for PR/main
+          # runs, which nobody debugs after the fact; 90 days (the
+          # GitHub maximum for public repos) for a release tag, so a
+          # crash report that arrives weeks after a release can still be
+          # symbolised. Archive the release run's copy yourself if a
+          # crash needs it longer (docs/RELEASE_PROCESS.md).
+          retention-days: ${{ inputs.tag != '' && 90 || 7 }}
