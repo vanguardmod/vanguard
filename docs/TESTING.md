@@ -82,7 +82,7 @@ removed):
       VANGUARDMOD v0.8.x
     --------------------------------------------------------
       WolfGuard:    phase 1 (log-only signal collection)
-      Provider:     null (no enforcement)
+      Provider:     bridge off (no enforcement)
       ...
     Game Initialization completed in 0.<...> seconds
     Omni-Bot Initialization completed in 0.<...> seconds
@@ -91,9 +91,11 @@ removed):
     correctly (i.e. the rename from "legacy" landed).
   - The banner block is `WG_PrintStartupBanner()` from `G_InitGame`
     (`src/game/wolfguard/wg_banner.c`); its two WolfGuard lines prove
-    that the WolfGuard layer is compiled in and the null provider is
-    linked (`docs/WOLFGUARD.md` "Startup banner"). v0.8.0 printed
-    `WolfGuard: [ NOT INCLUDED ]` there instead.
+    that the WolfGuard layer is compiled in and the bridge provider is
+    linked (`docs/WOLFGUARD.md` "Startup banner"; `bridge off` with the
+    default `wg_bridge ""`). v0.8.x printed `Provider: null`, v0.8.0
+    `WolfGuard: [ NOT INCLUDED ]` there instead. The bridge itself has
+    game-free tests: `tests/wolfguard/run_tests.sh` (also run by CI).
 
 If the banner does not appear, the layer is not actually being called
 from qagame; double-check that `build/vanguard/qagame.mp.x86_64.so`

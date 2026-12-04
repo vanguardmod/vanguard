@@ -114,12 +114,18 @@ WolfGuard is VanguardMod's anti-cheat. The mod side is open source
 closed agent process and the vanguardmod.com backend. Bans follow one
 five-tier model shared by the mod, the website ban list and the
 manual: **observed → flagged → kick → temp ban → global ban**.
-Every build links the no-op provider (`wg_stub.c`) and the startup
-banner says `WolfGuard: phase 1 (log-only signal collection)` and
-`Provider: null (no enforcement)` (v0.8.0 itself still printed the older
-`WolfGuard: [ NOT INCLUDED ]`, which meant the same); `wg_status`
-re-prints it and lists provider, telemetry, check and integrity state
-below it.
+Every build links the open **bridge provider** (`wg_bridge.c`, since
+v0.9.0; it replaced the no-op provider `wg_stub.c`). It connects the
+server to a WolfGuard agent on the same machine over a Unix socket /
+named pipe, mutually authenticated, using a public protocol
+([`docs/WG_BRIDGE.md`](docs/WG_BRIDGE.md)); an open test agent ships as
+`tools/wg_test_agent.py`. It is **off by default** (`wg_bridge ""`) and
+then costs nothing. The startup banner says
+`WolfGuard: phase 1 (log-only signal collection)` and
+`Provider: bridge off (no enforcement)` (or `agent connected`, …);
+`wg_status` re-prints it and lists provider, bridge, telemetry, check
+and integrity state below it. Verdicts of KICK and above are still
+refused by the mod in v0.9.0 — nothing is kicked or banned yet.
 
 Phase 1 (v0.8.0) adds open, server-side signal collection that runs in
 every build. It only collects and logs — nothing is kicked or banned:
@@ -129,6 +135,8 @@ every build. It only collects and logs — nothing is kicked or banned:
 | `wg_telemetry` | `0` | `1` / `2`: write aim, shot, hit and session telemetry as JSON Lines to `wolfguard/telemetry/` ([`docs/WG_TELEMETRY.md`](docs/WG_TELEMETRY.md)); `2` adds every usercmd. No IPs or names; GUIDs only as salted hashes |
 | `wg_telemetry_salt` | auto | secret key for the GUID hashes, generated on first start and archived (`etconfig_server.cfg`); never printed. On containers/panels without a persistent `fs_homepath`, set it in `server.cfg`, otherwise the hashes change on every restart |
 | `wg_checks` | `1` | usercmd plausibility checks, log only (`WolfGuard: check=...` lines in `games.log`, player as slot + GUID hash, no names). On by default; costs a few dozen operations per human usercmd, `0` disables it |
+| `wg_bridge` | `""` | socket path / pipe name of the WolfGuard agent; empty = bridge off. Command line only (`CVAR_INIT`) |
+| `wg_bridge_secret` | `""` | path of the bridge secret file; empty = `bridge.secret` next to the socket. Command line only |
 | `wg_integrity` | read-only | serverinfo key: `ok` or `weak:<cvars>` for `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`, `sv_wh_active 1` (a self-report, not a protection claim) |
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
@@ -165,8 +173,8 @@ Output in `build/vanguard/` (`MODNAME` is `vanguard`):
   `build/vanguard/vanguard_<version>.pk3` (cgame + ui of every
   platform found in one pak; ETLegacy will not download loose
   `.so`/`.dll` files to clients).
-- **WolfGuard:** there is one build; it always links the no-op
-  provider. The former `-DFEATURE_WOLFGUARD` switch was removed in
+- **WolfGuard:** there is one build; it always links the bridge
+  provider (inert until `wg_bridge` is set). The former `-DFEATURE_WOLFGUARD` switch was removed in
   v0.8.0 (the closed part is a separate agent process) and now fails
   at configure time.
 - **Releases:** pushing a `v*` tag runs `release.yml` (which builds

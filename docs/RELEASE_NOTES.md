@@ -5,6 +5,41 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### WolfGuard bridge to the agent (v0.9.0)
+
+- **Bridge provider (server owners: nothing changes unless you set
+  `wg_bridge`):** the no-op WolfGuard provider was replaced by an open
+  bridge that connects the server to a WolfGuard agent process on the
+  same machine (Unix socket on Linux/macOS, named pipe on Windows). It
+  is off by default (`wg_bridge ""`): no socket, no log line, no extra
+  cost. New cvars, both command-line only (`CVAR_INIT`): `wg_bridge`
+  (socket path / pipe name) and `wg_bridge_secret` (path of the secret
+  file; default `bridge.secret` next to the socket).
+- **Authenticated, non-blocking:** the agent must run as the owner of
+  the bridge directory (peer check) and prove knowledge of the secret it
+  writes at every start (HMAC-SHA-256 challenge in both directions).
+  The game never waits: bounded queue, per-frame budgets, reconnect
+  with backoff (1 s → 30 s). If the agent reads too slowly, raw input
+  samples and aim/shot/hit events are dropped first (counted), player
+  join/leave events and verdict results never.
+- **Events and privacy:** the agent receives map/server info, player
+  connect/begin/userinfo/disconnect (slot, session id, SHA-256 of the
+  GUID — never names, IP addresses or raw GUIDs), the plausibility
+  check findings, and on request per-second aim summaries, shots, hits
+  and sampled raw usercmds. Verdicts from the agent are validated
+  (session id, tier, ban-id form, reason) and answered with a result;
+  KICK and above are still **refused** in this version.
+- **Banner / `wg_status`:** `Provider: bridge off (no enforcement)`,
+  `agent not connected`, `agent handshake` or `agent connected`;
+  `wg_status` adds the bridge, agent, I/O and drop counters.
+- **Protocol and test agent:** the full protocol is public in
+  `docs/WG_BRIDGE.md`; `tools/wg_test_agent.py` (Python 3, no
+  dependencies) speaks it, prints events and can send verdicts. CI runs
+  the bridge against it (`tests/wolfguard/run_tests.sh`), plus the NIST
+  and RFC 4231 vectors for the in-tree SHA-256/HMAC.
+
+### Other
+
 - **Third-party licences:** `NOTICE` now lists every third-party
   component in the repository and the release ZIPs with version,
   upstream link, path and licence, and carries the full text of the
