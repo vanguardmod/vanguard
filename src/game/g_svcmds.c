@@ -2027,12 +2027,49 @@ void Svcmd_CP_f(void)
 }
 
 /**
+ * VanguardMod v0.8.1: soft budget for CS_SVCVAR. Above this many bytes
+ * the server warns that the rule set is close to the hard limit, so an
+ * admin who adds rules to the shipped cup set sees it before rules are
+ * dropped. 960 = MAX_INFO_STRING (1024) minus head-room for two or
+ * three more typical rules; the same number the WolfGuard design uses
+ * for the later wg_cvarrules check (MOD-12).
+ */
+#define VG_SVCVAR_SOFT_BUDGET 960
+
+/**
  * @brief G_UpdateSvCvars
+ *
+ * Builds the CS_SVCVAR info string (V0..Vn-1 = "<mode> <cvar> <v1> [v2]",
+ * N = count) and publishes it to every client.
+ *
+ * VanguardMod v0.8.1 (byte budget guard): upstream filled the info
+ * string with Info_SetValueForKey and left a FIXME. When the string is
+ * full, Info_SetValueForKey only prints a generic "Info string length
+ * exceeded" and drops that key - including, at the very end, the "N"
+ * count, which makes every client see zero rules. The whole set then
+ * silently stops working. Now each entry is measured before it is
+ * added: a rule that would not fit (with room kept for the N key) is
+ * left out with a warning that names the cvar, N always matches the
+ * rules actually sent, and crossing VG_SVCVAR_SOFT_BUDGET prints a
+ * one-time "nearly full" warning. Rules that fit behave exactly as
+ * before.
  */
 void G_UpdateSvCvars(void)
 {
-	char cs[MAX_INFO_STRING];
-	int  i;
+	char       cs[MAX_INFO_STRING];
+	char       key[16];
+	const char *value;
+	int        i;
+	int        sent = 0;
+	/* Remembers the length of the previous update so the soft-budget
+	 * warning fires once when the set crosses the threshold, not for
+	 * every following sv_cvar line of a config. Reset when the set is
+	 * emptied (sv_cvarempty) or the map reloads with an empty set. */
+	static int prevLen = 0;
+	/* Room kept for the final N key (backslash, N, backslash, count):
+	 * count is at most MAX_SVCVARS (128), so 3 digits + 2 separators +
+	 * the key letter, plus the terminating NUL = 7. */
+	const int nReserve = 7;
 
 	cs[0] = '\0';
 
@@ -2040,19 +2077,39 @@ void G_UpdateSvCvars(void)
 	{
 		if (level.svCvars[i].Val2[0] == 0) // don't send a space char when not set
 		{
-			Info_SetValueForKey(cs, va("V%i", i),
-			                    va("%i %s %s", level.svCvars[i].mode, level.svCvars[i].cvarName, level.svCvars[i].Val1));
+			value = va("%i %s %s", level.svCvars[i].mode, level.svCvars[i].cvarName, level.svCvars[i].Val1);
 		}
 		else
 		{
-			Info_SetValueForKey(cs, va("V%i", i),
-			                    va("%i %s %s %s", level.svCvars[i].mode, level.svCvars[i].cvarName, level.svCvars[i].Val1, level.svCvars[i].Val2));
+			value = va("%i %s %s %s", level.svCvars[i].mode, level.svCvars[i].cvarName, level.svCvars[i].Val1, level.svCvars[i].Val2);
 		}
+
+		/* Keys are numbered by the rules actually sent, so a dropped
+		 * rule leaves no gap the client would stop at. */
+		Com_sprintf(key, sizeof(key), "V%i", sent);
+
+		/* Encoded as backslash key backslash value, so the entry needs
+		 * strlen(key) + strlen(value) + 2 bytes. */
+		if (strlen(cs) + strlen(key) + strlen(value) + 2 + nReserve >= MAX_INFO_STRING)
+		{
+			G_Printf(S_COLOR_YELLOW "sv_cvar: WARNING rule for %s dropped - CS_SVCVAR would exceed %i bytes. Remove rules or use a smaller set.\n",
+			         level.svCvars[i].cvarName, MAX_INFO_STRING);
+			continue;
+		}
+
+		Info_SetValueForKey(cs, key, value);
+		sent++;
 	}
 
-	Info_SetValueForKey(cs, "N", va("%i", level.svCvarsCount));
+	Info_SetValueForKey(cs, "N", va("%i", sent));
 
-	// FIXME: print a warning when this configstring has nearly reached MAX_INFO_STRING size and don't set it if greater
+	if ((int)strlen(cs) > VG_SVCVAR_SOFT_BUDGET && prevLen <= VG_SVCVAR_SOFT_BUDGET)
+	{
+		G_Printf(S_COLOR_YELLOW "sv_cvar: WARNING client cvar rules use %i of %i bytes (CS_SVCVAR) - nearly full, further rules may be dropped.\n",
+		         (int)strlen(cs), MAX_INFO_STRING);
+	}
+	prevLen = (int)strlen(cs);
+
 	trap_SetConfigstring(CS_SVCVAR, cs);
 }
 
