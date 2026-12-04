@@ -33,8 +33,15 @@
  *
  * Subsystem prefixes in use / reserved:
  *   vg_DevMode_*    server-controlled developer/debug visualisation
- *   vg_Hitbox_*     (future) hitbox geometry tuning
- *   vg_Movement_*   (future) movement / strafe behaviour tweaks
+ *   vg_Hitbox_*     multi-region hitbox: per-region damage, strict mode,
+ *                   VG_DIAG diagnostics (g_combat.c is the caller)
+ *   vg_Netcode_*    cup / public / custom netcode preset at map start
+ *   vg_Fun_*        cup-vs-fun master switch and the vg_fun_* sub-cvars
+ *   vg_Movement_*   (reserved, unused) movement / strafe tweaks
+ *
+ * Movement code shared with cgame (bg_pmove.c) cannot call into this
+ * module; it reads vg_fun values through its own helpers there, see
+ * the vg_fun section at the end of this header.
  *
  * Conventions:
  *   - One vg_<Subsystem>_Init / _Shutdown / _OnFrame triple per subsystem.
@@ -76,12 +83,9 @@ void vg_DevMode_OnFrame(int leveltime);
 /* ------------------------------------------------------------------ */
 /* Multi-box hitbox — bridge between the BONE_HITTESTS pipeline       */
 /* (activated in Phase 6.0) and VanguardMod's per-region damage       */
-/* multiplier configuration.                                          */
-/*                                                                    */
-/* Phase 6.1.1: lifecycle + cvar registration (this commit).          */
-/* Phase 6.1.2: API implementation (DamageMultiplierFor / RegionFor / */
-/*              RegionName flesh out — currently no-op stubs).        */
-/* Phase 6.1.3: G_Damage integration (apply multiplier on hit).       */
+/* multiplier configuration. All functions below are implemented;     */
+/* G_Damage in g_combat.c applies the multiplier and the strict-mode  */
+/* reject (Phase 6.1, hardened in v0.4.3 / Phase 7.0 / Phase 8.0).    */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -249,9 +253,9 @@ void vg_Netcode_Shutdown(void);
 
 /**
  * @brief Returns the active profile name as a literal string:
- *        "cup", "public", or "custom". Used by the server-info
- *        path so cgame can eventually surface the active profile
- *        in HUD / disclaimer (Phase 7.4 territory).
+ *        "cup", "public", or "custom". No callers yet; meant for a
+ *        future HUD / disclaimer line that shows the profile
+ *        (Phase 7.4).
  */
 const char *vg_Netcode_ProfileName(void);
 
@@ -259,8 +263,9 @@ const char *vg_Netcode_ProfileName(void);
 /* vg_fun mode + helper API (Phase 9.0 foundation, v0.7.0).           */
 /*                                                                    */
 /* Master-switch + helper API for cup-orthodox vs fun-public modes.   */
-/* v0.7.0 ships infrastructure only; first controlled feature         */
-/* (Falldamage, Phase 8.0b) lands in v0.7.1.                          */
+/* Features gated by it: falldamage (v0.7.1, Tier 2 v0.7.3),          */
+/* double-jump (v0.7.2), fast-reload (v0.7.4). Full list and          */
+/* defaults: docs/VG_FUN_MODE.md.                                     */
 /*                                                                    */
 /* The master cvar `vg_fun` is registered through gameCvarTable in    */
 /* g_cvars.c (CVAR_LATCH | CVAR_ARCHIVE | CVAR_SERVERINFO, default 0).*/
@@ -277,8 +282,21 @@ extern vmCvar_t vg_fun;
  */
 void vg_Fun_Init(void);
 
-/* v0.7.2.5: publish the bg_pmove-relevant vg_fun values in CS_VG_FUN
- * (only sends when changed). Called from vg_Fun_Init and every frame. */
+/**
+ * @brief Publish the vg_fun values that bg_pmove.c needs into the
+ *        CS_VG_FUN configstring, as raw cvar strings in an info
+ *        string. cgame runs the same pmove code for prediction and
+ *        reads them from there; without it the client would predict
+ *        cup behaviour and snap back on every double-jump or reload.
+ *
+ *        Why a dedicated configstring: CS_SERVERINFO overflowed in
+ *        v0.7.2.1/.2 once the sub-cvars were added to it.
+ *
+ *        Sends only when the string changed, so calling it every
+ *        frame (G_RunFrame) is cheap. vg_Fun_Init resets the cache so
+ *        a new map always publishes once. A new key for cgame goes
+ *        into s_vg_fun_cs_keys[] in g_vanguard.c.
+ */
 void vg_Fun_UpdateConfigstring(void);
 
 /**
@@ -291,15 +309,21 @@ void vg_Fun_PrintStatus(void);
 
 /**
  * @brief Helper API — Strategy C lock-mechanism (Phase 9.0 audit §1).
- *        ALL `vg_fun_*` cvar reads MUST go through these helpers,
- *        never `.integer` / `.value` direct. CI grep enforces this
- *        at PR review (see audit §9 discipline gate).
+ *        Every qagame read of a `vg_fun_*` cvar goes through these
+ *        helpers, never `.integer` / `.value` directly, so cup mode
+ *        cannot leak a tuned value. Not yet enforced by CI (TODO in
+ *        ci.yml); reviewers check it.
+ *
+ *        Exception: bg_pmove.c is also compiled into cgame and cannot
+ *        call these. It uses its own vg_pm_cvar_int / vg_pm_fun_float
+ *        with the same contract (cup default unless vg_fun=1), reading
+ *        cvars on the server and CS_VG_FUN on the client.
  *
  *        Returns the cup_default if vg_fun=0; the cvar value if
- *        vg_fun=1. The cvar is auto-registered on first read so
- *        ad-hoc lookups don't require pre-registration via
- *        vg_Fun_RegisterCvar (though the registry path is preferred
- *        for introspection).
+ *        vg_fun=1. The cvar is registered with the engine on each read
+ *        (cheap; the engine dedups), so ad-hoc lookups work without
+ *        vg_Fun_RegisterCvar, but registered cvars show up in
+ *        vg_status.
  */
 int   vg_Fun_GetInt(const char *cvar_name, int cup_default);
 float vg_Fun_GetFloat(const char *cvar_name, float cup_default);
@@ -310,7 +334,8 @@ float vg_Fun_GetFloat(const char *cvar_name, float cup_default);
  *        introspection registry. Pre-registers the cvar with the
  *        engine using the supplied default + flags so admins can
  *        `\set vg_fun_<feature>_<param> X` immediately.
- *        v0.7.0 ships zero callers; v0.7.1 Falldamage is the first.
+ *        All registrations live in vg_Fun_Init; the call is idempotent
+ *        across map restarts (Phase 13b, v0.7.2.2).
  */
 void vg_Fun_RegisterCvar(const char *name, const char *cup_default, int cvar_flags);
 

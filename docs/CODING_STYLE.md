@@ -67,6 +67,14 @@ collisions when merging upstream changes.
     contexts.
   - Comment **why**, not what. The code says what.
   - Doxygen-style is welcome on public APIs; not required elsewhere.
+  - Document a public `vg_*` function once, in its header
+    (`g_vanguard.h` etc.), not again at the definition. When behaviour
+    changes, update that comment in the same commit — a stale contract
+    comment is worse than none.
+  - Older comments cite audit notes as `docs/notes/<NAME>.md`. Those
+    notes were kept outside the repository and are not available;
+    treat such references as historical. Put rationale that must
+    survive into the comment itself or into `docs/`.
 
 ## Error handling
 

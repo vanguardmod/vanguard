@@ -934,10 +934,9 @@ static qboolean PM_CheckJump(void)
 	 *
 	 * Logs every jump-press rising edge (upmove>=10 and !PMF_JUMP_HELD)
 	 * so we can see exactly which gate fails on press transitions.
-	 * Server-side only — cgame's local cvar pool does not see
-	 * CVAR_SERVERINFO cvars via trap_Cvar_VariableStringBuffer (a
-	 * future release will swap cgame to a CS_SERVERINFO +
-	 * Info_ValueForKey path).
+	 * Server-side only (#ifndef CGAMEDLL): the log belongs in the
+	 * server console, and cgame does not get vanguard_dev through
+	 * CS_VG_FUN anyway.
 	 *
 	 * Phase 13c (v0.7.2.3): kept as-is. The rising-edge gate filters
 	 * out subsequent ticks once the player holds SPACE through a
@@ -963,7 +962,9 @@ static qboolean PM_CheckJump(void)
 	 *   delay    - cmd.serverTime - pmext->jumpTime (PM_JUMP_DELAY=850ms gate; bypassed when candj=yes)
 	 *   candj    - eligibility result (yes = the v0.7.2 second-jump path will fire)
 	 *
-	 * Audit: docs/notes/PHASE_13B_DIAGNOSTIC.md */
+	 * Audit notes (local, not in the repo): PHASE_13B_DIAGNOSTIC.md.
+	 * Remove both VG_DJ blocks once the v0.7.2.4 fix is confirmed on a
+	 * live server (ROADMAP). */
 #ifndef CGAMEDLL
 	if ((pm->cmd.upmove >= 10)
 	    && !(pm->ps->pm_flags & PMF_JUMP_HELD)
@@ -1006,8 +1007,8 @@ static qboolean PM_CheckJump(void)
 	 *
 	 * Same field set as VG_DJ[S] for grep parity. Different prefix
 	 * lets log readers separate ground-press observations from
-	 * airborne-press observations. Audit:
-	 * docs/notes/PHASE_13C_HOTFIX.md §3. */
+	 * airborne-press observations. Audit notes (local, not in the
+	 * repo): PHASE_13C_HOTFIX.md §3. */
 #ifndef CGAMEDLL
 	{
 		static int s_vg_dj_air_last_fire = 0;
