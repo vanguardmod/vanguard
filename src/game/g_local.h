@@ -884,6 +884,11 @@ typedef struct
 	int savedClassWeaponTimeCvop;
 	int savedClassWeaponTime;
 
+	/* VanguardMod fun mode: dog tag tally (g_vg_fun_dogtags.c). In pers
+	 * so it survives respawns and revives; ClientConnect clears it on
+	 * every map load / map_restart, so it is a per-map tally. */
+	int vgDogTags;            ///< enemy tags collected ("kill confirmed")
+	int vgDogTagsDenied;      ///< own team's tags saved ("denied")
 	/* VanguardMod fun mode (g_vg_fun_explosives.c, vg_fun_panzer_suicides):
 	 * panzer self-kills on this map. In pers on purpose: ClientSpawn
 	 * keeps pers, ClientConnect (every map change) clears it, which is
@@ -1154,6 +1159,22 @@ struct gclient_s
 	int vgRegenAmmoNext;
 	int vgDragTarget;
 
+	/* VanguardMod fun group D (g_vg_fun_playdead.c, g_vg_fun_poison.c).
+	 * In gclient_t on purpose: ClientSpawn's memset ends play dead and
+	 * poison on every spawn and revive (nothing to clean up by hand).
+	 *   vgPlayDeadStart     level.time when the player lay down
+	 *   vgPlayDeadNextUse   earliest level.time of the next play dead
+	 *   vgPoisonAttacker    entity number + 1 of the poisoning medic
+	 *                       (0 = not poisoned)
+	 *   vgPoisonEnd         level.time the poison ends (0 = no limit)
+	 *   vgPoisonNextTick    level.time of the next poison damage tick
+	 *   vgPoisonNextInject  this medic's earliest next injection */
+	int vgPlayDeadStart;
+	int vgPlayDeadNextUse;
+	int vgPoisonAttacker;
+	int vgPoisonEnd;
+	int vgPoisonNextTick;
+	int vgPoisonNextInject;
 	/* VanguardMod fun mode: explosives & projectiles group
 	 * (g_vg_fun_explosives.c). Anti-spam timers, reset on every spawn by
 	 * the ClientSpawn memset (a fresh life may kick / party at once):

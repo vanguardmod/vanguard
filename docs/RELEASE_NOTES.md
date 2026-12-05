@@ -81,6 +81,31 @@ crazy gravity, fear, XP"). Text in English and German.
   announced in the chat and written to the admin log; English and
   German. Details and tunables in `docs/ADMIN.md` ("Fun commands").
 
+### Fun mode: play dead, poison syringes, dog tags, wounded are slower
+
+Four new fun-mode features, each off by default and ignored on cup
+servers (`vg_fun 0`); details and all cvars in `docs/VG_FUN_MODE.md`.
+
+- **Play dead** (`vg_fun_playdead`, `/vg_playdead`): drop into a stock
+  death animation and lie still; jump, fire or the command again gets
+  you up with the stock revive animation. Minimum / maximum lying time,
+  cooldown, class mask, objective rule; Omni-bots walk past a play-dead
+  enemy (`vg_fun_playdead_bots`). Predicted by the client (shared pmove,
+  one networked flag), no new asset.
+- **Poison syringes** (`vg_fun_poison`): a medic's syringe on a living
+  enemy poisons him (damage per tick, interval, duration, lethal or not,
+  slowdown); health packs, health cabinets and adrenaline cure it
+  (`vg_fun_poison_cure`). Kill credited to the medic.
+- **Dog tags** (`vg_fun_dogtags`, `/vg_dogtags`): players killed by an
+  enemy drop a tag (stock mine-marker model of their team); enemies
+  collect it ("kill confirmed", optional XP), team mates deny it. Per-map
+  tally, top-3 line at intermission, lifetime and map-wide cap.
+- **Wounded are slower** (`vg_fun_hurtspeed`): below a health threshold
+  players slow down linearly to a floor; exact client prediction through
+  the networked player speed.
+- Developer test command `vg_fund_test` (needs `developer 1`) and the
+  headless bot test `tests/fun_d/smoke.sh`.
+
 ## v0.12.0 — Admin panel and hitbox accuracy (2026-12-05)
 
 > Admins no longer need the console: a new **admin panel** shows the

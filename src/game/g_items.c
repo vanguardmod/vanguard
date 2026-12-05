@@ -40,6 +40,7 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod fun group D hooks (poison, dog tags) */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -596,6 +597,9 @@ int Pickup_Health(gentity_t *ent, gentity_t *other)
 		G_AddSkillPoints(ent->parent, SK_FIRST_AID, 1.f, "healing");
 		G_LogPrintf("Health_Pack: %d %d\n", (int)(ent->parent - g_entities), (int)(other - g_entities));
 	}
+
+	/* VanguardMod fun mode: health packs cure poison (vg_fun_poison_cure 1). */
+	vg_FunD_PoisonCure(other, 1);
 
 	other->health += ent->item->quantity;
 	if (other->health > other->client->ps.stats[STAT_MAX_HEALTH])

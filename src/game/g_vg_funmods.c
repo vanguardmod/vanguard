@@ -1077,6 +1077,8 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	{
 		VG_FM_ADD(vg_Tr("medics drag bodies"));
 	}
+	/* Fun group D: play dead, poison, dog tags, hurt speed (g_vg_fun_d.c). */
+	vg_FunD_AddInfo(buf, size);
 	/* Explosives & projectiles group (g_vg_fun_explosives.c). */
 	vg_FunB_AddInfo(buf, size);
 

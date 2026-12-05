@@ -3893,7 +3893,10 @@ float ClientHitboxMaxZ(gentity_t *hitEnt)
 		return hitEnt->r.maxs[2];
 	}
 
-	if (hitEnt->client->ps.eFlags & EF_DEAD)
+	/* VanguardMod fun mode: a play-dead player (EF_VG_PLAYDEAD, never
+	 * set in cup mode) lies like a corpse, so shots trace against the
+	 * stock corpse height too. */
+	if (hitEnt->client->ps.eFlags & (EF_DEAD | EF_VG_PLAYDEAD))
 	{
 		return DEAD_BODYHEIGHT;
 	}

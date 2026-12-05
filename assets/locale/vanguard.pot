@@ -1011,6 +1011,81 @@ msgid "fun mode: a player drops a ring of live grenades"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "play dead (/vg_playdead)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "poison syringes {1}/{2}s"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "dog tags (/vg_dogtags)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "wounded are slower (below {1}{pct}, min x{2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Kill confirmed: {1}^7's dog tag (^3{2}^7 total)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Kill confirmed: dog tag collected (^3{1}^7 total)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 took your dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 collected {2}^7's dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 collected a dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Denied: you saved {1}^7's dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Denied: dog tag saved."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 saved your dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^3Dog tags^7: {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "Dog tags are disabled on this server (fun mode feature: vg_fun 1 + vg_fun_dogtags 1)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^3Dog tags this map^7 (collected / denied):"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_explosives.c
 msgid "grenade kicking"
 msgstr ""
@@ -1123,6 +1198,91 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_insanity.c
 msgid "^3Gravity changes in {1}..."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can not play dead as a spectator."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can only play dead while alive."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Not while the match is paused."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Your class can not play dead on this server."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can play dead again in {1} s."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Not while carrying an objective."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You must stand on the ground to play dead."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can not play dead right now (prone, mounted or getting up)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Lower your weapon first (no reload, scope or grenade in hand)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You are playing dead. Jump or fire to get up."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "Play dead is disabled on this server (fun mode feature: vg_fun 1 + vg_fun_playdead 1)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Stay down a moment longer."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^1You have been poisoned by {1}^1! ^7Find a health pack."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^7You poisoned {1}^7."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^7The poison has worn off."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^1Poisoned^7: {1} s left."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^2You have been cured of the poison."
 msgstr ""
 
 #. vg_Tr

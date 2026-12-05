@@ -1310,6 +1310,16 @@ static qboolean PM_CheckProne(void)
 	//Com_Printf( "%i: PM_CheckProne\n", pm->cmd.serverTime);
 	int pronedelay = 750;
 
+	/* VanguardMod fun mode: no prone while playing dead (EF_VG_PLAYDEAD,
+	 * g_vg_fun_playdead.c; never set in cup mode). Lying down is refused
+	 * while prone, so the player is never prone here; returning before
+	 * the prone checks keeps a stray prone toggle from fighting the
+	 * corpse box set in PM_CheckDuck. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		return qfalse;
+	}
+
 	if (PM_PRONEDELAY & PRONEDELAY_TOGGLE)
 	{
 		pronedelay = 1750;
@@ -2523,6 +2533,19 @@ static void PM_CheckDuck(void)
 		return;
 	}
 
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD, never set in
+	 * cup mode) uses the stock corpse box and corpse view height. A real
+	 * corpse gets its box from player_die (ps.maxs[2] =
+	 * DEAD_BODYHEIGHT_BBOX); play dead must keep ps.maxs as the standing
+	 * box for getting up, so the corpse height is applied here, in
+	 * shared code, where server and client prediction see the same. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		pm->maxs[2]        = DEAD_BODYHEIGHT_BBOX;
+		pm->ps->viewheight = pm->ps->deadViewHeight;
+		return;
+	}
+
 	// duck
 	if ((pm->cmd.upmove < 0 && !(pm->ps->eFlags & EF_MOUNTEDTANK) && !(pm->ps->pm_flags & PMF_LADDER))
 	    || CHECKBITWISE(GetWeaponTableData(pm->ps->weapon)->type, WEAPON_TYPE_MORTAR | WEAPON_TYPE_SET))
@@ -2576,6 +2599,15 @@ static void PM_Footsteps(void)
 	float    old;
 	qboolean footstep;
 	int      animResult = -1;   // FIXME: never used
+
+	/* VanguardMod fun mode: while playing dead the death animation the
+	 * server started must stay; the movement animations below would
+	 * replace it with idle/crouch at once. No footsteps either (the
+	 * player does not move). Never set in cup mode. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		return;
+	}
 
 	if (pm->ps->eFlags & EF_DEAD)
 	{
@@ -3972,6 +4004,18 @@ static void PM_Weapon(void)
 		return;
 	}
 
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD, never set in
+	 * cup mode) - no firing, no weapon switch, no weapon animation that
+	 * would replace the death pose; only the cool-down keeps running,
+	 * like for a wounded player. The server refuses play dead while the
+	 * weapon is busy (reload, switch, cooked grenade), so nothing is
+	 * frozen half-way. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		PM_CoolWeapons();
+		return;
+	}
+
 	// check for dead player
 	if (pm->ps->stats[STAT_HEALTH] <= 0)
 	{
@@ -4815,7 +4859,11 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *pmext, usercmd_t *cmd, v
 	vec3_t oldViewAngles;
 
 	// Added support for PMF_TIME_LOCKPLAYER
-	if (ps->pm_type == PM_INTERMISSION || (ps->pm_flags & PMF_TIME_LOCKPLAYER))
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD, never set in
+	 * cup mode) freezes the view like the stock movement lock: the
+	 * "corpse" must not turn with the mouse (a give-away for everybody
+	 * looking at it) and the client predicts the same frozen angles. */
+	if (ps->pm_type == PM_INTERMISSION || (ps->pm_flags & PMF_TIME_LOCKPLAYER) || (ps->eFlags & EF_VG_PLAYDEAD))
 	{
 		// reset all angle changes, so it does not suddenly happens after unlocked
 		ps->delta_angles[0] = ANGLE2SHORT(ps->viewangles[0]) - cmd->angles[0];
@@ -5583,6 +5631,25 @@ void PmoveSingle(pmove_t *pmove)
 
 	// make server authoritative over stamina
 	pm->pmext->sprintTime = pm->ps->stats[STAT_SPRINTTIME];
+
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD,
+	 * g_vg_fun_playdead.c; only the server sets it, never in cup mode).
+	 * The player lies still: no movement, jump, fire, zoom, lean, prone,
+	 * reload or weapon keys. Cleared here, at the very top, so every
+	 * later step (EF_FIRING/EF_ZOOMING flags, prone toggle, lean, jump)
+	 * sees an idle command - identically in qagame and in the client's
+	 * prediction. Getting up is decided by the server from the RAW
+	 * command before Pmove (vg_FunPD_PreMove), so it still sees the
+	 * jump/fire press. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		pm->cmd.forwardmove = 0;
+		pm->cmd.rightmove   = 0;
+		pm->cmd.upmove      = 0;
+		pm->cmd.doubleTap   = 0;
+		pm->cmd.wbuttons    = 0;
+		pm->cmd.buttons    &= ~(BUTTON_ATTACK | BUTTON_ACTIVATE | BUTTON_SPRINT);
+	}
 
 	if (pm->ps->stats[STAT_HEALTH] <= 0)
 	{

@@ -1454,6 +1454,10 @@ void ClientThink_real(gentity_t *ent)
 		client->ps.speed *= (client->speedScale * 0.01);
 	}
 
+	/* VanguardMod fun group D (g_vg_fun_d.c): play-dead get-up, poison
+	 * tick, hurt-speed / poison slowdown of ps.speed. No-op in cup mode. */
+	vg_FunD_PreMove(ent, ucmd);
+
 	// set up for pmove
 	oldEventSequence = client->ps.eventSequence;
 

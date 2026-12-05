@@ -870,6 +870,9 @@ void vg_Fun_Init(void)
 	 * dynamite. Registered there to keep this list conflict-free. */
 	vg_FunB_RegisterCvars();
 
+	/* Fun: play dead, poison syringes, dog tags, hurt speed (agent D).
+	 * All in g_vg_fun_d.c; every toggle defaults to off. */
+	vg_FunD_RegisterCvars();
 	/* Fun: sprees, insanity, gravity, fear, XP (group C, v0.13.0):
 	 * the cvars live with their code (g_vg_fun_insanity.c), the per-map
 	 * state is reset here because this runs on every map start. */
