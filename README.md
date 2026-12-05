@@ -269,6 +269,8 @@ matrix".
 
 ## More documentation in this repo
 
+- [`docs/ADMIN.md`](docs/ADMIN.md) — design of the built-in admin system
+  (levels, `!commands`, local bans, storage, security, GUI plan)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
 - [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
