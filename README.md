@@ -80,9 +80,18 @@ features (all off / at cup values unless `vg_fun 1`):
 | Falldamage tier 2: landing thresholds and stun times | `vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*` | v0.7.4 |
 | Fast-reload | `vg_fun_fastreload_multiplier` | v0.7.4 |
 | Throwing knives (weapalt / MOUSE2 with the knife, pick-up refills) | `vg_fun_throwknives`, `_count`, `_damage`, `_speed`, `_classes`, `_lifetime` | v0.9.0 |
+| Shove with `+activate` | `vg_fun_shove`, `_strength`, `_cooldown` | unreleased |
+| Goomba stomp | `vg_fun_goomba`, `_damage` | unreleased |
+| Weapon wars (panzer / sniper / rifle / knife) | `vg_fun_weaponwar`, `_ammo_regen`, `_damage`, `_reload` | unreleased |
+| Headshot-only, instagib | `vg_fun_headshotonly`, `vg_fun_instagib` | unreleased |
+| Infinite sprint, low gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav` | unreleased |
+| Health / ammo regeneration | `vg_fun_regen_health`, `_regen_health_delay`, `vg_fun_regen_ammo` | unreleased |
+| Knockback multiplier | `vg_fun_knockback` | unreleased |
+| Medics drag wounded teammates | `vg_fun_dragbodies` | unreleased |
 
 `vg_status` (server console) prints the mode and every registered
-sub-cvar with its cup default. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
+sub-cvar with its cup default plus the active features; players get the
+same list on join and with `/vg_funinfo`. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
 
 ### Netcode profiles
 
