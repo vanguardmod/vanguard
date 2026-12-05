@@ -927,6 +927,108 @@ msgstr "Wähle zuerst eine Map aus."
 msgid "Type the new name first."
 msgstr "Gib zuerst den neuen Namen ein."
 
+# Fun mode, group C (v0.13.0): sprees, killer info, fear, insanity,
+# crazy gravity, XP tweaks (src/game/g_vg_fun_sprees.c,
+# src/game/g_vg_fun_insanity.c). "Spree" / "Kill" stay as gamer terms.
+msgid "instant spawn"
+msgstr "sofortiger Respawn"
+
+msgid "infinite ammo"
+msgstr "unendlich Munition"
+
+msgid "no charge cost"
+msgstr "keine Ladebalken-Kosten"
+
+msgid "crazy gravity {1}-{2}"
+msgstr "verrückte Schwerkraft {1}-{2}"
+
+msgid "XP for damage"
+msgstr "XP für Schaden"
+
+msgid "class skills for all"
+msgstr "Klassen-Skills für alle"
+
+msgid "^3Crazy gravity is over^7, gravity is back to normal"
+msgstr "^3Verrückte Schwerkraft beendet^7, die Schwerkraft ist wieder normal"
+
+msgid "^3Crazy gravity:^7 {1}"
+msgstr "^3Verrückte Schwerkraft:^7 {1}"
+
+msgid "^3Gravity changes in {1}..."
+msgstr "^3Schwerkraft ändert sich in {1}..."
+
+msgid "^3{1}^3 is on a killing spree! ^7({2} kills)"
+msgstr "^3{1}^3 ist auf einer Killing-Spree! ^7({2} Kills)"
+
+msgid "^3{1}^3 is on a rampage! ^7({2} kills)"
+msgstr "^3{1}^3 läuft Amok! ^7({2} Kills)"
+
+msgid "^3{1}^3 is dominating! ^7({2} kills)"
+msgstr "^3{1}^3 dominiert! ^7({2} Kills)"
+
+msgid "^3{1}^3 is unstoppable! ^7({2} kills)"
+msgstr "^3{1}^3 ist nicht zu stoppen! ^7({2} Kills)"
+
+msgid "^1{1}^1 is godlike! ^7({2} kills)"
+msgstr "^1{1}^1 ist göttlich! ^7({2} Kills)"
+
+msgid "^1{1}^1 is legendary! ^7({2} kills)"
+msgstr "^1{1}^1 ist legendär! ^7({2} Kills)"
+
+msgid "^3Double kill!^7 {1}"
+msgstr "^3Doppel-Kill!^7 {1}"
+
+msgid "^3Triple kill!^7 {1}"
+msgstr "^3Dreifach-Kill!^7 {1}"
+
+msgid "^3Multi kill!^7 {1}^7 ({2})"
+msgstr "^3Multi-Kill!^7 {1}^7 ({2})"
+
+msgid "^1Mega kill!^7 {1}^7 ({2})"
+msgstr "^1Mega-Kill!^7 {1}^7 ({2})"
+
+msgid "^1Monster kill!^7 {1}^7 ({2})"
+msgstr "^1Monster-Kill!^7 {1}^7 ({2})"
+
+msgid "^7{1}^7 ended ^3{2}^7's killing spree ^7({3} kills)"
+msgstr "^7{1}^7 hat die Killing-Spree von ^3{2}^7 beendet ^7({3} Kills)"
+
+msgid "^3{1}^7's killing spree is over ^7({2} kills)"
+msgstr "^7Die Killing-Spree von ^3{1}^7 ist vorbei ^7({2} Kills)"
+
+msgid "^1First blood:^7 {1}^7 killed {2}"
+msgstr "^1Erstes Blut:^7 {1}^7 hat {2}^7 getötet"
+
+msgid "^3Revenge!^7 {1}^7 got even with {2}"
+msgstr "^3Rache!^7 {1}^7 hat es {2}^7 heimgezahlt"
+
+msgid "^2{1}^2 is on a revive spree! ^7({2} revives)"
+msgstr "^2{1}^2 ist auf einer Wiederbelebungs-Spree! ^7({2} Wiederbelebungen)"
+
+msgid "Killed by {1}^7 (^1{2} HP^7, {3} m)"
+msgstr "Getötet von {1}^7 (^1{2} HP^7, {3} m)"
+
+msgid "Killed by {1}^7 (^1{2} HP^7)"
+msgstr "Getötet von {1}^7 (^1{2} HP^7)"
+
+msgid "Killed by {1}^7 ({2} m)"
+msgstr "Getötet von {1}^7 ({2} m)"
+
+msgid "You killed {1}^7 from {2} m"
+msgstr "Du hast {1}^7 aus {2} m getötet"
+
+msgid "^7{1}^7 was scared to death by {2}"
+msgstr "^7{1}^7 wurde von {2}^7 zu Tode erschreckt"
+
+msgid "kill announcements"
+msgstr "Kill-Ansagen"
+
+msgid "killer health on death"
+msgstr "Gesundheit des Killers beim Tod"
+
+msgid "fear kills ({1} ms)"
+msgstr "Angst-Kills ({1} ms)"
+
 # v0.12.0: admin panel (etmain/ui/vg_adminpanel.menu), results strip and
 # INFO PANEL button of the admin menu, ESC-menu ADMIN entry.
 

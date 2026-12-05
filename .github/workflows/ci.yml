@@ -163,6 +163,20 @@ jobs:
           set -euo pipefail
           tests/funmap/run_tests.sh
 
+      - name: Fun-mode group C core tests (sprees, multikills, fear, crazy gravity)
+        run: |
+          # The announcement rules (spree tiers every N kills, multikill
+          # chains within a time window), the "fear" window that credits
+          # a forced /kill to the last attacker, the crazy-gravity pick
+          # (always inside the configured range) and the metre rounding
+          # of the killer info live in the SDK-free
+          # src/game/g_vg_fun_c_core.c and are pinned here (C90,
+          # -pedantic -Werror). The in-game behaviour is covered by the
+          # headless bot smoke test tests/fun_c/smoke.sh, run by hand
+          # (needs a server build, the WET assets and Omni-bot).
+          set -euo pipefail
+          tests/fun_c/run_tests.sh
+
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |
           # The admin system's decisions (who may do what to whom,

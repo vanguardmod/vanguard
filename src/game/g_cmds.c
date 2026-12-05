@@ -1294,6 +1294,15 @@ void Cmd_Kill_f(gentity_t *ent, unsigned int dwCommand, int value)
 		return;
 	}
 
+	/* VanguardMod fun mode (vg_fun_fear): a /kill shortly after enemy
+	 * damage is credited to that enemy ("scared to death"); the fun
+	 * code then performed the death itself. qfalse when off (always in
+	 * cup mode) or when no enemy hurt the player recently. */
+	if (vg_FunC_FearKill(ent))
+	{
+		return;
+	}
+
 	ent->flags                                  &= ~FL_GODMODE;
 	ent->client->ps.stats[STAT_HEALTH]           = ent->health = 0;
 	ent->client->ps.persistant[PERS_HWEAPON_USE] = 0; // if using /kill while at MG42
