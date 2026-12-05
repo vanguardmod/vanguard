@@ -86,6 +86,12 @@ void vg_FunAdmin_RegisterCvars(void)
 	memset(s_faNext, 0, sizeof(s_faNext));
 }
 
+qboolean vg_FunAdmin_On(void)
+{
+	/* vg_Fun_GetInt returns the cup default 0 while vg_fun is 0. */
+	return vg_Fun_GetInt("vg_fun_tyranny", 0) ? qtrue : qfalse;
+}
+
 static int vg_FA_Clamp(int v, int lo, int hi)
 {
 	return v < lo ? lo : (v > hi ? hi : v);
@@ -178,7 +184,7 @@ static int vg_FA_Targets(vg_admin_ctx_t *ctx, qboolean allowDead, int out[MAX_CL
 	{
 		if (!vg_Fun_GetInt("vg_fun_tyranny_all", 0))
 		{
-			vg_Admin_Reply(ctx, "^3!%s:^7 \"all\" is off on this server (vg_fun_tyranny_all 0)", ctx->args.argv[0]);
+			vg_Admin_Reply(ctx, "^3!%s:^7 'all' is off on this server (vg_fun_tyranny_all 0)", ctx->args.argv[0]);
 			return 0;
 		}
 		*all = qtrue;

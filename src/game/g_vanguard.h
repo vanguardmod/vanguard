@@ -682,6 +682,9 @@ qboolean vg_Admin_ConsoleCommand(const char *cmd);
 void vg_FunC_RegisterCvars(void);
 /* g_vg_fun_admin.c: vg_fun_tyranny* cvars of the admin fun commands. */
 void vg_FunAdmin_RegisterCvars(void);
+/* qtrue while the admin fun commands may run (vg_fun 1 and
+ * vg_fun_tyranny 1); for vg_funinfo / vg_status. */
+qboolean vg_FunAdmin_On(void);
 
 /** @brief Forget per-map state (from vg_Fun_Init, every map start). */
 void vg_FunC_Init(void);

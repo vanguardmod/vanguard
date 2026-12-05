@@ -846,6 +846,171 @@ msgid "report a player to the online admins"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!{1}:^7 fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!{1}:^7 not during the intermission"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3usage:^7 !{1} <player|all>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!{1}:^7 wait {2} more seconds"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!{1}:^7 'all' is off on this server (vg_fun_tyranny_all 0)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!{1}:^7 nobody to do that to right now"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!{1}:^7 that player is not alive on a team"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3slap:^7 {1}^7 slapped everybody"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3slap:^7 {1}^7 was slapped by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3throw:^7 {1}^7 threw everybody"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3throw:^7 {1}^7 was thrown by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3launch:^7 {1}^7 launched everybody into the air"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3launch:^7 {1}^7 was launched into the air by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3fling:^7 {1}^7 flung everybody"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3fling:^7 {1}^7 was flung by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3pip:^7 {1}^7 pipped everybody"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3pip:^7 {1}^7 was pipped by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!pop:^7 no helmet left to pop"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3pop:^7 {1}^7 popped everybody's helmet"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3pop:^7 {1}^7 lost the helmet to {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3burn:^7 {1}^7 set everybody on fire"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3burn:^7 {1}^7 was set on fire by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3!lol:^7 the server is too busy right now (entities), try again later"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3lol:^7 {1}^7 made everybody drop grenades"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "^3lol:^7 {1}^7 dropped a few grenades, thanks to {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: slap a player (a little damage and a push)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: fling a player in a random direction"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: throw a player forward"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: launch a player into the air"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: sparks at a player's feet (harmless)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: knock a player's helmet off"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: set a player on fire"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: a player drops a ring of live grenades"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_insanity.c
 msgid "instant spawn"
 msgstr ""
@@ -873,6 +1038,11 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_insanity.c
 msgid "class skills for all"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "admin fun commands"
 msgstr ""
 
 #. vg_Tr

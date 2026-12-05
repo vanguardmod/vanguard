@@ -883,6 +883,18 @@ hurt; combine with the fall-damage profile. Log line:
   (Signals level), 4 faster MG cooldown (Heavy Weapons level). XP is
   per map in VanguardMod (no XP save), so this is per map too.
 
+### Admin fun commands (`vg_fun_tyranny`)
+
+`!slap !fling !throw !launch !pip !pop !burn !lol` are admin commands
+(own permissions, admin log, protection rule) that only run with
+`vg_fun 1` and `vg_fun_tyranny 1`; full description, tunables
+(`vg_fun_tyranny_*`) and permissions in `docs/ADMIN.md` ("Fun
+commands"). `vg_fun_tyranny` is cup-locked like every fun cvar and
+deliberately **not** map-settable. While it is on, `vg_funinfo` lists
+"admin fun commands". Code `src/game/g_vg_fun_admin.c`, headless test
+`tests/fun_c/admin_smoke.sh` (shares `tests/fun_c/smoke_lib.sh` with
+`smoke.sh`).
+
 ### Test tool `vg_funtest` (rcon, `sv_cheats 1` only)
 
 `vg_funtest hurt <victim> <attacker> <damage> [mod]` simulates a hit,
