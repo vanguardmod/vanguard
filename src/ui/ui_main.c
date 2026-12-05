@@ -7566,6 +7566,9 @@ static int UI_FeederCount(int feederID)
 	/* VanguardMod: admin menu feeders (ui_vg_admin.c). */
 	case FEEDER_VG_ADMINPLAYERS:
 	case FEEDER_VG_ADMINMAPS:
+	case FEEDER_VG_ADMINOUT:
+	case FEEDER_VG_ADMINCHAT:
+	case FEEDER_VG_ADMINBANS:
 		return UI_VgAdmin_FeederCount(feederID);
 	default:
 		return 0;
@@ -8184,6 +8187,9 @@ const char *UI_FeederItemText(int feederID, int index, int column, qhandle_t *ha
 	/* VanguardMod: admin menu feeders (ui_vg_admin.c). */
 	case FEEDER_VG_ADMINPLAYERS:
 	case FEEDER_VG_ADMINMAPS:
+	case FEEDER_VG_ADMINOUT:
+	case FEEDER_VG_ADMINCHAT:
+	case FEEDER_VG_ADMINBANS:
 		return UI_VgAdmin_FeederItemText(feederID, index, column);
 	default:
 		break;
@@ -8437,6 +8443,9 @@ static void UI_FeederSelection(int feederID, int index)
 	/* VanguardMod: admin menu feeders (ui_vg_admin.c). */
 	case FEEDER_VG_ADMINPLAYERS:
 	case FEEDER_VG_ADMINMAPS:
+	case FEEDER_VG_ADMINOUT:
+	case FEEDER_VG_ADMINCHAT:
+	case FEEDER_VG_ADMINBANS:
 		UI_VgAdmin_FeederSelection(feederID, index);
 		break;
 	case FEEDER_PROFILES:

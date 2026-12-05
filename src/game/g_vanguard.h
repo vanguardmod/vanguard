@@ -726,4 +726,73 @@ void vg_DogTags_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
 /** @brief Server command `vg_fund_test` (developer 1 only, g_svcmds.c). */
 void vg_FunD_TestCmd(void);
 
+/* ------------------------------------------------------------------ */
+/* Fun: sprees, insanity, gravity, fear, XP (group C, v0.13.0)         */
+/* g_vg_fun_insanity.c, g_vg_fun_sprees.c, rules in g_vg_fun_c_core.c   */
+/* ------------------------------------------------------------------ */
+
+/** @brief Register the group's vg_fun_* cvars (from vg_Fun_Init). */
+void vg_FunC_RegisterCvars(void);
+
+/** @brief Forget per-map state (from vg_Fun_Init, every map start). */
+void vg_FunC_Init(void);
+
+/** @brief Re-read the group's cvars into its cache; per server frame. */
+void vg_FunC_Refresh(void);
+
+/** @brief Append the group's active features to the funinfo list. */
+void vg_FunC_AddInfo(char *buf, int size);
+
+/** @brief Forget a slot's state (ClientDisconnect). */
+void vg_FunC_ClientDisconnect(int clientNum);
+
+/** @brief Per ClientThink of a living player: infinite ammo refill. */
+void vg_FunC_ClientThink(struct gentity_s *ent);
+
+/** @brief Instant spawn: may this limbo player respawn now? */
+qboolean vg_FunC_InstantSpawn(struct gentity_s *ent);
+
+/** @brief No charge cost: keep this player's charge bar full? */
+qboolean vg_FunC_NoCharge(struct gentity_s *ent);
+
+/** @brief Fewer free entity slots than vg_fun_nocharge_reserve. */
+qboolean vg_FunC_EntityBudgetLow(void);
+
+/** @brief Crazy gravity: current value, or base when idle. */
+float vg_FunC_GravityBase(float base);
+
+/** @brief Damage XP: called by G_Damage before health is taken. */
+void vg_FunC_Damage(struct gentity_s *targ, struct gentity_s *attacker, int mod, int take);
+
+/** @brief Skill carry-over: flak jacket / enemy recognition for all. */
+qboolean vg_FunC_CarryFlak(void);
+qboolean vg_FunC_CarrySpot(void);
+
+/* g_vg_fun_sprees.c (called through the functions above or directly) */
+void vg_FunC_SpreesRefresh(void);
+void vg_FunC_SpreesInit(void);
+void vg_FunC_SpreesClientDisconnect(int clientNum);
+void vg_FunC_SpreesAddInfo(char *buf, int size);
+
+/** @brief Kill announcements: one call per real death (player_die). */
+void vg_FunC_SpreesPlayerDie(struct gentity_s *self, struct gentity_s *attacker, int meansOfDeath);
+
+/** @brief Revive sprees: after a successful revive (Weapon_Syringe). */
+void vg_FunC_SpreesRevive(struct gentity_s *medic, struct gentity_s *revived);
+
+/**
+ * @brief Killer info: send "Killed by X (HP, m)" instead of the stock
+ *        centre print. qfalse = off, caller sends the stock line.
+ */
+qboolean vg_FunC_KillerInfo(struct gentity_s *self, struct gentity_s *attacker);
+
+/**
+ * @brief Fear: credit a /kill shortly after enemy damage to that enemy.
+ *        qtrue = the death was handled, Cmd_Kill_f must return.
+ */
+qboolean vg_FunC_FearKill(struct gentity_s *ent);
+
+/** @brief rcon "vg_funtest ..." (sv_cheats 1 only): headless test tool. */
+void vg_FunC_TestCmd(void);
+
 #endif /* VANGUARD_G_VANGUARD_H */

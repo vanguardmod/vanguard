@@ -5,6 +5,85 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Fun mode: sprees, insanity, crazy gravity, fear, XP
+
+All off by default and ignored on cup servers (`vg_fun 0`); details,
+every cvar and its range in `docs/VG_FUN_MODE.md` ("Sprees, insanity,
+crazy gravity, fear, XP"). Text in English and German.
+
+- **Kill announcements** (`vg_fun_sprees`, bitmask): killing sprees
+  every N kills (killing spree, rampage, dominating, unstoppable,
+  godlike, legendary), double/triple/multi/mega/monster kills within a
+  time window, first blood, revenge, "spree ended by", medic revive
+  sprees. Popup, centre print or chat; server-wide cap per second;
+  optional sound per family (any sound file the clients have, e.g.
+  stock WET/ETL sounds). Each announcement is also logged
+  (`VG_Spree:`).
+- **Killer info** (`vg_fun_killerhp`): "Killed by X (37 HP, 24 m)";
+  optionally the killer reads the distance too.
+- **Fear** (`vg_fun_fear`): a `/kill` within N ms of enemy damage counts
+  as a kill for that enemy (obituary, stats, XP, sprees).
+- **Insanity switches:** instant spawn from limbo
+  (`vg_fun_instantspawn`, optional delay and team), infinite ammo
+  (`vg_fun_infiniteammo`: full reserve and/or a clip that never empties,
+  predicted by the client; grenades optional), no charge cost
+  (`vg_fun_nocharge`, per class). Both flooding switches pause while the
+  server runs low on entity slots, so they cannot crash it.
+- **Crazy gravity** (`vg_fun_crazygravity`): a random player gravity in
+  a range every N seconds, with countdown and announcement.
+- **XP tweaks:** XP for damage dealt (`vg_fun_damagexp`), and flak
+  jacket, enemy recognition and MG cooldown for every class with the
+  skill level (`vg_fun_classmod_carry`).
+- Test tool for server admins and CI-like checks: `vg_funtest`
+  (rcon, `sv_cheats 1` only).
+
+### Fun mode: play dead, poison syringes, dog tags, wounded are slower
+
+Four new fun-mode features, each off by default and ignored on cup
+servers (`vg_fun 0`); details and all cvars in `docs/VG_FUN_MODE.md`.
+
+- **Play dead** (`vg_fun_playdead`, `/vg_playdead`): drop into a stock
+  death animation and lie still; jump, fire or the command again gets
+  you up with the stock revive animation. Minimum / maximum lying time,
+  cooldown, class mask, objective rule; Omni-bots walk past a play-dead
+  enemy (`vg_fun_playdead_bots`). Predicted by the client (shared pmove,
+  one networked flag), no new asset.
+- **Poison syringes** (`vg_fun_poison`): a medic's syringe on a living
+  enemy poisons him (damage per tick, interval, duration, lethal or not,
+  slowdown); health packs, health cabinets and adrenaline cure it
+  (`vg_fun_poison_cure`). Kill credited to the medic.
+- **Dog tags** (`vg_fun_dogtags`, `/vg_dogtags`): players killed by an
+  enemy drop a tag (stock mine-marker model of their team); enemies
+  collect it ("kill confirmed", optional XP), team mates deny it. Per-map
+  tally, top-3 line at intermission, lifetime and map-wide cap.
+- **Wounded are slower** (`vg_fun_hurtspeed`): below a health threshold
+  players slow down linearly to a floor; exact client prediction through
+  the networked player speed.
+- Developer test command `vg_fund_test` (needs `developer 1`) and the
+  headless bot test `tests/fun_d/smoke.sh`.
+
+### Admin panel
+
+- **Admin work without the console:** a new admin panel (INFO PANEL in
+  the admin menu, or `/vg_adminpanel`) with three tabs. RESULTS shows
+  the server's answer to every admin command you give, from the menu or
+  typed: finger, seen, help, level info, kick and ban confirmations,
+  refusals. BANS lists the local bans page by page with UNBAN per row.
+  ADMIN CHAT shows admin chat (`/ac`) and player reports with the time
+  and has a field to answer; a "new" counter shows unread lines.
+- **Search and info buttons:** a search field (name, part of a name,
+  slot or #id) with FINGER and SEEN, and PLAYER LIST, LEVELS, LEVEL
+  INFO, HELP, ADMIN TEST and TIME. Like the admin menu, every button
+  follows your level (greyed out if your level lacks the command).
+- **Last results in the admin menu:** the admin menu shows the latest
+  answers under its inputs, so a button's result is visible at once.
+- **ADMIN in the ESC menu:** players with an admin level see an ADMIN
+  entry under EXIT that opens the admin menu.
+- Console and chat output are unchanged. The panel data is sent only to
+  v0.12.0+ clients, checked field by field and transported so that no
+  player name or reason can run a command on the admin's client. German
+  labels with `cl_lang de`.
+
 ### Fun mode: room for more settings
 
 - The internal list of fun-mode settings (`vg_fun_*`) holds up to 512
@@ -43,31 +122,6 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   server and draws the head sphere from the rendered head.
 - **`VG_DIAG_DUMP`** also prints ETLegacy's own head centre
   (`stock head ... gap=`) next to `_vg_head`; the gap should be 0.00.
-
-### Fun mode: play dead, poison syringes, dog tags, wounded are slower
-
-Four new fun-mode features, each off by default and ignored on cup
-servers (`vg_fun 0`); details and all cvars in `docs/VG_FUN_MODE.md`.
-
-- **Play dead** (`vg_fun_playdead`, `/vg_playdead`): drop into a stock
-  death animation and lie still; jump, fire or the command again gets
-  you up with the stock revive animation. Minimum / maximum lying time,
-  cooldown, class mask, objective rule; Omni-bots walk past a play-dead
-  enemy (`vg_fun_playdead_bots`). Predicted by the client (shared pmove,
-  one networked flag), no new asset.
-- **Poison syringes** (`vg_fun_poison`): a medic's syringe on a living
-  enemy poisons him (damage per tick, interval, duration, lethal or not,
-  slowdown); health packs, health cabinets and adrenaline cure it
-  (`vg_fun_poison_cure`). Kill credited to the medic.
-- **Dog tags** (`vg_fun_dogtags`, `/vg_dogtags`): players killed by an
-  enemy drop a tag (stock mine-marker model of their team); enemies
-  collect it ("kill confirmed", optional XP), team mates deny it. Per-map
-  tally, top-3 line at intermission, lifetime and map-wide cap.
-- **Wounded are slower** (`vg_fun_hurtspeed`): below a health threshold
-  players slow down linearly to a floor; exact client prediction through
-  the networked player speed.
-- Developer test command `vg_fund_test` (needs `developer 1`) and the
-  headless bot test `tests/fun_d/smoke.sh`.
 
 ## v0.11.1 — Admin menu fixes (2026-12-05)
 

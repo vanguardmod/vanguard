@@ -869,6 +869,11 @@ void vg_Fun_Init(void)
 	/* Fun: play dead, poison syringes, dog tags, hurt speed (agent D).
 	 * All in g_vg_fun_d.c; every toggle defaults to off. */
 	vg_FunD_RegisterCvars();
+	/* Fun: sprees, insanity, gravity, fear, XP (group C, v0.13.0):
+	 * the cvars live with their code (g_vg_fun_insanity.c), the per-map
+	 * state is reset here because this runs on every map start. */
+	vg_FunC_RegisterCvars();
+	vg_FunC_Init();
 	/* Map settings ("for mappers", g_vg_funmap.c): SP_worldspawn already
 	 * collected the worldspawn keys; now that every vg_fun_* cvar is
 	 * registered, add the sidecar maps/<mapname>.vgfun, take the
@@ -926,6 +931,12 @@ static const char *s_vg_fun_cs_keys[] =
 	"vg_fun_infinitesprint",
 	"vg_fun_weaponwar",
 	"vg_fun_weaponwar_reload",
+	/* Group C (g_vg_fun_insanity.c): an infinite clip skips the ammo
+	 * use in PM_Weapon, and the MG cooldown carry-over changes the heat
+	 * in pmove; both are predicted, so cgame needs the values. */
+	"vg_fun_infiniteammo",
+	"vg_fun_infiniteammo_explosives",
+	"vg_fun_classmod_carry",
 };
 
 void vg_Fun_UpdateConfigstring(void)

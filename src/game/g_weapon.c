@@ -36,6 +36,7 @@
 #include "g_local.h"
 #include "g_vanguard.h"   /* VanguardMod fun group D hooks (poison, dog tags) */
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
+#include "g_vanguard.h"        /* VanguardMod: fun-mode revive sprees (vg_FunC_SpreesRevive) */
 #include "g_lua.h"
 
 #ifdef FEATURE_OMNIBOT
@@ -601,6 +602,9 @@ gentity_t *Weapon_Syringe(gentity_t *ent)
 		trap_SendServerCommand(ent - g_entities, va("cp \"[lon]You have revived [lof]%s^7!\"", traceEnt->client->pers.netname));
 
 		G_LogPrintf("Medic_Revive: %d %d\n", (int)(ent - g_entities), (int)(traceEnt - g_entities));
+
+		/* VanguardMod fun mode (vg_fun_sprees 32): medic revive sprees. */
+		vg_FunC_SpreesRevive(ent, traceEnt);
 
 		if (!traceEnt->isProp) // flag for if they were teamkilled or not
 		{

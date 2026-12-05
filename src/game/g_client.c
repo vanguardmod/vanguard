@@ -3652,6 +3652,11 @@ void ClientDisconnect(int clientNum)
 	/* VanguardMod: forget the admin slot state. */
 	vg_Admin_ClientDisconnect(clientNum);
 
+	/* VanguardMod fun mode (group C): forget the slot's spree, revenge,
+	 * instant-spawn and damage-XP state so the next player in the slot
+	 * starts clean. */
+	vg_FunC_ClientDisconnect(clientNum);
+
 #ifdef FEATURE_RATING
 	// rating already recorded before intermission
 	if (g_skillRating.integer && !level.intermissiontime)

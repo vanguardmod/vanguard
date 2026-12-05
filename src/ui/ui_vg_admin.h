@@ -22,8 +22,16 @@
 void UI_VgAdmin_OpenMenu_f(void);   /* vg_adminmenu: open the menu       */
 void UI_VgAdmin_Perms_f(void);      /* vgadm_ui_perms <level> [cmd ...] (from cgame) */
 void UI_VgAdmin_List_f(void);       /* vgadm_ui_list ... (from cgame)    */
+/* v0.12.0 admin panel (etmain/ui/vg_adminpanel.menu) */
+void UI_VgAdmin_OpenPanel_f(void);  /* vg_adminpanel: open the panel     */
+void UI_VgAdmin_Out_f(void);        /* vgadm_ui_out <cmd> <hex>          */
+void UI_VgAdmin_Chat_f(void);       /* vgadm_ui_chat <kind> <hex>        */
+void UI_VgAdmin_Bans_f(void);       /* vgadm_ui_bans <page> <pages> <total> */
+void UI_VgAdmin_Ban_f(void);        /* vgadm_ui_ban <num> <sid> <secs> <hex> <hex> <hex> */
 
-/* Feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS (menudef.h). */
+/* Feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS and, since
+ * v0.12.0, FEEDER_VG_ADMINOUT / FEEDER_VG_ADMINCHAT /
+ * FEEDER_VG_ADMINBANS (menudef.h). */
 int UI_VgAdmin_FeederCount(int feederID);
 const char *UI_VgAdmin_FeederItemText(int feederID, int index, int column);
 void UI_VgAdmin_FeederSelection(int feederID, int index);

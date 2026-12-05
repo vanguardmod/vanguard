@@ -71,6 +71,7 @@ typedef struct
 	                                          * next !report is allowed  */
 	int             nextList;                /* level.time from which the
 	                                          * next vgadm_list is served */
+	int             nextBans;                /* v0.12.0: same for vgadm_bans */
 } vg_admin_slot_t;
 
 /* !report cooldown per player: one report per 30 s is plenty for a
@@ -269,6 +270,25 @@ static const char *vg_admin_fileName(const vmCvar_t *cv, const char *cvarName, c
 /* Output                                                              */
 /* ------------------------------------------------------------------ */
 
+qboolean vg_Admin_PanelClient(int slot)
+{
+	char userinfo[MAX_INFO_STRING];
+
+	if (slot < 0 || slot >= MAX_CLIENTS || level.clients[slot].pers.connected == CON_DISCONNECTED
+	    || (g_entities[slot].r.svFlags & SVF_BOT))
+	{
+		return qfalse;
+	}
+	/* cgame (v0.12.0+) registers the USERINFO cvar cg_vgadmpanel "1";
+	 * the engine sends it with the userinfo, so the server knows the
+	 * client understands vgadm_out / vgadm_chat / vgadm_ban without a
+	 * handshake (a client command would be dropped before ClientBegin,
+	 * and the flag would have to be renewed on every map). Read on
+	 * demand: only admin output asks, a few times per command. */
+	trap_GetUserinfo(slot, userinfo, sizeof(userinfo));
+	return Q_atoi(Info_ValueForKey(userinfo, "cg_vgadmpanel")) >= 1 ? qtrue : qfalse;
+}
+
 void vg_Admin_Flush(vg_admin_ctx_t *ctx)
 {
 	if (ctx->outLen <= 0)
@@ -308,6 +328,22 @@ void vg_Admin_Flush(vg_admin_ctx_t *ctx)
 	else
 	{
 		trap_SendServerCommand(ctx->clientNum, va("print \"%s\"", ctx->out));
+		/* v0.12.0 admin panel: the same chunk once more as
+		 * "vgadm_out <command> "<text>"", so the panel can show the
+		 * result of every action of the menu (and of typed commands)
+		 * without the console. Only for a cgame that announced it
+		 * (cg_vgadmpanel), so older clients never see an unknown
+		 * command. ctx->out is already quote-free (vg_Admin_Reply)
+		 * and at most VG_ADMIN_OUT_CHUNK + one line, so the command
+		 * stays below the engine's 1022-byte limit like the print.
+		 * Every chunk costs a second reliable command; the biggest
+		 * reply (!help) has three chunks, far from the 64 slots. */
+		if (vg_Admin_PanelClient(ctx->clientNum))
+		{
+			const char *name = ctx->args.argc > 0 ? ctx->args.argv[0] : "";
+
+			trap_SendServerCommand(ctx->clientNum, va("vgadm_out %s \"%s\"", vg_AdmProto_ValidCmdName(name) ? name : "-", ctx->out));
+		}
 	}
 	ctx->outLen = 0;
 	ctx->out[0] = '\0';
@@ -1371,6 +1407,82 @@ static void vg_admin_sendList(gentity_t *ent)
 	trap_SendServerCommand(slot, buf);
 }
 
+/* Answer the client command "vgadm_bans <page>" (the admin panel's ban
+ * table, v0.12.0): permission showbans, one answer per second at most,
+ * no log line (looking is no admin action; !unban, which the panel's
+ * UNBAN button sends, is logged as usual). A header plus one command
+ * per ban, because ten bans with name, admin and reason do not fit one
+ * 1024-byte command. The free texts are run through
+ * vg_AdmProto_CleanText (no quote, no control byte) before they are
+ * put between quotes. */
+static void vg_admin_sendBans(gentity_t *ent, const char *pageArg)
+{
+	int                 slot  = (int)(ent - g_entities);
+	const vg_admin_db_t *db   = &vg_admin_db;
+	int                 per   = VG_ADMPROTO_BANS_PER_PAGE;
+	int                 page  = 1;
+	int                 pages;
+	int                 now   = vg_Admin_Now();
+	int                 i;
+
+	if (!vg_AdminDB_LevelHasPerm(&vg_admin_db, vg_admin_slots[slot].level, VG_PERM_SHOWBANS))
+	{
+		/* The panel greys its BANS buttons for such a level; this only
+		 * answers a forged request. Same wording as a typed command. */
+		trap_SendServerCommand(slot, va("print \"%s\n\"", vg_Tr("^3!%s:^7 you do not have permission for this command (see !help)", "showbans")));
+		return;
+	}
+	if (level.time < vg_admin_slots[slot].nextBans && vg_admin_slots[slot].nextBans - level.time <= VG_ADMIN_LIST_COOLDOWN_MS)
+	{
+		return;
+	}
+	vg_admin_slots[slot].nextBans = level.time + VG_ADMIN_LIST_COOLDOWN_MS;
+
+	if (vg_AdmProto_ParseInt(pageArg, 1, 99999, &page) != 0)
+	{
+		page = 1;
+	}
+	pages = db->numBans > 0 ? (db->numBans + per - 1) / per : 1;
+	if (page > pages)
+	{
+		page = pages;
+	}
+	trap_SendServerCommand(slot, va("vgadm_bans %d %d %d", page, pages, db->numBans));
+	for (i = (page - 1) * per; i < db->numBans && i < page * per; i++)
+	{
+		const vg_admin_rec_t *b = &db->bans[i];
+		char                 sid[VG_ADMIN_SHORTID_LEN + 1];
+		char                 nm[VG_ADMPROTO_TEXT_MAX];
+		char                 by[VG_ADMPROTO_TEXT_MAX];
+		char                 reason[VG_ADMPROTO_TEXT_MAX];
+		int                  left;
+
+		if (b->expires == 0)
+		{
+			left = -1;
+		}
+		else
+		{
+			left = b->expires - now;
+			if (left < 0)
+			{
+				left = 0;
+			}
+			if (left > VG_ADMPROTO_SECS_MAX)
+			{
+				left = VG_ADMPROTO_SECS_MAX;
+			}
+		}
+		vg_Admin_ShortId(b->id, sid);
+		vg_AdmProto_CleanText(b->name, nm, sizeof(nm));
+		vg_AdmProto_CleanText(b->by, by, sizeof(by));
+		vg_AdmProto_CleanText(b->reason, reason, sizeof(reason));
+		trap_SendServerCommand(slot, va("vgadm_ban %d %s %d \"%s\" \"%s\" \"%s\"",
+		                                b->num > VG_ADMPROTO_BANNUM_MAX ? VG_ADMPROTO_BANNUM_MAX : b->num,
+		                                vg_AdmProto_ValidSid(sid) ? sid : "-", left, nm, by, reason));
+	}
+}
+
 /* ------------------------------------------------------------------ */
 /* Dispatch                                                            */
 /* ------------------------------------------------------------------ */
@@ -1492,6 +1604,7 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 	char     line[VG_ADMIN_LINE_MAX];
 	qboolean isAc   = !Q_stricmp(cmd, "ac") ? qtrue : qfalse;
 	qboolean isList = !Q_stricmp(cmd, "vgadm_list") ? qtrue : qfalse;
+	qboolean isBans = !Q_stricmp(cmd, "vgadm_bans") ? qtrue : qfalse;
 
 	/* "vgadm_perms": cgame asks for its own level and command list again
 	 * (CG_VgAdmin_Init). Needed after a vid_restart or a cl_lang change:
@@ -1526,7 +1639,7 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 		return qtrue;
 	}
 
-	if (!ent || !ent->client || (cmd[0] != '!' && !isAc && !isList))
+	if (!ent || !ent->client || (cmd[0] != '!' && !isAc && !isList && !isBans))
 	{
 		return qfalse;
 	}
@@ -1538,6 +1651,14 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 	if (isList)
 	{
 		vg_admin_sendList(ent);
+		return qtrue;
+	}
+	if (isBans)
+	{
+		char page[16];
+
+		trap_Argv(1, page, sizeof(page));
+		vg_admin_sendBans(ent, page);
 		return qtrue;
 	}
 	if (isAc)
@@ -1683,6 +1804,28 @@ static void vg_admin_cmdAdmintest(vg_admin_ctx_t *ctx)
 	}
 	vg_Admin_Announce("^3admintest:^7 %s^7 is a level %d user (%s^7)", ctx->name, ctx->level,
 	                  vg_admin_levelName(ctx->level)[0] ? vg_admin_levelName(ctx->level) : "undefined level");
+	/* The answer is public (chat), not a reply, so it would never reach
+	 * the issuer's admin panel (v0.12.0), and the panel's ADMIN TEST
+	 * button would seem to do nothing. Echo the same line to the
+	 * issuer's RESULTS; quotes are impossible in it (sanitised name,
+	 * level name from the levels file is sanitised on load) but are
+	 * replaced anyway, like in vg_Admin_Reply. */
+	if (vg_Admin_PanelClient(ctx->clientNum))
+	{
+		char msg[512];
+		int  i;
+
+		Q_strncpyz(msg, vg_Tr("^3admintest:^7 %s^7 is a level %d user (%s^7)", ctx->name, ctx->level,
+		                      vg_admin_levelName(ctx->level)[0] ? vg_admin_levelName(ctx->level) : "undefined level"), sizeof(msg));
+		for (i = 0; msg[i]; i++)
+		{
+			if (msg[i] == '"')
+			{
+				msg[i] = '\'';
+			}
+		}
+		trap_SendServerCommand(ctx->clientNum, va("vgadm_out admintest \"%s\"", msg));
+	}
 	vg_Admin_Log(ctx, "ok", -1, NULL);
 }
 

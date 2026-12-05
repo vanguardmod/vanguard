@@ -1436,6 +1436,10 @@ void ClientThink_real(gentity_t *ent)
 	 * docs/VG_FUN_MODE.md: vg_fun_gravity sets the base, vg_fun_lowgrav
 	 * then scales it. Both come from the fun cache (incl. map settings). */
 	client->ps.gravity = vg_FunGravity_Base(g_gravity.value);
+	/* VanguardMod fun mode (vg_fun_crazygravity): while it runs, the
+	 * current random value replaces that base (same precedence as
+	 * vg_fun_gravity; lowgrav below still scales). Base when idle. */
+	client->ps.gravity = vg_FunC_GravityBase(client->ps.gravity);
 	/* VanguardMod fun mode: vg_fun_lowgrav scales the player gravity
 	 * (1.0 = off, always 1.0 in cup mode). g_gravity itself is never
 	 * changed, so nothing has to be restored; ps.gravity is networked and
@@ -1633,7 +1637,10 @@ void ClientThink_real(gentity_t *ent)
 		Cmd_Activate_f(ent);
 	}
 
-	if (ent->flags & FL_NOSTAMINA)
+	/* VanguardMod fun mode (vg_fun_nocharge): keep the charge bar full
+	 * like the stock "nostamina" cheat does, for the configured classes,
+	 * paused while the entity budget is low. qfalse when off. */
+	if ((ent->flags & FL_NOSTAMINA) || vg_FunC_NoCharge(ent))
 	{
 		ent->client->ps.classWeaponTime = 0;
 	}
@@ -1741,6 +1748,8 @@ void ClientThink_real(gentity_t *ent)
 		/* VanguardMod fun mode: health / ammo regeneration
 		 * (vg_fun_regen_*). Paused together with the stock timers. */
 		vg_FunMods_ClientThink(ent);
+		/* Group C: infinite ammo refill, instant-spawn bookkeeping. */
+		vg_FunC_ClientThink(ent);
 	}
 }
 
@@ -1897,6 +1906,10 @@ void SpectatorClientEndFrame(gentity_t *ent)
 		if (
 			// Players can instantly respawn when 'g_forcerespawn == -1'
 			(g_forcerespawn.integer == -1 && ent->client->sess.sessionTeam != TEAM_SPECTATOR)
+			/* VanguardMod fun mode (vg_fun_instantspawn): the same instant
+			 * respawn for players in limbo, optionally after _delay ms or
+			 * for one team only. qfalse when off (always in cup mode). */
+			|| vg_FunC_InstantSpawn(ent)
 			// Players can instantly respawn in warmup
 			|| (g_gamestate.integer != GS_PLAYING && ent->client->respawnTime <= level.timeCurrent &&
 			    ent->client->sess.sessionTeam != TEAM_SPECTATOR)
