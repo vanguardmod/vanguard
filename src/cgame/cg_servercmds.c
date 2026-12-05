@@ -43,6 +43,8 @@
  */
 
 #include "cg_local.h"
+/* VanguardMod: decoder of translatable server texts (docs/I18N.md). */
+#include "../game/bg_vg_i18n.h"
 
 #ifdef FEATURE_RATING
 static void CG_ParseSkillRating(int version)
@@ -2113,6 +2115,20 @@ const char *CG_LocalizeServerCommand(const char *buf)
 	const char  *s     = buf;
 	int         i, prev = 0;
 
+	/* VanguardMod i18n: a text with a vg_Tr segment (qagame,
+	 * src/game/bg_vg_i18n.h) is rendered by the segment decoder: it
+	 * translates the whole sentence via CG_TranslateString and puts the
+	 * server's arguments back in. ETLegacy's own [lon]/[lof] lookup is
+	 * skipped for it - the raw text with control bytes is no msgid and
+	 * would only end up in cl_langDebug's missing-translations file.
+	 * Covers "print", "cpm" and the cp console copy, which all call
+	 * this function, and the one-argument "cp" through the CPri macro. */
+	if (vg_TrHasSegment(buf))
+	{
+		vg_TrDecode(buf, token, sizeof(token), CG_TranslateString);
+		return token;
+	}
+
 	Com_Memset(token, 0, sizeof(token));
 
 	for (i = 0; *s; i++, s++)
@@ -3257,6 +3273,14 @@ static void CG_ServerCommand(void)
 			{
 				s = CG_TranslateString(CG_Argv(1));
 			}
+			/* VanguardMod i18n: a vg_Tr segment is decoded instead of
+			 * being looked up as a whole (it is no msgid). Copy into a
+			 * va() buffer: CG_LocalizeServerCommand returns its static
+			 * token, which the console copy below reuses. */
+			if (vg_TrHasSegment(CG_Argv(1)))
+			{
+				s = va("%s%s", args == 4 ? CG_Argv(3) : "", CG_LocalizeServerCommand(CG_Argv(1)));
+			}
 
 			// for client logging
 			if (cg_printObjectiveInfo.integer > 0 && (args == 4 || Q_atoi(CG_Argv(2)) > 1))
@@ -3308,6 +3332,16 @@ static void CG_ServerCommand(void)
 		*/
 		{
 			s = CG_Argv(1);
+		}
+
+		/* VanguardMod i18n: announcements of the server (admin
+		 * system, clientNum -1 = console) may carry vg_Tr segments.
+		 * Only console chat is decoded: player chat is never sent as a
+		 * segment, so a player cannot smuggle framing bytes into the
+		 * translated path. */
+		if (clientNum == -1 && vg_TrHasSegment(s))
+		{
+			s = CG_LocalizeServerCommand(s);
 		}
 
 		Q_strncpyz(text, s, MAX_SAY_TEXT);
