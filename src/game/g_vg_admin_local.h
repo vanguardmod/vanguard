@@ -23,6 +23,9 @@
 #include "g_local.h"
 #include "g_vanguard.h"
 #include "g_vg_admin_core.h"
+/* vg_Tr / vg_TrStr / VG_N_: replies and announcements are translatable
+ * segments (docs/I18N.md). */
+#include "bg_vg_i18n.h"
 
 /* Size of the buffered reply. Replies to a client are sent as "print"
  * server commands; one command must stay below MAX_STRING_CHARS

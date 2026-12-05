@@ -1,0 +1,477 @@
+# Upstream ETLegacy strings marked _()/__() that the upstream
+# catalogues do not contain. Not VanguardMod's: excluded from
+# assets/locale/vanguard.pot. Regenerate only after a
+# re-bootstrap: tools/vg_i18n_extract.py --write-baseline
+1ON1
+3ON3
+5ON5
+6ON6
+AF Level:
+ASSETS
+AVI FPS F1:
+AVI FPS F2:
+AVI FPS F3:
+AVI FPS F4:
+AVI FPS F5:
+Activate lean:
+Adjust dynamicly icons size on compass
+Allies team name:
+Allow players to vote for coin toss
+Allows more or less latency to be added\nin the interest of better smoothness or better responsiveness
+Alt Weapon Reloads:
+Alt Weapon Switches:
+Anisotropic Filtering:
+Auto Clear:
+Auto Command:
+Auto Folders:
+Auto Pickup:
+Auto Time Scale Weapons:
+Auto Time Scale:
+Automatically configure server to specified default settings
+Automatically reload when ammo clip runs out
+Automatically switch to a new weapon on pickup
+Automatically switch to a new weapon when out of ammo
+Axis Speed:
+Axis team name:
+BLOOD
+Background Color:
+Bar Fade:
+Blood Flash Time:
+Blood Puff:
+Blood Time:
+Browse changelog files
+COINTOSS
+COMPASS
+CONSOLE
+CUSTOM CROSSHAIR
+Can't add localhost to favorites\n
+Can't remove localhost from favorites\n
+Center Print Time:
+Chat Log:
+Choose your preferred video resolution
+Clamp the maximum icon rescale
+Clamp the minimum icon rescale
+Coin toss:
+Color the crosshair based on current health (override crosshair color settings)
+Command Map Time:
+Config:
+Cross Color:
+Cross Gap:
+Cross Length:
+Cross Outline Color:
+Cross Outline Width:
+Cross Spread Distance:
+Cross Spread OTG Coef:
+Cross Width:
+Custom Crosshair:
+Cycle All Weapons:
+DEFAULT VIDEO SETTINGS
+DEMO
+DEVELOPMENT BUILD
+DISCORD
+Decrease blue score:
+Decrease red score:
+Default Height:
+Determine the type of Stopwatch round (ABBA = swap sides, ABAB = retain sides)
+Display Gamma:
+Display Mode:
+Display locations in fireteam
+Display mode:
+Display objective icons on HUD
+Display only game servers offering this Game Type
+Display only game servers offering this Mod
+Display player health above them
+Display players country flags in score board
+Display players names above their heads while spectating
+Display red trail for grenades
+Display your own location in score board
+Dot Color:
+Dot Outline Width:
+Dot Width:
+Downloading:
+Draw 2D:
+Draw Airstrike Planes:
+Draw Breath Puffs:
+Draw Corona:
+Draw Cross Outline
+Draw Cross Outline:
+Draw Dot Outline:
+Draw Help:
+Draw Notify Text:
+Draw Sky Box Ents:
+Draw Spawn Points:
+Draw Sprites:
+Draw Time Scale:
+Draw Weapon:
+Draw additional visual effects (debris)
+Draw atmospheric effects (snow/rain) on-screen
+Draw corona on screen
+Draw gibs out from the bodies when shattered
+Draw player icons (revive icon etc.) to follow\nplayer heads when they are downed
+Draw players breath puff
+Draw shadows for dynamic game objects
+Draw spawn points slots on ground during warmup
+Draw the dot outline
+Dynamic Health:
+Dynamic Icons Distance:
+Dynamic Icons Max Scale:
+Dynamic Icons Min Scale:
+Dynamic Icons Size:
+Dynamic Icons:
+Dynamic Shadows:
+EDV
+Enable anisotropic filtering
+Enable dynamic lighting effects
+Enable modem-friendly server support
+Enable texture compression
+Enable use of detail textures
+Enemy spawntimer reset:
+Enforce balanced teams by forcing players to join the team with the lowest player count
+Enter the HUD name used in shoutcaster mod
+Env Awarn. Icons Size:
+Env Awarn. Scale:
+Environment Awareness:
+Estimated time left:
+FIRETEAM
+Filter affecting servers with specific name
+Filtered/Total: %03i/%03i
+Follow Distance:
+Font Name:
+Force Name to be right aligned in fireteam overlay
+Force renderer commands to finish before new commands are sent
+Force the crosshair coloration to follow player health
+Force usage of cvar value for crosshair on map load/reload
+Format:
+Forward-Back Sensitivity:
+Free Cam Speed:
+Freeze Gun Frame:
+Freeze the gun animation to a single chosen frame
+GITHUB
+Gibs:
+HINT
+HOST: ADVANCED
+HOST: EXTENDED
+HUD editor is only available in-game.
+Handle the minimum required time between banks selection to be issued
+Handle weapon bank collisions when multiple weapons\nuse the same bank number (e.g. Soldier with PF and SMG)
+Handle where muzzle flash dynamic light shall be applied
+Highlight Items:
+Hint Alpha:
+Hint Fade:
+Hint Icon Alpha:
+Hint Icon Fade:
+INTERNET
+Ignore Hardware Gamma:
+Ignore hardware gamma and use software gamma instead
+Include or exclude servers with desired server name from the server list
+Increase blue score:
+Increase red score:
+Instant Tapout:
+Invert mouse pitch
+JOIN OUR DISCORD
+Lean while using the activate button
+Left or Right Handed? Set your default controls\nwhich you can modify later via the options menu
+Left-Right Sensitivity:
+Limbo Class Click:
+Limit game content to that contained in PK3 files on both the client and server with matching CRCs
+Limit game content to that contained in PK3 files\non both the client and server with matching CRCs
+Limit the number of player lives per round
+Line Color:
+Locations Max Chars:
+MG Auto Prone:
+Max FPS:
+Minimize and open\n our chat channel?
+Minimize and open\n our complete credits?
+Minimize and open\n our development platform?
+Minimize and open\n www.etlegacy.com?
+Muzzle Dynamic Flash:
+Muzzle Flash Old Scale:
+Name Align:
+Name Max Chars:
+No Ammo Auto Switch:
+No Ammo Sounds Switch:
+No Blood Puffs:
+No Pitch:
+None Defined
+Offset the crosshair X position
+Offset the crosshair Y position
+Open Speed:
+Optimize Prediction:
+PUBLIC
+PVS Hint:
+Perform automatic actions at the start or end of a round
+Pickup Auto Switch:
+Pitch:
+Play a sound when trying to switch to a weapon with no ammo
+Play alternate tick/tock sounds prior to reinforcement
+Play only voice team chat in-game
+Print important game messages to the console
+Print message starting by [cgnotify] to client
+Provide an alternative way to reload a weapon\nthat doesn't have weapon an alternative fire
+Provide an alternative way to use an alt weapon\nby pressing the respective weaponbank bind
+Quality Preset:
+RESET
+Rail Trail Time:
+Reinforcement TickTock:
+Removed favorite server %s\n
+Request artillery:
+Reset blue score:
+Reset red score:
+Restrict the number of weapons available to players to a percentage of the team size to reduce spam
+Reticle Dot Thickness:
+Reticle Line Thickness:
+Reticle Style:
+SCOPE RETICLE
+SDL Sample Count:
+SHOUTCAST
+SHOUTCASTER
+SOUNDS
+SYSTEM EXTENDED
+Scale X:
+Scale Y:
+Scale of view bobbing effect
+Scale the crosshair height
+Scale the crosshair width
+Scoped Sensitivity:
+Scoreboard Tab:
+Select the custom corsshair to use. Disable classic crosshair
+Select the reticle draw with scoped weapon
+Select the scoreboard to be displyed by default
+Select your initial video quality settings, these can be changed later via the options menu
+Sensitivity Scaler:
+Sensitivity:
+Set IRC channel name (no '#' required)
+Set IRC nickame
+Set IRC server name
+Set IRC server port
+Set MSAA level
+Set SDL sample count. Lower values improve latency but might break audio.\nSet as low as possible, effects are highly dependant on hardware and SDL audio driver.\ns_sdlDevSamps must be set to 0 for this to work.
+Set Zoom Level Automatically When Map Loads
+Set a command to be executed on map start / restart
+Set allies team name (Allies if empty)
+Set anisotropic filtering level
+Set auto reconnect time in ms
+Set auto rejoin time after kick in ms
+Set axis team name (Axis if empty)
+Set blood flash scale when receiving damage
+Set blood splatter transparency when taking damage from other players
+Set crosshair up-down motion while moving
+Set display gamma (requires vid_restart if using software gamma)
+Set display mode
+Set duration of bullet marks on walls
+Set field of view
+Set follow distance by X Y Z corrdinate. Format: X Y Z
+Set font size for multiview/scorboard texts
+Set joystick forward-back sensitivity
+Set joystick left-right sensitivity
+Set joystick up-down sensitivity
+Set level of details scale distance
+Set maximum number of players that can connect to the server
+Set mouse sensitivity
+Set multiview mouse sensitivity
+Set number of duplicates for every data packet sent upstream, minimized packetloss
+Set overall screen brightness (requires hardware gamma)
+Set pitch sensitivity
+Set rendering resolution
+Set scale of simple items
+Set scoped mouse sensitivity. The value is a scalar used to calculate the sensitivity\ndepending on field of view when scoped(zoom value)
+Set texture brightness of the world
+Set texture filtering mode
+Set texture resolution
+Set the FPS limit
+Set the color for the fireteam sprites
+Set the color for the fireteam sprites selected
+Set the color intensity of textures
+Set the cross color outline. Accepted Format RRGGBB[AA] as hex value (00 to FF)\nor R G B [A] as float value (0.0 to 1.0) or colorName as string.
+Set the cross color. Accepted Format RRGGBB[AA] as hex value (00 to FF)\nor R G B [A] as float value (0.0 to 1.0) or colorName as string.
+Set the cross gap
+Set the cross outline thickness
+Set the cross size
+Set the cross spread
+Set the cross spread OTG coefficient
+Set the cross thickness
+Set the default icon size
+Set the delay to fully fade in/out commad map
+Set the demo AVI rate bind to F1 key in demo recording
+Set the demo AVI rate bind to F2 key in demo recording
+Set the demo AVI rate bind to F3 key in demo recording
+Set the demo AVI rate bind to F4 key in demo recording
+Set the demo AVI rate bind to F5 key in demo recording
+Set the display duration of chat message
+Set the display duration of crosshair bar before fading out
+Set the display duration of crosshair hint before fading out
+Set the display duration of hint icon before fading out
+Set the dot color. Accepted Format RRGGBB[AA] as hex value (00 to FF)\nor R G B [A] as float value (0.0 to 1.0) or colorName as string.
+Set the dot outline color. Accepted Format RRGGBB[AA] as hex value (00 to FF)\nor R G B [A] as float value (0.0 to 1.0) or colorName as string.
+Set the dot outline thickness
+Set the dot size
+Set the duration ejected bullet shells last for
+Set the duration the blood flash on damage receiving draw (s)
+Set the duration the blood splat draw (s)
+Set the duration time before rail trail disappear
+Set the font console. Use listfonts commands in console to check available fonts.
+Set the free camaera speed movement
+Set the line reticle color. Accepted Format RRGGBB[AA] as hex value (00 to FF)\nor R G B [A] as float value (0.0 to 1.0) or colorName as string.
+Set the maximum characters used to display location
+Set the maximum characters used to display names
+Set the maximum distance light corona is displayed
+Set the name of the chat log file (if empty logging is disabled)
+Set the password required for players to join the server
+Set the require distance between icon to start rescale
+Set the reticle dot thickness
+Set the reticle line thickness
+Set the scale distance from the screen border\nto draw environement awareness icons
+Set the scoped mouse sensitivity scaling
+Set the size of the displayed crosshair
+Set the size of the draw environement awareness icons
+Set the sound system backend
+Set the time the banner stays visible
+Set the time the center print stays visible
+Set the torso and legs swing speed while rotating
+Set the transparency level for the crosshair hint
+Set the transparency level for the hint icon
+Set the weapon position offset on X axis
+Set the weapon position offset on Y axis
+Set the weapon position offset on Z axis
+Set unit system
+Set which weapon animations to play
+Set yaw Pitch Roll Speed. Format: X Y Z
+Set yaw sensitivity
+Set your mouse sensitivity
+Set your preferred display mode
+Sharetimer Custom Text:
+Sharetimer fireteam:
+Sharetimer:
+Shift timer backward:
+Shift timer forward:
+Shoutcaster HUD:
+Show Help:
+Show airstrike plane models in the sky
+Show all Internet servers
+Show all favorite servers
+Show all local servers
+Show grenade trail:
+Show gun model on-screen
+Show player health:
+Shuffle No Restart:
+Shuffle:
+Simple Items Scale:
+Smooth out the mouse using interpolation
+Sorting:
+Sound System:
+Specify IRC client behavior
+Specify a custom text to announce the next enemy spawn.\nUse ${nextspawn} and ${enemylimbotime} as variables.
+Specify active joystick
+Specify custom console height ratio (0.0 to 1.0).
+Specify custom resolution height (requires custom resolution set)
+Specify custom resolution width (requires custom resolution set)
+Specify if teammates can hurt each other
+Specify if the server should be \"dedicated\" for LAN or Internet play (no client)
+Specify the console background color. Accepted Format RRGGBB[AA] as hex value (00 to FF)\nor R G B [A] as float value (0.0 to 1.0) or colorName as string.
+Specify the console open speed.
+Specify the maximum number of players per team
+Specify the maximum number of votes per player per match
+Specify the message clients will see when connecting to the server
+Specify the minimum number of players required before a match can start
+Specify the minimum percentage of players that must hit their ready key before a match can start
+Specify the minimum percentage required for a vote to pass
+Specify the name of your game server
+Specify the number of zoom levels
+Specify the type of game to load
+Spectator Draw Names:
+Sprites Color Selected:
+Sprites Color:
+Sprites Follow Heads:
+Stop players being able to switch teams
+Stop players spectating the enemy team
+Swap teams name & score:
+Swing Speed:
+Switch between different HUD
+Team Chat Mention:
+Team Chat Time:
+Team Only Missile Cam:
+Team Voice chat:
+Texture Bits:
+Texture Filtering:
+The following packs are missing:
+Time Nudge:
+Toggle HUD Editor:
+Toggle analog joystick
+Toggle audio mute when window is minimized
+Toggle audio mute when window is unfocused
+Toggle auto pickup for items and weapons
+Toggle auto time scale for missile
+Toggle auto time scale when following missile weapon
+Toggle automatic proning when deploying Soldier MG
+Toggle chat name hilighting when @NAME is issuing in chat
+Toggle crosshair spread sizing while moving/firing
+Toggle display of all HUD elements
+Toggle display of bullet tracers
+Toggle display of weapon flash when firing
+Toggle draw missile cam only for the followed team
+Toggle drawing the skybox portal scene
+Toggle draws tracer from the demo-player to the camera
+Toggle fireteam sprites over players head
+Toggle folder prefix to place auto demos and images to folders by year and month
+Toggle help window draw.
+Toggle help windows in multiview mod
+Toggle highlights for items pickable
+Toggle http/ftp downloads
+Toggle instant tap out on respawn
+Toggle joystick initialization (requires vid_restart)
+Toggle no pitch for missile
+Toggle persistent console input.
+Toggle prediction optimization for a smooth game experience
+Toggle showing blood puff effect when players are shot
+Toggle showing blood spurt effect when players are shot
+Toggle showing puff instead of blood effect when players are shot
+Toggle the cycling to parse each weapons in bank before cycling another bank
+Toggle the doppler effect
+Toggle the replay browser sorting order between descending and ascending
+Toggle time Scale window draw.
+Toggle to stop Class Limbo Selection take effect immediately after selection
+Toggle to vanilla muzzle flash scalling (bigger scale)
+Toggle weapon animation raising in while being revived
+Toggle weapon camera window draw
+Toggle whether the detailed skybox is drawn or just a basic sky
+Transfer rate:
+UN-SHOUTCAST
+Unit System:
+Up-Down Sensitivity:
+Upgrade!
+Use Cvar Crosshair:
+Use Joystick #:
+View bobbing scale:
+WEAPONS DISPLAY
+WEBSITE
+We do recommend to\nupgrade your ET client\nClick on ^1UPGRADE NOW\n^7in menu entry
+We do recommend to\nupgrade your Legacy client
+We do recommend to\nupgrade your Legacy client\nClick on ^1UPGRADE NOW\n^7in menu entry
+Weapon Animations:
+Weapon Bank Collision:
+Weapon Camera:
+Weapon Cycle Delay:
+Weapon Revive Raising:
+Weapon X Offset:
+Weapon Y Offset:
+Weapon Z Offset:
+X Offset:
+Y Offset:
+Yaw:
+Your ET: Legacy client is outdated. New update is available for download at www.etlegacy.com
+^1%d^7 servers not listed (incompatible or fake)\n
+^1CHAT
+^1DEVELOPMENT
+^1NEWS
+^1No Connection or master down - no servers found!    ^9Filtered/Total: ^1000^9/000
+^1THE TEAM ^7/ ^1CONTRIBUTORS ^7/ ^1HELPING HANDS
+^1UPGRADE NOW
+^2%d^7 servers listed with ^3%d^7 players (including ^3%d^7 humans at least)\n
+^2%d^7 servers listed with ^3%d^7 players\n
+^3%d^7 servers not listed (filtered out by browser settings)\n
+^3Check your filters - no servers found!              ^9Filtered/Total: ^3%03i^9/%03i
+copied
+estimating
+sec
+© 1999-2010 id Software LLC, a ZeniMax Media company. All rights reserved. id Software, the id Software logo, Wolfenstein, the Wolfenstein logo, Enemy Territory, the Enemy Territory logo, ZeniMax and related logos are registered trademarks or trademarks of ZeniMax Media Inc. in the U.S. and/or other countries. All other trademarks belong to their respective owners.
+© 2012-2021 ET: Legacy Team - under the terms of GPL version 3.
