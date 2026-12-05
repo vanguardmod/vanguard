@@ -573,13 +573,15 @@ jobs:
           cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_SERVER.md "${STAGING}/INSTALL.md"
 
-          # The manual PDF (PDF only, owner decision), original asset name,
+          # The manual PDFs, English + German (PDF only, owner decision;
+          # both languages since the release after v0.9.0), original asset names,
           # top-level manual/ so it is not mistaken for game data and
           # never lands inside fs_game. Absent only when the fetch step
           # allowed it (rc/CI), see "Fetch the pinned manual".
           if [ -n "${MANUAL}" ]; then
             mkdir -p "${STAGING}/manual"
-            cp "manual-dl/vanguardmod-manual-${MANUAL}.pdf" "${STAGING}/manual/"
+            cp "manual-dl/vanguardmod-manual-${MANUAL}.pdf" \
+              "manual-dl/vanguardmod-manual-${MANUAL}-de.pdf" "${STAGING}/manual/"
           fi
 
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-server.zip" .)
@@ -672,7 +674,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: manual
-          path: manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}.pdf
+          # Both languages (fetch-manual.sh guarantees both exist).
+          path: |
+            manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}.pdf
+            manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}-de.pdf
           if-no-files-found: error
           retention-days: 7
 

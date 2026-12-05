@@ -33,7 +33,7 @@ scripts/testserver/rig-down.sh               # ALWAYS stop the rig when done
 | `check.sh [label]` | 13 PASS/FAIL checks of the running rig, exit 0 only for 13/13. |
 | `jump-test.sh [label]` | Puts the client on Axis, waits for the spawn, jumps 3× and reports the landing deltas and fall deaths. |
 | `shot.sh <name>` | Screenshot of the whole display to `shots/<name>.png`. |
-| `rig-down.sh` | Stops client and server. |
+| `rig-down.sh` | Stops the client and the rig's own server (PID from `server.pid`). |
 | `rcon.py <cmd...>` | One rcon command, prints the reply (e.g. `rcon.py status`, `rcon.py wg_status`). |
 | `xwd2png.py` | Stdlib-only XWD → PNG converter used by `shot.sh`. |
 
@@ -115,6 +115,14 @@ gitignored `build-server` symlink).
   line contains paths such as `./build-server ... etl.x86_64`, and a
   `-f` pattern can match your own shell (or another user's process).
   Always match the exact process name with `-x` — or use `rig-down.sh`.
+- **Only the rig's own server is stopped.** `run.sh` writes its PID to
+  `scripts/testserver/server.pid` (it `exec`s etlded, so the PID stays
+  the same) and `rig-up.sh`/`rig-down.sh` kill exactly that PID, after
+  checking it is still an `etlded.x86_64`. They never `pkill -x
+  etlded.x86_64`, because other dedicated servers (other worktrees,
+  long-running headless test servers on other ports) may run on the
+  same machine. A server started without `run.sh` has no pidfile and is
+  left alone — stop it by its PID.
 - **Never symlink `.so` files into the client homepath.** On every start
   the client extracts cgame/ui from the mod pk3 into
   `<client homepath>/vanguard/` and writes **through** a symlink,

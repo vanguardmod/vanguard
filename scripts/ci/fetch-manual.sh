@@ -2,20 +2,27 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
 #
-# fetch-manual.sh — download the pinned VanguardMod manual PDF from a
+# fetch-manual.sh — download the pinned VanguardMod manual PDFs (English
+# and German) from a
 # published release of vanguardmod/docs, so the packaging job can put it
 # into the server release ZIP under manual/ (the client ZIP gets none) and
 # release.yml can attach it as a separate asset.
 #
-# Only the PDF (owner decision): one file that opens everywhere and
-# prints well. The docs release also has a single-file HTML and a -web.zip;
+# Only the PDFs (owner decision): one file per language that opens
+# everywhere and prints well. Both languages (since the release after
+# v0.9.0, owner decision 2026-12-05: everything bilingual EN+DE): the
+# docs release has vanguardmod-manual-<mv>.pdf (English) and
+# vanguardmod-manual-<mv>-de.pdf (German), and both are required — a
+# manual bundle with only one language counts as missing (all or
+# nothing, same failure policy as below). The docs release also has a single-file HTML and a -web.zip;
 # those are for hosting the manual online and are not bundled.
 #
 # Usage:
 #   TAG=<mod tag or empty> scripts/ci/fetch-manual.sh <out-dir>
 #
 #   <out-dir>   created if missing; receives exactly
-#               vanguardmod-manual-<mv>.pdf (original asset name,
+#               vanguardmod-manual-<mv>.pdf and
+#               vanguardmod-manual-<mv>-de.pdf (original asset names,
 #               <mv> = the pinned manual tag) or nothing at all.
 #
 # Environment:
@@ -103,28 +110,22 @@ problem() {
 	exit 0
 }
 
-PDF="vanguardmod-manual-${MV}.pdf"
+# English + German PDF (see header). Both are checked the same way.
+PDFS=("vanguardmod-manual-${MV}.pdf" "vanguardmod-manual-${MV}-de.pdf")
 
-# `gh release view` only sees PUBLISHED releases of another repository
-# (drafts are invisible to a foreign token), which is exactly the rule:
-# only a published manual may be bundled.
 if ! gh release view "${MV}" -R "${REPO}" --json tagName >/dev/null 2>&1; then
 	problem "release ${MV} not found in ${REPO} (not published yet?)"
 fi
 
 rm -rf "${OUT}"
 mkdir -p "${OUT}"
-# Explicit -p pattern: only the PDF we ship (see header). --clobber
-# makes local re-runs idempotent.
-if ! gh release download "${MV}" -R "${REPO}" -D "${OUT}" -p "${PDF}" --clobber; then
-	problem "download of ${PDF} failed"
-fi
-
-# Content checks: present and non-empty, and really a PDF (magic bytes
-# "%PDF"). Cheap guard against an HTML error page or a truncated upload
-# being shipped as the manual.
-[ -s "${OUT}/${PDF}" ] || problem "${PDF} missing or empty in release ${MV}"
-[ "$(head -c 4 "${OUT}/${PDF}")" = "%PDF" ] || problem "${PDF} does not start with %PDF"
+for PDF in "${PDFS[@]}"; do
+	if ! gh release download "${MV}" -R "${REPO}" -D "${OUT}" -p "${PDF}" --clobber; then
+		problem "download of ${PDF} failed"
+	fi
+	[ -s "${OUT}/${PDF}" ] || problem "${PDF} missing or empty in release ${MV}"
+	[ "$(head -c 4 "${OUT}/${PDF}")" = "%PDF" ] || problem "${PDF} does not start with %PDF"
+done
 
 ls -l "${OUT}"
 emit "${MV}"

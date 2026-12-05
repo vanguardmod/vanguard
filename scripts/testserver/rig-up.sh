@@ -17,6 +17,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/rig-env.sh"
 
 vg_kill_client
+# Stops only the server this rig started (pidfile, see rig-env.sh), not
+# other dedicated servers on the machine.
 vg_kill_server
 
 # Truncate the log first so the readiness grep below cannot match a line
@@ -34,7 +36,9 @@ for _ in $(seq 1 60); do
 	fi
 	sleep 1
 done
-if [ "$ready" -ne 1 ] || ! pgrep -x etlded.x86_64 >/dev/null; then
+# Check OUR server via the pidfile: a name match would also be satisfied
+# by some other etlded.x86_64 on the box.
+if [ "$ready" -ne 1 ] || ! vg_server_pid >/dev/null; then
 	echo "rig-up: server did not come up - see $VG_SERVER_LOG" >&2
 	exit 1
 fi
@@ -48,7 +52,7 @@ for _ in $(seq 1 60); do
 	if vg_rcon status | grep -q "$VG_CLIENT_NAME"; then
 		# A few seconds for cgame/ui init and the bots to fill in.
 		sleep 6
-		echo "rig up: server=$(pgrep -cx etlded.x86_64) clients=$(pgrep -cx etl.x86_64)"
+		echo "rig up: server pid=$(vg_server_pid) clients=$(pgrep -cx etl.x86_64)"
 		exit 0
 	fi
 	sleep 1
