@@ -47,6 +47,14 @@ vg_kill_client
 # must be set and non-empty: ${VAR:?} aborts otherwise).
 mkdir -p "${VG_CLIENT_HOME:?}/vanguard"
 rm -f "${VG_CLIENT_HOME:?}"/vanguard/*.pk3 "${VG_CLIENT_HOME:?}"/vanguard/*.so "${VG_CLIENT_HOME:?}"/vanguard/*.tmp
+# Stale profile lock: the client writes profiles/<name>/profile.pid and
+# removes it only on a clean quit, but the rig always SIGKILLs it. With
+# the file left over, the next start prints "profile.pid found ... system
+# settings will revert to defaults", resets the video settings and runs
+# several extra renderer restarts, so connecting can take longer than
+# rig-up.sh's 60 s wait. Our client is gone at this point
+# (vg_kill_client above), so the lock is certainly stale.
+rm -f "${VG_CLIENT_HOME:?}"/vanguard/profiles/*/profile.pid
 
 cd "$VG_REPO"
 export DISPLAY="$VG_DISPLAY"

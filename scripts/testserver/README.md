@@ -115,6 +115,13 @@ gitignored `build-server` symlink).
   `pkill -x etl.x86_64`: a second rig (own display, own `VG_CLIENT_HOME`)
   may run its own client on the same machine. To stop a client by hand,
   kill its PID.
+- **Client profile.** A fresh client homepath needs
+  `vanguard/profiles/defaultprofile.dat` (one line, the quoted profile
+  name, e.g. `"VGTester"`) and `vanguard/profiles/VGTester/`; without it
+  the main menu opens "CREATE PROFILE" instead of the normal menu.
+  `start-client.sh` removes the stale `profile.pid` that every SIGKILL
+  leaves behind (otherwise the client resets its video settings and
+  connects slowly).
 - **Never `pkill -f <pattern>`** to stop the rig: the process command
   line contains paths such as `./build-server ... etl.x86_64`, and a
   `-f` pattern can match your own shell (or another user's process).
