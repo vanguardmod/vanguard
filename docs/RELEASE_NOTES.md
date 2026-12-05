@@ -35,6 +35,36 @@ every cvar: `docs/VG_FUN_MODE.md`.
   `cvar ... given initial values` warning every frame for float fun
   cvars (e.g. `vg_fun_fastreload_multiplier`).
 
+### Admin system
+
+- **VanguardMod now has its own admin system** (no Lua needed). Admins
+  get a level with permissions and use `!commands` in chat, as
+  `/!command` in the console, or over rcon (`!kick 3`, or prefix-less
+  `vg_adm kick 3`). Commands: `!help`, `!admintest`, `!time`,
+  `!listplayers`, `!kick`, `!ban`, `!unban`, `!showbans`, `!mute`,
+  `!unmute`, `!warn`, `!put`, `!spec999`, `!setlevel`, `!levlist`,
+  `!levinfo`, `!readconfig`, `!lock`, `!unlock`, `!shuffle`, `!swap`,
+  `!restart`, `!map`, `!nextmap`, `!cancelvote`, `!passvote`,
+  `!rename`. `!help` lists only what you may use.
+- **First admin:** `vg_admin_setlevel <slot> 5` from the server console
+  or rcon (slot numbers: `!listplayers`). Six default levels (Guest …
+  Server Owner) are written to `vg_adminlevels.cfg` on first start;
+  edit it and run `!readconfig`.
+- **Local bans** (`!ban <player> 7d reason`, no duration = permanent,
+  which needs the `permban` permission) apply to this server only and
+  are separate from WolfGuard bans; the connect screen says "local ban
+  #N". Mutes are stored too and survive reconnects. A plain number
+  without a unit (`!ban foo 7`) is refused on purpose.
+- Players are identified by `guid_sha256`, never the raw GUID; bots and
+  clients without a `cl_guid` cannot be banned or promoted (use
+  `!kick`). An admin can only act on lower levels; a name that matches
+  several players is refused with a list of slot numbers.
+- New cvars: `vg_admin` (default `1`, read at map start),
+  `vg_adminlevels`, `vg_admindb`, `vg_adminlog` (action log; rotate it
+  with your host's tools), `vg_admin_warnexpire` (`1d`),
+  `vg_admin_warnlimit` (`0` = no automatic kick). Details:
+  `docs/ADMIN.md` and chapter 3 of the manual.
+
 ### Downloads
 
 - **The manual is now in the download.** The VanguardMod manual PDF is
