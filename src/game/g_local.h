@@ -559,6 +559,24 @@ struct gentity_s
 
 	int lastSurfaceFlags;
 
+	/* VanguardMod fun mode: explosives & projectiles group
+	 * (g_vg_fun_explosives.c). Per-missile state of the party panzer,
+	 * steered rockets and shootable projectiles. In gentity_t because it
+	 * belongs to the projectile, and G_Spawn zeroes it, so a fresh
+	 * missile always starts with "nothing set":
+	 *   vgFunBFlags     VG_FB_* bits (g_vg_fun_explosives.c)
+	 *   vgFunBHp        hit points left while vg_fun_vulnerable applies
+	 *                   (own field: dynamite uses ->health for arming)
+	 *   vgFunBExpire    level.time the steered rocket explodes on its own
+	 *                   (replaces the stock 20 s nextthink, see
+	 *                   vg_FB_RocketThink)
+	 *   vgFunBTarget    homing target entity number + 1 (0 = none)
+	 *   vgFunBLastTime  level.time of the last physics step */
+	int vgFunBFlags;
+	int vgFunBHp;
+	int vgFunBExpire;
+	int vgFunBTarget;
+	int vgFunBLastTime;
 	/* VanguardMod fun mode, group A (g_vg_fun_drop.c, vg_fun_drop):
 	 * tags of an item dropped with /vg_drop. G_Spawn hands out zeroed
 	 * entities, so 0 means "not a vg_drop item" everywhere.
@@ -878,6 +896,17 @@ typedef struct
 	int savedClassWeaponTimeCvop;
 	int savedClassWeaponTime;
 
+	/* VanguardMod fun mode: dog tag tally (g_vg_fun_dogtags.c). In pers
+	 * so it survives respawns and revives; ClientConnect clears it on
+	 * every map load / map_restart, so it is a per-map tally. */
+	int vgDogTags;            ///< enemy tags collected ("kill confirmed")
+	int vgDogTagsDenied;      ///< own team's tags saved ("denied")
+	/* VanguardMod fun mode (g_vg_fun_explosives.c, vg_fun_panzer_suicides):
+	 * panzer self-kills on this map. In pers on purpose: ClientSpawn
+	 * keeps pers, ClientConnect (every map change) clears it, which is
+	 * the "per map" rule of the medpack panzer. */
+	int vgPanzerSuicides;
+
 } clientPersistant_t;
 
 /**
@@ -1142,6 +1171,30 @@ struct gclient_s
 	int vgRegenAmmoNext;
 	int vgDragTarget;
 
+	/* VanguardMod fun group D (g_vg_fun_playdead.c, g_vg_fun_poison.c).
+	 * In gclient_t on purpose: ClientSpawn's memset ends play dead and
+	 * poison on every spawn and revive (nothing to clean up by hand).
+	 *   vgPlayDeadStart     level.time when the player lay down
+	 *   vgPlayDeadNextUse   earliest level.time of the next play dead
+	 *   vgPoisonAttacker    entity number + 1 of the poisoning medic
+	 *                       (0 = not poisoned)
+	 *   vgPoisonEnd         level.time the poison ends (0 = no limit)
+	 *   vgPoisonNextTick    level.time of the next poison damage tick
+	 *   vgPoisonNextInject  this medic's earliest next injection */
+	int vgPlayDeadStart;
+	int vgPlayDeadNextUse;
+	int vgPoisonAttacker;
+	int vgPoisonEnd;
+	int vgPoisonNextTick;
+	int vgPoisonNextInject;
+	/* VanguardMod fun mode: explosives & projectiles group
+	 * (g_vg_fun_explosives.c). Anti-spam timers, reset on every spawn by
+	 * the ClientSpawn memset (a fresh life may kick / party at once):
+	 *   vgKickNextTime   earliest level.time of the next grenade kick
+	 *   vgPartyNextTime  earliest level.time of the next party-panzer
+	 *                    pattern (a shot before it fires one rocket) */
+	int vgKickNextTime;
+	int vgPartyNextTime;
 	/* VanguardMod fun mode, group A (g_vg_fun_*.c, items & classes). In
 	 * gclient_t like the fields above, so ClientSpawn's memset restarts
 	 * a running steal and the cooldowns on every spawn / revive.

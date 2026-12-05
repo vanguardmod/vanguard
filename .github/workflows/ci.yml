@@ -163,6 +163,41 @@ jobs:
           set -euo pipefail
           tests/funmap/run_tests.sh
 
+      - name: Fun group D core tests (play dead, poison, dog tags, hurt speed)
+        run: |
+          # The rules of the fun-mode group D (hurt-speed formula, poison
+          # tick damage and expiry, play-dead get-up timing, dog tag
+          # outcome and ranking, class bitmask) live in the SDK-free
+          # src/game/g_vg_fun_d_core.c and are pinned here (C90,
+          # -pedantic -Werror). The game smoke test with Omni-bots
+          # (tests/fun_d/smoke.sh) needs a server build, the WET assets
+          # and Omni-bot and is run by hand.
+          set -euo pipefail
+          tests/fun_d/run_tests.sh
+      - name: Fun-mode explosives core tests (party pattern, steering, hit tests)
+        run: |
+          # The maths behind the explosives & projectiles fun group
+          # (src/game/g_vg_fun_explosives_core.c, SDK-free): the
+          # party-panzer pattern parser, the turn-rate limited steering
+          # of guided/homing rockets, the bullet-vs-projectile ray test,
+          # the grenade-kick cone and the splash fall-off. Pinned here
+          # (C90, -pedantic -Werror) because a sign error would not
+          # crash, it would just play wrong.
+          set -euo pipefail
+          tests/funexplosives/run_tests.sh
+      - name: Fun-mode group C core tests (sprees, multikills, fear, crazy gravity)
+        run: |
+          # The announcement rules (spree tiers every N kills, multikill
+          # chains within a time window), the "fear" window that credits
+          # a forced /kill to the last attacker, the crazy-gravity pick
+          # (always inside the configured range) and the metre rounding
+          # of the killer info live in the SDK-free
+          # src/game/g_vg_fun_c_core.c and are pinned here (C90,
+          # -pedantic -Werror). The in-game behaviour is covered by the
+          # headless bot smoke test tests/fun_c/smoke.sh, run by hand
+          # (needs a server build, the WET assets and Omni-bot).
+          set -euo pipefail
+          tests/fun_c/run_tests.sh
       - name: Fun mode group A core tests (behind cone, pack throw, charge bar)
         run: |
           # Fun-mode group A ("items & classes": /vg_drop, pick up any
@@ -434,6 +469,34 @@ jobs:
             fi
           done
           echo "fun-mode pack cvars present in ${QA} and ${CG}"
+
+      - name: Verify fun group D cvars and commands in qagame Linux SO
+        run: |
+          # Fun group D (g_vg_fun_d.c): a cvar name missing from qagame
+          # means the feature can never be switched on. All four are
+          # server-side (play dead reaches cgame through EF_VG_PLAYDEAD,
+          # hurt speed through ps.speed), so cgame needs none of them.
+          set -euo pipefail
+          QA=$(find build -name "qagame.mp.*.so" -print -quit)
+          test -n "${QA}"
+          for CV in vg_fun_playdead vg_fun_playdead_classes vg_fun_playdead_mintime \
+                    vg_fun_playdead_maxtime vg_fun_playdead_cooldown vg_fun_playdead_getup \
+                    vg_fun_playdead_objective vg_fun_playdead_bots \
+                    vg_fun_poison vg_fun_poison_damage vg_fun_poison_interval \
+                    vg_fun_poison_duration vg_fun_poison_lethal vg_fun_poison_cure \
+                    vg_fun_poison_cooldown vg_fun_poison_ammo vg_fun_poison_range \
+                    vg_fun_poison_effects vg_fun_poison_slow \
+                    vg_fun_dogtags vg_fun_dogtags_lifetime vg_fun_dogtags_max \
+                    vg_fun_dogtags_xp vg_fun_dogtags_deny vg_fun_dogtags_revive \
+                    vg_fun_dogtags_announce vg_fun_dogtags_anydeath \
+                    vg_fun_hurtspeed vg_fun_hurtspeed_start vg_fun_hurtspeed_floor \
+                    vg_fun_hurtspeed_classes vg_playdead vg_dogtags vg_fund_test; do
+            if ! strings -a "${QA}" | grep -qx "${CV}"; then
+              echo "::error::${CV} missing from qagame"
+              exit 1
+            fi
+          done
+          echo "fun group D cvars present in ${QA}"
 
       - name: Verify Phase 10 perf-cache symbols in qagame Linux SO
         run: |

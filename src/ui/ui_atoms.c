@@ -171,6 +171,14 @@ static uiConsoleCommand_t commands[] =
 	{ "vg_adminmenu",  UI_VgAdmin_OpenMenu_f    },
 	{ "vgadm_ui_perms", UI_VgAdmin_Perms_f      },
 	{ "vgadm_ui_list", UI_VgAdmin_List_f        },
+	/* v0.12.0 admin panel: the panel command admins can bind and the
+	 * four data commands cgame feeds in (hex-encoded texts, see
+	 * src/game/bg_vg_admin_proto.h). */
+	{ "vg_adminpanel", UI_VgAdmin_OpenPanel_f   },
+	{ "vgadm_ui_out",  UI_VgAdmin_Out_f         },
+	{ "vgadm_ui_chat", UI_VgAdmin_Chat_f        },
+	{ "vgadm_ui_bans", UI_VgAdmin_Bans_f        },
+	{ "vgadm_ui_ban",  UI_VgAdmin_Ban_f         },
 	{ NULL,            NULL,                    },
 };
 

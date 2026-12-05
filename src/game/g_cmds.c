@@ -1294,6 +1294,15 @@ void Cmd_Kill_f(gentity_t *ent, unsigned int dwCommand, int value)
 		return;
 	}
 
+	/* VanguardMod fun mode (vg_fun_fear): a /kill shortly after enemy
+	 * damage is credited to that enemy ("scared to death"); the fun
+	 * code then performed the death itself. qfalse when off (always in
+	 * cup mode) or when no enemy hurt the player recently. */
+	if (vg_FunC_FearKill(ent))
+	{
+		return;
+	}
+
 	ent->flags                                  &= ~FL_GODMODE;
 	ent->client->ps.stats[STAT_HEALTH]           = ent->health = 0;
 	ent->client->ps.persistant[PERS_HWEAPON_USE] = 0; // if using /kill while at MG42
@@ -4552,6 +4561,14 @@ void Cmd_Activate2_f(gentity_t *ent)
 	 * else (shove, uniform stealing) may fire meanwhile. Returns qfalse
 	 * whenever the feature is off (always in cup mode). */
 	if (vg_FunDrag_Activate(ent))
+	{
+		return;
+	}
+
+	/* VanguardMod fun mode: kick a grenade / canister in view
+	 * (vg_fun_kick), fresh press only. Yields to the shove when a
+	 * player is closer on the activate line. qfalse when off. */
+	if (!ent->client->activateHeld && vg_FunB_KickActivate(ent))
 	{
 		return;
 	}

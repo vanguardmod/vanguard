@@ -674,6 +674,195 @@ qboolean vg_Admin_ClientCommand(struct gentity_s *ent, const char *cmd);
 qboolean vg_Admin_ConsoleCommand(const char *cmd);
 
 /* ------------------------------------------------------------------ */
+/* Fun group D (agent D): play dead, poison syringes, dog tags, hurt  */
+/* speed. Code in g_vg_fun_d.c (glue), g_vg_fun_playdead.c,           */
+/* g_vg_fun_poison.c, g_vg_fun_dogtags.c, g_vg_fun_hurtspeed.c, rules */
+/* in g_vg_fun_d_core.c. Every hook is a no-op in cup mode (vg_fun 0).*/
+/* ------------------------------------------------------------------ */
+
+/** @brief Register the group's vg_fun_* cvars (from vg_Fun_Init). */
+void vg_FunD_RegisterCvars(void);
+
+/** @brief Re-read the group's cvars into its cache (from G_RunFrame). */
+void vg_FunD_Refresh(void);
+
+/** @brief Append the group's active features to the fun info list
+ *         (from vg_FM_BuildActiveList, g_vg_funmods.c). */
+void vg_FunD_AddInfo(char *buf, int size);
+
+/**
+ * @brief ClientThink_real hook, after ps.speed is set and before Pmove:
+ *        play-dead get-up, poison tick, hurt-speed / poison slowdown.
+ */
+void vg_FunD_PreMove(struct gentity_s *ent, usercmd_t *ucmd);
+
+/** @brief player_die hook: ends play dead and poison, drops a dog tag. */
+void vg_FunD_PlayerDie(struct gentity_s *self, struct gentity_s *attacker, int meansOfDeath);
+
+/**
+ * @brief Weapon_Syringe hook (g_weapon.c): poisons a living enemy in
+ *        front of the medic. qtrue = the shot was handled (stock code
+ *        must not run), qfalse = stock revive / heal.
+ */
+qboolean vg_FunD_Syringe(struct gentity_s *medic);
+
+/**
+ * @brief Cure hook: source is VG_POISON_CURE_* (1 health pack from
+ *        Pickup_Health, 2 health cabinet from heal_touch, 4 adrenaline
+ *        from Weapon_AdrenalineSyringe).
+ */
+void vg_FunD_PoisonCure(struct gentity_s *ent, int source);
+
+/** @brief ReviveEntity hook: removes the revived player's dog tag. */
+void vg_FunD_DogTagRevived(struct gentity_s *ent);
+
+/** @brief Omni-bot hook: qtrue if bots should see ent as dead (play dead). */
+qboolean vg_FunD_LooksDead(struct gentity_s *ent);
+
+/** @brief Client commands `vg_playdead` and `vg_dogtags` (g_cmds_ext.c). */
+void vg_PlayDead_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+void vg_DogTags_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+
+/** @brief Server command `vg_fund_test` (developer 1 only, g_svcmds.c). */
+void vg_FunD_TestCmd(void);
+
+/* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Fun mode: explosives & projectiles (g_vg_fun_explosives.c).        */
+/* Grenade kicking, party / medpack panzer, rocket physics (speed,    */
+/* gravity, guided, homing), shootable projectiles, dynamite fuse and */
+/* chain. Every entry point is a no-op in cup mode (vg_fun 0) or when */
+/* the feature's own vg_fun_* cvar is off. Docs: docs/VG_FUN_MODE.md. */
+/* ------------------------------------------------------------------ */
+
+/** @brief Register the group's vg_fun_* cvars (from vg_Fun_Init). */
+void vg_FunB_RegisterCvars(void);
+
+/** @brief Re-read the group's cvars into its cache (every G_RunFrame). */
+void vg_FunB_Refresh(void);
+
+/**
+ * @brief Append the group's active features to the /vg_funinfo list
+ *        (vg_Tr segments, ", "-separated like the pack's own entries).
+ */
+void vg_FunB_AddInfo(char *buf, int size);
+
+/**
+ * @brief +activate (Cmd_Activate2_f, fresh press only): kick a grenade /
+ *        canister the player looks at. qtrue = kicked, skip the rest of
+ *        the activate handling (shove, uniform stealing) this frame.
+ */
+qboolean vg_FunB_KickActivate(struct gentity_s *ent);
+
+/**
+ * @brief FireWeapon hook right after the weapon's fire function:
+ *        party-panzer pattern, medpack panzer, rocket physics. Returns
+ *        the projectile to report to Omni-bot (may differ from shot when
+ *        the rocket was replaced by a med pack; NULL is allowed).
+ */
+struct gentity_s *vg_FunB_WeaponFired(struct gentity_s *ent, struct gentity_s *shot);
+
+/**
+ * @brief player_die hook (victim still alive at this point): counts
+ *        panzer self-kills for vg_fun_panzer_suicides.
+ */
+void vg_FunB_PlayerDie(struct gentity_s *self, struct gentity_s *attacker, int meansOfDeath);
+
+/**
+ * @brief G_RadiusDamage / etpro_RadiusDamage hook: an explosion at
+ *        origin. Sets off dynamite nearby (vg_fun_dynamite_chain) and
+ *        damages shootable projectiles (vg_fun_vulnerable_splash).
+ *        Never explodes anything synchronously (no recursion): it only
+ *        schedules detonations for a later think.
+ */
+void vg_FunB_Explosion(const float *origin, struct gentity_s *inflictor, struct gentity_s *attacker, float damage, float radius);
+
+/**
+ * @brief Bullet_Fire_Extended hook: the bullet flew from start to end
+ *        (end = where the stock trace stopped). Damages the nearest
+ *        shootable projectile on that segment (vg_fun_vulnerable).
+ */
+void vg_FunB_Bullet(struct gentity_s *attacker, const float *start, const float *end, int damage);
+
+/**
+ * @brief Dynamite fuse in milliseconds (G_ArmDynamite): stockMs in cup
+ *        mode / with vg_fun_dynamite_time 0, else the configured time.
+ */
+int vg_FunB_DynamiteFuseMs(int stockMs);
+
+/**
+ * @brief G_ArmDynamite: tell the engineer the configured fuse. qfalse =
+ *        nothing sent (stock fuse), the caller prints the stock text.
+ */
+qboolean vg_FunB_DynamiteNotice(struct gentity_s *ent, int fuseMs);
+/* Fun: sprees, insanity, gravity, fear, XP (group C, v0.13.0)         */
+/* g_vg_fun_insanity.c, g_vg_fun_sprees.c, rules in g_vg_fun_c_core.c   */
+/* ------------------------------------------------------------------ */
+
+/** @brief Register the group's vg_fun_* cvars (from vg_Fun_Init). */
+void vg_FunC_RegisterCvars(void);
+
+/** @brief Forget per-map state (from vg_Fun_Init, every map start). */
+void vg_FunC_Init(void);
+
+/** @brief Re-read the group's cvars into its cache; per server frame. */
+void vg_FunC_Refresh(void);
+
+/** @brief Append the group's active features to the funinfo list. */
+void vg_FunC_AddInfo(char *buf, int size);
+
+/** @brief Forget a slot's state (ClientDisconnect). */
+void vg_FunC_ClientDisconnect(int clientNum);
+
+/** @brief Per ClientThink of a living player: infinite ammo refill. */
+void vg_FunC_ClientThink(struct gentity_s *ent);
+
+/** @brief Instant spawn: may this limbo player respawn now? */
+qboolean vg_FunC_InstantSpawn(struct gentity_s *ent);
+
+/** @brief No charge cost: keep this player's charge bar full? */
+qboolean vg_FunC_NoCharge(struct gentity_s *ent);
+
+/** @brief Fewer free entity slots than vg_fun_nocharge_reserve. */
+qboolean vg_FunC_EntityBudgetLow(void);
+
+/** @brief Crazy gravity: current value, or base when idle. */
+float vg_FunC_GravityBase(float base);
+
+/** @brief Damage XP: called by G_Damage before health is taken. */
+void vg_FunC_Damage(struct gentity_s *targ, struct gentity_s *attacker, int mod, int take);
+
+/** @brief Skill carry-over: flak jacket / enemy recognition for all. */
+qboolean vg_FunC_CarryFlak(void);
+qboolean vg_FunC_CarrySpot(void);
+
+/* g_vg_fun_sprees.c (called through the functions above or directly) */
+void vg_FunC_SpreesRefresh(void);
+void vg_FunC_SpreesInit(void);
+void vg_FunC_SpreesClientDisconnect(int clientNum);
+void vg_FunC_SpreesAddInfo(char *buf, int size);
+
+/** @brief Kill announcements: one call per real death (player_die). */
+void vg_FunC_SpreesPlayerDie(struct gentity_s *self, struct gentity_s *attacker, int meansOfDeath);
+
+/** @brief Revive sprees: after a successful revive (Weapon_Syringe). */
+void vg_FunC_SpreesRevive(struct gentity_s *medic, struct gentity_s *revived);
+
+/**
+ * @brief Killer info: send "Killed by X (HP, m)" instead of the stock
+ *        centre print. qfalse = off, caller sends the stock line.
+ */
+qboolean vg_FunC_KillerInfo(struct gentity_s *self, struct gentity_s *attacker);
+
+/**
+ * @brief Fear: credit a /kill shortly after enemy damage to that enemy.
+ *        qtrue = the death was handled, Cmd_Kill_f must return.
+ */
+qboolean vg_FunC_FearKill(struct gentity_s *ent);
+
+/** @brief rcon "vg_funtest ..." (sv_cheats 1 only): headless test tool. */
+void vg_FunC_TestCmd(void);
 /* Fun: items & classes (agent A) — g_vg_fun_a.c and g_vg_fun_*.c:    */
 /* drop/give items, pick up any weapon, pack throwing, adrenaline     */
 /* sharing, class stealing, live uniform stealing. Every hook is a    */

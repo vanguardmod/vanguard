@@ -28,6 +28,11 @@
  * (src/cgame/cg_vg_admin.c), handled below. Names and teams come from
  * the public player configstrings, like the stock vote menus.
  *
+ * Admin panel (v0.12.0, etmain/ui/vg_adminpanel.menu): RESULTS, BANS
+ * and ADMIN CHAT tabs fed by vgadm_ui_out / _chat / _bans / _ban (hex
+ * texts from cgame), plus the "last results" strip of the admin menu,
+ * so an admin never needs the console. See "Admin panel" below.
+ *
  * Labels: the menu file (etmain/ui/vg_admin.menu) holds English texts;
  * the UI translates every menu text at load time through the mod's
  * catalog (cl_lang), so German needs only the .po entries.
@@ -35,6 +40,7 @@
 
 #include "ui_local.h"
 #include "ui_vg_admin.h"
+#include "../game/bg_vg_admin_proto.h"   /* panel texts: hex transport, cleaning */
 
 /* Durations offered by the menu (cvar ui_vg_adm_duration). Only these
  * characters ever reach the command line, see UI_VgAdmin_Duration. */
@@ -66,6 +72,59 @@ static struct
 static void UI_VgAdmin_Send(const char *line);
 
 /* ------------------------------------------------------------------ */
+/* Admin panel state (v0.12.0)                                         */
+/* ------------------------------------------------------------------ */
+
+/* The panel (etmain/ui/vg_adminpanel.menu, three tab menus) and the
+ * results strip of the admin menu show what the server answered to
+ * this admin's commands, the admin chat and one page of local bans -
+ * everything an admin used to read in the console. The server sends
+ * these IN ADDITION to the console/chat output (bg_vg_admin_proto.h),
+ * cgame validates, translates and hex-encodes them, and the commands
+ * below store them in fixed ring buffers.
+ *
+ * Lines are wrapped when stored (UI_VGADM_WRAP visible characters,
+ * colour codes not counted), so a listbox row never runs out of the
+ * window and the feeder needs no layout code. */
+#define UI_VGADM_OUT_ROWS   256   /* results ring: wrapped rows       */
+#define UI_VGADM_CHAT_ROWS  128   /* admin chat ring: wrapped rows     */
+#define UI_VGADM_ROW_LEN    200   /* bytes per stored row incl. NUL    */
+#define UI_VGADM_WRAP       108   /* visible characters per row: fills the panel list (596 units at .16) */
+
+typedef struct
+{
+	char rows[UI_VGADM_OUT_ROWS][UI_VGADM_ROW_LEN];
+	int  max;     /* capacity actually used (<= UI_VGADM_OUT_ROWS) */
+	int  head;    /* next row to write                             */
+	int  count;   /* stored rows                                   */
+} uiVgAdmRing_t;
+
+typedef struct
+{
+	int  num;
+	char sid[VG_ADMPROTO_SID_LEN + 1];
+	int  left;          /* -1 permanent, 0 expired, else seconds */
+	char name[64];
+	char by[64];
+	char reason[160];
+} uiVgAdmBan_t;
+
+static struct
+{
+	uiVgAdmRing_t out;
+	uiVgAdmRing_t chat;
+	char          lastCmd[VG_ADMPROTO_CMD_MAX];
+	int           lastOutTime;               /* realTime of the last result row */
+	uiVgAdmBan_t  bans[VG_ADMPROTO_BANS_PER_PAGE];
+	int           numBans;
+	int           banPage;                   /* page shown (1-based) */
+	int           banPages;
+	int           banTotal;
+	int           selBan;
+	int           unreadChat;
+} uiVgPanel;
+
+/* ------------------------------------------------------------------ */
 /* Data from cgame                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -82,7 +141,10 @@ static const char *const uiVgAdmButtonCmds[] =
 	"finger", "kick",    "ban",     "mute",       "unmute",   "warn",
 	"put",    "rename",  "report",  "listplayers", "showbans", "restart",
 	"nextmap", "lock",   "unlock",  "shuffle",    "swap",     "cancelvote",
-	"passvote", "spec999", "map"
+	"passvote", "spec999", "map",
+	/* v0.12.0 admin panel (vg_adminpanel.menu) */
+	"seen",   "levlist", "help",    "admintest",  "time",     "ac",
+	"unban"
 };
 
 void UI_VgAdmin_Perms_f(void)
@@ -106,7 +168,7 @@ void UI_VgAdmin_Perms_f(void)
 	 * names cgame has validated ([a-z0-9], src/cgame/cg_vg_admin.c) -
 	 * here they are only compared against our fixed table, never used
 	 * to build a cvar name, so the set of cvars the UI writes is fixed
-	 * (21 non-archived ui_vg_admp_* cvars, gone with the session).
+	 * (28 non-archived ui_vg_admp_* cvars, gone with the session).
 	 * Level 0 (or a server without the list) leaves every button
 	 * greyed; the menu does not open then anyway. */
 	for (b = 0; b < ARRAY_LEN(uiVgAdmButtonCmds); b++)
@@ -202,10 +264,289 @@ void UI_VgAdmin_List_f(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Admin panel data (v0.12.0)                                          */
+/* ------------------------------------------------------------------ */
+
+static void UI_VgAdmin_RingPush(uiVgAdmRing_t *r, const char *row)
+{
+	if (!r->max)
+	{
+		r->max = (r == &uiVgPanel.chat) ? UI_VGADM_CHAT_ROWS : UI_VGADM_OUT_ROWS;
+	}
+	Q_strncpyz(r->rows[r->head], row, UI_VGADM_ROW_LEN);
+	r->head = (r->head + 1) % r->max;
+	if (r->count < r->max)
+	{
+		r->count++;
+	}
+}
+
+/* Row index (0 = oldest) of a ring, or "" if out of range. */
+static const char *UI_VgAdmin_RingRow(const uiVgAdmRing_t *r, int index)
+{
+	if (index < 0 || index >= r->count || !r->max)
+	{
+		return "";
+	}
+	return r->rows[(r->head - r->count + index + r->max) % r->max];
+}
+
+/* Store one (already cleaned) text, wrapped at UI_VGADM_WRAP visible
+ * characters. A break prefers the last blank of the row; a continuation
+ * row starts with two blanks and the colour that was active, so a
+ * coloured name keeps its colour on the next row. */
+static void UI_VgAdmin_AddText(uiVgAdmRing_t *r, const char *text)
+{
+	char        row[UI_VGADM_ROW_LEN];
+	const char  *p    = text;
+	char        color = 0;
+	int         first = 1;
+
+	do
+	{
+		int        n       = 0;
+		int        vis     = 0;
+		int        lastSp  = -1;     /* index in row of the last blank */
+		const char *spSrc  = NULL;   /* source position after it       */
+		char       colAtSp = 0;
+
+		if (!first)
+		{
+			row[n++] = ' ';
+			row[n++] = ' ';
+			vis      = 2;
+			if (color)
+			{
+				row[n++] = '^';
+				row[n++] = color;
+			}
+		}
+		while (*p && vis < UI_VGADM_WRAP && n < UI_VGADM_ROW_LEN - 3)
+		{
+			if (p[0] == '^' && p[1])
+			{
+				color    = p[1];
+				row[n++] = *p++;
+				row[n++] = *p++;
+				continue;
+			}
+			if (*p == ' ')
+			{
+				lastSp  = n;
+				spSrc   = p + 1;
+				colAtSp = color;
+			}
+			row[n++] = *p++;
+			vis++;
+		}
+		/* Cut in the middle of a word: go back to the last blank if
+		 * that does not leave an almost empty row. */
+		if (*p && lastSp > UI_VGADM_WRAP / 2 && spSrc)
+		{
+			n     = lastSp;
+			p     = spSrc;
+			color = colAtSp;
+		}
+		row[n] = '\0';
+		UI_VgAdmin_RingPush(r, row);
+		first = 0;
+	}
+	while (*p);
+}
+
+/* Scroll a listbox so its newest row is visible (the results and chat
+ * lists grow at the bottom). Only touches lists of visible menus. */
+static void UI_VgAdmin_ScrollEnd(const char *menuName, const char *itemName, int count)
+{
+	menuDef_t    *m = Menus_FindByName(menuName);
+	itemDef_t    *item;
+	listBoxDef_t *lb;
+	int          rows;
+
+	if (!m)
+	{
+		return;
+	}
+	item = Menu_FindItemByName(m, itemName);
+	if (!item || !item->typeData)
+	{
+		return;
+	}
+	lb = (listBoxDef_t *)item->typeData;
+	if (lb->elementHeight <= 0)
+	{
+		return;
+	}
+	rows          = (int)((item->window.rect.h - 2) / lb->elementHeight);
+	lb->startPos  = (rows > 0 && count > rows) ? count - rows : 0;
+	lb->cursorPos = count > 0 ? count - 1 : 0;
+}
+
+static void UI_VgAdmin_OutChanged(void)
+{
+	UI_VgAdmin_ScrollEnd("vg_admin", "vgAdminResults", uiVgPanel.out.count);
+	UI_VgAdmin_ScrollEnd("vg_adminpanel_results", "vgPanelResults", uiVgPanel.out.count);
+}
+
+/* A note of the menu itself ("Select a player first.") goes to the
+ * console as before AND to the results, where the admin is looking. */
+static void UI_VgAdmin_Note(const char *text)
+{
+	Com_Printf("%s\n", text);
+	UI_VgAdmin_AddText(&uiVgPanel.out, va("^3%s", text));
+	uiVgPanel.lastCmd[0] = '\0';
+	UI_VgAdmin_OutChanged();
+}
+
+/* Decode a hex argument from cgame into a cleaned text; "" if invalid. */
+static void UI_VgAdmin_HexArg(int arg, char *out, int size)
+{
+	char raw[VG_ADMPROTO_TEXT_MAX];
+
+	if (vg_AdmProto_HexDecode(UI_Argv(arg), raw, sizeof(raw)) != 0)
+	{
+		out[0] = '\0';
+		return;
+	}
+	/* Second fence: cgame cleaned already, but the UI never trusts a
+	 * console line (anybody can type "vgadm_ui_out x 41"). The worst a
+	 * typed line can do is put a text into one's own panel. */
+	vg_AdmProto_CleanText(raw, out, size);
+}
+
+void UI_VgAdmin_Out_f(void)
+{
+	char name[VG_ADMPROTO_CMD_MAX];
+	char text[VG_ADMPROTO_TEXT_MAX];
+
+	Q_strncpyz(name, UI_Argv(1), sizeof(name));
+	if (!vg_AdmProto_ValidCmdName(name))
+	{
+		name[0] = '\0';
+	}
+	UI_VgAdmin_HexArg(2, text, sizeof(text));
+	/* A header row in front of each command's answer: a new command
+	 * name, or the same one again after a pause (two FINGERs in a row
+	 * are two answers). Chunks of one reply arrive in the same frame. */
+	if (Q_stricmp(name, uiVgPanel.lastCmd) || uiInfo.uiDC.realTime - uiVgPanel.lastOutTime > 1000)
+	{
+		UI_VgAdmin_AddText(&uiVgPanel.out, name[0] ? va("^5> !%s", name) : "^5>");
+		Q_strncpyz(uiVgPanel.lastCmd, name, sizeof(uiVgPanel.lastCmd));
+	}
+	uiVgPanel.lastOutTime = uiInfo.uiDC.realTime;
+	if (text[0])
+	{
+		UI_VgAdmin_AddText(&uiVgPanel.out, text);
+	}
+	UI_VgAdmin_OutChanged();
+}
+
+void UI_VgAdmin_Chat_f(void)
+{
+	char      kind[16];
+	char      text[VG_ADMPROTO_TEXT_MAX];
+	qtime_t   qt;
+	menuDef_t *m;
+
+	Q_strncpyz(kind, UI_Argv(1), sizeof(kind));
+	if (!vg_AdmProto_ValidChatKind(kind))
+	{
+		return;
+	}
+	UI_VgAdmin_HexArg(2, text, sizeof(text));
+	if (!text[0])
+	{
+		return;
+	}
+	/* Local time in front: reports can wait a while before an admin
+	 * opens the panel. The text carries its own "(admins)" or
+	 * "(report)" tag from the server, in the player's language. */
+	trap_RealTime(&qt);
+	UI_VgAdmin_AddText(&uiVgPanel.chat, va("^9%02d:%02d ^7%s", qt.tm_hour, qt.tm_min, text));
+	UI_VgAdmin_ScrollEnd("vg_adminpanel_chat", "vgPanelChat", uiVgPanel.chat.count);
+
+	/* Unread marker on the ADMIN CHAT tab unless that tab is open. */
+	m = Menus_FindByName("vg_adminpanel_chat");
+	if (!m || !(m->window.flags & WINDOW_VISIBLE))
+	{
+		uiVgPanel.unreadChat++;
+		trap_Cvar_Set("ui_vg_admchatnew", va("%d", uiVgPanel.unreadChat > 99 ? 99 : uiVgPanel.unreadChat));
+	}
+}
+
+void UI_VgAdmin_Bans_f(void)
+{
+	int page, pages, total;
+
+	if (vg_AdmProto_ParseInt(UI_Argv(1), 1, 99999, &page) != 0 || vg_AdmProto_ParseInt(UI_Argv(2), 1, 99999, &pages) != 0
+	    || vg_AdmProto_ParseInt(UI_Argv(3), 0, 9999999, &total) != 0)
+	{
+		return;
+	}
+	uiVgPanel.banPage  = page;
+	uiVgPanel.banPages = pages;
+	uiVgPanel.banTotal = total;
+	uiVgPanel.numBans  = 0;
+	uiVgPanel.selBan   = 0;
+	/* "page/pages" for the page label; the word "Page" and the count
+	 * are separate, translated menu labels. */
+	trap_Cvar_Set("ui_vg_admbanpage", va("%d/%d", page, pages));
+	trap_Cvar_Set("ui_vg_admbantotal", va("%d", total));
+}
+
+void UI_VgAdmin_Ban_f(void)
+{
+	uiVgAdmBan_t *b;
+	int          num, left;
+
+	if (uiVgPanel.numBans >= VG_ADMPROTO_BANS_PER_PAGE)
+	{
+		return;
+	}
+	if (vg_AdmProto_ParseInt(UI_Argv(1), 1, VG_ADMPROTO_BANNUM_MAX, &num) != 0 || !vg_AdmProto_ValidSid(UI_Argv(2))
+	    || vg_AdmProto_ParseInt(UI_Argv(3), -1, VG_ADMPROTO_SECS_MAX, &left) != 0)
+	{
+		return;
+	}
+	b       = &uiVgPanel.bans[uiVgPanel.numBans];
+	b->num  = num;
+	b->left = left;
+	Q_strncpyz(b->sid, Q_stricmp(UI_Argv(2), "-") ? UI_Argv(2) : "", sizeof(b->sid));
+	UI_VgAdmin_HexArg(4, b->name, sizeof(b->name));
+	UI_VgAdmin_HexArg(5, b->by, sizeof(b->by));
+	UI_VgAdmin_HexArg(6, b->reason, sizeof(b->reason));
+	uiVgPanel.numBans++;
+}
+
+/* "2d 3h", "45m" ... for the ban table's time-left column. */
+static const char *UI_VgAdmin_Left(int secs)
+{
+	if (secs < 0)
+	{
+		return __("permanent");
+	}
+	if (secs == 0)
+	{
+		return __("expired");
+	}
+	if (secs >= 86400)
+	{
+		return va("%dd %dh", secs / 86400, (secs % 86400) / 3600);
+	}
+	if (secs >= 3600)
+	{
+		return va("%dh %dm", secs / 3600, (secs % 3600) / 60);
+	}
+	return va("%dm", secs >= 60 ? secs / 60 : 1);
+}
+
+/* ------------------------------------------------------------------ */
 /* Opening the menu                                                    */
 /* ------------------------------------------------------------------ */
 
-void UI_VgAdmin_OpenMenu_f(void)
+/* Open one of the admin menus (vg_admin, or a panel tab menu). Shared
+ * by /vg_adminmenu and /vg_adminpanel. */
+static void UI_VgAdmin_Open(const char *menuName)
 {
 	uiClientState_t cs;
 
@@ -254,6 +595,20 @@ void UI_VgAdmin_OpenMenu_f(void)
 		}
 	}
 
+	/* Unread counter of the panel's ADMIN CHAT tab: "0" until the first
+	 * line arrives. An unset cvar reads "", which the menu's hideCvar
+	 * list cannot match (the menu parser drops an empty string), so the
+	 * "new:" label would show without a number. */
+	{
+		char cnt[16];
+
+		trap_Cvar_VariableStringBuffer("ui_vg_admchatnew", cnt, sizeof(cnt));
+		if (!cnt[0])
+		{
+			trap_Cvar_Set("ui_vg_admchatnew", "0");
+		}
+	}
+
 	/* Same steps as UIMENU_INGAME in UI_SetActiveMenu: take the keys,
 	 * close whatever is open, open ours on the modal stack. */
 	/* v0.11.1 mouse fix: UI_SetActiveMenu begins every menu with
@@ -272,7 +627,34 @@ void UI_VgAdmin_OpenMenu_f(void)
 	trap_Cvar_Set("cl_bypassMouseInput", "0");
 	trap_Key_SetCatcher(KEYCATCH_UI);
 	Menus_CloseAll();
-	Menus_ActivateByName("vg_admin", qtrue);
+	Menus_ActivateByName(menuName, qtrue);
+}
+
+void UI_VgAdmin_OpenMenu_f(void)
+{
+	UI_VgAdmin_Open("vg_admin");
+}
+
+void UI_VgAdmin_OpenPanel_f(void)
+{
+	/* "/vg_adminpanel [results|bans|chat]": the results tab by default
+	 * (what the admin most often wants: finger, seen, help ...); the
+	 * argument lets a key open another tab directly, e.g.
+	 * bind F10 "vg_adminpanel chat". Fixed words only. */
+	const char *tab = UI_Argv(1);
+
+	if (!Q_stricmp(tab, "bans"))
+	{
+		UI_VgAdmin_Open("vg_adminpanel_bans");
+	}
+	else if (!Q_stricmp(tab, "chat"))
+	{
+		UI_VgAdmin_Open("vg_adminpanel_chat");
+	}
+	else
+	{
+		UI_VgAdmin_Open("vg_adminpanel_results");
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -353,6 +735,18 @@ int UI_VgAdmin_FeederCount(int feederID)
 	{
 		return uiInfo.mapCount;
 	}
+	if (feederID == FEEDER_VG_ADMINOUT)
+	{
+		return uiVgPanel.out.count;
+	}
+	if (feederID == FEEDER_VG_ADMINCHAT)
+	{
+		return uiVgPanel.chat.count;
+	}
+	if (feederID == FEEDER_VG_ADMINBANS)
+	{
+		return uiVgPanel.numBans;
+	}
 	return -1;   /* not ours */
 }
 
@@ -385,6 +779,34 @@ const char *UI_VgAdmin_FeederItemText(int feederID, int index, int column)
 		}
 		return "";
 	}
+	if (feederID == FEEDER_VG_ADMINOUT)
+	{
+		return UI_VgAdmin_RingRow(&uiVgPanel.out, index);
+	}
+	if (feederID == FEEDER_VG_ADMINCHAT)
+	{
+		return UI_VgAdmin_RingRow(&uiVgPanel.chat, index);
+	}
+	if (feederID == FEEDER_VG_ADMINBANS)
+	{
+		const uiVgAdmBan_t *b;
+
+		if (index < 0 || index >= uiVgPanel.numBans)
+		{
+			return "";
+		}
+		b = &uiVgPanel.bans[index];
+		switch (column)
+		{
+		case 0:  return va("#%d", b->num);
+		case 1:  return b->sid[0] ? b->sid : "-";
+		case 2:  return UI_VgAdmin_Left(b->left);
+		case 3:  return b->name;
+		case 4:  return b->by;
+		case 5:  return b->reason;
+		default: return "";
+		}
+	}
 	return NULL;   /* not ours */
 }
 
@@ -397,6 +819,10 @@ void UI_VgAdmin_FeederSelection(int feederID, int index)
 	else if (feederID == FEEDER_VG_ADMINMAPS)
 	{
 		uiVgAdm.selMap = index;
+	}
+	else if (feederID == FEEDER_VG_ADMINBANS)
+	{
+		uiVgPanel.selBan = index;
 	}
 }
 
@@ -464,7 +890,7 @@ static int UI_VgAdmin_SelectedSlot(void)
 	UI_VgAdmin_BuildRows();
 	if (uiVgAdm.selRow < 0 || uiVgAdm.selRow >= uiVgAdm.numRows)
 	{
-		Com_Printf("%s\n", __("Select a player first."));
+		UI_VgAdmin_Note(__("Select a player first."));
 		return -1;
 	}
 	return uiVgAdm.rows[uiVgAdm.selRow].slot;
@@ -504,12 +930,141 @@ void UI_VgAdmin_Script(char **args)
 		/* The greyed twin of a button the admin's level lacks
 		 * (vg_admin.menu, VGBTN): explain instead of sending a
 		 * command the server would only refuse. */
-		Com_Printf("%s\n", __("Not allowed at your admin level."));
+		UI_VgAdmin_Note(__("Not allowed at your admin level."));
 		return;
 	}
 	if (!Q_stricmp(action, "refresh"))
 	{
 		UI_VgAdmin_Send("vgadm_list");
+		return;
+	}
+
+	/* ---- v0.12.0 admin panel ---- */
+	/* Information commands without arguments: fixed words only. */
+	if (!Q_stricmp(action, "levlist") || !Q_stricmp(action, "help") || !Q_stricmp(action, "admintest")
+	    || !Q_stricmp(action, "time"))
+	{
+		UI_VgAdmin_Send(va("!%s", action));
+		return;
+	}
+	if (!Q_stricmp(action, "levinfo"))
+	{
+		/* The level typed in the search field, else the admin's own. */
+		char raw[64];
+		int  lvl;
+
+		trap_Cvar_VariableStringBuffer("ui_vg_adm_search", raw, sizeof(raw));
+		if (vg_AdmProto_ParseInt(raw, 0, VG_ADMPROTO_LEVEL_MAX, &lvl) != 0)
+		{
+			lvl = uiVgAdm.level;
+		}
+		UI_VgAdmin_Send(va("!levinfo %d", lvl));
+		return;
+	}
+	if (!Q_stricmp(action, "find"))
+	{
+		/* "find finger" / "find seen": the search field (name, part
+		 * of a name, slot or #shortid - the server resolves it like a
+		 * typed argument). FINGER falls back to the selected player
+		 * of the admin menu when the field is empty. */
+		const char *what;
+		char       raw[128];
+		char       q[96];
+
+		if (!String_Parse(args, &what) || (Q_stricmp(what, "finger") && Q_stricmp(what, "seen")))
+		{
+			return;
+		}
+		trap_Cvar_VariableStringBuffer("ui_vg_adm_search", raw, sizeof(raw));
+		UI_VgAdmin_SafeText(raw, q, sizeof(q));
+		if (!q[0])
+		{
+			if (!Q_stricmp(what, "finger") && uiVgAdm.numRows > 0)
+			{
+				slot = UI_VgAdmin_SelectedSlot();
+				if (slot >= 0)
+				{
+					UI_VgAdmin_Send(va("!finger %d", slot));
+				}
+				return;
+			}
+			UI_VgAdmin_Note(__("Type a name or #id in the search field first."));
+			return;
+		}
+		/* Quoted, so a name with blanks stays one argument; the text is
+		 * quote-free (UI_VgAdmin_SafeText). */
+		UI_VgAdmin_Send(va("!%s \"%s\"", what, q));
+		return;
+	}
+	if (!Q_stricmp(action, "bans") || !Q_stricmp(action, "bansprev") || !Q_stricmp(action, "bansnext"))
+	{
+		int page = uiVgPanel.banPage > 0 ? uiVgPanel.banPage : 1;
+
+		if (!Q_stricmp(action, "bansprev") && page > 1)
+		{
+			page--;
+		}
+		else if (!Q_stricmp(action, "bansnext") && page < uiVgPanel.banPages)
+		{
+			page++;
+		}
+		UI_VgAdmin_Send(va("vgadm_bans %d", page));
+		return;
+	}
+	if (!Q_stricmp(action, "unban"))
+	{
+		if (uiVgPanel.selBan < 0 || uiVgPanel.selBan >= uiVgPanel.numBans)
+		{
+			UI_VgAdmin_Note(__("Select a ban first."));
+			return;
+		}
+		/* By the stable ban number, like a typed !unban. The table is
+		 * reloaded so the removed row disappears (the server answers
+		 * once per second; the admin rarely clicks faster). */
+		UI_VgAdmin_Send(va("!unban %d", uiVgPanel.bans[uiVgPanel.selBan].num));
+		UI_VgAdmin_Send(va("vgadm_bans %d", uiVgPanel.banPage > 0 ? uiVgPanel.banPage : 1));
+		return;
+	}
+	if (!Q_stricmp(action, "chatsend"))
+	{
+		char raw[256];
+		char msg[200];
+
+		trap_Cvar_VariableStringBuffer("ui_vg_adm_chatmsg", raw, sizeof(raw));
+		UI_VgAdmin_SafeText(raw, msg, sizeof(msg));
+		if (!msg[0])
+		{
+			return;
+		}
+		/* "/ac <text>", the same command as typed; the server sends
+		 * the line back to every admin (this one included), so it
+		 * shows up in the chat list by the normal way. */
+		UI_VgAdmin_Send(va("ac %s", msg));
+		trap_Cvar_Set("ui_vg_adm_chatmsg", "");
+		return;
+	}
+	if (!Q_stricmp(action, "chatseen"))
+	{
+		/* onOpen of the ADMIN CHAT tab. */
+		uiVgPanel.unreadChat = 0;
+		trap_Cvar_Set("ui_vg_admchatnew", "0");
+		UI_VgAdmin_ScrollEnd("vg_adminpanel_chat", "vgPanelChat", uiVgPanel.chat.count);
+		return;
+	}
+	if (!Q_stricmp(action, "resultsseen"))
+	{
+		UI_VgAdmin_OutChanged();
+		return;
+	}
+	if (!Q_stricmp(action, "clearout"))
+	{
+		memset(&uiVgPanel.out, 0, sizeof(uiVgPanel.out));
+		uiVgPanel.lastCmd[0] = '\0';
+		return;
+	}
+	if (!Q_stricmp(action, "clearchat"))
+	{
+		memset(&uiVgPanel.chat, 0, sizeof(uiVgPanel.chat));
 		return;
 	}
 	if (!Q_stricmp(action, "map"))
@@ -519,7 +1074,7 @@ void UI_VgAdmin_Script(char **args)
 
 		if (uiVgAdm.selMap < 0 || uiVgAdm.selMap >= uiInfo.mapCount || !uiInfo.mapList[uiVgAdm.selMap].mapLoadName)
 		{
-			Com_Printf("%s\n", __("Select a map first."));
+			UI_VgAdmin_Note(__("Select a map first."));
 			return;
 		}
 		m = uiInfo.mapList[uiVgAdm.selMap].mapLoadName;
@@ -578,7 +1133,7 @@ void UI_VgAdmin_Script(char **args)
 		UI_VgAdmin_SafeText(raw, nm, sizeof(nm));
 		if (!nm[0])
 		{
-			Com_Printf("%s\n", __("Type the new name first."));
+			UI_VgAdmin_Note(__("Type the new name first."));
 			return;
 		}
 		UI_VgAdmin_Send(va("!rename %d %s", slot, nm));

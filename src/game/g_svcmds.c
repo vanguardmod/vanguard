@@ -2728,6 +2728,13 @@ static consoleCommandTable_t consoleCommandTable[] =
 	 * around the exec of a wg_cvarrules set (measure / refuse). */
 	{ "wg_cvarrules_apply",         WG_Cvr_ApplyCmd               },
 	{ "vg_status",                  Svcmd_VG_Status_f             },
+	/* VanguardMod fun group D: developer test driver for play dead,
+	 * poison and dog tags (needs developer 1, g_vg_fun_d.c). */
+	{ "vg_fund_test",               vg_FunD_TestCmd               },
+	/* VanguardMod v0.13.0: test tool for the group-C fun features
+	 * (simulated hits and /kill for bots); refuses unless sv_cheats 1.
+	 * See vg_FunC_TestCmd (g_vg_fun_insanity.c). */
+	{ "vg_funtest",                 vg_FunC_TestCmd               },
 #ifdef FEATURE_LUA
 	{ "gLoadLua",                   Svcmd_LoadLua_f               },
 #endif

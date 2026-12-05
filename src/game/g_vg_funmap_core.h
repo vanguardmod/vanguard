@@ -45,7 +45,8 @@
 #ifndef G_VG_FUNMAP_CORE_H
 #define G_VG_FUNMAP_CORE_H
 
-/* Longest whitelisted key is 26 chars; 48 leaves room without waste. */
+/* Longest whitelisted key is 29 chars (vg_fun_dynamite_chain_unarmed);
+ * 48 leaves room without waste. */
 #define VG_FUNMAP_KEY_MAX     48
 /* Values are numbers or one weapon-war word; 32 is plenty. */
 #define VG_FUNMAP_VALUE_MAX   32

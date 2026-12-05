@@ -1,0 +1,359 @@
+// VanguardMod admin panel (v0.12.0): everything an admin used to read
+// in the console, in one window with three tabs.
+//
+//   RESULTS     the answers to this admin's own commands (menu buttons
+//               and typed ones): !finger, !seen, !help, !levinfo ...
+//   BANS        one page of local bans as a table, UNBAN per row
+//   ADMIN CHAT  incoming admin chat (/ac) and player reports, and a
+//               field to answer with /ac
+//
+// Above the tabs: a search field with FINGER and SEEN, and the
+// information commands (PLAYER LIST - not "LIST PLAYERS" like the
+// admin menu: its German "SPIELER AUFLISTEN" is too wide for these
+// narrower buttons -, LEVELS, LEVEL INFO, HELP, ADMIN
+// TEST, TIME). Opened from the admin menu (INFO PANEL), with
+// /vg_adminpanel or from the ESC menu's ADMIN entry.
+//
+// Each tab is its own menuDef: a VGBTN already uses the item's one
+// cvarTest for the permission state, so the tab cannot be one more
+// cvarTest on the same item. The tab buttons close the current tab
+// menu and open the next one; the shared top part is the PANELTOP
+// macro, so all three look identical.
+//
+// Data: the server sends vgadm_out / vgadm_chat / vgadm_bans /
+// vgadm_ban (src/game/bg_vg_admin_proto.h) in addition to the normal
+// console and chat output; cgame validates and translates them
+// (src/cgame/cg_vg_admin.c), src/ui/ui_vg_admin.c stores them for the
+// feeders FEEDER_VG_ADMINOUT / FEEDER_VG_ADMINCHAT / FEEDER_VG_ADMINBANS.
+// Every button sends a normal command (!finger, !unban 3, ac ...), so
+// the server checks permission, rate limit and logs as for typed ones.
+//
+// Labels: English here, German from assets/locale/de.po (cl_lang). As
+// in vg_admin.menu, a label that is an upstream ETLegacy msgid gets the
+// upstream German, so labels use their own English wording where that
+// German would not fit (see the top of vg_admin.menu).
+#include "ui/menudef.h"
+#include "ui/menumacros.h"
+
+// Defines //
+#define WINDOW_X		16
+#define WINDOW_Y		16
+#define WINDOW_WIDTH	608
+#define WINDOW_HEIGHT	448
+#define GROUP_NAME		"grpVgAdminPanel"
+
+#define BTN_H			14
+#define TAB_Y			30
+#define TAB_W			118
+#define TAB_H			16
+#define ROW1_Y			52
+#define ROW2_Y			70
+#define BODY_Y			92
+#define INFO_W			95
+#define INFO_STEP		99
+
+// Permission-aware button, the same twin pattern as vg_admin.menu (see
+// the long comment there): live button while ui_vg_admp_<cmd> is "1",
+// greyed twin with the "not allowed" tooltip otherwise.
+#define VGBTN(VGBTN_X, VGBTN_Y, VGBTN_W, VGBTN_TEXT, VGBTN_ACTION, VGBTN_CVAR, VGBTN_TIP) \
+	BUTTONEXT( VGBTN_X, VGBTN_Y, VGBTN_W, BTN_H, VGBTN_TEXT, .22, 11, VGBTN_ACTION, tooltip VGBTN_TIP cvarTest VGBTN_CVAR showCvar { "1" } ) \
+	itemDef { \
+		name		"vgoff" ## VGBTN_TEXT \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBTN_X) $evalfloat(VGBTN_Y) $evalfloat(VGBTN_W) BTN_H \
+		type		ITEM_TYPE_BUTTON \
+		text		VGBTN_TEXT \
+		textfont	UI_FONT_COURBD_30 \
+		textscale	.22 \
+		textalign	ITEM_ALIGN_CENTER \
+		textalignx	$evalfloat(0.5 * (VGBTN_W)) \
+		textaligny	11 \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.03 .03 .03 .3 \
+		forecolor	.32 .32 .32 1 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.15 .15 .15 .5 \
+		visible		1 \
+		cvarTest	VGBTN_CVAR \
+		hideCvar	{ "1" } \
+		tooltip		_("Not allowed at your admin level") \
+		action		{ uiScript vgAdmin denied } \
+	}
+
+// Framed text input (as VGINPUT in vg_admin.menu): label, box, field.
+#define VGFIELD(VGF_X, VGF_Y, VGF_LBL_W, VGF_W, VGF_TEXT, VGF_CVAR, VGF_MAX, VGF_TIP) \
+	LABEL( VGF_X, VGF_Y, VGF_LBL_W, BTN_H, VGF_TEXT, .2, ITEM_ALIGN_LEFT, 0, 10 ) \
+	itemDef { \
+		name		"vginbox" ## VGF_CVAR \
+		group		GROUP_NAME \
+		rect		$evalfloat((VGF_X)+(VGF_LBL_W)) $evalfloat(VGF_Y) $evalfloat(VGF_W) BTN_H \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.5 .5 .5 .2 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.5 .5 .5 .5 \
+		visible		1 \
+		decoration \
+	} \
+	itemDef { \
+		name		"vgin" ## VGF_CVAR \
+		group		GROUP_NAME \
+		rect		$evalfloat((VGF_X)+(VGF_LBL_W)) $evalfloat(VGF_Y) $evalfloat(VGF_W) BTN_H \
+		type		ITEM_TYPE_EDITFIELD \
+		text		"" \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.2 \
+		textalignx	3 \
+		textaligny	10 \
+		forecolor	.9 .9 .9 1 \
+		cvar		VGF_CVAR \
+		maxChars	VGF_MAX \
+		maxPaintChars	70 \
+		visible		1 \
+		tooltip		VGF_TIP \
+		mouseEnter	{ setitemcolor "vginbox" ## VGF_CVAR bordercolor .9 .9 .9 .8 } \
+		mouseExit	{ setitemcolor "vginbox" ## VGF_CVAR bordercolor .5 .5 .5 .5 } \
+	}
+
+// Marks the active tab: a red fill under that tab's button.
+#define TABMARK(TABMARK_X) \
+	itemDef { \
+		name		"vgTabActive" \
+		group		GROUP_NAME \
+		rect		$evalfloat(TABMARK_X) TAB_Y TAB_W TAB_H \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.5 .08 .08 .6 \
+		visible		1 \
+		decoration \
+	}
+
+// The part every tab shares: backing, window, tabs, search row and the
+// information commands. THIS_MENU is the tab menu's own name, closed
+// by the tab buttons before they open the next tab.
+#define PANELTOP(THIS_MENU) \
+	itemDef { \
+		name		"vgPanelBacking" \
+		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	0 0 0 .85 \
+		visible		1 \
+		decoration \
+	} \
+	WINDOW( _("ADMIN PANEL"), 150 ) \
+	BUTTONEXT( 6, TAB_Y, TAB_W, TAB_H, _("RESULTS"), .24, 12, close THIS_MENU ; open vg_adminpanel_results, tooltip _("Answers to your admin commands") ) \
+	BUTTONEXT( 6+TAB_W+4, TAB_Y, TAB_W, TAB_H, _("BANS"), .24, 12, close THIS_MENU ; open vg_adminpanel_bans, tooltip _("Local bans of this server, with UNBAN") ) \
+	BUTTONEXT( 6+2*(TAB_W+4), TAB_Y, TAB_W, TAB_H, _("ADMIN CHAT"), .24, 12, close THIS_MENU ; open vg_adminpanel_chat, tooltip _("Admin chat and player reports") ) \
+	itemDef { \
+		name		"vgChatNew" \
+		group		GROUP_NAME \
+		rect		$evalfloat(6+3*(TAB_W+4)) TAB_Y 100 TAB_H \
+		type		ITEM_TYPE_TEXT \
+		text		_("new:") \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.2 \
+		textalignx	2 \
+		textaligny	12 \
+		forecolor	1 .75 0 1 \
+		visible		1 \
+		decoration \
+		cvarTest	"ui_vg_admchatnew" \
+		hideCvar	{ "0" } \
+	} \
+	itemDef { \
+		name		"vgChatNewCount" \
+		group		GROUP_NAME \
+		rect		$evalfloat(6+3*(TAB_W+4)+44) TAB_Y 40 TAB_H \
+		type		ITEM_TYPE_TEXT \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.2 \
+		textalignx	2 \
+		textaligny	12 \
+		forecolor	1 .75 0 1 \
+		cvar		"ui_vg_admchatnew" \
+		visible		1 \
+		decoration \
+		cvarTest	"ui_vg_admchatnew" \
+		hideCvar	{ "0" } \
+	} \
+	BUTTONEXT( WINDOW_WIDTH-126, TAB_Y, 120, TAB_H, _("ADMIN MENU"), .24, 12, close THIS_MENU ; open vg_admin, tooltip _("Back to the player list and the admin buttons") ) \
+	VGFIELD( 6, ROW1_Y, 62, 224, _("Player:"), "ui_vg_adm_search", 40, _("Name, slot or #id; FINGER with an empty field: the selected player") ) \
+	VGBTN( 298, ROW1_Y, INFO_W, _("FINGER"), uiScript vgAdmin find finger, "ui_vg_admp_finger", _("Level, id, first and last seen, aliases, warnings, mute and ban") ) \
+	VGBTN( 298+INFO_STEP, ROW1_Y, INFO_W, _("SEEN"), uiScript vgAdmin find seen, "ui_vg_admp_seen", _("When a player was last here; searches all known names") ) \
+	VGBTN( 6+0*INFO_STEP, ROW2_Y, INFO_W, _("PLAYER LIST"), uiScript vgAdmin listplayers, "ui_vg_admp_listplayers", _("!listplayers: slots, levels and short ids") ) \
+	VGBTN( 6+1*INFO_STEP, ROW2_Y, INFO_W, _("LEVELS"), uiScript vgAdmin levlist, "ui_vg_admp_levlist", _("!levlist: the admin levels of this server") ) \
+	VGBTN( 6+2*INFO_STEP, ROW2_Y, INFO_W, _("LEVEL INFO"), uiScript vgAdmin levinfo, "ui_vg_admp_levlist", _("!levinfo: the commands of the level in the search field, or of your own level") ) \
+	VGBTN( 6+3*INFO_STEP, ROW2_Y, INFO_W, _("HELP"), uiScript vgAdmin help, "ui_vg_admp_help", _("!help: the commands you can use, with a short help") ) \
+	VGBTN( 6+4*INFO_STEP, ROW2_Y, INFO_W, _("ADMIN TEST"), uiScript vgAdmin admintest, "ui_vg_admp_admintest", _("!admintest: your level as the server sees it") ) \
+	VGBTN( 6+5*INFO_STEP, ROW2_Y, INFO_W, _("TIME"), uiScript vgAdmin time, "ui_vg_admp_time", _("!time: the server's date and time") ) \
+	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("CLOSE"), .3, 14, uiScript closeingame )
+
+// ------------------------------------------------------------------ //
+// RESULTS tab                                                         //
+// ------------------------------------------------------------------ //
+menuDef {
+	name		"vg_adminpanel_results"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onOpen {
+		uiScript vgAdmin resultsseen
+	}
+	onEsc {
+		uiScript closeingame
+	}
+
+	PANELTOP( vg_adminpanel_results )
+	TABMARK( 6 )
+
+	// Newest at the bottom; the UI scrolls to the end when rows arrive.
+	itemDef {
+		name			"vgPanelResults"
+		group			GROUP_NAME
+		rect			6 BODY_Y 596 304
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.16
+		textaligny		-2
+		forecolor		.85 .85 .85 1
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINOUT
+		elementtype		LISTBOX_TEXT
+		elementwidth	596
+		elementheight	11
+		columns			1 2 592 200
+		notselectable
+		visible			1
+	}
+	BUTTONEXT( 6, BODY_Y+308, 120, BTN_H, _("CLEAR"), .22, 11, uiScript vgAdmin clearout, tooltip _("Empty the results list") )
+	LABEL( 132, BODY_Y+308, 470, BTN_H, _("Answers to your commands, newest at the bottom. The console shows them as well."), .16, ITEM_ALIGN_LEFT, 0, 10 )
+}
+
+// ------------------------------------------------------------------ //
+// BANS tab                                                            //
+// ------------------------------------------------------------------ //
+menuDef {
+	name		"vg_adminpanel_bans"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	// Ask for the page shown last (or page 1) every time the tab opens.
+	onOpen {
+		uiScript vgAdmin bans
+	}
+	onEsc {
+		uiScript closeingame
+	}
+
+	PANELTOP( vg_adminpanel_bans )
+	TABMARK( 6+TAB_W+4 )
+
+	// Column headers (x = column pos + 4, the listbox's text inset)
+	LABEL( 8, BODY_Y, 40, 10, _("Ban"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( 58, BODY_Y, 60, 10, _("Id"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( 122, BODY_Y, 70, 10, _("Time left"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( 200, BODY_Y, 130, 10, _("Name"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( 336, BODY_Y, 100, 10, _("Banned by"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( 442, BODY_Y, 150, 10, _("Reason"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	itemDef {
+		name			"vgPanelBans"
+		group			GROUP_NAME
+		rect			6 $evalint(BODY_Y+12) 596 204
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.18
+		textaligny		-6
+		forecolor		.8 .8 .8 1
+		outlinecolor	.8 .15 .15 .3
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINBANS
+		elementtype		LISTBOX_TEXT
+		elementwidth	596
+		elementheight	20
+		columns			6	2 48 6	52 62 8	116 76 10	194 134 20	330 104 14	436 156 30
+		visible			1
+	}
+	VGBTN( 6, BODY_Y+222, 120, _("PREVIOUS PAGE"), uiScript vgAdmin bansprev, "ui_vg_admp_showbans", _("Show the previous page of bans") )
+	VGBTN( 130, BODY_Y+222, 120, _("NEXT PAGE"), uiScript vgAdmin bansnext, "ui_vg_admp_showbans", _("Show the next page of bans") )
+	VGBTN( 254, BODY_Y+222, 120, _("RELOAD"), uiScript vgAdmin bans, "ui_vg_admp_showbans", _("Load this page again from the server") )
+	VGBTN( 482, BODY_Y+222, 120, _("UNBAN"), uiScript vgAdmin unban, "ui_vg_admp_unban", _("Remove the selected ban (!unban with its number)") )
+	LABEL( 6, BODY_Y+244, 50, 12, _("Page:"), .18, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( 56, BODY_Y+244, 60, 12, "ui_vg_admbanpage", .18, ITEM_ALIGN_LEFT, 0, 9 )
+	LABEL( 130, BODY_Y+244, 80, 12, _("Local bans:"), .18, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( 214, BODY_Y+244, 60, 12, "ui_vg_admbantotal", .18, ITEM_ALIGN_LEFT, 0, 9 )
+	LABEL( 6, BODY_Y+266, 596, 30, _("Only this server's own bans (!ban). WolfGuard bans are not listed here and cannot be lifted by an admin."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	// Shown instead of the table data for a level without showbans:
+	// the server would refuse the request anyway.
+	itemDef {
+		name		"vgBansDenied"
+		group		GROUP_NAME
+		rect		12 $evalint(BODY_Y+20) 580 20
+		type		ITEM_TYPE_TEXT
+		text		_("Viewing the bans is not allowed at your admin level.")
+		textfont	UI_FONT_COURBD_21
+		textstyle	ITEM_TEXTSTYLE_SHADOWED
+		textscale	.18
+		textalignx	2
+		textaligny	12
+		forecolor	.5 .5 .5 1
+		visible		1
+		decoration
+		cvarTest	"ui_vg_admp_showbans"
+		hideCvar	{ "1" }
+	}
+}
+
+// ------------------------------------------------------------------ //
+// ADMIN CHAT tab                                                      //
+// ------------------------------------------------------------------ //
+menuDef {
+	name		"vg_adminpanel_chat"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	// Opening the tab marks the messages as read.
+	onOpen {
+		uiScript vgAdmin chatseen
+	}
+	onEsc {
+		uiScript closeingame
+	}
+
+	PANELTOP( vg_adminpanel_chat )
+	TABMARK( 6+2*(TAB_W+4) )
+
+	itemDef {
+		name			"vgPanelChat"
+		group			GROUP_NAME
+		rect			6 BODY_Y 596 280
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.16
+		textaligny		-2
+		forecolor		.85 .85 .85 1
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINCHAT
+		elementtype		LISTBOX_TEXT
+		elementwidth	596
+		elementheight	11
+		columns			1 2 592 200
+		notselectable
+		visible			1
+	}
+	VGFIELD( 6, BODY_Y+286, 62, 406, _("Message:"), "ui_vg_adm_chatmsg", 150, _("Text for the admin chat; only admins with the adminchat permission read it") )
+	// "SEND TO ADMINS", not "SEND" / "SEND MESSAGE": those are upstream
+	// msgids with upstream's German "SENDE" / "SENDE NACHRICHT".
+	VGBTN( 482, BODY_Y+286, 120, _("SEND TO ADMINS"), uiScript vgAdmin chatsend, "ui_vg_admp_ac", _("Send the message to the online admins (/ac)") )
+	BUTTONEXT( 6, BODY_Y+308, 120, BTN_H, _("CLEAR"), .22, 11, uiScript vgAdmin clearchat, tooltip _("Empty the chat list") )
+	LABEL( 132, BODY_Y+308, 470, BTN_H, _("Admin chat (/ac) and player reports (!report) while you are on the server."), .16, ITEM_ALIGN_LEFT, 0, 10 )
+}

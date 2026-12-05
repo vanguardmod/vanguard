@@ -199,6 +199,85 @@ static qboolean vg_pm_weaponwar_on(void)
 	        || !Q_stricmp(buf, "rifle") || !Q_stricmp(buf, "knife")) ? qtrue : qfalse;
 }
 
+/**
+ * @brief vg_BG_InfiniteAmmoWeapon
+ *
+ * VanguardMod fun mode, group C (vg_fun_infiniteammo): which weapons
+ * "infinite ammo" covers. Firearms (clip weapons) and the clip-less
+ * launchers (panzer/bazooka, mortar, flamethrower); grenades and rifle
+ * grenades only when `explosives` is set. Never the class tools
+ * (syringe, adrenaline, pliers, dynamite, landmines, satchel, smoke,
+ * packs, binoculars): those are limited by the charge bar, which has
+ * its own switch (vg_fun_nocharge). The same selection as the ammo
+ * regeneration of g_vg_funmods.c, plus the explosives option.
+ *
+ * Not static: qagame's g_vg_fun_insanity.c uses it for the reserve
+ * refill, so the predicted "no ammo use" here and the server refill can
+ * never disagree about a weapon.
+ */
+qboolean vg_BG_InfiniteAmmoWeapon(int weapon, int explosives)
+{
+	if (weapon <= WP_NONE || weapon >= WP_NUM_WEAPONS || !GetWeaponTableData(weapon)->useAmmo)
+	{
+		return qfalse;
+	}
+	if (GetWeaponTableData(weapon)->type & (WEAPON_TYPE_GRENADE | WEAPON_TYPE_RIFLENADE))
+	{
+		/* Smoke markers, airstrike canisters and the like are typed as
+		 * grenades but belong to a class charge; only the hand grenades
+		 * proper and the rifle grenades count as "explosives" here. */
+		if (!explosives)
+		{
+			return qfalse;
+		}
+		return (weapon == WP_GRENADE_LAUNCHER || weapon == WP_GRENADE_PINEAPPLE
+		        || (GetWeaponTableData(weapon)->type & WEAPON_TYPE_RIFLENADE)) ? qtrue : qfalse;
+	}
+	if (GetWeaponTableData(weapon)->useClip)
+	{
+		return qtrue;
+	}
+	return (GetWeaponTableData(weapon)->type & (WEAPON_TYPE_PANZER | WEAPON_TYPE_MORTAR | WEAPON_TYPE_BEAM)) ? qtrue : qfalse;
+}
+
+#ifndef CGAMEDLL
+/* g_vg_fun_insanity.c: too few free entity slots for endless grenades. */
+qboolean vg_FunC_EntityBudgetLow(void);
+#endif
+
+/**
+ * @brief vg_pm_infinite_clip
+ *
+ * VanguardMod fun mode, group C: does firing the current weapon skip
+ * the ammo use (vg_fun_infiniteammo bit 2 = the clip never empties)?
+ * Both sides read the cvars the same way (server: cvar incl. map
+ * setting, cgame: CS_VG_FUN), so cgame predicts the full clip. The
+ * server additionally uses grenades up normally while its entity
+ * budget is low (anti-crash, see g_vg_fun_insanity.c); the client then
+ * mispredicts for one snapshot, which is harmless.
+ */
+static qboolean vg_pm_infinite_clip(weapon_t weapon)
+{
+	int explosives;
+
+	if (!vg_pm_cvar_int("vg_fun", 0) || !(vg_pm_cvar_int("vg_fun_infiniteammo", 0) & 2))
+	{
+		return qfalse;
+	}
+	explosives = vg_pm_cvar_int("vg_fun_infiniteammo_explosives", 0) ? 1 : 0;
+	if (!vg_BG_InfiniteAmmoWeapon(weapon, explosives))
+	{
+		return qfalse;
+	}
+#ifndef CGAMEDLL
+	if ((GetWeaponTableData(weapon)->type & (WEAPON_TYPE_GRENADE | WEAPON_TYPE_RIFLENADE)) && vg_FunC_EntityBudgetLow())
+	{
+		return qfalse;
+	}
+#endif
+	return qtrue;
+}
+
 pmove_t * pm;
 pml_t pml;
 
@@ -1230,6 +1309,16 @@ static qboolean PM_CheckProne(void)
 {
 	//Com_Printf( "%i: PM_CheckProne\n", pm->cmd.serverTime);
 	int pronedelay = 750;
+
+	/* VanguardMod fun mode: no prone while playing dead (EF_VG_PLAYDEAD,
+	 * g_vg_fun_playdead.c; never set in cup mode). Lying down is refused
+	 * while prone, so the player is never prone here; returning before
+	 * the prone checks keeps a stray prone toggle from fighting the
+	 * corpse box set in PM_CheckDuck. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		return qfalse;
+	}
 
 	if (PM_PRONEDELAY & PRONEDELAY_TOGGLE)
 	{
@@ -2444,6 +2533,19 @@ static void PM_CheckDuck(void)
 		return;
 	}
 
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD, never set in
+	 * cup mode) uses the stock corpse box and corpse view height. A real
+	 * corpse gets its box from player_die (ps.maxs[2] =
+	 * DEAD_BODYHEIGHT_BBOX); play dead must keep ps.maxs as the standing
+	 * box for getting up, so the corpse height is applied here, in
+	 * shared code, where server and client prediction see the same. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		pm->maxs[2]        = DEAD_BODYHEIGHT_BBOX;
+		pm->ps->viewheight = pm->ps->deadViewHeight;
+		return;
+	}
+
 	// duck
 	if ((pm->cmd.upmove < 0 && !(pm->ps->eFlags & EF_MOUNTEDTANK) && !(pm->ps->pm_flags & PMF_LADDER))
 	    || CHECKBITWISE(GetWeaponTableData(pm->ps->weapon)->type, WEAPON_TYPE_MORTAR | WEAPON_TYPE_SET))
@@ -2497,6 +2599,15 @@ static void PM_Footsteps(void)
 	float    old;
 	qboolean footstep;
 	int      animResult = -1;   // FIXME: never used
+
+	/* VanguardMod fun mode: while playing dead the death animation the
+	 * server started must stay; the movement animations below would
+	 * replace it with idle/crouch at once. No footsteps either (the
+	 * player does not move). Never set in cup mode. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		return;
+	}
 
 	if (pm->ps->eFlags & EF_DEAD)
 	{
@@ -3505,7 +3616,12 @@ void PM_CoolWeapons(void)
 			// and it's hot
 			if (pm->pmext->weapHeat[wp])
 			{
-				if (BG_IsSkillAvailable(pm->skill, SK_HEAVY_WEAPONS, SK_SOLDIER_OVERHEATING_COOLDOWN) && pm->ps->stats[STAT_PLAYER_CLASS] == PC_SOLDIER)
+				/* VanguardMod fun mode: vg_fun_classmod_carry bit 4 gives
+				 * every class with the Heavy Weapons level the faster MG
+				 * cooldown (mirrored in CS_VG_FUN, predicted). */
+				if (BG_IsSkillAvailable(pm->skill, SK_HEAVY_WEAPONS, SK_SOLDIER_OVERHEATING_COOLDOWN)
+				    && (pm->ps->stats[STAT_PLAYER_CLASS] == PC_SOLDIER
+				        || (vg_pm_cvar_int("vg_fun", 0) && (vg_pm_cvar_int("vg_fun_classmod_carry", 0) & 4))))
 				{
 					pm->pmext->weapHeat[wp] -= ((float)GetWeaponTableData(wp)->coolRate * 2.f * pml.frametime);
 				}
@@ -3885,6 +4001,18 @@ static void PM_Weapon(void)
 	// ignore if spectator
 	if (pm->ps->persistant[PERS_TEAM] == TEAM_SPECTATOR)
 	{
+		return;
+	}
+
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD, never set in
+	 * cup mode) - no firing, no weapon switch, no weapon animation that
+	 * would replace the death pose; only the cool-down keeps running,
+	 * like for a wounded player. The server refuses play dead while the
+	 * weapon is busy (reload, switch, cooked grenade), so nothing is
+	 * frozen half-way. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		PM_CoolWeapons();
 		return;
 	}
 
@@ -4338,7 +4466,9 @@ static void PM_Weapon(void)
 	}
 
 	// take an ammo away if not infinite
-	if (PM_WeaponAmmoAvailable(pm->ps->weapon) != -1)
+	/* VanguardMod fun mode: vg_fun_infiniteammo bit 2 keeps the clip
+	 * full (predicted on both sides, see vg_pm_infinite_clip). */
+	if (PM_WeaponAmmoAvailable(pm->ps->weapon) != -1 && !vg_pm_infinite_clip(pm->ps->weapon))
 	{
 		// check for being mounted
 		if (!BG_PlayerMounted(pm->ps->eFlags))
@@ -4729,7 +4859,11 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *pmext, usercmd_t *cmd, v
 	vec3_t oldViewAngles;
 
 	// Added support for PMF_TIME_LOCKPLAYER
-	if (ps->pm_type == PM_INTERMISSION || (ps->pm_flags & PMF_TIME_LOCKPLAYER))
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD, never set in
+	 * cup mode) freezes the view like the stock movement lock: the
+	 * "corpse" must not turn with the mouse (a give-away for everybody
+	 * looking at it) and the client predicts the same frozen angles. */
+	if (ps->pm_type == PM_INTERMISSION || (ps->pm_flags & PMF_TIME_LOCKPLAYER) || (ps->eFlags & EF_VG_PLAYDEAD))
 	{
 		// reset all angle changes, so it does not suddenly happens after unlocked
 		ps->delta_angles[0] = ANGLE2SHORT(ps->viewangles[0]) - cmd->angles[0];
@@ -5497,6 +5631,25 @@ void PmoveSingle(pmove_t *pmove)
 
 	// make server authoritative over stamina
 	pm->pmext->sprintTime = pm->ps->stats[STAT_SPRINTTIME];
+
+	/* VanguardMod fun mode: playing dead (EF_VG_PLAYDEAD,
+	 * g_vg_fun_playdead.c; only the server sets it, never in cup mode).
+	 * The player lies still: no movement, jump, fire, zoom, lean, prone,
+	 * reload or weapon keys. Cleared here, at the very top, so every
+	 * later step (EF_FIRING/EF_ZOOMING flags, prone toggle, lean, jump)
+	 * sees an idle command - identically in qagame and in the client's
+	 * prediction. Getting up is decided by the server from the RAW
+	 * command before Pmove (vg_FunPD_PreMove), so it still sees the
+	 * jump/fire press. */
+	if (pm->ps->eFlags & EF_VG_PLAYDEAD)
+	{
+		pm->cmd.forwardmove = 0;
+		pm->cmd.rightmove   = 0;
+		pm->cmd.upmove      = 0;
+		pm->cmd.doubleTap   = 0;
+		pm->cmd.wbuttons    = 0;
+		pm->cmd.buttons    &= ~(BUTTON_ATTACK | BUTTON_ACTIVATE | BUTTON_SPRINT);
+	}
 
 	if (pm->ps->stats[STAT_HEALTH] <= 0)
 	{

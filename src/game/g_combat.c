@@ -498,6 +498,11 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 		return;
 	}
 
+	/* VanguardMod fun mode: count panzer self-kills for the medpack
+	 * panzer (vg_fun_panzer_suicides). Before any state change, so the
+	 * victim is still "alive" here. No-op when off. */
+	vg_FunB_PlayerDie(self, attacker, meansOfDeath);
+
 	switch (meansOfDeath)
 	{
 	case MOD_FALLING:
@@ -644,7 +649,13 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 
 	if (attackerClient && attacker != self)
 	{
-		trap_SendServerCommand(self - g_entities, va("cp \"Killed by %s\" 1", attacker->client->pers.netname));
+		/* VanguardMod fun mode (vg_fun_killerhp): "Killed by X (37 HP,
+		 * 24 m)" instead of the stock line; qfalse when off (always in
+		 * cup mode), then the stock line below is sent unchanged. */
+		if (!vg_FunC_KillerInfo(self, attacker))
+		{
+			trap_SendServerCommand(self - g_entities, va("cp \"Killed by %s\" 1", attacker->client->pers.netname));
+		}
 	}
 
 	if (g_gamestate.integer == GS_PLAYING)
@@ -656,6 +667,13 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 #endif
 
 		G_LogPrintf("Kill: %i %i %i: ^7%s^7 killed %s^7 by %s mode=%s\n", killer, self->s.number, meansOfDeath, killerName, self->client->pers.netname, GetMODTableData(meansOfDeath)->modName, vg_Fun_ModeString());
+
+		/* VanguardMod fun mode (vg_fun_sprees): sprees, multikills,
+		 * first blood, revenge, spree ended. Here, after the PM_DEAD
+		 * early return and only while GS_PLAYING, so every real death
+		 * counts exactly once and warmup kills never do. No-op when
+		 * off (always in cup mode). */
+		vg_FunC_SpreesPlayerDie(self, attacker, meansOfDeath);
 	}
 
 #ifdef FEATURE_LUA
@@ -928,6 +946,10 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 		// the body can still be gibbed
 		self->die = body_die;
 	}
+
+	/* VanguardMod fun group D (g_vg_fun_d.c): end play dead / poison,
+	 * drop a dog tag. No-op in cup mode. */
+	vg_FunD_PlayerDie(self, attacker, meansOfDeath);
 
 	CalculateRanks();
 
@@ -1714,7 +1736,8 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 	}
 
 	// save some from flak jacket
-	if (targ->client && BG_IsSkillAvailable(targ->client->sess.skill, SK_EXPLOSIVES_AND_CONSTRUCTION, SK_ENGINEER_FLAK_JACKET) && targ->client->sess.playerType == PC_ENGINEER)
+	if (targ->client && BG_IsSkillAvailable(targ->client->sess.skill, SK_EXPLOSIVES_AND_CONSTRUCTION, SK_ENGINEER_FLAK_JACKET)
+	    && (targ->client->sess.playerType == PC_ENGINEER || vg_FunC_CarryFlak()))   /* VanguardMod fun: vg_fun_classmod_carry 1 */
 	{
 		if (GetMODTableData(mod)->isExplosive)
 		{
@@ -2482,6 +2505,13 @@ vg_skip_legacy_hit_chain: /* VANGUARDMOD: target for multi-box success-skip (Pha
 		targ->client->lasthurt_client = attacker->s.number;
 		targ->client->lasthurt_mod    = mod;
 		targ->client->lasthurt_time   = level.time;
+		/* VanguardMod fun mode (vg_fun_damagexp): XP for the damage
+		 * dealt to a living enemy, before the health is taken so only
+		 * the health actually removed counts. No-op when off. */
+		if (take > 0 && wasAlive)
+		{
+			vg_FunC_Damage(targ, attacker, mod, take);
+		}
 		if (onSameTeam && wasAlive && attacker != targ)
 		{
 			targ->client->pers.lastteambleed_client = attacker->s.number;
@@ -2942,6 +2972,13 @@ qboolean G_RadiusDamage(vec3_t origin, gentity_t *inflictor, gentity_t *attacker
 
 	boxradius = M_SQRT2 * radius; // radius * sqrt(2) for bounding box enlargement --
 	// bounding box was checking against radius / sqrt(2) if collision is along box plane
+	/* VanguardMod fun mode: dynamite chain reaction and splash damage
+	 * to shootable projectiles (g_vg_fun_explosives.c). Only schedules
+	 * later detonations, never explodes here. No-op when off. Note: the
+	 * stock same-objective "dyno chaining" below still frees peer
+	 * dynamite on the same objective, as without the fun mode. */
+	vg_FunB_Explosion(origin, inflictor, attacker, damage, radius);
+
 	for (i = 0 ; i < 3 ; i++)
 	{
 		mins[i] = origin[i] - boxradius;
@@ -3111,6 +3148,14 @@ qboolean etpro_RadiusDamage(vec3_t origin, gentity_t *inflictor, gentity_t *atta
 
 	boxradius = M_SQRT2 * radius; // radius * sqrt(2) for bounding box enlargement --
 	// bounding box was checking against radius / sqrt(2) if collision is along box plane
+	/* VanguardMod fun mode: see G_RadiusDamage. Planted dynamite and
+	 * satchels run this function twice (players, then the world); the
+	 * hook runs on the world pass only, so each blast counts once. */
+	if (!clientsonly)
+	{
+		vg_FunB_Explosion(origin, inflictor, attacker, damage, radius);
+	}
+
 	for (i = 0 ; i < 3 ; i++)
 	{
 		mins[i] = origin[i] - boxradius;

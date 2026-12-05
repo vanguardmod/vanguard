@@ -784,6 +784,12 @@ typedef enum
 //#endif
 #define EF_AAGUN_ACTIVE     0x00400000                         ///< player is manning an AA gun
 #define EF_SPARE0           0x00800000                         ///< freed
+/* VanguardMod fun mode: player is playing dead (vg_fun_playdead,
+ * g_vg_fun_playdead.c). Reuses EF_SPARE0, the only free eFlags bit
+ * inside the 24 bits the engine networks (EF_SPARE1/2 lie above and are
+ * cut off). Kept as an alias so EF_SPARE0 stays valid for Lua. Only the
+ * server sets it, only in fun mode. */
+#define EF_VG_PLAYDEAD      EF_SPARE0
 
 // !! NOTE: only place flags that don't need to go to the client beyond 0x00800000
 #define EF_SPARE1           0x01000000                         ///< freed

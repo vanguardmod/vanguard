@@ -205,7 +205,14 @@ static const cmd_reference_t aCommandInfo[] =
 	{ "vg_drop",        CMD_USAGE_NO_INTERMISSION,   qtrue,       qtrue,  vg_FunDrop_Cmd,                      " [weapon|nade|clip]:^7 Drops an item for your teammates (fun mode: vg_fun_drop)"           },
 	/* VanguardMod fun mode: list the active fun features
 	 * (g_vg_funmods.c). Read-only, so it may be used any time. */
+	/* VanguardMod fun mode: dog tag tally of this map (g_vg_fun_dogtags.c).
+	 * Read-only, so any time (also at intermission). */
+	{ "vg_dogtags",     CMD_USAGE_ANY_TIME,          qtrue,       qfalse, vg_DogTags_Cmd,                      ":^7 Shows the dog tags collected this map (fun mode: vg_fun_dogtags)"                      },
 	{ "vg_funinfo",     CMD_USAGE_ANY_TIME,          qtrue,       qfalse, vg_FunInfo_Cmd,                      ":^7 Lists the fun-mode features active on this server"                                     },
+	/* VanguardMod fun mode: play dead / get up (g_vg_fun_playdead.c).
+	 * Flood-protected: it has its own cooldown, but a toggle spammed
+	 * from a bind should also hit the reliable-command flood limit. */
+	{ "vg_playdead",    CMD_USAGE_NO_INTERMISSION,   qtrue,       qtrue,  vg_PlayDead_Cmd,                     ":^7 Play dead / get up again (fun mode: vg_fun_playdead)"                                  },
 	{ "vg_throwknife",  CMD_USAGE_NO_INTERMISSION,   qtrue,       qfalse, vg_ThrowKnife_Cmd,                   ":^7 Throws your knife (fun mode: vg_fun_throwknives)"                                      },
 	/* VanguardMod: link the player to a vanguardmod.com account
 	 * (g_vg_link.c). Any time, intermission included: it does not touch

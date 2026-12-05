@@ -34,8 +34,9 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod fun group D hooks (poison, dog tags) */
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
-#include "g_vanguard.h"       /* VanguardMod: fun-mode group A hooks (pack throwing, adrenaline sharing) */
+#include "g_vanguard.h"        /* VanguardMod: fun-mode hooks - revive sprees (vg_FunC_SpreesRevive), explosives & projectiles (vg_FunB_*), group A pack throwing and adrenaline sharing */
 #include "g_lua.h"
 
 #ifdef FEATURE_OMNIBOT
@@ -439,6 +440,10 @@ void ReviveEntity(gentity_t *ent, gentity_t *traceEnt)
 		traceEnt->client->ps.pm_flags |= PMF_TIME_LOCKPLAYER;
 		traceEnt->client->ps.pm_time   = 2100;
 	}
+
+	/* VanguardMod fun mode: the revive undoes the death, so the revived
+	 * player's dog tag goes (vg_fun_dogtags_revive). */
+	vg_FunD_DogTagRevived(traceEnt);
 }
 
 /**
@@ -513,6 +518,14 @@ gentity_t *Weapon_Syringe(gentity_t *ent)
 	gentity_t *traceEnt;
 	int       i;
 	qboolean  refundAmmo;
+
+	/* VanguardMod fun mode (g_vg_fun_poison.c): a syringe on a living
+	 * enemy poisons him (vg_fun_poison). qfalse = not handled, the stock
+	 * code below runs unchanged (always in cup mode). */
+	if (vg_FunD_Syringe(ent))
+	{
+		return NULL;
+	}
 
 	AngleVectors(ent->client->ps.viewangles, forward, right, up);
 	CalcMuzzlePointForActivate(ent, forward, right, up, muzzleTrace);
@@ -597,6 +610,9 @@ gentity_t *Weapon_Syringe(gentity_t *ent)
 
 		G_LogPrintf("Medic_Revive: %d %d\n", (int)(ent - g_entities), (int)(traceEnt - g_entities));
 
+		/* VanguardMod fun mode (vg_fun_sprees 32): medic revive sprees. */
+		vg_FunC_SpreesRevive(ent, traceEnt);
+
 		if (!traceEnt->isProp) // flag for if they were teamkilled or not
 		{
 			G_AddSkillPoints(ent, SK_FIRST_AID, 4.f, "revive");
@@ -632,6 +648,9 @@ gentity_t *Weapon_AdrenalineSyringe(gentity_t *ent)
 	}
 
 	ent->client->ps.powerups[PW_ADRENALINE] = level.time + 10000;
+
+	/* VanguardMod fun mode: adrenaline cures poison (vg_fun_poison_cure 4). */
+	vg_FunD_PoisonCure(ent, 4);
 
 	return NULL;
 }
@@ -2247,11 +2266,16 @@ void G_ArmDynamite(gentity_t *traceEnt, gentity_t *ent)
 	traceEnt->s.otherEntityNum = ent->s.number;
 
 	// arm it
-	traceEnt->nextthink = level.time + 30000;
+	/* VanguardMod fun mode: vg_fun_dynamite_time changes the fuse (30 s
+	 * stock, always 30 s in cup mode); the notice names the real time. */
+	traceEnt->nextthink = level.time + vg_FunB_DynamiteFuseMs(30000);
 	traceEnt->think     = G_ExplodeMissile;
 
 	// moved down here to prevent two prints when dynamite IS near objective
-	trap_SendServerCommand(ent - g_entities, "cp \"Dynamite is now armed with a 30 second timer!\" 1");
+	if (!vg_FunB_DynamiteNotice(ent, vg_FunB_DynamiteFuseMs(30000)))
+	{
+		trap_SendServerCommand(ent - g_entities, "cp \"Dynamite is now armed with a 30 second timer!\" 1");
+	}
 
 	// not planted near objective, nothing to do more
 	if (hit)
@@ -3634,6 +3658,11 @@ void Bullet_Fire_Extended(gentity_t *source, gentity_t *attacker, vec3_t start, 
 
 	traceEnt = &g_entities[tr.entityNum];
 
+	/* VanguardMod fun mode: shootable projectiles (vg_fun_vulnerable):
+	 * the bullet's path up to where it stopped may cross a rocket or
+	 * grenade. No-op when off. */
+	vg_FunB_Bullet(attacker, start, tr.endpos, damage);
+
 	EmitterCheck(traceEnt, attacker, &tr);
 
 	// snap the endpos to integers, but nudged towards the line
@@ -4397,6 +4426,11 @@ void FireWeapon(gentity_t *ent)
 		{
 			pFiredShot = weapFireTable[ent->s.weapon].fire(ent);
 		}
+
+		/* VanguardMod fun mode: party / medpack panzer and rocket
+		 * physics (g_vg_fun_explosives.c). Returns the shot unchanged
+		 * when off; may return a med pack instead of the rocket. */
+		pFiredShot = vg_FunB_WeaponFired(ent, pFiredShot);
 
 #ifdef FEATURE_OMNIBOT
 		// Omni-bot - Send a fire event.

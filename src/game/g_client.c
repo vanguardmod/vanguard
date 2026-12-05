@@ -3658,6 +3658,11 @@ void ClientDisconnect(int clientNum)
 	/* VanguardMod: forget the admin slot state. */
 	vg_Admin_ClientDisconnect(clientNum);
 
+	/* VanguardMod fun mode (group C): forget the slot's spree, revenge,
+	 * instant-spawn and damage-XP state so the next player in the slot
+	 * starts clean. */
+	vg_FunC_ClientDisconnect(clientNum);
+
 #ifdef FEATURE_RATING
 	// rating already recorded before intermission
 	if (g_skillRating.integer && !level.intermissiontime)
@@ -3894,7 +3899,10 @@ float ClientHitboxMaxZ(gentity_t *hitEnt)
 		return hitEnt->r.maxs[2];
 	}
 
-	if (hitEnt->client->ps.eFlags & EF_DEAD)
+	/* VanguardMod fun mode: a play-dead player (EF_VG_PLAYDEAD, never
+	 * set in cup mode) lies like a corpse, so shots trace against the
+	 * stock corpse height too. */
+	if (hitEnt->client->ps.eFlags & (EF_DEAD | EF_VG_PLAYDEAD))
 	{
 		return DEAD_BODYHEIGHT;
 	}

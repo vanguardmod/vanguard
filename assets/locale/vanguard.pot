@@ -102,12 +102,12 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
-msgid "^3admin:^7 too many commands, wait a few seconds"
+msgid "^3!{1}:^7 you do not have permission for this command (see !help)"
 msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
-msgid "^3!{1}:^7 you do not have permission for this command (see !help)"
+msgid "^3admin:^7 too many commands, wait a few seconds"
 msgstr ""
 
 #. vg_Tr
@@ -246,7 +246,7 @@ msgid "^3!readconfig:^7 {1} levels, {2} admins, {3} bans, {4} mutes, {5} warning
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_admin_cmds.c
+#: src/game/g_vg_admin_cmds.c src/ui/ui_vg_admin.c
 msgid "permanent"
 msgstr ""
 
@@ -946,6 +946,81 @@ msgid "^7Your team already has enough of that class."
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "play dead (/vg_playdead)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "poison syringes {1}/{2}s"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "dog tags (/vg_dogtags)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_d.c
+msgid "wounded are slower (below {1}{pct}, min x{2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Kill confirmed: {1}^7's dog tag (^3{2}^7 total)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Kill confirmed: dog tag collected (^3{1}^7 total)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 took your dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 collected {2}^7's dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 collected a dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Denied: you saved {1}^7's dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7Denied: dog tag saved."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^7{1}^7 saved your dog tag."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^3Dog tags^7: {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "Dog tags are disabled on this server (fun mode feature: vg_fun 1 + vg_fun_dogtags 1)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_dogtags.c
+msgid "^3Dog tags this map^7 (collected / denied):"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_drop.c
 msgid "^7You have no weapon in your hands to drop."
 msgstr ""
@@ -1006,6 +1081,116 @@ msgid "^7Too many dropped items lying around - pick some up first."
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "grenade kicking"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "party panzer ({1} rockets)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "medpack panzer after {1} self-kills"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "rocket speed {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "rocket gravity {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "guided rockets"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "homing rockets"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "shootable projectiles"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "dynamite fuse {1} s"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "dynamite chain reaction"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "^1Homing rocket locked on you!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "^3Too many panzer self-kills: your panzer now fires med packs!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "Dynamite is now armed with a {1} second timer!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "instant spawn"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "infinite ammo"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "no charge cost"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "crazy gravity {1}-{2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "XP for damage"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "class skills for all"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "^3Crazy gravity is over^7, gravity is back to normal"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "^3Crazy gravity:^7 {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "^3Gravity changes in {1}..."
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_livesteal.c
 msgid "^7Uniform of {1}^7 has been stolen"
 msgstr ""
@@ -1023,6 +1208,211 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_livesteal.c
 msgid "^7You can steal another uniform in {1} s"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can not play dead as a spectator."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can only play dead while alive."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Not while the match is paused."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Your class can not play dead on this server."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can play dead again in {1} s."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Not while carrying an objective."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You must stand on the ground to play dead."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You can not play dead right now (prone, mounted or getting up)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Lower your weapon first (no reload, scope or grenade in hand)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7You are playing dead. Jump or fire to get up."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "Play dead is disabled on this server (fun mode feature: vg_fun 1 + vg_fun_playdead 1)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_playdead.c
+msgid "^7Stay down a moment longer."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^1You have been poisoned by {1}^1! ^7Find a health pack."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^7You poisoned {1}^7."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^7The poison has worn off."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^1Poisoned^7: {1} s left."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_poison.c
+msgid "^2You have been cured of the poison."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is on a killing spree! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is on a rampage! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is dominating! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is unstoppable! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1{1}^1 is godlike! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1{1}^1 is legendary! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Double kill!^7 {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Triple kill!^7 {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Multi kill!^7 {1}^7 ({2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1Mega kill!^7 {1}^7 ({2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1Monster kill!^7 {1}^7 ({2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^7{1}^7 ended ^3{2}^7's killing spree ^7({3} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^7's killing spree is over ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1First blood:^7 {1}^7 killed {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Revenge!^7 {1}^7 got even with {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^2{1}^2 is on a revive spree! ^7({2} revives)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "Killed by {1}^7 (^1{2} HP^7, {3} m)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "Killed by {1}^7 (^1{2} HP^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "Killed by {1}^7 ({2} m)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "You killed {1}^7 from {2} m"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^7{1}^7 was scared to death by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "kill announcements"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "killer health on death"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "fear kills ({1} ms)"
 msgstr ""
 
 #. vg_Tr
@@ -1326,6 +1716,10 @@ msgstr ""
 msgid "UPSTREAM CREDITS"
 msgstr ""
 
+#: etmain/ui/ingame_main.menu
+msgid "Admin menu: players, admin actions and the admin panel"
+msgstr ""
+
 #: etmain/ui/main.menu
 msgid "VANGUARDMOD"
 msgstr ""
@@ -1338,7 +1732,7 @@ msgstr ""
 msgid "Thank you for playing VanguardMod"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "Not allowed at your admin level"
 msgstr ""
 
@@ -1407,19 +1801,23 @@ msgid "New name for RENAME"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."
+msgid "LAST RESULTS"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Actions use the slot number of the selected player. The answer appears under LAST RESULTS and in the console."
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
 msgid "Greyed-out buttons are not allowed at your admin level."
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "FINGER"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Level, id, last seen, aliases, warnings (in the console)"
+msgid "Level, id, last seen, aliases and warnings of the selected player"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1487,6 +1885,14 @@ msgid "Report the selected player to the online admins (uses the reason)"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "INFO PANEL"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Results, player search, bans and admin chat in one window"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Reload levels and marks from the server"
 msgstr ""
 
@@ -1495,7 +1901,7 @@ msgid "LIST PLAYERS"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Print !listplayers in the console (short ids)"
+msgid "!listplayers: slots, levels and short ids (under LAST RESULTS)"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1503,7 +1909,7 @@ msgid "SHOW BANS"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Print the local bans in the console"
+msgid "The local bans; INFO PANEL has the table with UNBAN"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1594,8 +2000,220 @@ msgstr ""
 msgid "Change to the selected map"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "CLOSE"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN PANEL"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "RESULTS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Answers to your admin commands"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "BANS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Local bans of this server, with UNBAN"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN CHAT"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Admin chat and player reports"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "new:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN MENU"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Back to the player list and the admin buttons"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Player:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Name, slot or #id; FINGER with an empty field: the selected player"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Level, id, first and last seen, aliases, warnings, mute and ban"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "SEEN"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "When a player was last here; searches all known names"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "PLAYER LIST"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!listplayers: slots, levels and short ids"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "LEVELS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!levlist: the admin levels of this server"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "LEVEL INFO"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!levinfo: the commands of the level in the search field, or of your own level"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "HELP"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!help: the commands you can use, with a short help"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN TEST"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!admintest: your level as the server sees it"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "TIME"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!time: the server's date and time"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "CLEAR"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Empty the results list"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Answers to your commands, newest at the bottom. The console shows them as well."
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Ban"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Id"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Time left"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Banned by"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Reason"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "PREVIOUS PAGE"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Show the previous page of bans"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "NEXT PAGE"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Show the next page of bans"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "RELOAD"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Load this page again from the server"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "UNBAN"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Remove the selected ban (!unban with its number)"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Page:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Local bans:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Only this server's own bans (!ban). WolfGuard bans are not listed here and cannot be lifted by an admin."
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Viewing the bans is not allowed at your admin level."
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Message:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Text for the admin chat; only admins with the adminchat permission read it"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "SEND TO ADMINS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Send the message to the online admins (/ac)"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Empty the chat list"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Admin chat (/ac) and player reports (!report) while you are on the server."
 msgstr ""
 
 #, c-format
@@ -1612,6 +2230,10 @@ msgid "Unable to load selected changelog file."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
+msgid "expired"
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
 msgid "The admin menu works only on a server."
 msgstr ""
 
@@ -1625,6 +2247,14 @@ msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "Not allowed at your admin level."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Type a name or #id in the search field first."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Select a ban first."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
