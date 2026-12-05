@@ -2596,6 +2596,23 @@ char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
 	 * (below): the rate/snaps check there may already record the first
 	 * finding of this player. */
 	WG_Host_ClientSessionStart(clientNum, firstTime, isBot);
+
+	/* VanguardMod: local admin ban (docs/ADMIN.md). Same place and same
+	 * reasoning as the WolfGuard gate below — refuse before anything of
+	 * the player becomes visible — but a separate source: the local
+	 * database of this server, lifted with !unban. Checked first; the
+	 * refusal text says "local ban" so a player can tell it from a
+	 * WolfGuard ban. Also computes the slot's identity and level and
+	 * restores a stored mute. */
+	{
+		char *admReject = vg_Admin_ClientConnect(clientNum, firstTime, isBot);
+
+		if (admReject)
+		{
+			client->pers.connected = CON_DISCONNECTED;
+			return admReject;
+		}
+	}
 	{
 		char *wgReject = WG_Host_ClientConnect(clientNum, userinfo, firstTime, isBot);
 
@@ -2998,6 +3015,9 @@ void ClientBegin(int clientNum)
 	/* VanguardMod fun mode: one console line listing the active fun
 	 * features (humans only, and only when at least one is on). */
 	vg_FunMods_ClientBegin(ent);
+
+	/* VanguardMod: admin greeting + stored-name refresh. */
+	vg_Admin_ClientBegin(clientNum);
 }
 
 #if 0 // not used
@@ -3628,6 +3648,9 @@ void ClientDisconnect(int clientNum)
 
 	/* VanguardMod: notify WolfGuard before any per-feature teardown runs. */
 	WG_Host_ClientDisconnect(clientNum);
+
+	/* VanguardMod: forget the admin slot state. */
+	vg_Admin_ClientDisconnect(clientNum);
 
 #ifdef FEATURE_RATING
 	// rating already recorded before intermission

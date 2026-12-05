@@ -524,4 +524,69 @@ void vg_Link_Frame(int levelTime);
  */
 void vg_Link_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
 
+/* ------------------------------------------------------------------ */
+/* Admin system — !commands, levels, local bans (g_vg_admin.c,        */
+/* g_vg_admin_cmds.c; SDK-free core g_vg_admin_core.c). Design and    */
+/* file formats: docs/ADMIN.md. Cvars registered in g_cvars.c.        */
+/* ------------------------------------------------------------------ */
+
+extern vmCvar_t vg_admin;
+extern vmCvar_t vg_adminlevels;
+extern vmCvar_t vg_admindb;
+extern vmCvar_t vg_adminlog;
+extern vmCvar_t vg_admin_warnexpire;
+extern vmCvar_t vg_admin_warnlimit;
+
+/**
+ * @brief Load the levels file and the admin database (writing default
+ *        levels if the file is missing) and reset the per-slot state.
+ *        Call once per map from G_InitGame, after G_RegisterCvars and
+ *        BEFORE the engine reconnects the players (ClientConnect).
+ */
+void vg_Admin_Init(void);
+
+/**
+ * @brief Lift timed mutes that ran out (checked once per second).
+ *        Call every server frame from G_RunFrame.
+ */
+void vg_Admin_Frame(int levelTime);
+
+/**
+ * @brief Identity, local ban check and mute restore of a connecting
+ *        player. Call from ClientConnect after cl_guid is known and
+ *        right BEFORE the WolfGuard gate (the two ban sources stay
+ *        separate; the local one answers first).
+ * @return the refusal text for a locally banned player, else NULL
+ */
+char *vg_Admin_ClientConnect(int clientNum, qboolean firstTime, qboolean isBot);
+
+/**
+ * @brief Greet admins on their first spawn of a connection and keep the
+ *        stored admin name current. Call from ClientBegin.
+ */
+void vg_Admin_ClientBegin(int clientNum);
+
+/** @brief Forget the slot. Call from ClientDisconnect. */
+void vg_Admin_ClientDisconnect(int clientNum);
+
+/**
+ * @brief Chat hook: run "!command ..." typed in say/say_team/say_buddy.
+ * @return qtrue if the text was an admin command (consumed: the caller
+ *         must not broadcast it), qfalse for normal chat
+ */
+qboolean vg_Admin_ChatCommand(struct gentity_s *ent, const char *text);
+
+/**
+ * @brief Client console hook for "/!command ...". cmd is argv[0].
+ * @return qtrue if handled (cmd started with '!')
+ */
+qboolean vg_Admin_ClientCommand(struct gentity_s *ent, const char *cmd);
+
+/**
+ * @brief Server console / rcon hook: "!command ...", "vg_adm command
+ *        ...", "vg_admin_setlevel <player> <level>". cmd is argv[0].
+ * @return qtrue if handled
+ */
+qboolean vg_Admin_ConsoleCommand(const char *cmd);
+
 #endif /* VANGUARD_G_VANGUARD_H */

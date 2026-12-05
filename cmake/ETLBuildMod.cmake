@@ -171,6 +171,63 @@ if(BUILD_SERVER_MOD)
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_denycache.h"
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_denycache.c"
 	)
+
+	# Signed global WolfGuard ban list (after v0.9.0): fetched from
+	# vanguardmod.com and enforced by the host on every server, with or
+	# without an agent. wg_banlist = SDK-free parser/verifier (unit test
+	# tests/wg_banlist/), wg_banlist_io = worker thread + minimal HTTP +
+	# files (OS headers; Winsock resolved at run time, so no new DLL
+	# import), wg_banlist_game = game glue, wg_rootkeys.h = the trusted
+	# ROOT public keys.
+	target_sources(qagame PRIVATE
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banlist.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banlist.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banlist_io.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banlist_io.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banlist_game.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banlist_game.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_rootkeys.h"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_ed25519.h"
+		# Monocypher 4.0.2 (CC0-1.0 OR BSD-2-Clause, vendor/monocypher/,
+		# byte-identical to the upstream release): Ed25519 signature
+		# check. qagame only — cgame/ui never verify anything.
+		"${CMAKE_SOURCE_DIR}/vendor/monocypher/monocypher.c"
+		"${CMAKE_SOURCE_DIR}/vendor/monocypher/optional/monocypher-ed25519.c"
+	)
+	# The vendored Monocypher is C99 (// comments, declarations in for
+	# loops) while qagame is C90. Compile just these two files as C99:
+	# the per-file -std comes after the target's -std on the command line
+	# and wins (GCC and Clang, the only compilers the mod is built with).
+	# The game code never includes the C99 headers; it uses the C89
+	# declarations in wg_ed25519.h.
+	# (COMPILE_FLAGS rather than COMPILE_OPTIONS: the latter needs CMake
+	# 3.11, the project's minimum is 3.10.)
+	if(NOT MSVC)
+		set_source_files_properties(
+			"${CMAKE_SOURCE_DIR}/vendor/monocypher/monocypher.c"
+			"${CMAKE_SOURCE_DIR}/vendor/monocypher/optional/monocypher-ed25519.c"
+			PROPERTIES COMPILE_FLAGS "-std=gnu99 -Wno-declaration-after-statement")
+	endif()
+	# (-Wno-declaration-after-statement: ETLPlatform.cmake enables that
+	# C90 style warning globally; it is meaningless for C99 code that we
+	# keep byte-identical to upstream.)
+	# monocypher-ed25519.c includes "monocypher.h" from the parent
+	# directory. Only the vendored .c files include Monocypher headers.
+	target_include_directories(qagame PRIVATE "${CMAKE_SOURCE_DIR}/vendor/monocypher")
+	# The download runs in a worker thread (wg_banlist_io.h). POSIX
+	# platforms need the threads library linked into qagame (on older
+	# glibc, e.g. the armv7/i386 cross toolchains, pthread_create is not
+	# in libc); Windows uses Win32 threads from kernel32 and needs none.
+	if(NOT WIN32)
+		set(THREADS_PREFER_PTHREAD_FLAG ON)
+		find_package(Threads REQUIRED)
+		target_link_libraries(qagame Threads::Threads)
+	endif()
+	if(WG_BANLIST_TEST_ROOT)
+		message(WARNING "WG_BANLIST_TEST_ROOT=ON: qagame accepts a TEST root key via "
+		                "wg_banlist_testroot. Test builds only - never ship this qagame.")
+		target_compile_definitions(qagame PRIVATE WG_BANLIST_TEST_ROOT)
+	endif()
 	# END VANGUARDMOD v0.6.0
 
 	set_target_properties(qagame

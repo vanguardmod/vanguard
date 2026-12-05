@@ -36,9 +36,13 @@ files ever disagree, those files win.
   zlib-style licence, used by the multi-region hitbox code
   (`src/game/g_mdx.c`, `src/cgame/cg_vanguard_mdx.c`).
 - **Bundled libraries** under [`vendor/`](vendor/), each under its own
-  licence: cJSON (Dave Gamble and contributors, MIT) and the SHA-1
+  licence: cJSON (Dave Gamble and contributors, MIT), the SHA-1
   implementation by Paul E. Jones (freeware licence in
-  `vendor/sha-1/license.txt`) are compiled into the release modules;
+  `vendor/sha-1/license.txt`) and [Monocypher](https://monocypher.org)
+  (Loup Vaillant, Michael Savage, Fabio Scotoni; CC0-1.0 or
+  BSD-2-Clause, `vendor/monocypher/LICENCE.md`; Ed25519 check of the
+  global WolfGuard ban list, qagame only) are compiled into the release
+  modules;
   LuaSQL (Kepler Project, MIT, `vendor/luasql/LICENSE`) and tinydir
   (tinydir authors, BSD-2-Clause) are only in the source tree. The
   release builds link no other libraries (no Lua, SQLite, SDL2, zlib,

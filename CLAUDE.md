@@ -95,6 +95,14 @@ Everything lives in `src/game/wolfguard/`:
     `wg_bridge_io.{c,h}` (socket/pipe, peer check; the only file with OS
     headers), `wg_sha256.{c,h}` (SHA-256/HMAC, in-tree). All SDK-free so
     `tests/wolfguard/run_tests.sh` builds them without the game.
+  - `wg_banlist.{c,h}`, `wg_banlist_io.{c,h}`, `wg_banlist_game.{c,h}`,
+    `wg_rootkeys.h`, `wg_ed25519.h` — the signed global ban list
+    (contract "VGBANLIST 1" in `wg_banlist.h`): downloaded from
+    vanguardmod.com in a worker thread, Ed25519-verified with
+    Monocypher (`vendor/monocypher/`, qagame only) against the root
+    public keys in `wg_rootkeys.h`, enforced by the host in every build
+    (no agent needed). Root/banlist private keys never go into the repo;
+    `tools/wg_keytool/` (`-DBUILD_WG_KEYTOOL=ON`) makes them.
   - `wg_banner.{c,h}` — startup banner / `wg_status`.
   - `wg_telemetry.c`, `wg_checks.c`, `wg_integrity.c` — open signal
     collectors (telemetry, plausibility checks, serverinfo integrity).
@@ -137,7 +145,13 @@ See `docs/CODING_STYLE.md` for the full list.
   - `cmake/ETL*.cmake` — upstream build system (vendored)
   - `src/game/wolfguard/` — WolfGuard interface, host side, bridge provider
   - `tests/wolfguard/` — bridge unit + end-to-end tests (`run_tests.sh`)
+  - `tests/wg_banlist/` — global ban list unit test + fixture (`run_tests.sh`)
   - `tools/wg_test_agent.py` — open test agent for the bridge protocol
+  - `src/game/g_vg_admin*.{c,h}` — built-in admin system (`!commands`,
+    levels, local bans); SDK-free core `g_vg_admin_core.c`, unit tests
+    `tests/admin/run_tests.sh`, game smoke test `tests/admin/smoke.sh`;
+    design `docs/ADMIN.md`
+  - `tools/wg_keytool/` — offline Ed25519 key tool for the ban list (never shipped)
   - `assets/` — Vanguard mod assets destined for the `.pk3` (currently empty)
   - `scripts/bootstrap.sh` — re-import upstream and produce a green build
   - `docs/{ARCHITECTURE,BUILDING,CODING_STYLE,WOLFGUARD}.md` — design docs

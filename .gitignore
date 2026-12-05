@@ -99,3 +99,8 @@ vendor/omnibot-runtime/
 
 # Build artefacts
 build/
+
+# WolfGuard ban-list private keys (tools/wg_keytool genroot/genkey).
+# They must never be committed; this only guards against accidents —
+# keep them outside the repository (e.g. ~/vanguardmod-keys/).
+*.key

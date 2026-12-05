@@ -147,7 +147,8 @@ named pipe, mutually authenticated, using a public protocol
 `tools/wg_test_agent.py`. It is **off by default** (`wg_bridge ""`) and
 then costs nothing. The startup banner says
 `WolfGuard: phase 2 bridge (verdicts via agent)` and
-`Provider: bridge off (no enforcement)` (or `agent connected
+`Provider: bridge off (no enforcement)` — no agent verdicts; the
+global ban list below is enforced regardless — (or `agent connected
 (enforcing)`, …); `wg_status` re-prints it and lists provider,
 enforcement, bridge, deny cache, telemetry, check and integrity state
 below it. With an agent connected the mod carries out its verdicts
@@ -156,6 +157,19 @@ disconnect screen; banned GUIDs are refused at connect from a persisted
 **deny cache**, which also works while the agent is down. The
 serverinfo keys `wg_agent` / `wg_proof` (read-only) show the agent
 state. Details: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md#enforcement-v090).
+
+**Global ban list (no setup needed).** Every server downloads the
+signed WolfGuard ban list from vanguardmod.com every 5 minutes (in a
+background thread) and refuses listed players at connect with the usual
+ban message; players already on the server are removed when a new list
+lists them. This works without an agent and without `wg_bridge`. The
+list is Ed25519-signed (root key compiled into the mod), expires after
+7 days and can never be rolled back to an older serial, so it is
+fetched over plain HTTP on purpose; redirects are not followed. It
+contains only SHA-256 hashes of player GUIDs and public ban ids — no
+names, IPs or reasons. The banner and `wg_status` show a `Ban list`
+line; the serverinfo key `wg_bl` holds the serial. Details:
+[`docs/WOLFGUARD.md`](docs/WOLFGUARD.md#global-ban-list).
 
 Phase 1 (v0.8.0) adds open, server-side signal collection that runs in
 every build. It only collects and logs — nothing is kicked or banned:
@@ -167,17 +181,50 @@ every build. It only collects and logs — nothing is kicked or banned:
 | `wg_checks` | `1` | usercmd plausibility checks, log only (`WolfGuard: check=...` lines in `games.log`, player as slot + GUID hash, no names). On by default; costs a few dozen operations per human usercmd, `0` disables it |
 | `wg_bridge` | `""` | socket path / pipe name of the WolfGuard agent; empty = bridge off. Command line only (`CVAR_INIT`) |
 | `wg_bridge_secret` | `""` | path of the bridge secret file; empty = `bridge.secret` next to the socket. Command line only |
+| `wg_banlist` | `1` | download and enforce the signed global ban list; `0` = off |
+| `wg_banlist_url` | vanguardmod.com | `http://` URL of the list (https and redirects are not supported — the list is signed). Command line only |
+| `wg_banlist_interval` | `300` | seconds between checks (minimum `60`) |
+| `wg_bl` | read-only | serverinfo key: serial of the enforced global ban list, `none` or `off` |
 | `wg_integrity` | read-only | serverinfo key: `ok` or `weak:<cvars>` for `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`, `sv_wh_active 1` (a self-report, not a protection claim) |
 | `wg_cvarrules` | empty | v0.9.0: name of the client cvar rule set applied on every map load (`configs/vanguard_cvarrules_<name>.cfg`); empty = `cup` on the cup profile while `vanguard_cup_cvarrules 1`, else none; `off` = none on every profile ([`docs/CVAR_RULES.md`](docs/CVAR_RULES.md)) |
 
 | Command | Who | What it shows |
 |---------|-----|---------------|
 | `wg_status` (rcon/console) | admin | banner, provider, collectors, integrity, cvar rule set (name, rules, bytes), agent state |
+| `wg_banlist_status` (rcon/console) | admin | global ban list: serial, entries, last update, expiry, source, last error |
+| `wg_banlist_refresh` (rcon/console) | admin | download the global ban list now (`wg_banlist refresh` works too) |
 | `wg_players [anon]` (rcon/console) | admin | v0.9.0: per player slot, GUID hash, WolfGuard tier and source, per-session check/cvar counters, name (`anon` omits it); recent actions this map. Never written to `games.log` |
 | `/wg_players [anon]` (client) | referees | the same table in the referee's console; others get "not allowed" |
-| `/wg_status` (client) | everyone | server-level state only: provider, agent, integrity, cvar rule set, actions this map |
+| `/wg_status` (client) | everyone | server-level state only: provider, agent, integrity, cvar rule set, global ban list, actions this map |
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
+
+## Admin system
+
+Built in (no Lua needed): admins get a **level** with named permissions
+and use familiar `!commands` in chat, as `/!command` in the console, or
+over rcon (`!kick 3`, `vg_adm kick 3`). Phase 1 commands: `!help`,
+`!admintest`, `!time`, `!listplayers`, `!kick`, `!ban` (time-limited or
+permanent, **local** to this server and separate from WolfGuard bans),
+`!unban`, `!showbans`, `!mute`/`!unmute` (with duration, survives
+reconnects), `!warn`, `!put`, `!spec999`, `!setlevel`, `!levlist`,
+`!levinfo`, `!readconfig`, `!lock`/`!unlock`, `!shuffle`, `!swap`,
+`!restart`, `!map`, `!nextmap`, `!cancelvote`, `!passvote`, `!rename`.
+Players are identified by `guid_sha256` (never the raw GUID); an admin
+can only act on lower levels; ambiguous names are refused, slot numbers
+are exact. First admin: `vg_admin_setlevel <slot> 5` from the server
+console or rcon.
+
+| Cvar | Default | What it does |
+|------|---------|--------------|
+| `vg_admin` | `1` | master switch (read at map start); `0` = no admin commands and no local ban check |
+| `vg_adminlevels` | `vg_adminlevels.cfg` | levels file (names, greetings, permissions); written with defaults when missing |
+| `vg_admindb` | `vg_admin.db` | admins, local bans, mutes, warnings; rewritten atomically on every change |
+| `vg_adminlog` | `vg_admin.log` | admin action log (short ids, no IPs); empty = off |
+| `vg_admin_warnexpire` | `1d` | how long a warning counts |
+| `vg_admin_warnlimit` | `0` | warnings until an automatic kick, `0` = never |
+
+Design, file formats and security notes: [`docs/ADMIN.md`](docs/ADMIN.md).
 
 ## Linking your player to your website account
 
@@ -278,6 +325,8 @@ matrix".
 
 ## More documentation in this repo
 
+- [`docs/ADMIN.md`](docs/ADMIN.md) — design of the built-in admin system
+  (levels, `!commands`, local bans, storage, security, GUI plan)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
 - [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)

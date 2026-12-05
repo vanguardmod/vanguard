@@ -35,6 +35,36 @@ every cvar: `docs/VG_FUN_MODE.md`.
   `cvar ... given initial values` warning every frame for float fun
   cvars (e.g. `vg_fun_fastreload_multiplier`).
 
+### Admin system
+
+- **VanguardMod now has its own admin system** (no Lua needed). Admins
+  get a level with permissions and use `!commands` in chat, as
+  `/!command` in the console, or over rcon (`!kick 3`, or prefix-less
+  `vg_adm kick 3`). Commands: `!help`, `!admintest`, `!time`,
+  `!listplayers`, `!kick`, `!ban`, `!unban`, `!showbans`, `!mute`,
+  `!unmute`, `!warn`, `!put`, `!spec999`, `!setlevel`, `!levlist`,
+  `!levinfo`, `!readconfig`, `!lock`, `!unlock`, `!shuffle`, `!swap`,
+  `!restart`, `!map`, `!nextmap`, `!cancelvote`, `!passvote`,
+  `!rename`. `!help` lists only what you may use.
+- **First admin:** `vg_admin_setlevel <slot> 5` from the server console
+  or rcon (slot numbers: `!listplayers`). Six default levels (Guest …
+  Server Owner) are written to `vg_adminlevels.cfg` on first start;
+  edit it and run `!readconfig`.
+- **Local bans** (`!ban <player> 7d reason`, no duration = permanent,
+  which needs the `permban` permission) apply to this server only and
+  are separate from WolfGuard bans; the connect screen says "local ban
+  #N". Mutes are stored too and survive reconnects. A plain number
+  without a unit (`!ban foo 7`) is refused on purpose.
+- Players are identified by `guid_sha256`, never the raw GUID; bots and
+  clients without a `cl_guid` cannot be banned or promoted (use
+  `!kick`). An admin can only act on lower levels; a name that matches
+  several players is refused with a list of slot numbers.
+- New cvars: `vg_admin` (default `1`, read at map start),
+  `vg_adminlevels`, `vg_admindb`, `vg_adminlog` (action log; rotate it
+  with your host's tools), `vg_admin_warnexpire` (`1d`),
+  `vg_admin_warnlimit` (`0` = no automatic kick). Details:
+  `docs/ADMIN.md` and chapter 3 of the manual.
+
 ### Downloads
 
 - **The manual is now in the download.** The VanguardMod manual PDF is
@@ -61,6 +91,39 @@ every cvar: `docs/VG_FUN_MODE.md`.
   holds up to 3 pending requests (81 characters each). If the server
   info is nearly full (it is limited to 1024 characters), a request is
   refused with a message instead of pushing other keys out.
+
+### WolfGuard: global ban list
+
+- **Every server now enforces the signed global WolfGuard ban list**
+  out of the box, with no agent and no setup: the server downloads it
+  from vanguardmod.com every 5 minutes (in a background thread, the
+  game never waits), checks its Ed25519 signature against the root key
+  compiled into the mod, and refuses listed players at connect with the
+  usual WolfGuard ban message (ban id + appeal link). Players already
+  on the server are removed when a new list lists them. Works with or
+  without `wg_bridge`; the agent's deny cache is unchanged.
+- **Integrity without https:** the list is fetched over plain HTTP on
+  purpose (the mod has no TLS stack); the signature, an expiry of 7 days
+  and a strictly increasing serial (older lists are refused) protect it.
+  Redirects are not followed and are logged with their target.
+- **New cvars:** `wg_banlist` (default `1`; `0` = off), `wg_banlist_url`
+  (command line only), `wg_banlist_interval` (default `300`, minimum
+  `60`). New serverinfo key `wg_bl` (serial of the enforced list,
+  `none` or `off`). `wg_status` and the banner show a "Ban list" line;
+  `wg_banlist_status` prints the details and `wg_banlist_refresh` (or
+  `wg_banlist refresh`) downloads at once.
+- The last good list is kept in `<homepath>/vanguard/wolfguard/banlist.txt`
+  (re-verified at every map start; an expired list is not enforced).
+- **Privacy:** the list contains only SHA-256 hashes of player GUIDs and
+  public ban ids — no names, no IP addresses, no reasons. The download
+  sends nothing about the server's players.
+- The website currently lists global bans (`G`) only; temporary entries
+  (`T`) are understood and enforced until their end time if they ever
+  appear.
+- For developers: Monocypher 4.0.2 (CC0 / BSD-2-Clause) is vendored in
+  `vendor/monocypher/` for the signature check (qagame only);
+  `tools/wg_keytool/` is the offline key tool (`-DBUILD_WG_KEYTOOL=ON`,
+  never shipped); `tests/wg_banlist/run_tests.sh` runs in CI.
 
 ### In-game changelog
 
