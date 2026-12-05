@@ -100,7 +100,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.7.4 | Fast-reload (`vg_fun_fastreload_multiplier`) | shipped |
 | v0.9.0 | Throwing knives (`vg_fun_throwknives_*`) | shipped |
 | v0.10.0 | Feature pack: shove, goomba, weapon wars, headshot-only, instagib, infinite sprint, low gravity, regeneration, knockback, body dragging (see below) | shipped |
-| unreleased | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`, `vg_fun_mapsettings`) and free gravity (`vg_fun_gravity`), see [For mappers](#for-mappers) | in review |
+| v0.11.0 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`, `vg_fun_mapsettings`) and free gravity (`vg_fun_gravity`), see [For mappers](#for-mappers) | shipped |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`) | backlog |
 
@@ -544,7 +544,7 @@ clamped where they are read.
 | `vg_fun_instagib` | 0 | 0/1 | Every damaging hit on an enemy kills |
 | `vg_fun_infinitesprint` | 0 | 0/1 | Sprint never drains stamina |
 | `vg_fun_lowgrav` | 1.0 | 0.1..1.0 | Gravity multiplier for players (0.5 = half gravity) |
-| `vg_fun_gravity` | 0 | 0, 100..1600 | Absolute player gravity in units/s² (0 = off, use `g_gravity`); `vg_fun_lowgrav` scales it. New after v0.10.0 (unreleased) |
+| `vg_fun_gravity` | 0 | 0, 100..1600 | Absolute player gravity in units/s² (0 = off, use `g_gravity`); `vg_fun_lowgrav` scales it. New in v0.11.0 |
 | `vg_fun_regen_health` | 0 | 0..100 | HP per second regenerated (0 = off) |
 | `vg_fun_regen_health_delay` | 5 | 0..60 | Seconds after the last damage before regeneration starts |
 | `vg_fun_regen_ammo` | 0 | 0..300 | Seconds between one free clip for every firearm (0 = off) |
@@ -646,7 +646,7 @@ clamped where they are read.
   off, and projectiles/items keep stock gravity. `ps.gravity` is part of
   the networked player state, so the client predicts it without a
   configstring entry.
-- **Free gravity** (after v0.10.0, unreleased): `vg_fun_gravity N` sets the players' gravity to N
+- **Free gravity** (since v0.11.0): `vg_fun_gravity N` sets the players' gravity to N
   units/s² regardless of the map's / server's `g_gravity` (stock 800;
   N is clamped to 100..1600, 0 = off). Made for moon or space maps (see
   [For mappers](#for-mappers)), but an operator can set it too. Same

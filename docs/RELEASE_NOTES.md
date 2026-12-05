@@ -5,6 +5,18 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+## v0.11.0 — Admin menu, German language, map-defined fun settings (2026-12-05)
+
+> Admins get an **in-game admin menu** (`/vg_adminmenu`), a name
+> history with `!finger` and `!seen`, admin chat, player reports and
+> offline bans. VanguardMod's own texts are now also available in
+> **German** (`/cl_lang de`). Map makers can ship their own **fun
+> settings** with a map (worldspawn keys or `maps/<mapname>.vgfun`), and
+> `vg_fun_gravity` sets any gravity. Cup mode keeps its rules; map fun
+> settings are ignored there. Existing admin levels files are not
+> changed: add the new permissions yourself (see below). The manual
+> (v0.7.0, English and German) comes inside the server download.
+
 ### Admin system, phase 2
 
 - **In-game admin menu:** `/vg_adminmenu` (bind a key, e.g.
