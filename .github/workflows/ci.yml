@@ -162,6 +162,18 @@ jobs:
           set -euo pipefail
           tests/admin/run_tests.sh
 
+      - name: i18n tests (vg_Tr segments, German catalogue complete)
+        run: |
+          # VanguardMod's own strings are translated (docs/I18N.md).
+          # tests/i18n/run_tests.sh checks the vg_Tr encoder/decoder
+          # (src/game/bg_vg_i18n.c, SDK-free C), that the extractor's
+          # msgid rule matches it, that assets/locale/vanguard.pot is up
+          # to date and that EVERY msgid has a German msgstr with intact
+          # placeholders - a new string without a translation fails here.
+          # Needs no build.
+          set -euo pipefail
+          tests/i18n/run_tests.sh
+
       - name: WolfGuard global ban list tests (Ed25519, VGBANLIST 1 parser)
         run: |
           # The signed global ban list (src/game/wolfguard/wg_banlist.c)
