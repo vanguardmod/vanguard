@@ -498,6 +498,11 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 		return;
 	}
 
+	/* VanguardMod fun mode: count panzer self-kills for the medpack
+	 * panzer (vg_fun_panzer_suicides). Before any state change, so the
+	 * victim is still "alive" here. No-op when off. */
+	vg_FunB_PlayerDie(self, attacker, meansOfDeath);
+
 	switch (meansOfDeath)
 	{
 	case MOD_FALLING:
@@ -2967,6 +2972,13 @@ qboolean G_RadiusDamage(vec3_t origin, gentity_t *inflictor, gentity_t *attacker
 
 	boxradius = M_SQRT2 * radius; // radius * sqrt(2) for bounding box enlargement --
 	// bounding box was checking against radius / sqrt(2) if collision is along box plane
+	/* VanguardMod fun mode: dynamite chain reaction and splash damage
+	 * to shootable projectiles (g_vg_fun_explosives.c). Only schedules
+	 * later detonations, never explodes here. No-op when off. Note: the
+	 * stock same-objective "dyno chaining" below still frees peer
+	 * dynamite on the same objective, as without the fun mode. */
+	vg_FunB_Explosion(origin, inflictor, attacker, damage, radius);
+
 	for (i = 0 ; i < 3 ; i++)
 	{
 		mins[i] = origin[i] - boxradius;
@@ -3136,6 +3148,14 @@ qboolean etpro_RadiusDamage(vec3_t origin, gentity_t *inflictor, gentity_t *atta
 
 	boxradius = M_SQRT2 * radius; // radius * sqrt(2) for bounding box enlargement --
 	// bounding box was checking against radius / sqrt(2) if collision is along box plane
+	/* VanguardMod fun mode: see G_RadiusDamage. Planted dynamite and
+	 * satchels run this function twice (players, then the world); the
+	 * hook runs on the world pass only, so each blast counts once. */
+	if (!clientsonly)
+	{
+		vg_FunB_Explosion(origin, inflictor, attacker, damage, radius);
+	}
+
 	for (i = 0 ; i < 3 ; i++)
 	{
 		mins[i] = origin[i] - boxradius;

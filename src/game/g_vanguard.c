@@ -865,6 +865,10 @@ void vg_Fun_Init(void)
 	vg_Fun_RegisterCvar("vg_fun_regen_ammo",           "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_knockback",            "1.0", CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_dragbodies",           "0",   CVAR_ARCHIVE);
+	/* Fun: explosives & projectiles (g_vg_fun_explosives.c): kicking,
+	 * party/medpack panzer, rocket physics, shootable projectiles,
+	 * dynamite. Registered there to keep this list conflict-free. */
+	vg_FunB_RegisterCvars();
 
 	/* Fun: play dead, poison syringes, dog tags, hurt speed (agent D).
 	 * All in g_vg_fun_d.c; every toggle defaults to off. */

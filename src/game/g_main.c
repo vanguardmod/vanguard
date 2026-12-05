@@ -4757,6 +4757,8 @@ void G_RunFrame(int levelTime)
 	/* Fun group D (play dead, poison, dog tags, hurt speed), same
 	 * per-frame cache pattern (g_vg_fun_d.c). */
 	vg_FunD_Refresh();
+	/* Fun group explosives & projectiles (g_vg_fun_explosives.c), same idea. */
+	vg_FunB_Refresh();
 	/* Group C fun features (sprees, insanity, crazy gravity, ...):
 	 * same per-frame cache refresh, plus the crazy-gravity timer. */
 	vg_FunC_Refresh();

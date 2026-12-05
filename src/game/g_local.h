@@ -558,6 +558,25 @@ struct gentity_s
 #endif
 
 	int lastSurfaceFlags;
+
+	/* VanguardMod fun mode: explosives & projectiles group
+	 * (g_vg_fun_explosives.c). Per-missile state of the party panzer,
+	 * steered rockets and shootable projectiles. In gentity_t because it
+	 * belongs to the projectile, and G_Spawn zeroes it, so a fresh
+	 * missile always starts with "nothing set":
+	 *   vgFunBFlags     VG_FB_* bits (g_vg_fun_explosives.c)
+	 *   vgFunBHp        hit points left while vg_fun_vulnerable applies
+	 *                   (own field: dynamite uses ->health for arming)
+	 *   vgFunBExpire    level.time the steered rocket explodes on its own
+	 *                   (replaces the stock 20 s nextthink, see
+	 *                   vg_FB_RocketThink)
+	 *   vgFunBTarget    homing target entity number + 1 (0 = none)
+	 *   vgFunBLastTime  level.time of the last physics step */
+	int vgFunBFlags;
+	int vgFunBHp;
+	int vgFunBExpire;
+	int vgFunBTarget;
+	int vgFunBLastTime;
 };
 
 /**
@@ -870,6 +889,11 @@ typedef struct
 	 * every map load / map_restart, so it is a per-map tally. */
 	int vgDogTags;            ///< enemy tags collected ("kill confirmed")
 	int vgDogTagsDenied;      ///< own team's tags saved ("denied")
+	/* VanguardMod fun mode (g_vg_fun_explosives.c, vg_fun_panzer_suicides):
+	 * panzer self-kills on this map. In pers on purpose: ClientSpawn
+	 * keeps pers, ClientConnect (every map change) clears it, which is
+	 * the "per map" rule of the medpack panzer. */
+	int vgPanzerSuicides;
 
 } clientPersistant_t;
 
@@ -1151,6 +1175,14 @@ struct gclient_s
 	int vgPoisonEnd;
 	int vgPoisonNextTick;
 	int vgPoisonNextInject;
+	/* VanguardMod fun mode: explosives & projectiles group
+	 * (g_vg_fun_explosives.c). Anti-spam timers, reset on every spawn by
+	 * the ClientSpawn memset (a fresh life may kick / party at once):
+	 *   vgKickNextTime   earliest level.time of the next grenade kick
+	 *   vgPartyNextTime  earliest level.time of the next party-panzer
+	 *                    pattern (a shot before it fires one rocket) */
+	int vgKickNextTime;
+	int vgPartyNextTime;
 };
 
 /**
