@@ -76,6 +76,12 @@
 #include "bg_vg_i18n.h"
 #include "g_vg_fun_a.h"
 
+/* How long the dropper cannot re-take his own grenade/clip drop just by
+ * touching it (ms). Long enough to toss it and step back, short enough
+ * that a drop nobody wants is not lost to him. Not a cvar: it is a
+ * usability fix, not a gameplay value. */
+#define VG_DROP_SELF_GRACE 3000
+
 /* Same spot and toss as the stock G_DropWeapon: 64 units in front of the
  * eyes' half height, 75 u/s along the (pitch-clamped) view, a small hop. */
 #define VG_DROP_OFFSET   64.0f
@@ -202,6 +208,20 @@ qboolean vg_FunDrop_CanTouch(gentity_t *item, gentity_t *other)
 		return qtrue;
 	}
 	if (level.time < item->vgDropTeamUntil && other->client->sess.sessionTeam != item->vgDropTeam)
+	{
+		return qfalse;
+	}
+	/* The dropper does not take his own drop straight back. A tossed
+	 * grenade or clip lands within touch reach of his feet, and with
+	 * cg_autoactivate 1 (the default) G_TouchTriggers would hand it
+	 * back in the very next frame, so the item seemed never to leave.
+	 * He can still take it back on purpose with +activate, or by touch
+	 * once VG_DROP_SELF_GRACE ms have passed (rig C test, 2026-12-05).
+	 * Weapons are not affected: G_DropWeapon items keep the stock
+	 * dropWeaponTime rule and need +activate anyway. */
+	if (other == item->parent && item->vgDropKind != VG_FUNA_KIND_WEAPON
+	    && level.time < item->spawnTime + VG_DROP_SELF_GRACE
+	    && !(other->client->pers.cmd.buttons & BUTTON_ACTIVATE))
 	{
 		return qfalse;
 	}
@@ -339,7 +359,10 @@ static void vg_Drop_Touch(gentity_t *self, gentity_t *other, trace_t *trace)
 	}
 
 	self->count -= given;
-	G_AddEvent(other, EV_ITEM_PICKUP, self->s.modelindex);
+	/* "Picked up a Grenade" for grenade drops (their entity is an ammo
+	 * pack in disguise, see vg_Drop_Nade), "an Ammo Pack" for clips. */
+	G_AddEvent(other, EV_ITEM_PICKUP, (self->vgDropKind == VG_FUNA_KIND_NADE)
+	           ? (int)GetWeaponTableData(self->vgDropWeapon)->item : self->s.modelindex);
 	G_LogPrintf("Item: %i %s\n", other->s.number, self->classname);
 	vg_FunA_Diag("drop pickup kind=%d client=%d given=%d left=%d", self->vgDropKind,
 	             other->s.number, given, self->count);
@@ -461,7 +484,21 @@ static qboolean vg_Drop_Nade(gentity_t *ent)
 		n = *slot;
 	}
 
-	drop = vg_Drop_Launch(ent, BG_GetItem(GetWeaponTableData(gw)->item), VG_FUNA_KIND_NADE);
+	/* The entity is an ammo-pack item that wears the grenade's world
+	 * model (s.modelindex2). The grenade weapon items themselves are not
+	 * drawable on the ground: cgame draws an IT_WEAPON item with the
+	 * weapon's pickup model (cg_ents.c CG_Item, W_PU_MODEL), and
+	 * grenade.weap defines none, so the renderer drew its placeholder
+	 * (coloured axis lines, rig C GIF check, 2026-12-05). With
+	 * modelindex2 set, CG_Item uses that model instead. The pickup event
+	 * still names the grenade (vg_Drop_Touch sends the grenade item). */
+	drop = vg_Drop_Launch(ent, BG_GetItem(ITEM_WEAPON_MAGICAMMO), VG_FUNA_KIND_NADE);
+	/* The Axis stick grenade item names models/weapons2/grenade/
+	 * grenade.md3, which stock WET does not ship (that also drew the
+	 * placeholder): use the thrown grenade's model from grenade.weap
+	 * instead. The Allied pineapple's item model exists. */
+	drop->s.modelindex2 = G_ModelIndex(gw == WP_GRENADE_LAUNCHER ? "models/ammo/grenade1.md3"
+	                                   : BG_GetItem(GetWeaponTableData(gw)->item)->world_model[0]);
 	drop->classname    = "vg_drop_nade";
 	drop->count        = n;
 	drop->vgDropWeapon = gw;
