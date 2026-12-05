@@ -687,6 +687,63 @@ static void test_proto(void)
 	      && !vg_AdmProto_ValidCmdName("abcdefghijklmnopqrstuvwxyz"), "proto: bad cmd names refused");
 }
 
+/* v0.12.0: admin panel messages (vgadm_out / vgadm_chat / vgadm_bans /
+ * vgadm_ban) - field validators, text cleaning and the hex transport
+ * between cgame and the UI module. One block per message type. */
+static void test_panel_proto(void)
+{
+	char txt[VG_ADMPROTO_TEXT_MAX];
+	char hex[VG_ADMPROTO_HEX_MAX];
+	char small[8];
+	int  v;
+
+	/* vgadm_out: the command field is a command name or "-"; the text
+	 * travels hex-encoded to the UI and must arrive byte for byte. */
+	check(vg_AdmProto_ValidCmdName("finger") && !vg_AdmProto_ValidCmdName("fin ger"), "panel out: command field");
+	vg_AdmProto_CleanText("^3!finger:^7 Bob\"; quit\n\x1d", txt, sizeof(txt));
+	checkStr(txt, "^3!finger:^7 Bob'; quit", "panel out: quote, line break and control bytes cleaned");
+	vg_AdmProto_HexEncode(txt, hex, sizeof(hex));
+	checkStr(hex, "5e332166696e6765723a5e3720426f62273b2071756974", "panel out: hex form");
+	check(vg_AdmProto_HexDecode(hex, txt, sizeof(txt)) == 0 && !strcmp(txt, "^3!finger:^7 Bob'; quit"),
+	      "panel out: hex round trip");
+	vg_AdmProto_HexEncode("", hex, sizeof(hex));
+	checkStr(hex, "-", "panel out: empty text encodes as '-'");
+	check(vg_AdmProto_HexDecode("-", txt, sizeof(txt)) == 0 && !txt[0], "panel out: '-' decodes to empty");
+	check(vg_AdmProto_HexDecode("4", txt, sizeof(txt)) == -1 && !txt[0], "panel out: odd length refused");
+	check(vg_AdmProto_HexDecode("4G", txt, sizeof(txt)) == -1, "panel out: non-hex refused");
+	check(vg_AdmProto_HexDecode("4A", txt, sizeof(txt)) == -1, "panel out: upper-case hex refused");
+	check(vg_AdmProto_HexDecode("4100", txt, sizeof(txt)) == -1, "panel out: NUL byte refused");
+	check(vg_AdmProto_HexDecode("", txt, sizeof(txt)) == -1, "panel out: empty argument refused");
+	check(vg_AdmProto_HexDecode("4142434445464748", small, sizeof(small)) == -1, "panel out: too long for buffer refused");
+	vg_AdmProto_HexEncode("ABCDEFGH", small, sizeof(small));
+	checkStr(small, "414243", "panel out: encoder cuts at a byte boundary");
+	vg_AdmProto_CleanText("abcdef^1x", small, sizeof(small));
+	checkStr(small, "abcdef", "panel out: no lone '^' at a cut");
+	vg_AdmProto_CleanText("a\tb", small, sizeof(small));
+	checkStr(small, "a b", "panel out: tab becomes a blank");
+
+	/* vgadm_chat: only the two known kinds. */
+	check(vg_AdmProto_ValidChatKind("ac") && vg_AdmProto_ValidChatKind("report"), "panel chat: kinds");
+	check(!vg_AdmProto_ValidChatKind("") && !vg_AdmProto_ValidChatKind("AC") && !vg_AdmProto_ValidChatKind("ac;x")
+	      && !vg_AdmProto_ValidChatKind(NULL), "panel chat: unknown kinds refused");
+
+	/* vgadm_bans <page> <pages> <total>: strict integers in range. */
+	check(vg_AdmProto_ParseInt("3", 1, 9999, &v) == 0 && v == 3, "panel bans: page");
+	check(vg_AdmProto_ParseInt("0", 1, 9999, &v) == -1, "panel bans: page below range");
+	check(vg_AdmProto_ParseInt("+3", 1, 9999, &v) == -1 && vg_AdmProto_ParseInt(" 3", 1, 9999, &v) == -1
+	      && vg_AdmProto_ParseInt("3a", 1, 9999, &v) == -1 && vg_AdmProto_ParseInt("", 1, 9999, &v) == -1
+	      && vg_AdmProto_ParseInt("-", -1, 9, &v) == -1, "panel bans: junk numbers refused");
+	check(vg_AdmProto_ParseInt("99999999999", 0, 2147483647, &v) == -1, "panel bans: overflow refused");
+	check(vg_AdmProto_ParseInt("2147483647", 0, 2147483647, &v) == 0 && v == 2147483647, "panel bans: int max");
+
+	/* vgadm_ban <num> <shortid> <secsleft> ...: */
+	check(vg_AdmProto_ParseInt("-1", -1, VG_ADMPROTO_SECS_MAX, &v) == 0 && v == -1, "panel ban: -1 = permanent");
+	check(vg_AdmProto_ParseInt("-2", -1, VG_ADMPROTO_SECS_MAX, &v) == -1, "panel ban: secsleft below -1 refused");
+	check(vg_AdmProto_ValidSid("1a2b3c4d") && vg_AdmProto_ValidSid("-"), "panel ban: short id");
+	check(!vg_AdmProto_ValidSid("1a2b3c4") && !vg_AdmProto_ValidSid("1a2b3c4d5") && !vg_AdmProto_ValidSid("1A2B3C4D")
+	      && !vg_AdmProto_ValidSid("") && !vg_AdmProto_ValidSid(NULL), "panel ban: bad short ids refused");
+}
+
 int main(void)
 {
 	test_perms();
@@ -698,6 +755,7 @@ int main(void)
 	test_rate();
 	test_db();
 	test_parse_robust();
+	test_panel_proto();
 	test_phase2_levels();
 	test_history();
 	test_proto();

@@ -102,12 +102,12 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
-msgid "^3admin:^7 too many commands, wait a few seconds"
+msgid "^3!{1}:^7 you do not have permission for this command (see !help)"
 msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
-msgid "^3!{1}:^7 you do not have permission for this command (see !help)"
+msgid "^3admin:^7 too many commands, wait a few seconds"
 msgstr ""
 
 #. vg_Tr
@@ -246,7 +246,7 @@ msgid "^3!readconfig:^7 {1} levels, {2} admins, {3} bans, {4} mutes, {5} warning
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_admin_cmds.c
+#: src/game/g_vg_admin_cmds.c src/ui/ui_vg_admin.c
 msgid "permanent"
 msgstr ""
 
@@ -1311,6 +1311,10 @@ msgstr ""
 msgid "UPSTREAM CREDITS"
 msgstr ""
 
+#: etmain/ui/ingame_main.menu
+msgid "Admin menu: players, admin actions and the admin panel"
+msgstr ""
+
 #: etmain/ui/main.menu
 msgid "VANGUARDMOD"
 msgstr ""
@@ -1323,7 +1327,7 @@ msgstr ""
 msgid "Thank you for playing VanguardMod"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "Not allowed at your admin level"
 msgstr ""
 
@@ -1392,19 +1396,23 @@ msgid "New name for RENAME"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."
+msgid "LAST RESULTS"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Actions use the slot number of the selected player. The answer appears under LAST RESULTS and in the console."
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
 msgid "Greyed-out buttons are not allowed at your admin level."
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "FINGER"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Level, id, last seen, aliases, warnings (in the console)"
+msgid "Level, id, last seen, aliases and warnings of the selected player"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1472,6 +1480,14 @@ msgid "Report the selected player to the online admins (uses the reason)"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "INFO PANEL"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Results, player search, bans and admin chat in one window"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Reload levels and marks from the server"
 msgstr ""
 
@@ -1480,7 +1496,7 @@ msgid "LIST PLAYERS"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Print !listplayers in the console (short ids)"
+msgid "!listplayers: slots, levels and short ids (under LAST RESULTS)"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1488,7 +1504,7 @@ msgid "SHOW BANS"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Print the local bans in the console"
+msgid "The local bans; INFO PANEL has the table with UNBAN"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1579,8 +1595,220 @@ msgstr ""
 msgid "Change to the selected map"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "CLOSE"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN PANEL"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "RESULTS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Answers to your admin commands"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "BANS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Local bans of this server, with UNBAN"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN CHAT"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Admin chat and player reports"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "new:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN MENU"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Back to the player list and the admin buttons"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Player:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Name, slot or #id; FINGER with an empty field: the selected player"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Level, id, first and last seen, aliases, warnings, mute and ban"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "SEEN"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "When a player was last here; searches all known names"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "PLAYER LIST"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!listplayers: slots, levels and short ids"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "LEVELS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!levlist: the admin levels of this server"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "LEVEL INFO"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!levinfo: the commands of the level in the search field, or of your own level"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "HELP"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!help: the commands you can use, with a short help"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "ADMIN TEST"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!admintest: your level as the server sees it"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "TIME"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "!time: the server's date and time"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "CLEAR"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Empty the results list"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Answers to your commands, newest at the bottom. The console shows them as well."
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Ban"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Id"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Time left"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Banned by"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Reason"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "PREVIOUS PAGE"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Show the previous page of bans"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "NEXT PAGE"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Show the next page of bans"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "RELOAD"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Load this page again from the server"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "UNBAN"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Remove the selected ban (!unban with its number)"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Page:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Local bans:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Only this server's own bans (!ban). WolfGuard bans are not listed here and cannot be lifted by an admin."
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Viewing the bans is not allowed at your admin level."
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Message:"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Text for the admin chat; only admins with the adminchat permission read it"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "SEND TO ADMINS"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Send the message to the online admins (/ac)"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Empty the chat list"
+msgstr ""
+
+#: etmain/ui/vg_adminpanel.menu
+msgid "Admin chat (/ac) and player reports (!report) while you are on the server."
 msgstr ""
 
 #, c-format
@@ -1597,6 +1825,10 @@ msgid "Unable to load selected changelog file."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
+msgid "expired"
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
 msgid "The admin menu works only on a server."
 msgstr ""
 
@@ -1610,6 +1842,14 @@ msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "Not allowed at your admin level."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Type a name or #id in the search field first."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Select a ban first."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c

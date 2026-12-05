@@ -122,6 +122,9 @@
 // their own (0x60+) so a future upstream feeder id cannot collide.
 #define FEEDER_VG_ADMINPLAYERS      0x60    // players: slot, name, team, admin level, marks
 #define FEEDER_VG_ADMINMAPS         0x61    // installed maps for !map
+#define FEEDER_VG_ADMINOUT          0x62    // admin panel: results of the admin's commands (v0.12.0)
+#define FEEDER_VG_ADMINCHAT         0x63    // admin panel: admin chat and reports (v0.12.0)
+#define FEEDER_VG_ADMINBANS         0x64    // admin panel: one page of local bans (v0.12.0)
 
 // display flags
 #define CG_SHOW_BLUE_TEAM_HAS_REDFLAG       0x00000001
