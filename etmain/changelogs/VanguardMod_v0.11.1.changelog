@@ -1,0 +1,48 @@
+^7VanguardMod v0.11.1^9 - Admin menu fixes (2026-12-05)
+
+Patch release for the in-game admin menu: the ^7mouse cursor^9 works again, buttons
+for commands your level does not have are ^7greyed out^9, the inputs have visible
+boxes and the German labels use the community wording. Spectator hints no longer
+show through open menus and the in-game changelog is easier to read. No
+server-side or config changes; the manual (v0.7.1, English and German) comes
+inside the server download.
+
+^3Admin menu
+
+* ^7Mouse works in the admin menu:^9 ^8/vg_adminmenu^9 now shows the mouse cursor.
+  Before, it kept the cursor state of the last menu: after a quick-chat (V),
+  team or class menu, or on a client that connected directly, no cursor was
+  drawn and the mouse seemed dead.
+
+* ^7Buttons follow your level:^9 buttons for commands your admin level does not have
+  are greyed out; hovering one shows "Not allowed at your admin level". Without
+  the map permission the map list is replaced by a short note. The server still
+  checks every command as before.
+
+* ^7REPORT button^9 for the selected player (uses the reason field); the one player
+  action a Regular (level 1) has by default.
+
+* ^7Visible input boxes^9 for reason and new name, and the duration is now a framed
+  selector (click = next value, right-click = previous) lined up with the other
+  labels.
+
+* ^7Readability:^9 team tags in brighter colours (the dark blue "AL" was hard to
+  read), the selected player row stays readable, a darker menu background keeps
+  map, centre prints and name tags from showing through, and the list refreshes
+  itself when your level changes while the menu is open.
+
+* ^7German labels^9 in the community wording: MAP NEU STARTEN, NACHSTE MAP, TEAMS
+  SPERREN / ENTSPERREN / TAUSCHEN, STUMMSCHALTEN, MAPS, "Level" instead of
+  "Stufe". Some English labels changed slightly to make that possible (RESTART
+  THIS MAP, LOAD NEXT MAP, LOCK / UNLOCK BOTH TEAMS, SWAP SIDES, MUTE CHAT,
+  UNMUTE CHAT, MAP LIST, "Lvl").
+
+^3Menus
+
+* ^7No spectator hints behind menus:^9 "Press ... to open Limbo Menu", the follow
+  hints and the centred "SPECTATOR" are hidden while a menu (ESC menu, admin
+  menu, changelog ...) is open; they showed through the buttons.
+
+* ^7Changelog window:^9 opaque background (the HUD no longer shows through), the
+  inactive NEWER/OLDER button is drawn greyed instead of invisible, a little
+  more line spacing, an empty line between bullets and yellow section headings.

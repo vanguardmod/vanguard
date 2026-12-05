@@ -35,6 +35,16 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 - **`VG_DIAG_DUMP`** also prints ETLegacy's own head centre
   (`stock head ... gap=`) next to `_vg_head`; the gap should be 0.00.
 
+## v0.11.1 — Admin menu fixes (2026-12-05)
+
+> Patch release for the in-game admin menu: the **mouse cursor** works
+> again, buttons for commands your level does not have are **greyed
+> out**, the inputs have visible boxes and the German labels use the
+> community wording. Spectator hints no longer show through open menus
+> and the in-game changelog is easier to read. No server-side or config
+> changes; the manual (v0.7.1, English and German) comes inside the
+> server download.
+
 ### Admin menu
 
 - **Mouse works in the admin menu:** `/vg_adminmenu` now shows the

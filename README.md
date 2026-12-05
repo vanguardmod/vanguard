@@ -19,16 +19,14 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.11.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.11.0)**
-  (2026-12-05): in-game admin menu (`/vg_adminmenu`), name history
-  with `!finger` / `!seen`, admin chat, `!report`, offline bans;
-  VanguardMod's own texts in German (`/cl_lang de`); map makers can set
-  fun settings per map (worldspawn keys or `maps/<mapname>.vgfun`) and
-  `vg_fun_gravity`. Cup Mode is unchanged. Existing admin levels files
-  need the new permissions added by hand (see the release notes).
-- **Previous:** [v0.10.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.10.0)
-  (2026-12-05): fun-mode feature pack, built-in admin system, global
-  WolfGuard ban list, multi-region hit fixes.
+- **Latest release: [v0.11.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.11.1)**
+  (2026-12-05): admin menu fixes - the mouse cursor works, buttons for
+  commands your level lacks are greyed out, visible input boxes, German
+  labels in community wording; spectator hints no longer show through
+  open menus. No server or config changes.
+- **Previous:** [v0.11.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.11.0)
+  (2026-12-05): in-game admin menu, name history, admin chat,
+  `!report`, offline bans, German language, map-defined fun settings.
 
 ## Download
 
