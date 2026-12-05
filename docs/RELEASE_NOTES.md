@@ -5,6 +5,36 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Fun-mode feature pack
+
+Eleven new fun-mode features, each with its own `vg_fun_*` cvar, all
+off by default and ignored on cup servers (`vg_fun 0`). Details and
+every cvar: `docs/VG_FUN_MODE.md`.
+
+- **Shove** (`vg_fun_shove`, `_strength`, `_cooldown`): push a player
+  in front of you with `+activate`, even with `g_shove 0`. Spawn-shielded
+  players can not shove enemies.
+- **Goomba stomp** (`vg_fun_goomba`, `_damage`): land on an enemy's head
+  to hurt him; damage grows with fall speed, credited as `MOD_CRUSH`.
+- **Weapon wars** (`vg_fun_weaponwar` = `panzer` / `sniper` / `rifle` /
+  `knife`, plus `_ammo_regen`, `_damage`, `_reload`): everyone spawns with
+  only that weapon plus knife and class tools. Bots take part.
+- **Headshot-only** (`vg_fun_headshotonly`) and **instagib**
+  (`vg_fun_instagib`), combinable with weapon wars.
+- **Infinite sprint** (`vg_fun_infinitesprint`), **low gravity**
+  (`vg_fun_lowgrav`), both client-predicted.
+- **Health and ammo regeneration** (`vg_fun_regen_health`,
+  `_regen_health_delay`, `vg_fun_regen_ammo`).
+- **Knockback multiplier** (`vg_fun_knockback`).
+- **Body dragging** (`vg_fun_dragbodies`): medics drag wounded teammates
+  into cover by holding `+activate`.
+- Players see the active features when they join; the new client
+  command `/vg_funinfo` lists them, and `vg_status` ends with an
+  `Active features` line.
+- Fixed: the server console no longer repeats a
+  `cvar ... given initial values` warning every frame for float fun
+  cvars (e.g. `vg_fun_fastreload_multiplier`).
+
 ### Downloads
 
 - **The manual is now in the download.** The VanguardMod manual PDF is
