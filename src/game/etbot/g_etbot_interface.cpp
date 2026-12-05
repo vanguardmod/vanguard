@@ -37,6 +37,10 @@ extern "C"
 {
 #include "../g_etbot_interface.h"
 qboolean G_IsOnFireteam(int entityNum, fireteamData_t **teamNum);
+/* VanguardMod fun mode (g_vg_fun_playdead.c): play-dead players are
+ * reported as dead to the bots. Declared here instead of including
+ * g_vanguard.h into this C++ file. */
+qboolean vg_FunD_LooksDead(gentity_t *ent);
 };
 
 #include "../../../vendor/Omnibot/Common/BotExports.h"
@@ -3259,7 +3263,11 @@ public:
 		if (pEnt && pEnt->inuse)
 		{
 			// Set any flags.
-			if (pEnt->health <= 0)
+			/* VanguardMod fun mode: a player playing dead
+			 * (vg_fun_playdead, vg_fun_playdead_bots 1) looks dead to
+			 * the bots too, so they walk past him. Never true in cup
+			 * mode. */
+			if (pEnt->health <= 0 || vg_FunD_LooksDead(pEnt))
 			{
 				_flags.SetFlag(ENT_FLAG_DEAD);
 			}

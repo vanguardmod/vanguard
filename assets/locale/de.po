@@ -446,6 +446,104 @@ msgstr "Rückstoß x{1}"
 msgid "medics drag bodies"
 msgstr "Sanitäter ziehen Körper"
 
+# Fun group D (g_vg_fun_d.c, g_vg_fun_playdead.c, g_vg_fun_poison.c,
+# g_vg_fun_dogtags.c): play dead, poison syringes, dog tags, hurt speed.
+msgid "play dead (/vg_playdead)"
+msgstr "tot stellen (/vg_playdead)"
+
+msgid "poison syringes {1}/{2}s"
+msgstr "Giftspritzen {1}/{2}s"
+
+msgid "dog tags (/vg_dogtags)"
+msgstr "Hundemarken (/vg_dogtags)"
+
+msgid "wounded are slower (below {1}{pct}, min x{2})"
+msgstr "Verwundete sind langsamer (unter {1}{pct}, min. x{2})"
+
+msgid "^7Kill confirmed: {1}^7's dog tag (^3{2}^7 total)."
+msgstr "^7Abschuss bestätigt: Hundemarke von {1}^7 (^3{2}^7 insgesamt)."
+
+msgid "^7Kill confirmed: dog tag collected (^3{1}^7 total)."
+msgstr "^7Abschuss bestätigt: Hundemarke eingesammelt (^3{1}^7 insgesamt)."
+
+msgid "^7{1}^7 took your dog tag."
+msgstr "^7{1}^7 hat deine Hundemarke genommen."
+
+msgid "^7{1}^7 collected {2}^7's dog tag."
+msgstr "^7{1}^7 hat die Hundemarke von {2}^7 eingesammelt."
+
+msgid "^7{1}^7 collected a dog tag."
+msgstr "^7{1}^7 hat eine Hundemarke eingesammelt."
+
+msgid "^7Denied: you saved {1}^7's dog tag."
+msgstr "^7Verhindert: du hast die Hundemarke von {1}^7 gerettet."
+
+msgid "^7Denied: dog tag saved."
+msgstr "^7Verhindert: Hundemarke gerettet."
+
+msgid "^7{1}^7 saved your dog tag."
+msgstr "^7{1}^7 hat deine Hundemarke gerettet."
+
+msgid "^3Dog tags^7: {1}"
+msgstr "^3Hundemarken^7: {1}"
+
+msgid "Dog tags are disabled on this server (fun mode feature: vg_fun 1 + vg_fun_dogtags 1)."
+msgstr "Hundemarken sind auf diesem Server aus (Fun-Modus-Feature: vg_fun 1 + vg_fun_dogtags 1)."
+
+msgid "^3Dog tags this map^7 (collected / denied):"
+msgstr "^3Hundemarken auf dieser Map^7 (eingesammelt / verhindert):"
+
+msgid "^7You can not play dead as a spectator."
+msgstr "^7Als Zuschauer kannst du dich nicht tot stellen."
+
+msgid "^7You can only play dead while alive."
+msgstr "^7Tot stellen geht nur, solange du lebst."
+
+msgid "^7Not while the match is paused."
+msgstr "^7Nicht während das Match pausiert ist."
+
+msgid "^7Your class can not play dead on this server."
+msgstr "^7Deine Klasse kann sich auf diesem Server nicht tot stellen."
+
+msgid "^7You can play dead again in {1} s."
+msgstr "^7Du kannst dich in {1} s wieder tot stellen."
+
+msgid "^7Not while carrying an objective."
+msgstr "^7Nicht während du ein Missionsziel trägst."
+
+msgid "^7You must stand on the ground to play dead."
+msgstr "^7Zum Totstellen musst du auf dem Boden stehen."
+
+msgid "^7You can not play dead right now (prone, mounted or getting up)."
+msgstr "^7Tot stellen geht gerade nicht (liegend, am Geschütz oder beim Aufstehen)."
+
+msgid "^7Lower your weapon first (no reload, scope or grenade in hand)."
+msgstr "^7Nimm zuerst die Waffe runter (kein Nachladen, kein Zielfernrohr, keine Granate in der Hand)."
+
+msgid "^7You are playing dead. Jump or fire to get up."
+msgstr "^7Du stellst dich tot. Springen oder Feuern zum Aufstehen."
+
+msgid "Play dead is disabled on this server (fun mode feature: vg_fun 1 + vg_fun_playdead 1)."
+msgstr "Tot stellen ist auf diesem Server aus (Fun-Modus-Feature: vg_fun 1 + vg_fun_playdead 1)."
+
+msgid "^7Stay down a moment longer."
+msgstr "^7Bleib noch einen Moment liegen."
+
+msgid "^1You have been poisoned by {1}^1! ^7Find a health pack."
+msgstr "^1Du wurdest von {1}^1 vergiftet! ^7Such ein Medipack."
+
+msgid "^7You poisoned {1}^7."
+msgstr "^7Du hast {1}^7 vergiftet."
+
+msgid "^7The poison has worn off."
+msgstr "^7Das Gift wirkt nicht mehr."
+
+msgid "^1Poisoned^7: {1} s left."
+msgstr "^1Vergiftet^7: noch {1} s."
+
+msgid "^2You have been cured of the poison."
+msgstr "^2Du wurdest vom Gift geheilt."
+
 msgid "^7Fun mode is off on this server (cup rules, vg_fun 0)."
 msgstr "^7Der Spaßmodus ist auf diesem Server aus (Cup-Regeln, vg_fun 0)."
 

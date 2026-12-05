@@ -34,6 +34,7 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod fun group D hooks (poison, dog tags) */
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_vanguard.h"        /* VanguardMod: fun-mode revive sprees (vg_FunC_SpreesRevive) and explosives & projectiles hooks (vg_FunB_*) */
 #include "g_lua.h"
@@ -432,6 +433,10 @@ void ReviveEntity(gentity_t *ent, gentity_t *traceEnt)
 		traceEnt->client->ps.pm_flags |= PMF_TIME_LOCKPLAYER;
 		traceEnt->client->ps.pm_time   = 2100;
 	}
+
+	/* VanguardMod fun mode: the revive undoes the death, so the revived
+	 * player's dog tag goes (vg_fun_dogtags_revive). */
+	vg_FunD_DogTagRevived(traceEnt);
 }
 
 /**
@@ -506,6 +511,14 @@ gentity_t *Weapon_Syringe(gentity_t *ent)
 	gentity_t *traceEnt;
 	int       i;
 	qboolean  refundAmmo;
+
+	/* VanguardMod fun mode (g_vg_fun_poison.c): a syringe on a living
+	 * enemy poisons him (vg_fun_poison). qfalse = not handled, the stock
+	 * code below runs unchanged (always in cup mode). */
+	if (vg_FunD_Syringe(ent))
+	{
+		return NULL;
+	}
 
 	AngleVectors(ent->client->ps.viewangles, forward, right, up);
 	CalcMuzzlePointForActivate(ent, forward, right, up, muzzleTrace);
@@ -620,6 +633,9 @@ gentity_t *Weapon_Syringe(gentity_t *ent)
 gentity_t *Weapon_AdrenalineSyringe(gentity_t *ent)
 {
 	ent->client->ps.powerups[PW_ADRENALINE] = level.time + 10000;
+
+	/* VanguardMod fun mode: adrenaline cures poison (vg_fun_poison_cure 4). */
+	vg_FunD_PoisonCure(ent, 4);
 
 	return NULL;
 }

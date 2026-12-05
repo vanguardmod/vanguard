@@ -101,6 +101,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.9.0 | Throwing knives (`vg_fun_throwknives_*`) | shipped |
 | v0.10.0 | Feature pack: shove, goomba, weapon wars, headshot-only, instagib, infinite sprint, low gravity, regeneration, knockback, body dragging (see below) | shipped |
 | v0.11.0 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`, `vg_fun_mapsettings`) and free gravity (`vg_fun_gravity`), see [For mappers](#for-mappers) | shipped |
+| v0.13.0 | Play dead, poison syringes, dog tags, wounded players slower ([group D](#play-dead-poison-syringes-dog-tags-hurt-speed-v0130)) | unreleased |
 | v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | in progress |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`): skill carry-over `vg_fun_classmod_carry` done in v0.13.0; max HP per class open | backlog |
@@ -723,6 +724,191 @@ VG_Drag: release medic=0 body=2 pos=(696 2380 -493)
 VG_Regen: ammo client=1 weapon=3 reserve=90
 VG_Knockback: client=2 scale=3.00 knockback=10 kvel=150
 ```
+
+## Play dead, poison syringes, dog tags, hurt speed (v0.13.0)
+
+Four more fun features ("group D"). Server code in
+`src/game/g_vg_fun_d.c` (cvars, cache, info, test command),
+`g_vg_fun_playdead.c`, `g_vg_fun_poison.c`, `g_vg_fun_dogtags.c`,
+`g_vg_fun_hurtspeed.c`; the rules (formulas, timings, who may pick up
+a tag) in the SDK-free `g_vg_fun_d_core.c`, unit-tested by
+`tests/fun_d/run_tests.sh` (CI). As every fun feature: **off by
+default**, ignored on cup servers (`vg_fun 0`), map-settable
+([For mappers](#for-mappers)), clamped where read, read once per
+server frame. Listed in the join line, `/vg_funinfo` and `vg_status`.
+No new asset, no new `MOD_*`.
+
+| Cvar | Default | Range | Description |
+|---|---|---|---|
+| `vg_fun_playdead` | 0 | 0/1 | Players can play dead with `/vg_playdead` |
+| `vg_fun_playdead_classes` | 0 | bitmask | Classes allowed (bits as `vg_fun_doublejump_classes`, 0 = all) |
+| `vg_fun_playdead_mintime` | 1000 | 0..10000 | ms lying before getting up is allowed |
+| `vg_fun_playdead_maxtime` | 30 | 0..300 | s until the automatic get-up (0 = never) |
+| `vg_fun_playdead_cooldown` | 5 | 0..120 | s after getting up before the next use |
+| `vg_fun_playdead_getup` | 1200 | 0..3000 | ms of the get-up (stock revive animation, movement locked); 0 = stand up at once |
+| `vg_fun_playdead_objective` | 0 | 0/1 | 1 = objective carriers may play dead too |
+| `vg_fun_playdead_bots` | 1 | 0/1 | 1 = Omni-bots treat a play-dead enemy as dead |
+| `vg_fun_poison` | 0 | 0/1 | Medic syringe on a living enemy poisons him |
+| `vg_fun_poison_damage` | 5 | 1..50 | Damage per tick |
+| `vg_fun_poison_interval` | 1000 | 250..5000 | ms between ticks |
+| `vg_fun_poison_duration` | 10 | 0..120 | s the poison lasts (0 = until cured or dead) |
+| `vg_fun_poison_lethal` | 1 | 0/1 | 0 = the poison stops at 1 HP |
+| `vg_fun_poison_cure` | 7 | bitmask | What cures: 1 health packs, 2 health cabinets, 4 adrenaline |
+| `vg_fun_poison_cooldown` | 1000 | 250..10000 | ms per medic between two injections |
+| `vg_fun_poison_ammo` | 1 | 0/1 | 1 = an injection uses up a syringe |
+| `vg_fun_poison_range` | 64 | 32..128 | Reach in units (stock syringe 64) |
+| `vg_fun_poison_effects` | 3 | bitmask | 1 hint to the victim, 2 message to the medic, 4 popup per tick |
+| `vg_fun_poison_slow` | 1.0 | 0.3..1.0 | Speed factor while poisoned (1.0 = off) |
+| `vg_fun_dogtags` | 0 | 0/1 | Killed players drop a dog tag |
+| `vg_fun_dogtags_lifetime` | 30 | 5..300 | s a tag lies around |
+| `vg_fun_dogtags_max` | 64 | 1..128 | Tags on the map at once; the oldest goes first |
+| `vg_fun_dogtags_xp` | 1 | 0..20 | Battle-sense XP per collected tag |
+| `vg_fun_dogtags_deny` | 1 | 0/1 | Team mates of the victim can take the tag away ("denied") |
+| `vg_fun_dogtags_revive` | 1 | 0/1 | Reviving the victim removes his tag |
+| `vg_fun_dogtags_announce` | 3 | bitmask | 1 collector, 2 victim, 4 everybody |
+| `vg_fun_dogtags_anydeath` | 0 | 0/1 | 1 = also drop on suicide, team kill, world death |
+| `vg_fun_hurtspeed` | 0 | 0/1 | Wounded players move slower |
+| `vg_fun_hurtspeed_start` | 50 | 1..100 | % of max health below which slowing starts |
+| `vg_fun_hurtspeed_floor` | 0.6 | 0.1..1.0 | Speed factor at 0 HP (linear in between) |
+| `vg_fun_hurtspeed_classes` | 0 | bitmask | Classes affected (0 = all) |
+
+### Activation
+
+```
+\rcon vg_fun 1
+\rcon map_restart
+\rcon vg_fun_playdead 1
+\rcon vg_fun_poison 1
+\rcon vg_fun_dogtags 1
+\rcon vg_fun_hurtspeed 1
+```
+
+Players: `bind x vg_playdead` (works with any cgame: unknown commands
+go to the server), `/vg_dogtags` for the tally.
+
+### Play dead
+
+- `/vg_playdead`: the player drops into a stock death animation
+  (forward or backward, chosen at random) and lies still. The view
+  freezes (the "corpse" does not turn with the mouse), the weapon is
+  not shown in his hands, the crosshair disappears, the box and the
+  shot height are the stock corpse ones.
+- **Getting up:** jump, fire or `/vg_playdead` again, once
+  `_mintime` ms have passed (a new press: holding jump from before does
+  not count). After `_maxtime` s automatically. The get-up uses the
+  stock revive animation with the movement locked for `_getup` ms. If
+  there is no room to stand (under a table) the player gets up crouched.
+- **Refused** (with a message) while: spectating or dead, the match is
+  paused, the class is not in `_classes`, the cooldown runs, carrying an
+  objective (unless `_objective 1`), in the air / on a ladder /
+  swimming, prone, mounted on an MG / tank / AA gun, during the stock
+  get-up lock, while the weapon is busy (reloading, switching, a cooked
+  grenade) or a scope / set weapon (mortar, MG bipod) is up.
+- **Damage:** a play-dead player can be shot and killed like anyone;
+  dying ends the act (the real death animation follows). Picking up an
+  objective while lying stands him up (with `_objective 0`).
+- **Bots:** with `_bots 1` the Omni-bot interface reports a play-dead
+  player as dead (`ENT_FLAG_DEAD`), so bots walk past him. Omni-bots
+  never play dead themselves.
+- **Switch-off:** `vg_fun_playdead 0` (or a restart into cup mode)
+  stands every play-dead player up at once.
+- **Prediction:** the pose is one networked flag (`EF_VG_PLAYDEAD` =
+  the former `EF_SPARE0`, the only free bit of the 24 eFlags bits the
+  engine sends). `bg_pmove.c` reads it on both sides: no movement /
+  jump / fire / zoom / lean / prone, corpse box and view height, frozen
+  view, the death animation is not overwritten. The server toggles the
+  flag, so the client predicts the very first command one snapshot late
+  (like any server-side change); afterwards client and server run the
+  same code. Cup servers never set the flag, so every new branch is
+  skipped.
+
+### Poison syringes
+
+- A medic's syringe on a **living enemy** within `_range` units
+  poisons him: `_damage` every `_interval` ms for `_duration` s
+  (0 = until cured or dead). The stock syringe trace ignores enemies on
+  purpose (it looks for wounded team mates behind them), so the poison
+  makes its own trace with the same muzzle point and antilag; only when
+  the first hit is a living enemy does it take the shot. Team mates,
+  bodies and empty air keep the stock revive / heal behaviour.
+- Not on spawn-shielded players. One injection per medic per
+  `_cooldown` ms; a second injection refreshes the timer and takes over
+  the kill credit. With `_ammo 1` an injection uses up a syringe (a
+  refused one gives it back).
+- **Cure:** health packs (medic packs and map health items), health
+  cabinets (also at full HP) and adrenaline, as set in `_cure`. Respawn
+  and revive end it too.
+- **Kill credit:** the medic (if still on the server), means of death
+  `MOD_SYRINGE` ("was killed by"). Note: the stock statistics leave
+  `MOD_SYRINGE` out of damage/kill stats, so poison damage does not
+  show in `+stats`; the kill counts in the score and XP.
+- **Feedback:** the stock pain feedback with every tick (sound, red
+  flash, view kick), plus `_effects` texts and the optional slowdown
+  `_slow`. Upside-down view and "can not attack" were left out on
+  purpose.
+- Poison damage has no hit point: the multi-region hitbox skips it,
+  `vg_fun_headshotonly` blocks it, `vg_fun_instagib` makes the first
+  tick lethal. A paused match pauses the poison.
+
+### Dog tags
+
+- A player killed by an **enemy** drops a tag on the floor where he
+  fell (not on suicides, team kills or world deaths unless `_anydeath
+  1`). The tag is the stock mine marker of the **victim's** team
+  (`models/multiplayer/mine_marker/axis_marker.md3` /
+  `allied_marker.md3` from W:ET pak0), spinning so it reads as a pickup.
+- An enemy of the victim who walks over it **collects** it ("kill
+  confirmed": +1 on his tally, `_xp` battle-sense XP); a team mate of
+  the victim **denies** it (tag removed, counted as "denied"). Corpses,
+  spectators and play-dead players do not pick tags up.
+- Tags vanish after `_lifetime` s; at most `_max` lie on the map (the
+  oldest goes). A revive removes the revived player's newest tag
+  (`_revive 1`). Switching the feature off removes all tags.
+- **Tally:** per map (cleared on every map load / `map_restart`).
+  `/vg_dogtags` prints collected / denied per player; at the start of
+  the intermission everybody gets a top-3 line (`Dog tags: 1. ...`).
+  Log lines `VG_DogTag: confirm|deny|ranking ...` for stats tools.
+- Why a mine marker: an `ET_GENERAL` entity can not carry a skin, so
+  the model must have its texture embedded; the helmets cannot be used.
+  A real dog-tag model is a follow-up (owner assets, licence-clean).
+
+### Hurt speed (wounded players are slower)
+
+- Below `_start` % of the maximum health the player moves slower,
+  linearly down to `_floor` x speed at 0 HP. Example with the defaults
+  (50 %, 0.6), 100-HP soldier: full speed down to 50 HP, x0.8 at 25 HP,
+  x0.6 near 0 HP. Max health includes the medic team bonus.
+- Implemented on `ps.speed` (g_active.c sets it every command): every
+  pmove speed (run, sprint, crouch, prone, swim, ladder) derives from
+  it, and `ps.speed` is a networked playerState field, so the client
+  predicts with the server's value (like `ps.gravity` for low gravity).
+  Health only changes on the server, so there is nothing to mispredict.
+  No `CS_VG_FUN` key needed. Combines multiplicatively with the poison
+  slowdown and the objective carrier's speed.
+
+### Test command and diagnostic
+
+`vg_fund_test` (server console / rcon, **only with `developer 1`**)
+drives the features for headless tests with bots (bots never send
+client commands): `playdead <cl>`, `poison <medic> <victim>`,
+`cure <cl> <bit>`, `hp <cl> <hp>`, `kill <attacker> <victim>`,
+`goto <cl> <entnum>`, `state <cl>`, `tags`. It never bypasses the cup
+lock or the toggles. `tests/fun_d/smoke.sh` uses it (by hand: needs a
+server build, the WET assets and Omni-bot).
+
+With `developer 1` the server log gets:
+
+```
+VG_PlayDead: down client=3 legsAnim=... torsoAnim=...
+VG_PlayDead: up client=3 why=maxtime anim=1 after=3000ms
+VG_Poison: inject medic=1 victim=4 damage=5 interval=1000 duration=10
+VG_Poison: tick victim=4 attacker=1 damage=5 health=73
+VG_Poison: end victim=4 attacker=1 why=healthpack health=58
+VG_DogTag: drop tag=97 victim=4 team=2 attacker=1 pos=(...)
+VG_DogTag: remove tag=97 victim=4 why=confirmed
+```
+
+`VG_DogTag: confirm|deny|ranking` lines are always logged (game log).
 
 ## Sprees, insanity, crazy gravity, fear, XP (v0.13.0)
 

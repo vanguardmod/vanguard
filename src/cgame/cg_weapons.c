@@ -1363,6 +1363,13 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	qboolean        shouldDrawMuzzleFlashDlight = ((shouldDrawMuzzleFlash && cg_muzzleFlashDlight.integer == 0) || (cg_muzzleFlashDlight.integer > 1 && !(cg_muzzleFlashDlight.integer == 3 && ps && isSelfFirstPerson)));
 
 	// {{{ early returns
+	/* VanguardMod fun mode: a player playing dead (EF_VG_PLAYDEAD, set
+	 * only by a fun-mode server) holds no weapon, like a real corpse -
+	 * otherwise the weapon in the hand of the "body" gives him away. */
+	if (cent->currentState.eFlags & EF_VG_PLAYDEAD)
+	{
+		return;
+	}
 	// don't draw any weapons when the binocs are up
 	if (cent->currentState.eFlags & EF_ZOOMING)
 	{
@@ -2720,6 +2727,13 @@ void CG_AddViewWeapon(playerState_t *ps)
 	}
 
 	if (ps->pm_type == PM_INTERMISSION)
+	{
+		return;
+	}
+
+	/* VanguardMod fun mode: no first-person weapon while playing dead
+	 * (EF_VG_PLAYDEAD, predicted playerState; never set in cup mode). */
+	if (ps->eFlags & EF_VG_PLAYDEAD)
 	{
 		return;
 	}

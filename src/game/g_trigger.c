@@ -33,6 +33,7 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod fun group D hooks (poison, dog tags) */
 
 /**
  * @brief InitTrigger
@@ -768,6 +769,10 @@ void heal_touch(gentity_t *self, gentity_t *other, trace_t *trace)
 
 	for (i = 0; i < clientcount; i++)
 	{
+		/* VanguardMod fun mode: a health cabinet cures poison
+		 * (vg_fun_poison_cure 2), also when the player is at full HP. */
+		vg_FunD_PoisonCure(touchClients[i], 2);
+
 		healvalue = MIN(touchClients[i]->client->ps.stats[STAT_MAX_HEALTH] - touchClients[i]->health, self->damage);
 
 		if (self->health != -9999)

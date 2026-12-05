@@ -947,6 +947,10 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 		self->die = body_die;
 	}
 
+	/* VanguardMod fun group D (g_vg_fun_d.c): end play dead / poison,
+	 * drop a dog tag. No-op in cup mode. */
+	vg_FunD_PlayerDie(self, attacker, meansOfDeath);
+
 	CalculateRanks();
 
 	// automatically go to limbo from tank
