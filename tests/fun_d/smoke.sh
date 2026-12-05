@@ -75,17 +75,28 @@ FAILS=0
 pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; FAILS=$((FAILS + 1)); }
 
+# rcon <cmd>: prints the reply AND appends it to rcon.log. Why: what
+# a command prints synchronously (G_Printf inside an rcon command) is
+# redirected to the rcon reply by the engine and never reaches the
+# server log, so the checks below look at both files.
 rcon() {
+	rcon_raw "$*" | tee -a "${WORK}/rcon.log"
+}
+rcon_raw() {
 	python3 - "${PORT}" "${PASS}" "$*" <<'EOF'
 import socket, sys
 port, pw, cmd = int(sys.argv[1]), sys.argv[2], sys.argv[3]
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.settimeout(0.6)
+# Up to 1 s for the first reply packet, then only 0.15 s for more: the
+# checks poll a lot, and a fixed long timeout per call made the slow
+# parts (lifetime / cap checks) race against the tag expiry.
+s.settimeout(1.0)
 s.sendto(b"\xff\xff\xff\xffrcon " + pw.encode() + b" " + cmd.encode("latin1"), ("127.0.0.1", port))
 out = []
 try:
     while True:
         data, _ = s.recvfrom(65535)
+        s.settimeout(0.15)
         t = data[4:].decode("latin1")
         if t.startswith("print\n"):
             t = t[6:]
@@ -98,8 +109,12 @@ EOF
 expect() { if printf '%s' "$1" | grep -Eq -- "$2"; then pass "$3"; else fail "$3"; printf '%s\n' "$1" | tail -n 15; fi; }
 expect_not() { if printf '%s' "$1" | grep -Eq -- "$2"; then fail "$3"; printf '%s\n' "$1" | tail -n 15; else pass "$3"; fi; }
 # log_since <mark>: server log lines after line number <mark>
-log_lines() { wc -l < "${WORK}/server.log"; }
-log_since() { tail -n "+$(( $1 + 1 ))" "${WORK}/server.log"; }
+# A mark is "<server.log lines>:<rcon.log lines>".
+log_lines() { echo "$(wc -l < "${WORK}/server.log"):$(wc -l < "${WORK}/rcon.log")"; }
+log_since() {
+	tail -n "+$(( ${1%%:*} + 1 ))" "${WORK}/server.log"
+	tail -n "+$(( ${1##*:} + 1 ))" "${WORK}/rcon.log"
+}
 # wait_log <mark> <regex> <seconds>: until the log after <mark> matches
 wait_log() {
 	local i
@@ -111,7 +126,7 @@ wait_log() {
 }
 # state <cl> -> "team health speed playdead poisoned tags denied"
 state() {
-	rcon "vg_fund_test state $1" | sed -n 's/.*state client=[0-9]* team=\([0-9]*\) class=\([0-9]*\) health=\(-\{0,1\}[0-9]*\) speed=\([0-9]*\) playdead=\([01]\) poisoned=\([01]\) tags=\([0-9]*\) denied=\([0-9]*\).*/\1 \2 \3 \4 \5 \6 \7 \8/p' | head -n 1
+	rcon_raw "vg_fund_test state $1" | sed -n 's/.*state client=[0-9]* team=\([0-9]*\) class=\([0-9]*\) health=\(-\{0,1\}[0-9]*\) speed=\([0-9]*\) playdead=\([01]\) poisoned=\([01]\) tags=\([0-9]*\) denied=\([0-9]*\).*/\1 \2 \3 \4 \5 \6 \7 \8/p' | head -n 1
 }
 
 # --- private basepath: etmain + the mod dir under test
@@ -138,6 +153,7 @@ EOF
 
 start_server() {
 	: > "${WORK}/server.log"
+	: >> "${WORK}/rcon.log"
 	( cd "${WORK}" && exec "${ETLDED}" +set dedicated 1 +set net_port "${PORT}" \
 		+set fs_basepath "${BASE}" +set fs_homepath "${HOME_}" +set fs_game vanguard \
 		+set com_ansiColor 0 +set rconpassword "${PASS}" +set omnibot_path "${WORK}/omni-bot" \
@@ -145,13 +161,21 @@ start_server() {
 	SRV_PID=$!
 	local o
 	for _ in $(seq 1 120); do
-		o="$(rcon status)"
+		o="$(rcon_raw status)"
 		if printf '%s' "$o" | grep -Eq "^map +: *$2"; then pass "server up on $2 (port ${PORT}, vg_fun $1)"; return 0; fi
 		sleep 0.5
 	done
 	fail "server up on $2"
 	tail -n 40 "${WORK}/server.log"
 	exit 1
+}
+
+# playing: true once the match runs (gamestate 0 = GS_PLAYING). Why:
+# even with g_doWarmup 0 the first map starts in warmup and the stock
+# code does a map_restart when the match begins (seen ~30 s in), which
+# respawns every bot and wipes per-life state in the middle of a check.
+playing() {
+	rcon_raw gamestate | grep -Eq '"gamestate" is: *"0'
 }
 
 # bots_up <maxbots> <need>: until <need> living players are in a team
@@ -164,7 +188,7 @@ bots_up() {
 			read -r t cls hp rest <<< "$(state "$c")" || true
 			if [ -n "${hp:-}" ] && { [ "$t" = 1 ] || [ "$t" = 2 ]; } && [ "$hp" -gt 0 ]; then n=$((n + 1)); fi
 		done
-		if [ "$n" -ge "$want" ]; then pass "$n players alive in teams"; return 0; fi
+		if [ "$n" -ge "$want" ] && playing; then pass "$n players alive in teams"; return 0; fi
 		sleep 1
 	done
 	fail "bots up"
@@ -201,7 +225,11 @@ expect_not "$R" "play dead|poison syringes|dog tags|wounded are slower" "vg_stat
 # --- play dead
 rcon "vg_fun_playdead 1" > /dev/null
 rcon "vg_fun_playdead_maxtime 3" > /dev/null
-rcon "vg_fun_playdead_cooldown 4" > /dev/null
+rcon "vg_fun_playdead_cooldown 20" > /dev/null
+# The bot keeps "pressing" jump/fire while lying, which stands him up
+# once _mintime is over; a _mintime above _maxtime makes the automatic
+# get-up the only way out (max wins over min, see the core rules).
+rcon "vg_fun_playdead_mintime 10000" > /dev/null
 R="$(rcon vg_status)"
 expect "$R" "play dead \(/vg_playdead\)" "vg_status lists play dead"
 M=$(log_lines)
@@ -223,7 +251,7 @@ if [ -n "${DOWN}" ]; then
 	expect "$(log_since "$M")" "VG_PlayDead: up client=${DOWN} why=maxtime anim=1 after=(29|30|31)[0-9][0-9]ms|why=state" "play dead: get-up after ~3000 ms with animation"
 	M2=$(log_lines)
 	rcon "vg_fund_test playdead ${DOWN}" > /dev/null
-	wait_log "$M2" "VG_PlayDead: refused client=${DOWN}: (You can play dead again|You can only)" 2 && pass "play dead: cooldown refuses" || fail "play dead: cooldown refuses"
+	wait_log "$M2" "VG_PlayDead: refused client=${DOWN}: .*(You can play dead again|You can only)" 2 && pass "play dead: cooldown refuses" || fail "play dead: cooldown refuses"
 else
 	fail "play dead: no bot could lie down"
 	log_since "$M" | grep VG_PlayDead | tail -n 10
@@ -231,6 +259,7 @@ fi
 # switch-off stands everybody up
 rcon "vg_fun_playdead_maxtime 0" > /dev/null
 rcon "vg_fun_playdead_cooldown 0" > /dev/null
+rcon "vg_fun_playdead_mintime 1000" > /dev/null
 M=$(log_lines)
 DOWN=""
 for _ in $(seq 1 60); do
@@ -313,7 +342,11 @@ if [ -n "${TAG}" ]; then
 	for _ in $(seq 1 10); do
 		COL="$(pick 1)"
 		rcon "vg_fund_test goto ${COL} ${TAG}" > /dev/null
-		if wait_log "$M2" "VG_DogTag: confirm ${COL} ${AL}" 1; then break; fi
+		# a bot walking by may beat the teleported one to it
+		if wait_log "$M2" "VG_DogTag: confirm [0-9]+ ${AL}" 1; then
+			COL="$(log_since "$M2" | sed -n "s/.*VG_DogTag: confirm \([0-9]*\) ${AL}.*/\1/p" | head -n 1)"
+			break
+		fi
 		COL=""
 	done
 	if [ -n "${COL}" ]; then
@@ -375,7 +408,9 @@ C="$(pick 1)"
 rcon "vg_fund_test hp ${C} 25" > /dev/null
 sleep 0.3
 set -- $(state "$C")
-if [ "${4:-0}" = 256 ] || { [ "${3:-0}" -gt 25 ] && [ "${4:-0}" -lt 320 ]; }; then pass "hurt speed: 25 HP -> speed ${4} (0.8 x 320 = 256)"; else fail "hurt speed: 25 HP speed ($*)"; fi
+# 0.8 x 320 = 256 at 100 max HP; the team's medics raise max health
+# (then the factor is a bit lower), so accept 0.6..0.8 x 320.
+if [ "${3:-0}" = 25 ] && [ "${4:-0}" -ge 192 ] && [ "${4:-0}" -le 256 ]; then pass "hurt speed: 25 HP -> speed ${4} (<= 0.8 x 320)"; else fail "hurt speed: 25 HP speed ($*)"; fi
 rcon "vg_fund_test hp ${C} 999" > /dev/null
 sleep 0.3
 set -- $(state "$C")

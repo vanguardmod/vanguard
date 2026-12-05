@@ -392,9 +392,14 @@ void vg_FunD_TestCmd(void)
 			num = atoi(buf);
 			if (num >= MAX_CLIENTS && num < level.num_entities && g_entities[num].inuse)
 			{
-				VectorCopy(g_entities[num].r.currentOrigin, a->client->ps.origin);
-				a->client->ps.origin[2] += 32.0f;
-				VectorClear(a->client->ps.velocity);
+				vec3_t org;
+
+				/* The stock teleport (links the entity, sets the
+				 * teleport bit, keeps the view): a raw ps.origin write
+				 * let a bot fall through the floor in the first test. */
+				VectorCopy(g_entities[num].r.currentOrigin, org);
+				org[2] += 40.0f;
+				TeleportPlayer(a, org, a->client->ps.viewangles);
 				G_Printf("vg_fund_test: client %d moved to entity %d\n", a->s.number, num);
 			}
 		}
