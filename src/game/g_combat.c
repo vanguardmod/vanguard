@@ -1803,6 +1803,7 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 		int                     mdx_hit_type;
 		vec_t                   mdx_fraction;
 		animScriptImpactPoint_t mdx_ip;
+		vec3_t                  vgHitEnd; /* shot ray end behind the target, see below */
 
 		mdx_gentity_to_grefEntity(targ, &refent,
 		    targ->timeShiftTime ? targ->timeShiftTime : level.time);
@@ -2011,11 +2012,43 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 			}
 		}
 
-		if (mdx_hit_test(muzzleTrace, point, targ, &refent,
+		/* v0.10.0 fix: test the capsules against the shot ray THROUGH
+		 * the player, not against the segment muzzle -> point.
+		 * `point` is where the bullet trace ENTERED the player's
+		 * AABB (tr.endpos), and mdx_hit_warp clamps the closest
+		 * approach to the segment, so every capsule was measured
+		 * from the box's entry face: a shot straight through the
+		 * visible head or torso (head/spine are ~16 units behind the
+		 * side faces) counted as "AABB hit but no capsule" and was
+		 * rejected by strict mode. Only hits whose entry point
+		 * happened to lie inside a capsule (top-of-box head shots,
+		 * the wide chest cylinder) got through. Found in the v0.10.0
+		 * rig test (debug shots at a standing player through the head
+		 * centre were rejected). Extending the segment 128 units
+		 * past the entry point (more than the largest player AABB
+		 * diagonal, ~90 units standing) lets mdx_hit_warp find the
+		 * real closest approach inside the box; mdx_hit_test still
+		 * picks the capsule hit first along the ray (lowest fraction). */
+		{
+			vec3_t vgShotDir;
+
+			VectorSubtract(point, muzzleTrace, vgShotDir);
+			if (VectorNormalize(vgShotDir) > 0.f)
+			{
+				VectorMA(point, 128.f, vgShotDir, vgHitEnd);
+			}
+			else
+			{
+				VectorCopy(point, vgHitEnd);
+			}
+		}
+
+		if (mdx_hit_test(muzzleTrace, vgHitEnd, targ, &refent,
 		                 &mdx_hit_type, &mdx_fraction, &mdx_ip))
 		{
 			float       mult;
 			hitRegion_t mapped_hr;
+			qboolean    vgHelmetPopped = qfalse; /* this hit knocked the helmet off */
 
 			/* VANGUARDMOD-DIAG: Phase 6.1.3 instrumentation.
 			 * Surfaces raw IMPACTPOINT values, hit_type,
@@ -2030,10 +2063,13 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 			 * KNEE_LEFT=8 LEGS=9 NUM=10. */
 			if (vg_Hitbox_DebugActive())
 			{
+				/* attacker/target added in v0.10.0 so the line can
+				 * be attributed in a log with several players. */
 				G_Printf("VG_DIAG: mdx_hit_test -> hit_type=%d "
-				         "impactpoint=%d fraction=%.3f mod=%d\n",
+				         "impactpoint=%d fraction=%.3f mod=%d attacker=%d target=%d\n",
 				         mdx_hit_type, (int)mdx_ip,
-				         (double)mdx_fraction, (int)mod);
+				         (double)mdx_fraction, (int)mod,
+				         (int)(attacker - g_entities), (int)(targ - g_entities));
 			}
 
 			/* v0.5.1: actual strict-hitbox reject. mdx_hit_test
@@ -2115,6 +2151,7 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 				if (!(targ->client->ps.eFlags & EF_HEADSHOT))
 				{
 					G_AddEvent(targ, EV_LOSE_HAT, DirToByte(dir));
+					vgHelmetPopped = qtrue; /* for the VG_DIAG hit line below */
 					if (mod != MOD_K43_SCOPE && mod != MOD_GARAND_SCOPE)
 					{
 						take = (int)(take * 0.8f);
@@ -2134,6 +2171,25 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 						hitEventType = HIT_HEADSHOT;
 					}
 				}
+			}
+
+			/* Who hit whom, with what result: the mdx_hit_test line
+			 * above only has the region, so a server log with several
+			 * players could not be attributed (owner request,
+			 * v0.10.0). `take` is the damage after the region
+			 * multiplier and, for HEAD, after the helmet absorb;
+			 * `helmet` says whether this hit knocked the helmet off
+			 * (first head hit of the life: 0.8x absorb, except
+			 * scoped rifles) or it was already gone (full damage).
+			 * Same gate as the other VG_DIAG lines
+			 * (vanguard_hitbox_debug). */
+			if (vg_Hitbox_DebugActive())
+			{
+				G_Printf("VG_DIAG: hit attacker=%d target=%d region=%s mult=%.2f take=%d hp_before=%d helmet=%s mod=%d\n",
+				         (int)(attacker - g_entities), (int)(targ - g_entities),
+				         vg_Hitbox_RegionName(mdx_ip), (double)mult, take, targ->health,
+				         mdx_ip != IMPACTPOINT_HEAD ? "n/a" : (vgHelmetPopped ? "popped(first head hit)" : "already-off"),
+				         (int)mod);
 			}
 
 			if (mapped_hr != HR_NUM_HITREGIONS)

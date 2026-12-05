@@ -172,7 +172,7 @@ if(BUILD_SERVER_MOD)
 		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_denycache.c"
 	)
 
-	# Signed global WolfGuard ban list (after v0.9.0): fetched from
+	# Signed global WolfGuard ban list (since v0.10.0): fetched from
 	# vanguardmod.com and enforced by the host on every server, with or
 	# without an agent. wg_banlist = SDK-free parser/verifier (unit test
 	# tests/wg_banlist/), wg_banlist_io = worker thread + minimal HTTP +

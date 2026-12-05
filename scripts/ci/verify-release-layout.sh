@@ -38,7 +38,8 @@
 # Bundled manual: set
 #   VG_EXPECT_MANUAL="v0.5.0"
 # (the tag scripts/ci/fetch-manual.sh fetched) to require
-# manual/vanguardmod-manual-<tag>.pdf (PDF only) in the SERVER ZIP. The
+# manual/vanguardmod-manual-<tag>.pdf and the German
+# manual/vanguardmod-manual-<tag>-de.pdf (PDF only) in the SERVER ZIP. The
 # client ZIP must never contain manual/ (owner decision: manual goes to
 # admins in the server ZIP and is a separate release asset; the client
 # ZIP stays minimal) — checked always, independent of this variable. build-all.yml sets it whenever the manual was fetched, so a
@@ -95,6 +96,9 @@ check_manual() {
 	[ -n "${VG_EXPECT_MANUAL}" ] || return 0
 	has_entry "manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf" ||
 		fail "no manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf (VG_EXPECT_MANUAL)"
+	# German manual too (bilingual since v0.10.0).
+	has_entry "manual/vanguardmod-manual-${VG_EXPECT_MANUAL}-de.pdf" ||
+		fail "no manual/vanguardmod-manual-${VG_EXPECT_MANUAL}-de.pdf (VG_EXPECT_MANUAL)"
 }
 
 # is_skipped <platform> — exit 0 if the platform may be absent.

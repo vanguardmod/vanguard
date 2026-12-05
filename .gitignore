@@ -5,6 +5,8 @@
 
 # Test server runtime artefacts
 /scripts/testserver/server.log
+# PID of the rig's own server (rig-env.sh, VG_SERVER_PIDFILE)
+/scripts/testserver/server.pid
 # Test rig output (scripts/testserver/README.md): client log + screenshots
 /scripts/testserver/client.log
 /scripts/testserver/shots/

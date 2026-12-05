@@ -3,7 +3,17 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
-## Unreleased
+## v0.10.0 — Fun-mode feature pack, admin system, global ban list (2026-12-05)
+
+> Fun servers get eleven new optional features (shove, goomba stomp,
+> weapon wars, instagib, regeneration and more), every server gets a
+> built-in **admin system** (`!commands`, levels, local bans) and
+> enforces the signed **global WolfGuard ban list** out of the box.
+> Multi-region hit detection is fixed: the helmet now comes off only
+> once, and shots through the head or body are no longer thrown away as
+> misses, so expect more hits to register than in v0.9.0. Cup mode
+> keeps its rules; the fun features are ignored there. The manual (v0.6.1,
+> English and German) now comes inside the server download.
 
 ### Fun-mode feature pack
 
@@ -67,11 +77,12 @@ every cvar: `docs/VG_FUN_MODE.md`.
 
 ### Downloads
 
-- **The manual is now in the download.** The VanguardMod manual PDF is
-  attached to every release on its own, and the server ZIP carries it
-  under `manual/` (the client ZIP stays pk3-only). The bundled manual release
-  is pinned in `docs/MANUAL_VERSION` (manual v0.5.0, which documents
-  v0.9.0).
+- **The manual is now in the download, in English and German.** The
+  VanguardMod manual PDFs (`vanguardmod-manual-<tag>.pdf` and the German
+  `vanguardmod-manual-<tag>-de.pdf`) are attached to every release on
+  their own, and the server ZIP carries both under `manual/` (the client
+  ZIP stays pk3-only). The bundled manual release is pinned in
+  `docs/MANUAL_VERSION` (manual v0.6.1).
 
 ### For players
 
@@ -91,6 +102,32 @@ every cvar: `docs/VG_FUN_MODE.md`.
   holds up to 3 pending requests (81 characters each). If the server
   info is nearly full (it is limited to 1024 characters), a request is
   refused with a message instead of pushing other keys out.
+
+### Hit detection fixes
+
+- **The helmet now comes off once, as intended.** With the multi-region
+  hitboxes (`vanguard_hitbox_mode 1`, the default) the "lost helmet"
+  state of a player was wiped again right after every head hit when the
+  shooter had any ping (lag compensation restored the player's flags
+  from before the hit). The helmet flew off on every head hit, stayed
+  on the model and the HUD head, and every head hit got the 80 % helmet
+  reduction instead of only the first. Now: first head hit of a life
+  knocks the helmet off at 80 % damage (scoped K43/Garand: full), every
+  later head hit does full head damage, and the helmet is back only
+  after a respawn (a revive keeps it off, as in stock ET).
+- **Shots through the body are no longer rejected as misses.** The
+  capsule test measured the shot only up to where it entered the
+  player's bounding box, so a bullet through the middle of the head or
+  torso (which lie well inside the box) often counted as "AABB hit but
+  no capsule" and did no damage with `vanguard_hitbox_strict 1` (the
+  default). The test now follows the shot through the whole box. In a
+  rig test with 10 debug shots through a standing player's head and
+  body from the side and back, 8 were rejected before and none after;
+  expect noticeably more hits to register than in v0.9.0.
+- `vanguard_hitbox_debug 1`: the `VG_DIAG: mdx_hit_test` line now names
+  `attacker=` and `target=`, and a new `VG_DIAG: hit` line shows the
+  region, multiplier, final damage, the target's health before the hit
+  and the helmet state (`popped(first head hit)` / `already-off`).
 
 ### WolfGuard: global ban list
 

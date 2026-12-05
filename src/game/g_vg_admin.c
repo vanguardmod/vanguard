@@ -41,6 +41,8 @@
 #include "g_vg_link_core.h"          /* vg_Link_GuidValid / vg_Link_GuidHash */
 #include "wolfguard/wg_messages.h"   /* WG_Msg_FormatUtc(Ceil)               */
 
+#include <time.h>                    /* time(): vg_Admin_Now (see there)    */
+
 /* Default file names; also used when a cvar holds an unsafe name. */
 #define VG_ADMIN_DEF_LEVELS  "vg_adminlevels.cfg"
 #define VG_ADMIN_DEF_DB      "vg_admin.db"
@@ -136,11 +138,16 @@ vg_admin_db_t *vg_Admin_DB(void)
 
 int vg_Admin_Now(void)
 {
-	qtime_t qt;
+	/* Wall clock straight from the C library (Unix seconds are UTC by
+	 * definition). Do NOT use the return value of trap_RealTime: the
+	 * engine's Com_RealTime returns a success flag (1), not the time.
+	 * Found in the v0.10.0 real-client test: every admin log line was
+	 * stamped 1970-01-01T00:00:01Z, and because "now" never advanced,
+	 * timed bans/mutes never expired and warnings never aged out (same
+	 * bug as wg_players.c, fixed there in v0.9.0). */
+	time_t t = time(NULL);
 
-	/* trap_RealTime returns time(NULL) of the server host (UTC
-	 * seconds); the struct gets the local calendar time, unused here. */
-	return trap_RealTime(&qt);
+	return t > 0 ? (int)t : 0;
 }
 
 int vg_Admin_ExpiryFrom(int now, int secs)
@@ -1211,8 +1218,11 @@ static void vg_admin_cmdAdmintest(vg_admin_ctx_t *ctx)
 static void vg_admin_cmdTime(vg_admin_ctx_t *ctx)
 {
 	qtime_t qt;
-	int     t = trap_RealTime(&qt);
+	int     t = vg_Admin_Now(); /* NOT trap_RealTime's return value (= 1, see vg_Admin_Now) */
 	char    utc[32];
+
+	/* Only for the local calendar time in the struct. */
+	trap_RealTime(&qt);
 
 	if (WG_Msg_FormatUtc((unsigned long)t, utc, sizeof(utc)) != 0)
 	{

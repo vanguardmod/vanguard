@@ -38,6 +38,14 @@ VG_CLIENT_HOME="${VG_CLIENT_HOME:-${HOME}/.etlegacy-vanguard-client}"
 VG_SERVER_LOG="${VG_SERVER_LOG:-${VG_RIG_DIR}/server.log}"
 VG_CLIENT_LOG="${VG_CLIENT_LOG:-${VG_RIG_DIR}/client.log}"
 
+# PID file of the rig's OWN dedicated server (gitignored). run.sh writes
+# its PID here right before it `exec`s etlded (exec keeps the PID), and
+# vg_kill_server stops exactly that process. Why: other dedicated servers
+# may run on the same box (other worktrees, other agents, long-running
+# headless test servers on other ports); a name-based `pkill -x
+# etlded.x86_64` would stop all of them.
+VG_SERVER_PIDFILE="${VG_SERVER_PIDFILE:-${VG_RIG_DIR}/server.pid}"
+
 # Where shot.sh puts screenshots (gitignored).
 VG_SHOT_DIR="${VG_SHOT_DIR:-${VG_RIG_DIR}/shots}"
 
@@ -55,7 +63,7 @@ VG_CLIENT_NAME="${VG_CLIENT_NAME:-VGTester}"
 VG_MAXBOTS="${VG_MAXBOTS:-7}"
 
 export VG_RIG_DIR VG_REPO VG_ENGINE_DIR VG_DISPLAY VG_SERVER_HOME VG_CLIENT_HOME \
-	VG_SERVER_LOG VG_CLIENT_LOG VG_SHOT_DIR VG_HOST VG_PORT VG_RCON_PASSWORD \
+	VG_SERVER_LOG VG_CLIENT_LOG VG_SERVER_PIDFILE VG_SHOT_DIR VG_HOST VG_PORT VG_RCON_PASSWORD \
 	VG_CLIENT_NAME VG_MAXBOTS
 
 # vg_rcon <command...> — rcon via rcon.py, prints the reply.
@@ -69,14 +77,39 @@ vg_kill_client() {
 	while pgrep -x etl.x86_64 >/dev/null; do sleep 0.5; done
 }
 
-# vg_kill_server — stop the dedicated server (SIGTERM = clean shutdown;
-# SIGKILL after 10 s if it hangs).
+# vg_server_pid — print the PID of the rig's own server and return 0, or
+# return 1 if it is not running. The PID from the pidfile is only trusted
+# if that process is still an etlded.x86_64 (comm check): after a crash
+# or reboot the PID can have been reused by an unrelated process, which
+# must never be signalled.
+vg_server_pid() {
+	local pid
+	[ -r "$VG_SERVER_PIDFILE" ] || return 1
+	pid="$(cat "$VG_SERVER_PIDFILE" 2>/dev/null || true)"
+	case "$pid" in '' | *[!0-9]*) return 1 ;; esac
+	[ "$(cat "/proc/$pid/comm" 2>/dev/null || true)" = "etlded.x86_64" ] || return 1
+	echo "$pid"
+}
+
+# vg_kill_server — stop the rig's OWN dedicated server, i.e. the PID in
+# $VG_SERVER_PIDFILE (SIGTERM = clean shutdown; SIGKILL after 10 s if it
+# hangs). Deliberately NOT `pkill -x etlded.x86_64`: that would also stop
+# every other dedicated server on the machine (see VG_SERVER_PIDFILE).
+# A server started by hand without the pidfile is left alone on purpose.
 vg_kill_server() {
-	pkill -x etlded.x86_64 || true
+	local pid
+	if ! pid="$(vg_server_pid)"; then
+		rm -f "$VG_SERVER_PIDFILE"
+		return 0
+	fi
+	kill "$pid" 2>/dev/null || true
 	for _ in $(seq 1 20); do
-		pgrep -x etlded.x86_64 >/dev/null || return 0
+		vg_server_pid >/dev/null || break
 		sleep 0.5
 	done
-	pkill -9 -x etlded.x86_64 || true
-	while pgrep -x etlded.x86_64 >/dev/null; do sleep 0.5; done
+	if vg_server_pid >/dev/null; then
+		kill -9 "$pid" 2>/dev/null || true
+		while vg_server_pid >/dev/null; do sleep 0.5; done
+	fi
+	rm -f "$VG_SERVER_PIDFILE"
 }

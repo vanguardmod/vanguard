@@ -216,9 +216,10 @@ git push origin v0.8.0-rc1
   for all 7 platforms in the pk3 and qagame/tvgame for all 7 in the
   server ZIP. If it says "macOS not included", see "macOS backfill".
 - **`manual/` present in the server ZIP** (`unzip -l` shows
-  `manual/vanguardmod-manual-<tag>.pdf`, the tag from
+  `manual/vanguardmod-manual-<tag>.pdf` and
+  `manual/vanguardmod-manual-<tag>-de.pdf`, the tag from
   `docs/MANUAL_VERSION`; PDF only, no HTML), **no `manual/` in the
-  client ZIP**, and the release lists the PDF as a separate asset. An
+  client ZIP**, and the release lists both PDFs as separate assets. An
   rc may lack it (warning in the `package` job) if the manual was not
   published yet; a final release never does.
 - Download the draft's ZIPs and spot-check (`unzip -l`, `file`; the
@@ -246,17 +247,20 @@ player's core dump needs exactly those files.
 
 ### Bundled manual
 
-Since the release after v0.9.0 the **server ZIP** carries the manual in
-`manual/` (`vanguardmod-manual-<manual tag>.pdf`, original asset name;
-PDF only — the docs release's HTML and web ZIP are for hosting the
-manual online and are not bundled), and the release gets the same PDF
-as a separate asset. The client ZIP gets no manual (it stays minimal;
+Since v0.10.0 the **server ZIP** carries the manual in
+`manual/` (`vanguardmod-manual-<manual tag>.pdf` and the German
+`vanguardmod-manual-<manual tag>-de.pdf`;
+original asset names; PDF only — the docs release's HTML and web ZIPs
+are for hosting the manual online and are not bundled), and the release
+gets the same PDFs as separate assets. Both languages are required: a
+docs release with only one of them counts as missing (owner decision:
+everything bilingual). The client ZIP gets no manual (it stays minimal;
 players normally auto-download the pk3), and `verify-release-layout.sh`
 fails if `manual/` shows up in it. The manual is not built here: the package job
 (`build-all.yml`, step "Fetch the pinned manual",
 `scripts/ci/fetch-manual.sh`) downloads them with `gh release download`
 from the vanguardmod/docs release named in **`docs/MANUAL_VERSION`**
-(the PDF only; the download is checked for being non-empty and
+(the two PDFs only; each download is checked for being non-empty and
 starting with `%PDF`).
 
 - **Why pinned, not "latest":** reproducible builds. Re-running a tag

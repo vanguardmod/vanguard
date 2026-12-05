@@ -82,6 +82,12 @@ echo "   log          : $LOG"
 echo "   map          : $MAP"
 echo
 
+# Record our PID for vg_kill_server (rig-env.sh). `exec` below replaces
+# this shell with etlded under the SAME PID, so $$ is the server's PID.
+# Lets rig-up.sh/rig-down.sh stop only this server, never other
+# etlded.x86_64 processes running on the same machine.
+echo "$$" >"$VG_SERVER_PIDFILE"
+
 # rconpassword on the command line, not in server.cfg: it is the rig's
 # documented local password (rig-env.sh, VG_RCON_PASSWORD) and keeping
 # it out of the cfg means the cfg never looks like a production
