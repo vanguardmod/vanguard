@@ -97,6 +97,14 @@ extern vmCvar_t g_pronedelay;
  * Audit: docs/notes/PHASE_12_DOUBLEJUMP_RECON.md §2. */
 #ifndef CGAMEDLL
 void trap_Cvar_VariableStringBuffer(const char *varName, char *buffer, int bufsize);
+/* VanguardMod fun-mode map settings: the server branch reads the
+ * *effective* value (a map's override such as vg_fun_doublejump 1 from
+ * worldspawn / maps/<mapname>.vgfun, otherwise the raw cvar). Defined in
+ * g_vanguard.c, declared here because bg_pmove.c does not include
+ * g_vanguard.h; keep the signature in sync. It is the same value
+ * vg_Fun_UpdateConfigstring publishes in CS_VG_FUN, so cgame (which
+ * reads the configstring below) predicts exactly what the server does. */
+void vg_Fun_EffectiveString(const char *cvar_name, char *buf, int bufsize);
 #endif
 
 static int vg_pm_cvar_int(const char *name, int default_value)
@@ -111,7 +119,8 @@ static int vg_pm_cvar_int(const char *name, int default_value)
 	 * or server-only cvars like vanguard_dev) fall back to default_value. */
 	Q_strncpyz(buf, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), name), sizeof(buf));
 #else
-	trap_Cvar_VariableStringBuffer(name, buf, sizeof(buf));
+	/* Effective value incl. map settings, see the declaration above. */
+	vg_Fun_EffectiveString(name, buf, sizeof(buf));
 #endif
 	if (buf[0] == '\0')
 	{
@@ -139,7 +148,8 @@ static float vg_pm_fun_float(const char *name, float cup_default)
 #ifdef CGAMEDLL
 	Q_strncpyz(buf, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), name), sizeof(buf));
 #else
-	trap_Cvar_VariableStringBuffer(name, buf, sizeof(buf));
+	/* Effective value incl. map settings, see the declaration above. */
+	vg_Fun_EffectiveString(name, buf, sizeof(buf));
 #endif
 	if (buf[0] == '\0')
 	{
@@ -180,8 +190,11 @@ static qboolean vg_pm_weaponwar_on(void)
 #ifdef CGAMEDLL
 	Q_strncpyz(buf, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), "vg_fun_weaponwar"), sizeof(buf));
 #else
-	trap_Cvar_VariableStringBuffer("vg_fun_weaponwar", buf, sizeof(buf));
+	/* Effective value incl. map settings, see the declaration above. */
+	vg_Fun_EffectiveString("vg_fun_weaponwar", buf, sizeof(buf));
 #endif
+	/* "off"/"none" (accepted silently by qagame's parser too) and every
+	 * other word fall through to qfalse, as before. */
 	return (!Q_stricmp(buf, "panzer") || !Q_stricmp(buf, "sniper")
 	        || !Q_stricmp(buf, "rifle") || !Q_stricmp(buf, "knife")) ? qtrue : qfalse;
 }

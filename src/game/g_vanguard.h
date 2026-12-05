@@ -350,6 +350,13 @@ void vg_Fun_GetString(const char *cvar_name, const char *cup_default, char *buf,
 void vg_Fun_RegisterCvar(const char *name, const char *cup_default, int cvar_flags);
 
 /**
+ * @brief qtrue if name was registered through vg_Fun_RegisterCvar on this
+ *        map start. Used by the map-settings glue to warn about a
+ *        whitelist entry without a registered cvar (a typo).
+ */
+qboolean vg_Fun_IsRegistered(const char *name);
+
+/**
  * @brief Mode query — fast path for log-line tagging and similar
  *        hot uses. Equivalent to `(vg_fun.integer != 0)` but reads
  *        more cleanly at call sites.
@@ -363,6 +370,67 @@ qboolean vg_Fun_IsActive(void);
  *        leaderboard endpoints can bucket events per mode.
  */
 const char *vg_Fun_ModeString(void);
+
+/**
+ * @brief The value of a vg_fun_* cvar as the game should use it right
+ *        now: the map setting (see below) when one applies, otherwise
+ *        the raw cvar string. Does NOT apply the cup lock itself; the
+ *        callers (vg_Fun_UpdateConfigstring and bg_pmove.c's server
+ *        branch) check vg_fun separately, exactly as they did with the
+ *        raw cvar. bg_pmove.c declares it itself (it does not include
+ *        this header), so keep the signature in sync there.
+ */
+void vg_Fun_EffectiveString(const char *cvar_name, char *buf, int bufsize);
+
+/* ------------------------------------------------------------------ */
+/* Fun-mode map settings — "for mappers" (g_vg_funmap.c,              */
+/* g_vg_funmap_core.c). A map suggests fun settings via worldspawn    */
+/* keys "vg_fun_*" or a sidecar maps/<mapname>.vgfun; they override   */
+/* the operator's cvars for that map only while vg_fun 1 and          */
+/* vg_fun_mapsettings 1, without ever writing a cvar. Docs:           */
+/* docs/VG_FUN_MODE.md "For mappers".                                 */
+/* ------------------------------------------------------------------ */
+
+/** Operator switch, registered in g_cvars.c (default 1, CVAR_ARCHIVE). */
+extern vmCvar_t vg_fun_mapsettings;
+
+/**
+ * @brief Start a new map's settings: clear the table and collect the
+ *        whitelisted "vg_fun_*" keys of the worldspawn entity. Call from
+ *        SP_worldspawn, while level.spawnVars holds the worldspawn keys.
+ */
+void vg_FunMap_CollectWorldspawn(void);
+
+/**
+ * @brief Read maps/<mapname>.vgfun (sidecar wins over worldspawn for
+ *        the same key), remember the operator's cvar values as the
+ *        baseline and log one line with what was applied or why it was
+ *        ignored. Call from vg_Fun_Init after all vg_fun_* cvars are
+ *        registered (G_InitGame runs it after the entities are spawned).
+ */
+void vg_FunMap_Finish(void);
+
+/**
+ * @brief If a map setting applies to cvar_name right now, copy its value
+ *        into buf and return qtrue. Applies only with vg_fun 1 and
+ *        vg_fun_mapsettings 1. If the operator changed that cvar during
+ *        the map (value differs from the baseline taken at map start),
+ *        the operator wins: the map setting is dropped for the rest of
+ *        the map and one line is logged.
+ */
+qboolean vg_FunMap_Lookup(const char *cvar_name, char *buf, int bufsize);
+
+/**
+ * @brief ", "-separated short description of the map settings that
+ *        currently apply ("weapon war sniper, gravity 400"), "" if none.
+ */
+void vg_FunMap_Describe(char *buf, int bufsize);
+
+/**
+ * @brief Map settings exist for this map but are not applied because
+ *        the operator set vg_fun_mapsettings 0 (for /vg_funinfo).
+ */
+qboolean vg_FunMap_IgnoredByOperator(void);
 
 /* ------------------------------------------------------------------ */
 /* Throwing knives — fun-mode feature (g_vg_throwknife.c).            */
@@ -461,6 +529,13 @@ float vg_FunKnockback_Scale(void);
 
 /** @brief Player gravity scale, 1.0 when off. */
 float vg_FunLowGrav_Scale(void);
+
+/**
+ * @brief Base gravity for players: vg_fun_gravity (clamped 100..1600)
+ *        when set, else stockGravity (= g_gravity). vg_FunLowGrav_Scale
+ *        is multiplied on top by the caller (ClientThink_real).
+ */
+float vg_FunGravity_Base(float stockGravity);
 
 /**
  * @brief Per-client fun-mode work once per ClientThink: health and

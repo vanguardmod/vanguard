@@ -99,6 +99,13 @@ removed):
     `/vg_link` (account linking) has its own game-free contract test:
     `tests/vg_link/run_tests.sh` (also run by CI), with the SHA-256
     vectors the vanguardmod.com poller tests against.
+    The fun-mode map settings ("for mappers") have a game-free test of
+    their whitelist and sidecar parser, `tests/funmap/run_tests.sh`
+    (also run by CI), and a headless smoke test with its own `etlded`
+    on port 27995, `tests/funmap/smoke.sh <etlded> <qagame.so>
+    <mod-dir> <etmain>` (sidecar in a pk3, worldspawn keys via the
+    stock `maps/<map>.ent` override, cup lock, `vg_fun_mapsettings`,
+    operator override, map change; run by hand).
     The translated texts (`vg_Tr`, German catalogue) have game-free
     tests too: `tests/i18n/run_tests.sh` (also run by CI,
     `docs/I18N.md`).

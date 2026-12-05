@@ -36,6 +36,7 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod: vg_FunMap_CollectWorldspawn (SP_worldspawn) */
 
 #ifdef FEATURE_LUA
 #include "g_lua.h"
@@ -988,6 +989,13 @@ void SP_worldspawn(void)
 
 	G_SpawnString("gravity", "800", &s);
 	trap_Cvar_Set("g_gravity", s);
+
+	/* VanguardMod fun-mode map settings ("for mappers"): start this map's
+	 * settings and pick up whitelisted "vg_fun_*" worldspawn keys while
+	 * level.spawnVars still holds the worldspawn. Only collected here;
+	 * whether they apply (vg_fun 1, vg_fun_mapsettings 1) is decided and
+	 * logged in vg_Fun_Init -> vg_FunMap_Finish (g_vg_funmap.c). */
+	vg_FunMap_CollectWorldspawn();
 
 	G_SpawnString("spawnflags", "0", &s);
 	g_entities[ENTITYNUM_WORLD].spawnflags   = Q_atoi(s);

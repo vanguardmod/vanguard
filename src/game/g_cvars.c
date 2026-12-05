@@ -318,6 +318,17 @@ vmCvar_t vanguard_diag_movement;
  * (Falldamage) lands in v0.7.1. */
 vmCvar_t vg_fun;
 
+/* VanguardMod: fun-mode map settings switch (g_vg_funmap.c). 1 (default)
+ * = settings a map ships (worldspawn keys "vg_fun_*" or
+ * maps/<mapname>.vgfun) are applied as temporary overrides for that map
+ * while vg_fun is 1; 0 = the operator ignores them and only his own
+ * cvars count. Not latched: flipping it takes effect on the next frame,
+ * because the overrides are looked up on every read and the operator's
+ * cvars are never written. Deliberately not on the map whitelist
+ * (g_vg_funmap_core.c), so a map can never switch it itself. Without
+ * effect in cup mode (vg_fun 0): map settings are ignored there anyway. */
+vmCvar_t vg_fun_mapsettings;
+
 /* VanguardMod v0.7.1.1 (Phase 10 perf): hot-path stats diagnostic.
  * 0 = silent, 1 = emit per-second summary line counting traces +
  * cache hit/miss + tag-cache hit-rate. CVAR_TEMP — re-arm per
@@ -704,6 +715,8 @@ cvarTable_t gameCvarTable[] =
 	{ &vanguard_diag_movement,            "vanguard_diag_movement",            "0",                          CVAR_TEMP,                                       0, qfalse, qfalse },
 	// VanguardMod v0.7.0: vg_fun master switch — see g_cvars.c storage comment.
 	{ &vg_fun,                            "vg_fun",                            "0",                          CVAR_LATCH | CVAR_ARCHIVE | CVAR_SERVERINFO,     0, qfalse, qfalse },
+	// VanguardMod: fun-mode map settings on/off — see g_cvars.c storage comment.
+	{ &vg_fun_mapsettings,                "vg_fun_mapsettings",                "1",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	/* VanguardMod v0.7.1.1: Phase 10 perf-stats diagnostic. */
 	{ &vanguard_perf_stats,               "vanguard_perf_stats",               "0",                          CVAR_TEMP,                                       0, qfalse, qfalse },
 	// VanguardMod: /vg_link master switch — see g_cvars.c storage comment.
