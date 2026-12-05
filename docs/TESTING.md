@@ -96,6 +96,9 @@ removed):
     default `wg_bridge ""`). v0.8.x printed `Provider: null`, v0.8.0
     `WolfGuard: [ NOT INCLUDED ]` there instead. The bridge itself has
     game-free tests: `tests/wolfguard/run_tests.sh` (also run by CI).
+    `/vg_link` (account linking) has its own game-free contract test:
+    `tests/vg_link/run_tests.sh` (also run by CI), with the SHA-256
+    vectors the vanguardmod.com poller tests against.
 
 If the banner does not appear, the layer is not actually being called
 from qagame; double-check that `build/vanguard/qagame.mp.x86_64.so`

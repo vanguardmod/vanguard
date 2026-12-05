@@ -34,7 +34,7 @@
  */
 
 #include "g_local.h"
-#include "g_vanguard.h"   /* VanguardMod: vg_ThrowKnife_Cmd for the command table */
+#include "g_vanguard.h"   /* VanguardMod: vg_ThrowKnife_Cmd, vg_Link_Cmd for the command table */
 #include "../../etmain/ui/menudef.h"
 #include "wolfguard/wg_players.h"   /* VanguardMod v0.9.0: /wg_players, /wg_status */
 
@@ -197,6 +197,11 @@ static const cmd_reference_t aCommandInfo[] =
 	 * cooldown, and counting it as a reliable command would make fast
 	 * throws trip the chat flood limit. */
 	{ "vg_throwknife",  CMD_USAGE_NO_INTERMISSION,   qtrue,       qfalse, vg_ThrowKnife_Cmd,                   ":^7 Throws your knife (fun mode: vg_fun_throwknives)"                                      },
+	/* VanguardMod: link the player to a vanguardmod.com account
+	 * (g_vg_link.c). Any time, intermission included: it does not touch
+	 * the game. Flood protected on top of its own 10 s limit, because
+	 * every refusal sends the player a print command. */
+	{ "vg_link",        CMD_USAGE_ANY_TIME,          qtrue,       qtrue,  vg_Link_Cmd,                         " <code>:^7 Links you to your vanguardmod.com account"                                       },
 	{ "vote",           CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_Vote_f,                          " <n|0|y|1>:^7 Cast the vote (n|0 = no, y|1 = yes)"                                          },
 	{ "weaponstats",    CMD_USAGE_ANY_TIME,          qfalse,      qfalse, G_weaponStats_cmd,                   " [player_ID]:^7 Shows weapon accuracy stats for a player"                                   },
 	{ "where",          CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_Where_f,                         ":^7 Show the current XYZ player position"                                                   },

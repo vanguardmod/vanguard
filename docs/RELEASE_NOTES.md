@@ -13,6 +13,25 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   is pinned in `docs/MANUAL_VERSION` (manual v0.5.0, which documents
   v0.9.0).
 
+### For players
+
+- **`/vg_link CODE`** links your player to your vanguardmod.com
+  account: type the 8-character code from your account page on a
+  website-verified server, then reload the account page after about a
+  minute. The mod sends nothing to the web; the server shows a hashed
+  request for 120 s in its public server info (key `vg_link`) and the
+  website picks it up. The code is never shown to others or logged.
+  Needs a valid `cl_guid` (the ET: Legacy client); one request per
+  10 s.
+
+### For server admins
+
+- **`vg_link_enable`** (default `1`, archived): `0` switches `/vg_link`
+  off and withdraws pending requests. The new serverinfo key `vg_link`
+  holds up to 3 pending requests (81 characters each). If the server
+  info is nearly full (it is limited to 1024 characters), a request is
+  refused with a message instead of pushing other keys out.
+
 ## v0.9.0 — WolfGuard bridge and enforcement, throwing knives (2026-12-04)
 
 > The mod can now carry out anti-cheat verdicts from a **WolfGuard

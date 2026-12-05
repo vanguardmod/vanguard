@@ -3755,6 +3755,9 @@ static const char *gameCommand[] =
 	"unlock",
 	"unpause",
 	"unready",
+	/* VanguardMod: server-side /vg_link (g_vg_link.c), listed here
+	 * for console tab completion like the stock server commands. */
+	"vg_link",
 	"vote",
 	"weaponstats",
 	"where",
