@@ -176,6 +176,21 @@ jobs:
           set -euo pipefail
           tests/admin/run_tests.sh
 
+      - name: Hitbox skeleton math tests (renderer-exact bone lerp)
+        run: |
+          # The multi-region hitbox places its capsules on the skeleton.
+          # Since v0.11.1 the server (g_mdx.c) and the cgame dev overlay
+          # use the engine renderer's own formulas for the bone lerp
+          # (shortest-route Euler lerp, legs/torso blend, renormalised
+          # direction lerp) from the SDK-free src/game/bg_vg_skel.c,
+          # pinned here (C90, -pedantic -Werror) incl. the real pain_head
+          # frame pair that used to throw the HEAD sphere ~13 units off
+          # the skull. The offline measurement against the WET skeleton
+          # (tests/hitbox/compare_skeleton.py) needs the assets and is
+          # run by hand.
+          set -euo pipefail
+          tests/hitbox/run_tests.sh
+
       - name: i18n tests (vg_Tr segments, German catalogue complete)
         run: |
           # VanguardMod's own strings are translated (docs/I18N.md).
