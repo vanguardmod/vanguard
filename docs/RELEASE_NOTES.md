@@ -5,6 +5,15 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Fun mode: room for more settings
+
+- The internal list of fun-mode settings (`vg_fun_*`) holds up to 512
+  entries instead of 64. The v0.11 settings already used 47 slots; the
+  new fun features would have filled it, and a setting that does not
+  fit is never created (log line "VG_Fun: registry full"). The table of
+  map settings (worldspawn keys and `maps/<mapname>.vgfun`) grows the
+  same way, from 64 to 512 entries.
+
 ### Multi-region hitbox
 
 - **Hitbox follows the visible model more exactly:** the server now

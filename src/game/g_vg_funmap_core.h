@@ -50,8 +50,12 @@
 /* Values are numbers or one weapon-war word; 32 is plenty. */
 #define VG_FUNMAP_VALUE_MAX   32
 /* One entry per whitelisted key at most (same key replaces), so the
- * table can never be fuller than the whitelist; 64 is a safe cap. */
-#define VG_FUNMAP_MAX_ENTRIES 64
+ * table can never be fuller than the whitelist. Was 64 until v0.12:
+ * the v0.11 whitelist already had 48 keys and the v0.13 fun features
+ * add many more, so a map setting the new keys would have hit the cap
+ * and lost entries. 512 matches VG_FUN_REGISTRY_MAX (g_vanguard.c);
+ * the one static table in g_vg_funmap.c then takes ~43 KiB. */
+#define VG_FUNMAP_MAX_ENTRIES 512
 /* Sidecar files are a handful of lines; anything bigger is refused
  * by the glue before it reaches the parser. */
 #define VG_FUNMAP_FILE_MAX    8192

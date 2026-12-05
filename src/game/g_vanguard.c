@@ -705,7 +705,15 @@ const char *vg_Netcode_ProfileName(void)
 /* design discussion (Strategy C lock-mechanism, Pattern γ registry). */
 /* ================================================================== */
 
-#define VG_FUN_REGISTRY_MAX 64
+/* Upper bound of registered vg_fun_* sub-cvars. Was 64 until v0.12;
+ * the v0.11 pack already used 47 slots and the v0.13 fun features add
+ * well over a hundred more. A full registry silently refuses the cvar
+ * ("registry full" in the log) and then the cvar is never created, so
+ * the limit is generous: 512 entries cost ~66 KiB of static memory in
+ * qagame, which is negligible. The lookup is a linear walk, but it runs
+ * only on registration and in vg_Fun_RegistryDefault, which the hot
+ * paths avoid through their per-frame caches. */
+#define VG_FUN_REGISTRY_MAX 512
 
 typedef struct
 {
