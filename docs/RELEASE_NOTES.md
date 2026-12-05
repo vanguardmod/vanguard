@@ -5,6 +5,17 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+## v0.12.0 — Admin panel and hitbox accuracy (2026-12-05)
+
+> Admins no longer need the console: a new **admin panel** shows the
+> answer to every admin command, the local bans with UNBAN per row and
+> the admin chat with player reports, and players with an admin level
+> get an **ADMIN entry in the ESC menu**. The multi-region **hitbox now
+> follows the visible model exactly** (renderer formulas, head region
+> on the real head) and the dev overlay draws it correctly. Room for
+> 512 fun settings. No config changes needed; the manual (v0.8.0,
+> English and German) comes inside the server download.
+
 ### Admin panel
 
 - **Admin work without the console:** a new admin panel (INFO PANEL in
