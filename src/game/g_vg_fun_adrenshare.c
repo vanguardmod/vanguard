@@ -85,8 +85,10 @@ static gentity_t *vg_Adren_Target(gentity_t *ent)
 		return NULL;
 	}
 	t = &g_entities[tr.entityNum];
+	/* PM_FREEZE (admin "freeze") counts as alive: a frozen teammate is
+	 * still a valid patient, same rule as the live uniform steal. */
 	if (!t->inuse || !t->client || t == ent || t->health <= 0
-	    || t->client->ps.pm_type != PM_NORMAL
+	    || (t->client->ps.pm_type != PM_NORMAL && t->client->ps.pm_type != PM_FREEZE)
 	    || (t->client->ps.pm_flags & PMF_LIMBO)
 	    || t->client->sess.sessionTeam != ent->client->sess.sessionTeam)
 	{

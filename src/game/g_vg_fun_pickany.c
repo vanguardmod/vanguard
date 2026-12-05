@@ -138,8 +138,9 @@ qboolean vg_FunPickAny_Allowed(gentity_t *ent, weapon_t weapon)
 	{
 		return qfalse;
 	}
-	vg_FunA_Diag("pickany allow client=%d class=%d weapon=%d", ent->s.number,
-	             ent->client->sess.playerType, (int)weapon);
+	/* No diagnostic line here: the cursor-hint code calls this every
+	 * frame while a player looks at a weapon (g_main.c). The pickup
+	 * itself is logged by the stock "Item:" line. */
 	return qtrue;
 }
 
