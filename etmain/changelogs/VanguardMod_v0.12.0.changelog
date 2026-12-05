@@ -1,0 +1,73 @@
+^7VanguardMod v0.12.0^9 - Admin panel and hitbox accuracy (2026-12-05)
+
+Admins no longer need the console: a new ^7admin panel^9 shows the answer to every
+admin command, the local bans with UNBAN per row and the admin chat with player
+reports, and players with an admin level get an ^7ADMIN entry in the ESC menu^9. The
+multi-region ^7hitbox now follows the visible model exactly^9 (renderer formulas,
+head region on the real head) and the dev overlay draws it correctly. Room for
+512 fun settings. No config changes needed; the manual (v0.8.0, English and
+German) comes inside the server download.
+
+^3Admin panel
+
+* ^7Admin work without the console:^9 a new admin panel (INFO PANEL in the admin
+  menu, or ^8/vg_adminpanel^9) with three tabs. RESULTS shows the server's answer to
+  every admin command you give, from the menu or typed: finger, seen, help,
+  level info, kick and ban confirmations, refusals. BANS lists the local bans
+  page by page with UNBAN per row. ADMIN CHAT shows admin chat (^8/ac^9) and player
+  reports with the time and has a field to answer; a "new" counter shows unread
+  lines.
+
+* ^7Search and info buttons:^9 a search field (name, part of a name, slot or #id)
+  with FINGER and SEEN, and PLAYER LIST, LEVELS, LEVEL INFO, HELP, ADMIN TEST
+  and TIME. Like the admin menu, every button follows your level (greyed out if
+  your level lacks the command).
+
+* ^7Last results in the admin menu:^9 the admin menu shows the latest answers under
+  its inputs, so a button's result is visible at once.
+
+* ^7ADMIN in the ESC menu:^9 players with an admin level see an ADMIN entry under
+  EXIT that opens the admin menu.
+
+* Console and chat output are unchanged. The panel data is sent only to v0.12.0+
+  clients, checked field by field and transported so that no player name or
+  reason can run a command on the admin's client. German labels with ^8cl_lang de^9.
+
+^3Fun mode: room for more settings
+
+* The internal list of fun-mode settings (^8vg_fun_*^9) holds up to 512 entries
+  instead of 64. The v0.11 settings already used 47 slots; the new fun features
+  would have filled it, and a setting that does not fit is never created (log
+  line "VG_Fun: registry full"). The table of map settings (worldspawn keys and
+  ^8maps/<mapname>.vgfun^9) grows the same way, from 64 to 512 entries.
+
+^3Multi-region hitbox
+
+* ^7Hitbox follows the visible model more exactly:^9 the server now builds the
+  skeleton with the engine renderer's own formulas. Three approximations are
+  gone: bone angles crossing the +-180 degree seam between two animation frames
+  were interpolated the long way round (in pain, wounded and death animations
+  the head region jumped up to ~13 units off the head for a moment, right after
+  a hit), the spine ignored the legs animation when legs and upper body play
+  different animations (chest, arms and head 1-4 units off, e.g. crouch-walking
+  while reloading), and bones shortened during animation transitions. Applies
+  only with ^8vanguard_hitbox_mode 1^9 or ^82^9; mode 0 keeps the stock behaviour
+  unchanged.
+
+* ^7Head region on the real head:^9 the HEAD sphere now sits on the same tag the
+  game hangs the visible head on (^8tag_head^9), turned with the head (looking
+  up/down, head turned against the body, leaning), at ETLegacy's own skull
+  centre. Before it hung on the head bone with a hand-tuned offset and did not
+  turn with the head (up to ~2.5 units off when looking far up or down). Size
+  unchanged (radius 7).
+
+* ^7Dev overlay fixed (^8cg_vanguardDevMultibox^7):^9 the drawn capsules ignored the
+  upper-body rotation. When a player looked up or down, turned or leaned, the
+  overlay showed the head sphere and torso boxes up to ~13 units away from the
+  model (e.g. "in front of the face" of a crouching player, or a whole head
+  above a player looking down). The server never had this error; only the
+  drawing was wrong, which made tests look like misses. The overlay now uses the
+  same formulas as the server and draws the head sphere from the rendered head.
+
+* ^8VG_DIAG_DUMP^9 also prints ETLegacy's own head centre (^8stock head ... gap=^9) next
+  to ^8_vg_head^9; the gap should be 0.00.
