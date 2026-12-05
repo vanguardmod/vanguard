@@ -234,6 +234,16 @@ console or rcon.
 
 Design, file formats and security notes: [`docs/ADMIN.md`](docs/ADMIN.md).
 
+## Languages
+
+VanguardMod's own texts (server replies, fun-mode and admin messages,
+menus) are available in **English and German**. The mod follows the
+language of the ET: Legacy client: Options → System → Language, or
+`/cl_lang de` (German) / `/cl_lang en` (English) in the console. Server
+messages switch at once, menus after `/vid_restart`; texts without a
+translation stay English. How it works, how to translate a new string
+and the CI check: [`docs/I18N.md`](docs/I18N.md).
+
 ## Linking your player to your website account
 
 On a vanguardmod.com-verified server, type the 8-character code from
@@ -331,6 +341,19 @@ matrix".
 | [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Config builder: generates and validates `server.cfg` from `cup` / `public` / `scrim` profiles |
 | [vanguardmod.com](https://vanguardmod.com) | Website. Downloads, public server list and WolfGuard ban list are being rolled out (live site still shows "coming soon") |
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: start with
+[`CONTRIBUTING.md`](CONTRIBUTING.md) (Deutsch:
+[`CONTRIBUTING.de.md`](CONTRIBUTING.de.md)) — build, tests, code rules
+and how to write the changelog entry. What changed:
+[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) (the changelog; see
+[`CHANGELOG.md`](CHANGELOG.md)). **WolfGuard / anti-cheat bypasses and
+security problems: report them privately** (*Security → Report a
+vulnerability*, see
+[SECURITY.md](https://github.com/vanguardmod/.github/blob/main/SECURITY.md)),
+never in a public issue.
+
 ## More documentation in this repo
 
 - [`docs/ADMIN.md`](docs/ADMIN.md) — design of the built-in admin system
@@ -338,6 +361,8 @@ matrix".
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
 - [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
+- [`docs/I18N.md`](docs/I18N.md) — in-game languages (English/German):
+  `vg_Tr` server texts, catalogue workflow, CI check
 - [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes;
   the in-game CHANGELOG menu shows the same notes, generated into
   `etmain/changelogs/` by `tools/gen_changelogs.py` (see

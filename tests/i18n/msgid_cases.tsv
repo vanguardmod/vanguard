@@ -1,0 +1,19 @@
+# msgid_cases.tsv — one printf format per line and what both the C
+# encoder (src/game/bg_vg_i18n.c, tested by test_vg_i18n.c) and the
+# extractor (tools/vg_i18n_extract.py, tested by test_i18n.py) must
+# make of it. Columns, TAB separated:
+#   format <TAB> sentence (1/0) <TAB> msgid (or "-" = not expressible)
+# Both tests read this file, so the two implementations cannot drift.
+Account linking is disabled on this server.	1	Account linking is disabled on this server.
+Please wait %d second%s before using /vg_link again.	1	Please wait {1} second{2} before using /vg_link again.
+^3!%s:^7 no player given	1	^3!{1}:^7 no player given
+  %4d %3d %-8s %-4s %-5s %s^7	0	  {1} {2} {3} {4} {5} {6}^7
+  %s	0	  {1}
+^3%s^7	0	^3{1}^7
+^7Throwing knives: ^3%d^7/%d	1	^7Throwing knives: ^3{1}^7/{2}
+progress %d%%	1	progress {1}{pct}
+%*d items	1	{1} items
+%.2f%s	0	{1}{2}
+%1d%2d%3d%4d%5d%6d%7d%8d%9d	0	{1}{2}{3}{4}{5}{6}{7}{8}{9}
+%d%d%d%d%d%d%d%d%d%d x	1	-
+bad %y conversion	1	-

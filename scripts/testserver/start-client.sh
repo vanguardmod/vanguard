@@ -11,9 +11,11 @@
 # $VG_CLIENT_LOG. Settings: rig-env.sh.
 #
 # Why it looks like this:
-#   * One client only: an already running client is SIGKILLed first (it
-#     ignores SIGTERM) and we wait until it is really gone; two clients
-#     fight over the homepath and the display.
+#   * One client only: this rig's running client (same VG_CLIENT_HOME,
+#     see vg_client_pids in rig-env.sh) is SIGKILLed first (it ignores
+#     SIGTERM) and we wait until it is really gone; two clients fight
+#     over the homepath and the display. Clients of other rigs (other
+#     homepath/display) are left alone.
 #   * fs_basepath = the repo root, fs_game vanguard: the client reads the
 #     same vanguard/ (-> build/vanguard/) and therefore the SAME pk3 as
 #     the server, so the checksums match and nothing is downloaded.
@@ -45,6 +47,14 @@ vg_kill_client
 # must be set and non-empty: ${VAR:?} aborts otherwise).
 mkdir -p "${VG_CLIENT_HOME:?}/vanguard"
 rm -f "${VG_CLIENT_HOME:?}"/vanguard/*.pk3 "${VG_CLIENT_HOME:?}"/vanguard/*.so "${VG_CLIENT_HOME:?}"/vanguard/*.tmp
+# Stale profile lock: the client writes profiles/<name>/profile.pid and
+# removes it only on a clean quit, but the rig always SIGKILLs it. With
+# the file left over, the next start prints "profile.pid found ... system
+# settings will revert to defaults", resets the video settings and runs
+# several extra renderer restarts, so connecting can take longer than
+# rig-up.sh's 60 s wait. Our client is gone at this point
+# (vg_kill_client above), so the lock is certainly stale.
+rm -f "${VG_CLIENT_HOME:?}"/vanguard/profiles/*/profile.pid
 
 cd "$VG_REPO"
 export DISPLAY="$VG_DISPLAY"

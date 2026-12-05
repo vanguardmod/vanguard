@@ -136,6 +136,11 @@ it to match.
   - No new globals — attach state to `level` or `g_entities` like the SDK.
   - Header guards: `VANGUARD_<PATH>_H` screaming-snake-case.
 
+  - Player-visible text is bilingual (EN+DE): server texts via
+    `vg_Tr`/`vg_TrStr` (`src/game/bg_vg_i18n.h`), `__()`/`_()` in
+    cgame/ui/menus, German in `assets/locale/de.po`; regenerate the
+    .pot with `tools/vg_i18n_extract.py` (CI checks, `docs/I18N.md`).
+
 See `docs/CODING_STYLE.md` for the full list.
 
 ## Repository layout cheatsheet

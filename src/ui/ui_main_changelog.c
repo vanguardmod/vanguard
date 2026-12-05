@@ -249,7 +249,8 @@ static void UI_LoadCurrentChangelog(void)
 	if (uiChangelogFileCount <= 0)
 	{
 		trap_Cvar_Set("ui_changelog_title", "CHANGELOG - No changelog files");
-		Q_strncpyz(uiChangelogText, "No files found in etmain:/changelogs/", sizeof(uiChangelogText));
+		/* VANGUARD i18n: the changelog menu's messages are translated (docs/I18N.md). */
+		Q_strncpyz(uiChangelogText, __("No files found in etmain:/changelogs/"), sizeof(uiChangelogText));
 		uiChangelogLines[0]    = uiChangelogText;
 		uiChangelogLineCount   = 1;
 		uiChangelogCurrentFile = 0;
@@ -294,7 +295,8 @@ static void UI_LoadCurrentChangelog(void)
 			trap_FS_FCloseFile(f);
 		}
 
-		Q_strncpyz(uiChangelogText, "Unable to load selected changelog file.", sizeof(uiChangelogText));
+		/* VANGUARD i18n: translated, see above. */
+		Q_strncpyz(uiChangelogText, __("Unable to load selected changelog file."), sizeof(uiChangelogText));
 	}
 
 	UI_ParseChangelogLines();

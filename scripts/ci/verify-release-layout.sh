@@ -96,7 +96,7 @@ check_manual() {
 	[ -n "${VG_EXPECT_MANUAL}" ] || return 0
 	has_entry "manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf" ||
 		fail "no manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf (VG_EXPECT_MANUAL)"
-	# German manual too (bilingual since the release after v0.9.0).
+	# German manual too (bilingual since v0.10.0).
 	has_entry "manual/vanguardmod-manual-${VG_EXPECT_MANUAL}-de.pdf" ||
 		fail "no manual/vanguardmod-manual-${VG_EXPECT_MANUAL}-de.pdf (VG_EXPECT_MANUAL)"
 }

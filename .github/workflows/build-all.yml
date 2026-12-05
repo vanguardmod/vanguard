@@ -574,7 +574,7 @@ jobs:
           cp docs/INSTALL_SERVER.md "${STAGING}/INSTALL.md"
 
           # The manual PDFs, English + German (PDF only, owner decision;
-          # both languages since the release after v0.9.0), original asset names,
+          # both languages since v0.10.0), original asset names,
           # top-level manual/ so it is not mistaken for game data and
           # never lands inside fs_game. Absent only when the fetch step
           # allowed it (rc/CI), see "Fetch the pinned manual".

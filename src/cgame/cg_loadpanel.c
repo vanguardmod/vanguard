@@ -380,12 +380,14 @@ void CG_DrawConnectScreen(qboolean interactive, qboolean forcerefresh)
 		{
 			y = 311;
 			CG_Text_Paint_Centred_Ext(x, y,      0.20f, 0.20f, clr3, va("^1VanguardMod ^0%s ^8DEV", ETL_BUILD_VERSION),       0, 0, 0, &cgs.media.bg_loadscreenfont1);
-			CG_Text_Paint_Centred_Ext(x, y + 11, 0.16f, 0.16f, clr3, va("^0Built on ETLegacy %s", ETLEGACY_VERSION),          0, 0, 0, &cgs.media.bg_loadscreenfont1);
+			/* VanguardMod i18n: __() looks the line up in locale/mod/<cl_lang>.po (docs/I18N.md). */
+			CG_Text_Paint_Centred_Ext(x, y + 11, 0.16f, 0.16f, clr3, va(__("^0Built on ETLegacy %s"), ETLEGACY_VERSION),      0, 0, 0, &cgs.media.bg_loadscreenfont1);
 		}
 		else
 		{
 			CG_Text_Paint_Centred_Ext(x, y,      0.22f, 0.22f, clr3, va("^1VanguardMod ^0%s", ETL_BUILD_VERSION),             0, 0, 0, &cgs.media.bg_loadscreenfont1);
-			CG_Text_Paint_Centred_Ext(x, y + 12, 0.16f, 0.16f, clr3, va("^0Built on ETLegacy %s", ETLEGACY_VERSION),          0, 0, 0, &cgs.media.bg_loadscreenfont1);
+			/* VanguardMod i18n: translated like the DEV line above. */
+			CG_Text_Paint_Centred_Ext(x, y + 12, 0.16f, 0.16f, clr3, va(__("^0Built on ETLegacy %s"), ETLEGACY_VERSION),      0, 0, 0, &cgs.media.bg_loadscreenfont1);
 			y += 12;
 		}
 
