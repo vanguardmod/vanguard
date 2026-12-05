@@ -99,6 +99,9 @@ removed):
     `/vg_link` (account linking) has its own game-free contract test:
     `tests/vg_link/run_tests.sh` (also run by CI), with the SHA-256
     vectors the vanguardmod.com poller tests against.
+    The translated texts (`vg_Tr`, German catalogue) have game-free
+    tests too: `tests/i18n/run_tests.sh` (also run by CI,
+    `docs/I18N.md`).
 
 If the banner does not appear, the layer is not actually being called
 from qagame; double-check that `build/vanguard/qagame.mp.x86_64.so`

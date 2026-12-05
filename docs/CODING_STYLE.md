@@ -89,6 +89,18 @@ collisions when merging upstream changes.
   - Never silently swallow an error from the engine API. Log it via
     `G_Printf` / `Com_Printf` at minimum.
 
+## Player-visible text (i18n)
+
+  - Every new text a player sees must be translatable (English and
+    German, docs/I18N.md): `vg_Tr("literal fmt", ...)` /
+    `VG_N_` + `vg_TrStr` on the server, `__()` in cgame/ui, `_()` in
+    menus. `vg_Admin_Reply` / `vg_Admin_Announce` translate their
+    format themselves.
+  - Write whole sentences; never glue English fragments ("un" +
+    "locked", "player" + "s").
+  - Run `python3 tools/vg_i18n_extract.py` and add the German
+    `msgstr` to `assets/locale/de.po`; CI fails otherwise.
+
 ## Don't
 
   - Don't use `goto` for anything other than the classic single
