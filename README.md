@@ -85,10 +85,12 @@ features (all off / at cup values unless `vg_fun 1`):
 | Goomba stomp | `vg_fun_goomba`, `_damage` | unreleased |
 | Weapon wars (panzer / sniper / rifle / knife) | `vg_fun_weaponwar`, `_ammo_regen`, `_damage`, `_reload` | unreleased |
 | Headshot-only, instagib | `vg_fun_headshotonly`, `vg_fun_instagib` | unreleased |
-| Infinite sprint, low gravity, free gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav`, `vg_fun_gravity` | unreleased |
+| Infinite sprint, low gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav` | unreleased |
 | Health / ammo regeneration | `vg_fun_regen_health`, `_regen_health_delay`, `vg_fun_regen_ammo` | unreleased |
 | Knockback multiplier | `vg_fun_knockback` | unreleased |
 | Medics drag wounded teammates | `vg_fun_dragbodies` | unreleased |
+| Free gravity (absolute value, e.g. moon maps) | `vg_fun_gravity` | after v0.10.0 (unreleased) |
+| Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | after v0.10.0 (unreleased) |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the

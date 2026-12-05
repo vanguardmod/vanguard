@@ -3,6 +3,33 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
+## Unreleased
+
+### Fun mode for mappers, free gravity
+
+- **Maps can choose their fun settings.** A mapper adds worldspawn keys
+  (`"vg_fun_weaponwar" "sniper"`, `"vg_fun_gravity" "400"`) or ships a
+  sidecar file `maps/<mapname>.vgfun` in the map's pk3 (for maps that
+  can't be recompiled; it wins over the .bsp). The server applies them
+  as temporary overrides for that map only: only with `vg_fun 1`, the
+  operator's cvars are never written, nothing to restore on the next
+  map. Only `vg_fun_*` gameplay settings are accepted, never `vg_fun`
+  itself, never `vg_fun_mapsettings`, never a non-fun cvar; rejected
+  keys are logged.
+- New cvar **`vg_fun_mapsettings`** (default 1): 0 ignores all map
+  settings, at once. An operator who changes one overridden cvar during
+  the map wins for that cvar.
+- Applied map settings are logged at map start (`VG_FunMap: ...`) and
+  shown in the join line (`map: weapon war sniper`), `/vg_funinfo` and
+  `vg_status`.
+- **Free gravity** (`vg_fun_gravity`, 0 = off, else 100..1600 units/s²):
+  sets the players' gravity independent of `g_gravity`;
+  `vg_fun_lowgrav` still scales it. Client-predicted like low gravity.
+- `vg_fun_weaponwar` accepts `off` / `none` as "no weapon war".
+- No mapscript command on purpose: unknown script actions stop the map
+  from loading on other mods. Details: `docs/VG_FUN_MODE.md`
+  "For mappers".
+
 ## v0.10.0 — Fun-mode feature pack, admin system, global ban list (2026-12-05)
 
 > Fun servers get eleven new optional features (shove, goomba stomp,
@@ -44,31 +71,6 @@ every cvar: `docs/VG_FUN_MODE.md`.
 - Fixed: the server console no longer repeats a
   `cvar ... given initial values` warning every frame for float fun
   cvars (e.g. `vg_fun_fastreload_multiplier`).
-
-### Fun mode for mappers, free gravity
-
-- **Maps can choose their fun settings.** A mapper adds worldspawn keys
-  (`"vg_fun_weaponwar" "sniper"`, `"vg_fun_gravity" "400"`) or ships a
-  sidecar file `maps/<mapname>.vgfun` in the map's pk3 (for maps that
-  can't be recompiled; it wins over the .bsp). The server applies them
-  as temporary overrides for that map only: only with `vg_fun 1`, the
-  operator's cvars are never written, nothing to restore on the next
-  map. Only `vg_fun_*` gameplay settings are accepted, never `vg_fun`
-  itself, never `vg_fun_mapsettings`, never a non-fun cvar; rejected
-  keys are logged.
-- New cvar **`vg_fun_mapsettings`** (default 1): 0 ignores all map
-  settings, at once. An operator who changes one overridden cvar during
-  the map wins for that cvar.
-- Applied map settings are logged at map start (`VG_FunMap: ...`) and
-  shown in the join line (`map: weapon war sniper`), `/vg_funinfo` and
-  `vg_status`.
-- **Free gravity** (`vg_fun_gravity`, 0 = off, else 100..1600 units/s²):
-  sets the players' gravity independent of `g_gravity`;
-  `vg_fun_lowgrav` still scales it. Client-predicted like low gravity.
-- `vg_fun_weaponwar` accepts `off` / `none` as "no weapon war".
-- No mapscript command on purpose: unknown script actions stop the map
-  from loading on other mods. Details: `docs/VG_FUN_MODE.md`
-  "For mappers".
 
 ### Admin system
 
