@@ -4762,6 +4762,8 @@ void G_RunFrame(int levelTime)
 	/* Group C fun features (sprees, insanity, crazy gravity, ...):
 	 * same per-frame cache refresh, plus the crazy-gravity timer. */
 	vg_FunC_Refresh();
+	/* Fun group A (items & classes, g_vg_fun_a.c): same per-frame cache. */
+	vg_FunA_Refresh();
 
 	level.axisAirstrikeCounter   -= level.frameTime;
 	level.alliedAirstrikeCounter -= level.frameTime;

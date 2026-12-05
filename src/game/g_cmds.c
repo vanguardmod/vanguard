@@ -4573,6 +4573,17 @@ void Cmd_Activate2_f(gentity_t *ent)
 		return;
 	}
 
+	/* VanguardMod fun mode, group A: +activate with the adrenaline
+	 * syringe on a teammate shares the dose (vg_fun_adrenshare bit 4),
+	 * and a covert op holding +activate behind a living enemy steals his
+	 * uniform (vg_fun_livesteal). Both swallow the press so the stock
+	 * shove below does not push the teammate / victim away. qfalse while
+	 * off (always in cup mode). */
+	if (vg_FunAdren_Activate(ent) || vg_FunLiveSteal_Activate(ent))
+	{
+		return;
+	}
+
 	AngleVectors(ent->client->ps.viewangles, forward, right, up);
 	CalcMuzzlePointForActivate(ent, forward, right, up, offset);
 	VectorMA(offset, CH_ACTIVATE_DIST, forward, end);
@@ -4624,6 +4635,14 @@ void Cmd_Activate2_f(gentity_t *ent)
 	}
 
 	G_ResetTempTraceIgnoreEnts();
+
+	/* VanguardMod fun mode: hold +activate on a TEAMMATE's body to take
+	 * over his class (vg_fun_classsteal, g_vg_fun_classsteal.c). Bodies
+	 * of enemies fall through to the stock uniform stealing. */
+	if (vg_FunClassSteal_Activate(ent, &g_entities[tr.entityNum]))
+	{
+		return;
+	}
 
 	if (Do_UniformStealing(ent, &g_entities[tr.entityNum]))
 	{

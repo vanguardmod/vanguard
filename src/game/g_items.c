@@ -40,7 +40,7 @@
  */
 
 #include "g_local.h"
-#include "g_vanguard.h"   /* VanguardMod fun group D hooks (poison, dog tags) */
+#include "g_vanguard.h"   /* VanguardMod fun-mode hooks: group D (poison, dog tags), group A (vg_fun_pickany, vg_fun_drop) */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -197,7 +197,11 @@ weapon_t G_GetPrimaryWeaponForClient(gclient_t *client)
 		}
 	}
 
-	return WP_NONE;
+	/* VanguardMod fun mode: with vg_fun_pickany a player may carry a
+	 * primary of another class; treat that one as his primary, so it is
+	 * swapped on the next pickup and dropped on death (not kept twice /
+	 * lost). WP_NONE while the feature is off (always in cup mode). */
+	return vg_FunPickAny_HeldPrimary(client);
 }
 
 /*
@@ -298,15 +302,22 @@ weapon_t G_GetPrimaryWeaponForClientSoldier(gclient_t *client)
 		}
 	}
 
-	return WP_NONE;
+	/* VanguardMod fun mode (see G_GetPrimaryWeaponForClient): with vg_fun_pickany a player may carry a
+	 * primary of another class; treat that one as his primary, so it is
+	 * swapped on the next pickup and dropped on death (not kept twice /
+	 * lost). WP_NONE while the feature is off (always in cup mode). */
+	return vg_FunPickAny_HeldPrimary(client);
 }
 
 /**
  * @brief Drop Weapon
  * @param[in] ent
  * @param[in] weapon
+ * @return the dropped item entity, NULL when nothing was dropped
+ *         (VanguardMod: returned so the fun-mode drop command
+ *         g_vg_fun_drop.c can tag the item; stock callers ignore it)
  */
-void G_DropWeapon(gentity_t *ent, weapon_t weapon)
+gentity_t *G_DropWeapon(gentity_t *ent, weapon_t weapon)
 {
 	vec3_t    angles, velocity, org, offset, mins, maxs;
 	gclient_t *client = ent->client;
@@ -316,7 +327,7 @@ void G_DropWeapon(gentity_t *ent, weapon_t weapon)
 
 	if (!IS_VALID_WEAPON(weapon))
 	{
-		return;
+		return NULL;
 	}
 
 	item = BG_GetItem(GetWeaponTableData(weapon)->item);
@@ -397,6 +408,8 @@ void G_DropWeapon(gentity_t *ent, weapon_t weapon)
 #ifdef FEATURE_OMNIBOT
 	Bot_Event_RemoveWeapon(client->ps.clientNum, Bot_WeaponGameToBot(weapon));
 #endif
+
+	return ent2;
 }
 
 /**
@@ -432,7 +445,15 @@ qboolean G_CanPickupWeapon(weapon_t weapon, gentity_t *ent)
 		return qfalse;
 	}
 
-	return BG_WeaponIsPrimaryForClassAndTeam(ent->client->sess.playerType, ent->client->sess.sessionTeam, weapon);
+	if (BG_WeaponIsPrimaryForClassAndTeam(ent->client->sess.playerType, ent->client->sess.sessionTeam, weapon))
+	{
+		return qtrue;
+	}
+
+	/* VanguardMod fun mode: any class picks up any weapon
+	 * (vg_fun_pickany, g_vg_fun_pickany.c). Runs after the heavy-weapon
+	 * caps above, which stay in force. Always qfalse in cup mode. */
+	return vg_FunPickAny_Allowed(ent, weapon);
 }
 /**
  * @brief Pick a weapon up.
@@ -724,6 +745,14 @@ void Touch_Item(gentity_t *ent, gentity_t *other, trace_t *trace)
 	if (other->health <= 0)
 	{
 		return;     // dead people can't pickup
+	}
+
+	/* VanguardMod fun mode: a weapon dropped with /vg_drop belongs to the
+	 * dropper's team for vg_fun_drop_teamonly seconds
+	 * (g_vg_fun_drop.c). Items that were not dropped that way pass. */
+	if (!vg_FunDrop_CanTouch(ent, other))
+	{
+		return;
 	}
 
 	// the same pickup rules are used for client side and server side

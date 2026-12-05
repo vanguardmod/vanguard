@@ -91,6 +91,12 @@ features (all off / at cup values unless `vg_fun 1`):
 | Poison syringes (cured by health packs / cabinets / adrenaline) | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | unreleased (v0.13.0) |
 | Dog tags (`/vg_dogtags`, kill confirmed / denied) | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | unreleased (v0.13.0) |
 | Wounded players are slower | `vg_fun_hurtspeed`, `_start`, `_floor`, `_classes` | unreleased (v0.13.0) |
+| Drop / give items (`/vg_drop weapon\|nade\|clip`) | `vg_fun_drop`, `_weapons`, `_cooldown`, `_teamonly`, `_lifetime`, `_nades`, `_clips`, `_max`, `_perplayer` | unreleased (v0.13.0) |
+| Any class picks up any weapon | `vg_fun_pickany`, `_classes`, `_weapons` | unreleased (v0.13.0) |
+| Pack throwing (further, higher, lobs) | `vg_fun_packthrow`, `_pitch`, `_up`, `_packs` | unreleased (v0.13.0) |
+| Medics share adrenaline (`/vg_adrenother`, syringe, `+activate`) | `vg_fun_adrenshare`, `_range`, `_duration`, `_self`, `_xp` | unreleased (v0.13.0) |
+| Take over a dead teammate's class | `vg_fun_classsteal`, `_ms`, `_classes`, `_ammo`, `_keep`, `_charge`, `_limits` | unreleased (v0.13.0) |
+| Steal a uniform from behind (victim stays alive) | `vg_fun_livesteal`, `_ms`, `_range`, `_cone`, `_cooldown`, `_notify`, `_xp` | unreleased (v0.13.0) |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the

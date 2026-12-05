@@ -1825,6 +1825,9 @@ void G_RunClient(gentity_t *ent)
 			/* VanguardMod fun mode: +activate released, a dragging
 			 * medic lets go of the body (vg_fun_dragbodies). */
 			vg_FunDrag_Release(ent);
+			/* ... and a running class / uniform steal starts over
+			 * (vg_fun_classsteal, vg_fun_livesteal). */
+			vg_FunA_ActivateReleased(ent);
 		}
 	}
 

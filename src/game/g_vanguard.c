@@ -881,6 +881,12 @@ void vg_Fun_Init(void)
 	 * g_vg_fun_admin.c. */
 	vg_FunAdmin_RegisterCvars();
 	vg_FunC_Init();
+	/* Fun: items & classes (agent A) — drop/give items, pick up any
+	 * weapon, pack throwing, adrenaline sharing, class stealing, live
+	 * uniform stealing. The cvars, their defaults and ranges live in
+	 * g_vg_fun_a.c (one call here keeps this shared file merge-friendly). */
+	vg_FunA_RegisterCvars();
+
 	/* Map settings ("for mappers", g_vg_funmap.c): SP_worldspawn already
 	 * collected the worldspawn keys; now that every vg_fun_* cvar is
 	 * registered, add the sidecar maps/<mapname>.vgfun, take the
@@ -892,6 +898,7 @@ void vg_Fun_Init(void)
 	/* Read the values once now so the first frame already sees them
 	 * (G_RunFrame refreshes the cache every frame afterwards). */
 	vg_FunMods_Refresh();
+	vg_FunA_Refresh();   /* fun group A (items & classes), g_vg_fun_a.c */
 
 	/* v0.7.2.5: (re)publish CS_VG_FUN on every map start / restart.
 	 * Configstrings are reset on a map change while the static cache

@@ -196,6 +196,13 @@ static const cmd_reference_t aCommandInfo[] =
 	 * Not flood-protected through this table: it has its own 500 ms
 	 * cooldown, and counting it as a reliable command would make fast
 	 * throws trip the chat flood limit. */
+	/* VanguardMod fun mode, group A (items & classes): give your
+	 * adrenaline to the teammate you aim at (g_vg_fun_adrenshare.c) and
+	 * drop a weapon / grenade / clip for teammates (g_vg_fun_drop.c).
+	 * Flood protected: both have their own limits (charge bar,
+	 * cooldown), but every refusal sends the player a print command. */
+	{ "vg_adrenother",  CMD_USAGE_NO_INTERMISSION,   qtrue,       qtrue,  vg_FunAdren_Cmd,                     ":^7 Gives your adrenaline to the teammate you aim at (fun mode: vg_fun_adrenshare)"        },
+	{ "vg_drop",        CMD_USAGE_NO_INTERMISSION,   qtrue,       qtrue,  vg_FunDrop_Cmd,                      " [weapon|nade|clip]:^7 Drops an item for your teammates (fun mode: vg_fun_drop)"           },
 	/* VanguardMod fun mode: list the active fun features
 	 * (g_vg_funmods.c). Read-only, so it may be used any time. */
 	/* VanguardMod fun mode: dog tag tally of this map (g_vg_fun_dogtags.c).

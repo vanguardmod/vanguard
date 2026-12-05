@@ -1084,6 +1084,8 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 
 	/* Group C fun features (g_vg_fun_insanity.c / _sprees.c). */
 	vg_FunC_AddInfo(buf, size);
+	/* Fun group A (items & classes): appends its own entries. */
+	vg_FunA_AddInfo(buf, size);
 
 #undef VG_FM_ADD
 }

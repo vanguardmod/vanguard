@@ -1317,6 +1317,12 @@ void SetWolfSpawnWeapons(gclient_t *client)
 	//
 	weaponClassInfo = &classInfo->classPrimaryWeapons[0]; // default primary weapon
 
+	/* VanguardMod fun mode: a primary of another class picked up with
+	 * vg_fun_pickany is still stored as the player's weapon (the
+	 * heavy-weapon caps count it); his class cannot spawn with it, so
+	 * reset it to the class default (g_vg_fun_pickany.c). Fun mode only. */
+	vg_FunPickAny_SpawnFix(client);
+
 	// ensure weapon is valid
 	if (!IS_VALID_WEAPON(client->sess.playerWeapon))
 	{

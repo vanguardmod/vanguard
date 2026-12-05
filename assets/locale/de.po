@@ -1464,3 +1464,113 @@ msgstr "^3Zu viele Panzer-Selbstkills: Deine Panzerfaust verschießt jetzt Medip
 
 msgid "Dynamite is now armed with a {1} second timer!"
 msgstr "Dynamit ist jetzt scharf mit {1} Sekunden Zünder!"
+
+# Fun: items & classes (agent A, src/game/g_vg_fun_*.c)
+
+msgid "drop items (/vg_drop)"
+msgstr "Gegenstände abwerfen (/vg_drop)"
+
+msgid "any class picks up any weapon"
+msgstr "jede Klasse hebt jede Waffe auf"
+
+msgid "pack throw x{1}"
+msgstr "Paketwurf x{1}"
+
+msgid "medics share adrenaline"
+msgstr "Sanitäter teilen Adrenalin"
+
+msgid "take over a dead teammate's class"
+msgstr "Klasse eines toten Mitspielers übernehmen"
+
+msgid "steal uniforms from behind"
+msgstr "Uniformen von hinten stehlen"
+
+msgid "^7{1}^7 gave you adrenaline!"
+msgstr "^7{1}^7 hat dir Adrenalin gegeben!"
+
+msgid "^7Adrenaline given to {1}"
+msgstr "^7Adrenalin an {1} gegeben"
+
+msgid "^7Sharing adrenaline by command is disabled on this server (fun mode feature: vg_fun 1 + vg_fun_adrenshare)."
+msgstr "^7Adrenalin per Befehl teilen ist auf diesem Server aus (Spaßmodus-Funktion: vg_fun 1 + vg_fun_adrenshare)."
+
+msgid "^7Only a living medic with adrenaline can share it."
+msgstr "^7Nur ein lebender Sanitäter mit Adrenalin kann es teilen."
+
+msgid "^7Aim at a living teammate close to you."
+msgstr "^7Ziele auf einen lebenden Mitspieler in deiner Nähe."
+
+msgid "^7Not enough charge for adrenaline yet."
+msgstr "^7Noch nicht genug Ladung für Adrenalin."
+
+msgid "^7You are now a ^3Soldier^7 (taken over from {1}^7)"
+msgstr "^7Du bist jetzt ^3Soldat^7 (übernommen von {1}^7)"
+
+msgid "^7You are now a ^3Medic^7 (taken over from {1}^7)"
+msgstr "^7Du bist jetzt ^3Sanitäter^7 (übernommen von {1}^7)"
+
+msgid "^7You are now an ^3Engineer^7 (taken over from {1}^7)"
+msgstr "^7Du bist jetzt ^3Pionier^7 (übernommen von {1}^7)"
+
+msgid "^7You are now a ^3Field Ops^7 (taken over from {1}^7)"
+msgstr "^7Du bist jetzt ^3Field Ops^7 (übernommen von {1}^7)"
+
+msgid "^7You are now a ^3Covert Ops^7 (taken over from {1}^7)"
+msgstr "^7Du bist jetzt ^3Covert Ops^7 (übernommen von {1}^7)"
+
+msgid "^7Taking over the class... ^3{1}{pct}"
+msgstr "^7Klasse wird übernommen... ^3{1}{pct}"
+
+msgid "^7Stealing the uniform... ^3{1}{pct}"
+msgstr "^7Uniform wird gestohlen... ^3{1}{pct}"
+
+msgid "^7Your team already has enough of that class."
+msgstr "^7Dein Team hat schon genug von dieser Klasse."
+
+msgid "^7You have no weapon in your hands to drop."
+msgstr "^7Du hast keine Waffe in der Hand, die du abwerfen kannst."
+
+msgid "^7This weapon cannot be dropped (knife, tools and class items stay with you)."
+msgstr "^7Diese Waffe kann nicht abgeworfen werden (Messer, Werkzeuge und Klassen-Ausrüstung bleiben bei dir)."
+
+msgid "^7You have no grenades to drop."
+msgstr "^7Du hast keine Granaten zum Abwerfen."
+
+msgid "^7Throw or put away the cooked grenade first."
+msgstr "^7Wirf die gezogene Granate zuerst oder steck sie weg."
+
+msgid "^7Hold the weapon whose ammo you want to drop."
+msgstr "^7Nimm die Waffe in die Hand, deren Munition du abwerfen willst."
+
+msgid "^7You have no spare ammo for this weapon."
+msgstr "^7Du hast keine Ersatzmunition für diese Waffe."
+
+msgid "^7Dropping items is disabled on this server (fun mode feature: vg_fun 1 + vg_fun_drop)."
+msgstr "^7Gegenstände abwerfen ist auf diesem Server aus (Spaßmodus-Funktion: vg_fun 1 + vg_fun_drop)."
+
+msgid "^7You cannot drop anything right now."
+msgstr "^7Du kannst gerade nichts abwerfen."
+
+msgid "^7Wait {1}.{2} s before dropping again."
+msgstr "^7Warte {1},{2} s, bevor du wieder etwas abwirfst."
+
+msgid "^7Usage: /vg_drop [weapon|nade|clip]"
+msgstr "^7Benutzung: /vg_drop [weapon|nade|clip]"
+
+msgid "^7This server does not allow dropping that (vg_fun_drop)."
+msgstr "^7Das darf auf diesem Server nicht abgeworfen werden (vg_fun_drop)."
+
+msgid "^7Too many dropped items lying around - pick some up first."
+msgstr "^7Es liegen zu viele abgeworfene Gegenstände herum - hebt erst welche auf."
+
+msgid "^7Uniform of {1}^7 has been stolen"
+msgstr "^7Die Uniform von {1}^7 wurde gestohlen"
+
+msgid "^1Someone stole your uniform! ^7A spy is among your team."
+msgstr "^1Jemand hat deine Uniform gestohlen! ^7Ein Spion ist in deinem Team."
+
+msgid "^7Uniform steal interrupted"
+msgstr "^7Uniform-Diebstahl abgebrochen"
+
+msgid "^7You can steal another uniform in {1} s"
+msgstr "^7Du kannst in {1} s wieder eine Uniform stehlen"

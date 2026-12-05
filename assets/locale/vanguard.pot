@@ -846,6 +846,36 @@ msgid "report a player to the online admins"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_a.c
+msgid "drop items (/vg_drop)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_a.c
+msgid "any class picks up any weapon"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_a.c
+msgid "pack throw x{1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_a.c
+msgid "medics share adrenaline"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_a.c
+msgid "take over a dead teammate's class"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_a.c
+msgid "steal uniforms from behind"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_admin.c
 msgid "^3!{1}:^7 fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)"
 msgstr ""
@@ -1011,6 +1041,76 @@ msgid "fun mode: a player drops a ring of live grenades"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_adrenshare.c
+msgid "^7{1}^7 gave you adrenaline!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_adrenshare.c
+msgid "^7Adrenaline given to {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_adrenshare.c
+msgid "^7Sharing adrenaline by command is disabled on this server (fun mode feature: vg_fun 1 + vg_fun_adrenshare)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_adrenshare.c
+msgid "^7Only a living medic with adrenaline can share it."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_adrenshare.c
+msgid "^7Aim at a living teammate close to you."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_adrenshare.c
+msgid "^7Not enough charge for adrenaline yet."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7You are now a ^3Soldier^7 (taken over from {1}^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7You are now a ^3Medic^7 (taken over from {1}^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7You are now an ^3Engineer^7 (taken over from {1}^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7You are now a ^3Field Ops^7 (taken over from {1}^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7You are now a ^3Covert Ops^7 (taken over from {1}^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7Taking over the class... ^3{1}{pct}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7Stealing the uniform... ^3{1}{pct}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_classsteal.c
+msgid "^7Your team already has enough of that class."
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_d.c
 msgid "play dead (/vg_playdead)"
 msgstr ""
@@ -1083,6 +1183,66 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_dogtags.c
 msgid "^3Dog tags this map^7 (collected / denied):"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7You have no weapon in your hands to drop."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7This weapon cannot be dropped (knife, tools and class items stay with you)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7You have no grenades to drop."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7Throw or put away the cooked grenade first."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7Hold the weapon whose ammo you want to drop."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7You have no spare ammo for this weapon."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7Dropping items is disabled on this server (fun mode feature: vg_fun 1 + vg_fun_drop)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7You cannot drop anything right now."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7Wait {1}.{2} s before dropping again."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7Usage: /vg_drop [weapon|nade|clip]"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7This server does not allow dropping that (vg_fun_drop)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_drop.c
+msgid "^7Too many dropped items lying around - pick some up first."
 msgstr ""
 
 #. vg_Tr
@@ -1198,6 +1358,26 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_insanity.c
 msgid "^3Gravity changes in {1}..."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_livesteal.c
+msgid "^7Uniform of {1}^7 has been stolen"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_livesteal.c
+msgid "^1Someone stole your uniform! ^7A spy is among your team."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_livesteal.c
+msgid "^7Uniform steal interrupted"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_livesteal.c
+msgid "^7You can steal another uniform in {1} s"
 msgstr ""
 
 #. vg_Tr

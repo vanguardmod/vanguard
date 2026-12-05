@@ -198,6 +198,20 @@ jobs:
           # (needs a server build, the WET assets and Omni-bot).
           set -euo pipefail
           tests/fun_c/run_tests.sh
+      - name: Fun mode group A core tests (behind cone, pack throw, charge bar)
+        run: |
+          # Fun-mode group A ("items & classes": /vg_drop, pick up any
+          # weapon, pack throwing, adrenaline sharing, class and live
+          # uniform stealing) keeps its arithmetic in the SDK-free
+          # src/game/g_vg_fun_a_core.c: the "behind the victim" cone of
+          # the live uniform steal, the pack throw velocity (bit-for-bit
+          # stock with the stock knobs), the charge-bar rule the
+          # adrenaline command spends (same as bg_pmove.c), class masks
+          # and the hold-to-steal progress. Pinned as C90, -pedantic
+          # -Werror. In-game behaviour is tested by hand on a test server
+          # (docs/VG_FUN_MODE.md, "Diagnostic").
+          set -euo pipefail
+          tests/fun_a/run_tests.sh
 
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |

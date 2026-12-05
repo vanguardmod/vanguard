@@ -106,6 +106,36 @@ servers (`vg_fun 0`); details and all cvars in `docs/VG_FUN_MODE.md`.
 - Developer test command `vg_fund_test` (needs `developer 1`) and the
   headless bot test `tests/fun_d/smoke.sh`.
 
+### Fun mode: items & classes
+
+Six new fun features, all off by default, ignored on cup servers
+(`vg_fun 0`) and settable by maps; details, every cvar and its range in
+`docs/VG_FUN_MODE.md` ("Fun mode: items & classes"). Player texts in
+English and German. Server only, stock models.
+
+- **Drop and give items** (`vg_fun_drop`, `/vg_drop weapon|nade|clip`):
+  drop the weapon in your hands, toss grenades or a magazine to a
+  teammate. Cooldown, per-player and map-wide caps, a team-only window
+  and a lifetime keep the map clean.
+- **Any class picks up any weapon** (`vg_fun_pickany`): the medic takes
+  the panzer the soldier dropped. Class and weapon-group masks; the
+  heavy-weapon caps stay in force; the class weapon comes back at the
+  next spawn.
+- **Pack throwing** (`vg_fun_packthrow`): throw health and ammo packs
+  further, higher and as lobs (speed multiplier, steepest angle, lift).
+- **Medics share adrenaline** (`vg_fun_adrenshare`): fire the syringe at
+  a teammate, use `/vg_adrenother` or `+activate`; costs the normal
+  charge.
+- **Take over a dead teammate's class** (`vg_fun_classsteal`): hold
+  `+activate` on his body. The charge bar starts empty, guns empty by
+  default, class limits respected.
+- **Steal a uniform from behind** (`vg_fun_livesteal`): a covert op
+  holds `+activate` behind a living enemy; the victim lives on and is
+  told someone stole his uniform. Behind cone, reach, hold time and
+  cooldown are configurable.
+- New server log lines: `VG_Drop:`, `VG_AdrenShare:`, `VG_ClassSteal:`,
+  `VG_LiveSteal:`.
+
 ## v0.12.0 — Admin panel and hitbox accuracy (2026-12-05)
 
 > Admins no longer need the console: a new **admin panel** shows the
