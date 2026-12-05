@@ -41,8 +41,42 @@
  *       player's guid_sha256, "-" for none (bot, no cl_guid). marks =
  *       "-" or letters: M muted, B bot, W<n> n active warnings.
  *
- * Client -> server: "vgadm_list" (request the list); every action of
- * the menu is a normal "!command <slot> ..." client command and goes
+ * Admin panel (v0.12.0). Sent only to clients whose cgame announced
+ * that it understands them: the userinfo key "cg_vgadmpanel" >= 1
+ * (a USERINFO cvar cgame registers, so an older client never sees an
+ * unknown server command). The console and chat output of every
+ * command is unchanged; these come IN ADDITION:
+ *
+ *   vgadm_out <command> "<text>"
+ *       The reply to an admin command THIS client issued, the same
+ *       text (vg_Tr segments included, lines separated by '\n') as the
+ *       "print" it also gets. <command> = the command's name
+ *       ([a-z0-9], vg_AdmProto_ValidCmdName) or "-". The panel shows
+ *       it under a "!command" header.
+ *
+ *   vgadm_chat <kind> "<text>"
+ *       An admin chat line (kind "ac") or a player report (kind
+ *       "report"), sent with the normal "chat" line to every admin
+ *       whose level holds the adminchat permission.
+ *
+ *   vgadm_bans <page> <pages> <total>
+ *   vgadm_ban <num> <shortid> <secsleft> "<name>" "<by>" "<reason>"
+ *       Answer to the client command "vgadm_bans <page>" (permission
+ *       showbans): a header, then one command per ban of the page
+ *       (VG_ADMPROTO_BANS_PER_PAGE). secsleft -1 = permanent,
+ *       0 = expired, else seconds until the ban ends.
+ *
+ * cgame validates every field (numbers by range, names by class), runs
+ * the texts through vg_TrDecode (the player's language) and
+ * vg_AdmProto_CleanText, and hands them to the UI module HEX-ENCODED
+ * (vg_AdmProto_HexEncode): a console command line can then never be
+ * broken by a ';', quote or line break in a player name or reason, and
+ * the text arrives byte for byte (colour codes included). The UI
+ * decodes (vg_AdmProto_HexDecode) and cleans again.
+ *
+ * Client -> server: "vgadm_list" (request the list), "vgadm_bans
+ * <page>" (one page of local bans); every action of the menu and the
+ * panel is a normal "!command <slot> ..." client command and goes
  * through the same permission check, protection rule, rate limit and
  * log as typed commands.
  */
@@ -56,6 +90,11 @@
 #define VG_ADMPROTO_CMD_MAX     24   /* command name buffer incl. NUL     */
 #define VG_ADMPROTO_MAX_SLOTS   64   /* = MAX_CLIENTS                     */
 #define VG_ADMPROTO_LEVEL_MAX   999999
+#define VG_ADMPROTO_TEXT_MAX    320  /* one panel text field incl. NUL   */
+#define VG_ADMPROTO_HEX_MAX     (2 * VG_ADMPROTO_TEXT_MAX)  /* its hex form + NUL */
+#define VG_ADMPROTO_BANS_PER_PAGE 10 /* vgadm_ban rows per vgadm_bans page */
+#define VG_ADMPROTO_SECS_MAX    630720000  /* 20 years: secsleft upper bound */
+#define VG_ADMPROTO_BANNUM_MAX  999999
 
 /**
  * @brief Validate and split one "<slot>:<level>:<shortid>:<marks>" entry
@@ -84,5 +123,48 @@ void vg_AdmProto_FormatListEntry(int slot, int level, const char *sid, const cha
  *        a console command for tab completion, so the rule is strict.
  */
 int vg_AdmProto_ValidCmdName(const char *s);
+
+/**
+ * @brief 1 if s is "-" or exactly 8 lower-case hex digits (a short id).
+ */
+int vg_AdmProto_ValidSid(const char *s);
+
+/**
+ * @brief Strict decimal integer in [min, max]: optional '-' then 1..10
+ *        digits, nothing else ("1e3", "+1", " 1", "" refused).
+ * @return 0 and *out set if valid, -1 if not
+ */
+int vg_AdmProto_ParseInt(const char *s, int min, int max, int *out);
+
+/**
+ * @brief 1 if s is a vgadm_chat kind the panel knows: "ac" or "report".
+ */
+int vg_AdmProto_ValidChatKind(const char *s);
+
+/**
+ * @brief Copy a display text, made harmless for a quoted command
+ *        argument and for drawing: control bytes (0..31, 127) are
+ *        dropped (a tab becomes a blank), '"' becomes '\''. Colour codes
+ *        (^1) stay. The copy is cut to size-1 bytes, never in the middle
+ *        of a "^x" pair. Used on texts AFTER vg_TrDecode (the segment
+ *        bytes 0x1d-0x1f are control bytes and would be dropped).
+ * @return length of out
+ */
+int vg_AdmProto_CleanText(const char *in, char *out, int size);
+
+/**
+ * @brief Lower-case hex form of in ("" becomes "-", so the argument is
+ *        never empty). Only whole bytes are written: an input too long
+ *        for out is cut at a byte boundary.
+ */
+void vg_AdmProto_HexEncode(const char *in, char *out, int size);
+
+/**
+ * @brief Reverse of vg_AdmProto_HexEncode. "-" decodes to "". Refuses
+ *        (returns -1, out "") odd length, any character outside
+ *        [0-9a-f], a NUL byte and output that does not fit.
+ * @return 0 if valid
+ */
+int vg_AdmProto_HexDecode(const char *in, char *out, int size);
 
 #endif /* VANGUARD_GAME_BG_VG_ADMIN_PROTO_H */
