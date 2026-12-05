@@ -673,4 +673,50 @@ qboolean vg_Admin_ClientCommand(struct gentity_s *ent, const char *cmd);
  */
 qboolean vg_Admin_ConsoleCommand(const char *cmd);
 
+/* ------------------------------------------------------------------ */
+/* Fun: items & classes (agent A) — g_vg_fun_a.c and g_vg_fun_*.c:    */
+/* drop/give items, pick up any weapon, pack throwing, adrenaline     */
+/* sharing, class stealing, live uniform stealing. Every hook is a    */
+/* no-op while its vg_fun_* toggle is off (always in cup mode).       */
+/* ------------------------------------------------------------------ */
+
+/** Register group A's vg_fun_* cvars (vg_Fun_Init, before vg_FunMap_Finish). */
+void vg_FunA_RegisterCvars(void);
+/** Re-read group A's cvars into its cache (G_RunFrame + vg_Fun_Init). */
+void vg_FunA_Refresh(void);
+/** Append group A's active features to the /vg_funinfo list. */
+void vg_FunA_AddInfo(char *buf, int size);
+
+/** /vg_drop [weapon|nade|clip] (g_vg_fun_drop.c). */
+void vg_FunDrop_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+/** Team-only window of /vg_drop items; Touch_Item asks before a pickup. */
+qboolean vg_FunDrop_CanTouch(struct gentity_s *item, struct gentity_s *other);
+
+/** Extra rule in G_CanPickupWeapon: foreign primaries (vg_fun_pickany). */
+qboolean vg_FunPickAny_Allowed(struct gentity_s *ent, weapon_t weapon);
+/** Fallback of G_GetPrimaryWeaponForClient*: a held foreign primary. */
+weapon_t vg_FunPickAny_HeldPrimary(struct gclient_s *client);
+/** SetWolfSpawnWeapons: reset a foreign sess.playerWeapon to the class default. */
+void vg_FunPickAny_SpawnFix(struct gclient_s *client);
+
+/** Pack kinds for vg_FunPackThrow_Velocity (same bits as vg_fun_packthrow_packs). */
+#define VG_FUN_PACK_HEALTH 1
+#define VG_FUN_PACK_AMMO   2
+/** Weapon_Medic / Weapon_MagicAmmo: rewrite the pack's throw velocity. */
+void vg_FunPackThrow_Velocity(struct gentity_s *ent, int pack, vec3_t velocity);
+
+/** Weapon_AdrenalineSyringe: qtrue = dose went to the teammate aimed at. */
+qboolean vg_FunAdren_Fire(struct gentity_s *ent);
+/** /vg_adrenother. */
+void vg_FunAdren_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+/** Cmd_Activate2_f: +activate with the syringe on a teammate. */
+qboolean vg_FunAdren_Activate(struct gentity_s *ent);
+
+/** Cmd_Activate2_f: hold +activate on a teammate's body (class steal). */
+qboolean vg_FunClassSteal_Activate(struct gentity_s *ent, struct gentity_s *body);
+/** Cmd_Activate2_f: hold +activate behind a living enemy (covert ops). */
+qboolean vg_FunLiveSteal_Activate(struct gentity_s *ent);
+/** G_RunClient: +activate released, a running steal starts over. */
+void vg_FunA_ActivateReleased(struct gentity_s *ent);
+
 #endif /* VANGUARD_G_VANGUARD_H */

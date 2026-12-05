@@ -1077,6 +1077,8 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	{
 		VG_FM_ADD(vg_Tr("medics drag bodies"));
 	}
+	/* Fun group A (items & classes): appends its own entries. */
+	vg_FunA_AddInfo(buf, size);
 
 #undef VG_FM_ADD
 }

@@ -558,6 +558,19 @@ struct gentity_s
 #endif
 
 	int lastSurfaceFlags;
+
+	/* VanguardMod fun mode, group A (g_vg_fun_drop.c, vg_fun_drop):
+	 * tags of an item dropped with /vg_drop. G_Spawn hands out zeroed
+	 * entities, so 0 means "not a vg_drop item" everywhere.
+	 *   vgDropKind       VG_FUNA_KIND_* (weapon, grenade, clip), 0 = none
+	 *   vgDropTeam       team of the dropper at the time of the drop
+	 *   vgDropTeamUntil  level.time until only vgDropTeam may pick it up
+	 *   vgDropWeapon     grenade: the grenade weapon; clip: the weapon
+	 *                    whose ammo it holds (team variant of the dropper) */
+	int vgDropKind;
+	int vgDropTeam;
+	int vgDropTeamUntil;
+	int vgDropWeapon;
 };
 
 /**
@@ -1128,6 +1141,24 @@ struct gclient_s
 	int vgRegenHealthNext;
 	int vgRegenAmmoNext;
 	int vgDragTarget;
+
+	/* VanguardMod fun mode, group A (g_vg_fun_*.c, items & classes). In
+	 * gclient_t like the fields above, so ClientSpawn's memset restarts
+	 * a running steal and the cooldowns on every spawn / revive.
+	 *   vgDropNextTime    earliest level.time of the next /vg_drop
+	 *   vgStealTarget     entity number + 1 of the body (class steal) or
+	 *                     living enemy (live uniform steal) being worked
+	 *                     on, 0 = none
+	 *   vgStealKind       VG_FUNA_STEAL_CLASS / VG_FUNA_STEAL_LIVE
+	 *   vgStealStart      level.time the current hold began
+	 *   vgStealNextMsg    level.time of the next progress centre-print
+	 *   vgLiveStealNext   earliest level.time of the next live steal */
+	int vgDropNextTime;
+	int vgStealTarget;
+	int vgStealKind;
+	int vgStealStart;
+	int vgStealNextMsg;
+	int vgLiveStealNext;
 };
 
 /**
@@ -1570,7 +1601,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, trace_t *trace);
 qboolean AddMagicAmmo(gentity_t *receiver, int numOfClips);
 weapon_t G_GetPrimaryWeaponForClient(gclient_t *client);
 weapon_t G_GetPrimaryWeaponForClientSoldier(gclient_t *client);
-void G_DropWeapon(gentity_t *ent, weapon_t weapon);
+gentity_t *G_DropWeapon(gentity_t *ent, weapon_t weapon);   /* VanguardMod: returns the item (g_vg_fun_drop.c) */
 
 // Touch_Item_Auto is bound by the rules of autoactivation (if cg_autoactivate is 0, only touch on "activate")
 void Touch_Item_Auto(gentity_t *ent, gentity_t *other, trace_t *trace);

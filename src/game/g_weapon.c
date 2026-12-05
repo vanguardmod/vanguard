@@ -35,6 +35,7 @@
 
 #include "g_local.h"
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
+#include "g_vanguard.h"       /* VanguardMod: fun-mode group A hooks (pack throwing, adrenaline sharing) */
 #include "g_lua.h"
 
 #ifdef FEATURE_OMNIBOT
@@ -175,6 +176,10 @@ gentity_t *Weapon_Medic(gentity_t *ent)
 	VectorScale(velocity, 75, velocity);
 	velocity[2] += 50 + crandom() * 25;
 
+	/* VanguardMod fun mode: throw distance / arc (vg_fun_packthrow,
+	 * g_vg_fun_packthrow.c). Leaves the velocity alone when off. */
+	vg_FunPackThrow_Velocity(ent, VG_FUN_PACK_HEALTH, velocity);
+
 	VectorCopy(muzzleEffect, tosspos);
 	VectorMA(tosspos, 48, forward, tosspos);
 	VectorCopy(ent->client->ps.origin, viewpos);
@@ -252,6 +257,9 @@ gentity_t *Weapon_MagicAmmo(gentity_t *ent)
 	AngleVectors(angles, velocity, NULL, NULL);
 	VectorScale(velocity, 75, velocity);
 	velocity[2] += 50 + crandom() * 25;
+
+	/* VanguardMod fun mode: throw distance / arc (vg_fun_packthrow). */
+	vg_FunPackThrow_Velocity(ent, VG_FUN_PACK_AMMO, velocity);
 
 	VectorCopy(muzzleEffect, tosspos);
 	VectorMA(tosspos, 48, forward, tosspos);
@@ -615,6 +623,14 @@ gentity_t *Weapon_Syringe(gentity_t *ent)
  */
 gentity_t *Weapon_AdrenalineSyringe(gentity_t *ent)
 {
+	/* VanguardMod fun mode: aiming at a teammate gives him the dose
+	 * instead (vg_fun_adrenshare bit 1, g_vg_fun_adrenshare.c). The
+	 * charge was already spent by pmove either way. */
+	if (vg_FunAdren_Fire(ent))
+	{
+		return NULL;
+	}
+
 	ent->client->ps.powerups[PW_ADRENALINE] = level.time + 10000;
 
 	return NULL;
