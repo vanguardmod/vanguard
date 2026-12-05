@@ -1,0 +1,1388 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ *
+ * This file is part of VanguardMod.
+ *
+ * VanguardMod is built on ETLegacy (https://www.etlegacy.com),
+ * which is licensed under GPL-3.0-or-later.
+ */
+
+/*
+ * g_vg_admin.c — game glue of the VanguardMod admin system (design:
+ * docs/ADMIN.md; decisions live in the SDK-free core
+ * g_vg_admin_core.c, which tests/admin/ pins).
+ *
+ * What this file does
+ * -------------------
+ *  - Loads the levels file (vg_adminlevels) and the database
+ *    (vg_admindb) at every map start and on !readconfig; writes the
+ *    database atomically after every change.
+ *  - Knows every connected player's identity (guid_sha256, computed
+ *    from cl_guid by the same function WolfGuard and /vg_link use) and
+ *    admin level.
+ *  - Refuses locally banned players in ClientConnect, restores mutes on
+ *    connect, lifts timed mutes, greets admins.
+ *  - Dispatches commands from chat ("!kick ..."), the client console
+ *    ("/!kick ...") and the server console/rcon ("!kick ...",
+ *    "vg_adm kick ...", "vg_admin_setlevel ...") with permission check,
+ *    rate limit, buffered replies and logging.
+ *  - Implements the basic commands (help, admintest, time, listplayers,
+ *    setlevel, levlist, levinfo, readconfig). The moderation and match
+ *    commands are in g_vg_admin_cmds.c.
+ *
+ * State lives in file-static variables, like g_vg_link.c: the module
+ * is reloaded on every map change, so everything is rebuilt in
+ * vg_Admin_Init and in the ClientConnect calls the engine repeats for
+ * every connected player after a map change.
+ */
+
+#include "g_vg_admin_local.h"
+#include "g_vg_link_core.h"          /* vg_Link_GuidValid / vg_Link_GuidHash */
+#include "wolfguard/wg_messages.h"   /* WG_Msg_FormatUtc(Ceil)               */
+
+/* Default file names; also used when a cvar holds an unsafe name. */
+#define VG_ADMIN_DEF_LEVELS  "vg_adminlevels.cfg"
+#define VG_ADMIN_DEF_DB      "vg_admin.db"
+
+/* Read chunk for the files (any file size works, see vg_admin_load). */
+#define VG_ADMIN_READ_CHUNK  4096
+
+/* Per-slot state. */
+typedef struct
+{
+	char            id[VG_ADMIN_ID_LEN + 1]; /* guid_sha256, "" = none      */
+	int             level;
+	vg_admin_rate_t rate;
+	qboolean        rateWarned;              /* log the flood only once    */
+	qboolean        greetPending;            /* first connect: greet in Begin */
+	int             localWarns;              /* warnings of id-less players */
+} vg_admin_slot_t;
+
+static vg_admin_db_t   vg_admin_db;
+static vg_admin_slot_t vg_admin_slots[MAX_CLIENTS];
+
+/* qfalse while the database file exists but could not be read: saving
+ * would then replace real data by an empty table. See vg_Admin_SaveDB. */
+static qboolean vg_admin_dbWritable;
+
+/* level.time of the next timed-mute check (once per second is plenty). */
+static int vg_admin_nextMuteCheck;
+
+/* Basic commands of this file; see vg_admin_cmdTable. */
+static void vg_admin_cmdHelp(vg_admin_ctx_t *ctx);
+static void vg_admin_cmdAdmintest(vg_admin_ctx_t *ctx);
+static void vg_admin_cmdTime(vg_admin_ctx_t *ctx);
+static void vg_admin_cmdListplayers(vg_admin_ctx_t *ctx);
+static void vg_admin_cmdSetlevel(vg_admin_ctx_t *ctx);
+static void vg_admin_cmdLevlist(vg_admin_ctx_t *ctx);
+static void vg_admin_cmdLevinfo(vg_admin_ctx_t *ctx);
+static void vg_admin_cmdReadconfig(vg_admin_ctx_t *ctx);
+
+static const vg_admin_cmd_t vg_admin_baseCmds[] =
+{
+	{ "help",        VG_PERM_HELP,        vg_admin_cmdHelp,        "[command]",         "list the commands you may use, or show one" },
+	{ "admintest",   VG_PERM_ADMINTEST,   vg_admin_cmdAdmintest,   "",                  "show everybody your admin level" },
+	{ "time",        VG_PERM_TIME,        vg_admin_cmdTime,        "",                  "show the server time" },
+	{ "listplayers", VG_PERM_LISTPLAYERS, vg_admin_cmdListplayers, "",                  "slot, level, short id, team and name of every player" },
+	{ "setlevel",    VG_PERM_SETLEVEL,    vg_admin_cmdSetlevel,    "<player> <level>",  "set the admin level of a connected player" },
+	{ "levlist",     VG_PERM_LEVLIST,     vg_admin_cmdLevlist,     "",                  "list the admin levels" },
+	{ "levinfo",     VG_PERM_LEVLIST,     vg_admin_cmdLevinfo,     "<level>",           "permissions of one level" },
+	{ "readconfig",  VG_PERM_READCONFIG,  vg_admin_cmdReadconfig,  "",                  "reload the levels file and the admin database" }
+};
+
+#define VG_ADMIN_NUM_BASE ((int)(sizeof(vg_admin_baseCmds) / sizeof(vg_admin_baseCmds[0])))
+
+/* ------------------------------------------------------------------ */
+/* Command table lookup                                                */
+/* ------------------------------------------------------------------ */
+
+/* Total number of commands (base + moderation). */
+static int vg_admin_numCmds(void)
+{
+	return VG_ADMIN_NUM_BASE + vg_admin_numModCmds;
+}
+
+/* Command i of the combined table. */
+static const vg_admin_cmd_t *vg_admin_cmdAt(int i)
+{
+	return i < VG_ADMIN_NUM_BASE ? &vg_admin_baseCmds[i] : &vg_admin_modCmds[i - VG_ADMIN_NUM_BASE];
+}
+
+static const vg_admin_cmd_t *vg_admin_findCmd(const char *name)
+{
+	int i;
+
+	for (i = 0; i < vg_admin_numCmds(); i++)
+	{
+		if (!Q_stricmp(vg_admin_cmdAt(i)->name, name))
+		{
+			return vg_admin_cmdAt(i);
+		}
+	}
+	return NULL;
+}
+
+/* ------------------------------------------------------------------ */
+/* Small helpers                                                       */
+/* ------------------------------------------------------------------ */
+
+vg_admin_db_t *vg_Admin_DB(void)
+{
+	return &vg_admin_db;
+}
+
+int vg_Admin_Now(void)
+{
+	qtime_t qt;
+
+	/* trap_RealTime returns time(NULL) of the server host (UTC
+	 * seconds); the struct gets the local calendar time, unused here. */
+	return trap_RealTime(&qt);
+}
+
+int vg_Admin_ExpiryFrom(int now, int secs)
+{
+	/* Durations are capped at 10 years by the parser; this guards the
+	 * sum anyway, so a corrupt clock can never wrap an end time into
+	 * the past (= "already expired") or to 0 (= "permanent"). */
+	if (secs <= 0)
+	{
+		return 0;
+	}
+	if (now > 2147483647 - secs)
+	{
+		return 2147483647;
+	}
+	return now + secs;
+}
+
+qboolean vg_Admin_IsConsole(const vg_admin_ctx_t *ctx)
+{
+	return ctx->clientNum < 0 ? qtrue : qfalse;
+}
+
+qboolean vg_Admin_Has(const vg_admin_ctx_t *ctx, int perm)
+{
+	if (vg_Admin_IsConsole(ctx))
+	{
+		return qtrue;
+	}
+	return vg_AdminDB_LevelHasPerm(&vg_admin_db, ctx->level, perm) ? qtrue : qfalse;
+}
+
+const char *vg_Admin_SlotId(int slot)
+{
+	return (slot >= 0 && slot < MAX_CLIENTS) ? vg_admin_slots[slot].id : "";
+}
+
+int vg_Admin_SlotLevel(int slot)
+{
+	return (slot >= 0 && slot < MAX_CLIENTS) ? vg_admin_slots[slot].level : 0;
+}
+
+void vg_Admin_RefreshSlot(int slot)
+{
+	if (slot >= 0 && slot < MAX_CLIENTS)
+	{
+		vg_admin_slots[slot].level = vg_AdminDB_LevelOf(&vg_admin_db, vg_admin_slots[slot].id);
+	}
+}
+
+void vg_Admin_SlotName(int slot, char *out, int size)
+{
+	if (slot < 0 || slot >= MAX_CLIENTS)
+	{
+		Q_strncpyz(out, "?", size);
+		return;
+	}
+	vg_Admin_Sanitize(level.clients[slot].pers.netname, out, size);
+}
+
+int vg_Admin_BumpLocalWarn(int slot)
+{
+	if (slot < 0 || slot >= MAX_CLIENTS)
+	{
+		return 0;
+	}
+	return ++vg_admin_slots[slot].localWarns;
+}
+
+/* Level name for messages ("" if the level is not defined). */
+static const char *vg_admin_levelName(int lvl)
+{
+	int i = vg_AdminDB_FindLevel(&vg_admin_db, lvl);
+
+	return i >= 0 ? vg_admin_db.levels[i].name : "";
+}
+
+/* A file-name cvar, or its default when the value is unsafe (see
+ * vg_Admin_SafeFileName: the engine aborts the server on some names). */
+static const char *vg_admin_fileName(const vmCvar_t *cv, const char *cvarName, const char *def)
+{
+	if (vg_Admin_SafeFileName(cv->string))
+	{
+		return cv->string;
+	}
+	G_Printf("^3vg_admin: %s \"%s\" is not a safe file name, using \"%s\"\n", cvarName, cv->string, def);
+	return def;
+}
+
+/* ------------------------------------------------------------------ */
+/* Output                                                              */
+/* ------------------------------------------------------------------ */
+
+void vg_Admin_Flush(vg_admin_ctx_t *ctx)
+{
+	if (ctx->outLen <= 0)
+	{
+		return;
+	}
+	if (vg_Admin_IsConsole(ctx))
+	{
+		/* G_Printf goes to the server console and, for rcon, back to
+		 * the rcon client. One call per line: the engine's rcon
+		 * redirect buffer is only 240 bytes (SV_OUTPUTBUF_LENGTH in
+		 * sv_main.c) and silently cuts a longer single print, but it
+		 * flushes between prints. */
+		char *line = ctx->out;
+
+		while (*line)
+		{
+			char *nl = strchr(line, '\n');
+
+			if (nl)
+			{
+				*nl = '\0';
+			}
+			G_Printf("%s\n", line);
+			if (!nl)
+			{
+				break;
+			}
+			line = nl + 1;
+		}
+	}
+	else
+	{
+		trap_SendServerCommand(ctx->clientNum, va("print \"%s\"", ctx->out));
+	}
+	ctx->outLen = 0;
+	ctx->out[0] = '\0';
+}
+
+void QDECL vg_Admin_Reply(vg_admin_ctx_t *ctx, const char *fmt, ...)
+{
+	va_list argptr;
+	char    line[512];
+	int     i;
+	int     len;
+
+	va_start(argptr, fmt);
+	Q_vsnprintf(line, sizeof(line), fmt, argptr);
+	va_end(argptr);
+
+	/* The reply ends up inside print "...": a '"' would end the string
+	 * early and let the rest be parsed as further arguments. Values are
+	 * sanitised already; this is the last line of defence for any
+	 * format string that slips through. */
+	for (i = 0; line[i]; i++)
+	{
+		if (line[i] == '"')
+		{
+			line[i] = '\'';
+		}
+	}
+	len = (int)strlen(line);
+	if (ctx->outLen + len + 1 > VG_ADMIN_OUT_CHUNK)
+	{
+		vg_Admin_Flush(ctx);
+	}
+	Q_strcat(ctx->out, sizeof(ctx->out), line);
+	Q_strcat(ctx->out, sizeof(ctx->out), "\n");
+	ctx->outLen = (int)strlen(ctx->out);
+}
+
+void QDECL vg_Admin_Announce(const char *fmt, ...)
+{
+	va_list argptr;
+	char    msg[512];
+	int     i;
+
+	va_start(argptr, fmt);
+	Q_vsnprintf(msg, sizeof(msg), fmt, argptr);
+	va_end(argptr);
+
+	for (i = 0; msg[i]; i++)
+	{
+		if (msg[i] == '"')
+		{
+			msg[i] = '\'';
+		}
+	}
+	/* "chat" so it lands in the chat area where players look; the
+	 * console copy keeps it in the server log. */
+	trap_SendServerCommand(-1, va("chat \"%s\"", msg));
+	G_Printf("vg_admin: %s\n", msg);
+}
+
+/* ------------------------------------------------------------------ */
+/* Logging                                                             */
+/* ------------------------------------------------------------------ */
+
+/* "2026-12-05T14:03:11Z" for a Unix time. WG_Msg_FormatUtc gives
+ * "YYYY-MM-DD HH:MM" without a time-zone database (localtime/gmtime
+ * differ between platforms); seconds are added here. */
+static void vg_admin_isoTime(int t, char *out, int size)
+{
+	char base[32];
+
+	if (WG_Msg_FormatUtc((unsigned long)t, base, sizeof(base)) != 0)
+	{
+		Q_strncpyz(out, "?", size);
+		return;
+	}
+	base[10] = 'T';
+	Com_sprintf(out, size, "%s:%02dZ", base, t % 60);
+}
+
+void vg_Admin_Log(const vg_admin_ctx_t *ctx, const char *result, int target, const char *detail)
+{
+	char         when[32];
+	char         line[1024];
+	char         tname[VG_ADMIN_NAME_MAX];
+	char         tid[VG_ADMIN_SHORTID_LEN + 1];
+	char         det[VG_ADMIN_REASON_MAX];
+	const char   *cmd = ctx->args.argc > 0 ? ctx->args.argv[0] : "?";
+	fileHandle_t f;
+
+	vg_admin_isoTime(vg_Admin_Now(), when, sizeof(when));
+	vg_Admin_Sanitize(detail ? detail : "", det, sizeof(det));
+
+	if (target >= 0)
+	{
+		vg_Admin_SlotName(target, tname, sizeof(tname));
+		vg_Admin_ShortId(vg_Admin_SlotId(target), tid);
+		Com_sprintf(line, sizeof(line), "%s %s %s actor=\"%s\" actor_id=%s level=%d target=\"%s\" target_id=%s args=\"%s\"\n",
+		            when, cmd, result, ctx->name, ctx->shortId,
+		            vg_Admin_IsConsole(ctx) ? -1 : ctx->level, tname, tid, det);
+	}
+	else
+	{
+		Com_sprintf(line, sizeof(line), "%s %s %s actor=\"%s\" actor_id=%s level=%d args=\"%s\"\n",
+		            when, cmd, result, ctx->name, ctx->shortId,
+		            vg_Admin_IsConsole(ctx) ? -1 : ctx->level, det);
+	}
+
+	/* games.log: same line without the time stamp (G_LogPrintf adds
+	 * its own), so existing log parsers see admin actions. */
+	G_LogPrintf("vg_admin: %s", line + strlen(when) + 1);
+
+	if (!vg_adminlog.string[0])
+	{
+		return;   /* admin log switched off */
+	}
+	if (!vg_Admin_SafeFileName(vg_adminlog.string))
+	{
+		return;   /* reported at map start, see vg_Admin_Init */
+	}
+	/* Opened per line: admin actions are rare, and an open handle
+	 * would have to survive map changes (it cannot; the module is
+	 * reloaded). FS_APPEND creates the file if needed. */
+	if (trap_FS_FOpenFile(vg_adminlog.string, &f, FS_APPEND) < 0 || !f)
+	{
+		return;
+	}
+	trap_FS_Write(line, (int)strlen(line), f);
+	trap_FS_FCloseFile(f);
+}
+
+/* ------------------------------------------------------------------ */
+/* Files                                                               */
+/* ------------------------------------------------------------------ */
+
+/* Feed a file through the core parser line by line. Returns qfalse if
+ * the file does not exist (or cannot be opened), qtrue otherwise; the
+ * parser's error count tells how clean it was. */
+static qboolean vg_admin_load(const char *name, vg_admin_parser_t *p)
+{
+	fileHandle_t f;
+	int          len;
+	int          done = 0;
+	char         chunk[VG_ADMIN_READ_CHUNK];
+	char         line[VG_ADMIN_LINE_MAX];
+	int          n = 0;
+
+	vg_AdminDB_ParseBegin(p);
+	len = trap_FS_FOpenFile(name, &f, FS_READ);
+	if (len < 0 || !f)
+	{
+		return qfalse;
+	}
+	while (done < len)
+	{
+		int want = len - done;
+		int i;
+
+		if (want > (int)sizeof(chunk))
+		{
+			want = (int)sizeof(chunk);
+		}
+		trap_FS_Read(chunk, want, f);
+		done += want;
+		for (i = 0; i < want; i++)
+		{
+			if (chunk[i] == '\n')
+			{
+				line[n] = '\0';
+				vg_AdminDB_ParseLine(&vg_admin_db, p, line);
+				n = 0;
+			}
+			else if (n < (int)sizeof(line) - 1)
+			{
+				line[n++] = chunk[i];
+			}
+			/* Longer lines are cut; the parser sees the start, which
+			 * is all a valid line can need (values are bounded). */
+		}
+	}
+	if (n > 0)
+	{
+		line[n] = '\0';
+		vg_AdminDB_ParseLine(&vg_admin_db, p, line);
+	}
+	trap_FS_FCloseFile(f);
+	vg_AdminDB_ParseEnd(&vg_admin_db, p);
+	return qtrue;
+}
+
+/* Writer context: buffer lines and write in large blocks. */
+typedef struct
+{
+	fileHandle_t f;
+	char         buf[8192];
+	int          len;
+	qboolean     failed;
+} vg_admin_writer_t;
+
+static void vg_admin_writerFlush(vg_admin_writer_t *w)
+{
+	if (w->len > 0)
+	{
+		if (trap_FS_Write(w->buf, w->len, w->f) != w->len)
+		{
+			w->failed = qtrue;
+		}
+		w->len = 0;
+	}
+}
+
+static void vg_admin_writeLine(void *ctx, const char *line)
+{
+	vg_admin_writer_t *w = (vg_admin_writer_t *)ctx;
+	int               l  = (int)strlen(line);
+
+	if (w->len + l > (int)sizeof(w->buf))
+	{
+		vg_admin_writerFlush(w);
+	}
+	if (l > (int)sizeof(w->buf))
+	{
+		return;   /* cannot happen: lines are < VG_ADMIN_LINE_MAX */
+	}
+	memcpy(w->buf + w->len, line, (size_t)l);
+	w->len += l;
+}
+
+/* Write the data part (levels = qfalse) or the levels to a file name
+ * directly. Returns qtrue on success. */
+static qboolean vg_admin_writeFile(const char *name, qboolean levels)
+{
+	vg_admin_writer_t w;
+
+	memset(&w, 0, sizeof(w));
+	if (trap_FS_FOpenFile(name, &w.f, FS_WRITE) < 0 || !w.f)
+	{
+		return qfalse;
+	}
+	if (levels)
+	{
+		vg_AdminDB_WriteLevels(&vg_admin_db, vg_admin_writeLine, &w);
+	}
+	else
+	{
+		vg_AdminDB_WriteData(&vg_admin_db, vg_admin_writeLine, &w);
+	}
+	vg_admin_writerFlush(&w);
+	trap_FS_FCloseFile(w.f);
+	return w.failed ? qfalse : qtrue;
+}
+
+qboolean vg_Admin_SaveDB(void)
+{
+	const char *name = vg_admin_fileName(&vg_admindb, "vg_admindb", VG_ADMIN_DEF_DB);
+	char       tmp[MAX_QPATH];
+
+	if (!vg_admin_dbWritable)
+	{
+		G_Printf("^1vg_admin: NOT saving %s: it could not be read at load time. Fix the file and run !readconfig.\n", name);
+		return qfalse;
+	}
+	/* Atomic replace: a crash or a full disk during the write leaves
+	 * the old file intact. FS_Rename overwrites on POSIX (rename(2) is
+	 * atomic there) and falls back to copy+delete on Windows. */
+	Com_sprintf(tmp, sizeof(tmp), "%s.tmp", name);
+	if (!vg_admin_writeFile(tmp, qfalse))
+	{
+		G_Printf("^1vg_admin: could not write %s (disk full or no permission?)\n", tmp);
+		return qfalse;
+	}
+	trap_FS_Rename(tmp, name);
+	return qtrue;
+}
+
+/* (Re)load both files into vg_admin_db and refresh every slot's level.
+ * Prints a short report to the server console. */
+static void vg_admin_loadAll(void)
+{
+	const char        *lname = vg_admin_fileName(&vg_adminlevels, "vg_adminlevels", VG_ADMIN_DEF_LEVELS);
+	const char        *dname = vg_admin_fileName(&vg_admindb, "vg_admindb", VG_ADMIN_DEF_DB);
+	vg_admin_parser_t p;
+	int               i;
+	int               pruned;
+	int               warnSecs = 0;
+
+	vg_AdminDB_Clear(&vg_admin_db);
+
+	/* Levels: configuration, written by the mod only when missing. */
+	if (!vg_admin_load(lname, &p))
+	{
+		vg_AdminDB_DefaultLevels(&vg_admin_db);
+		if (vg_admin_writeFile(lname, qtrue))
+		{
+			G_Printf("vg_admin: wrote default levels to %s\n", lname);
+		}
+	}
+	else
+	{
+		if (p.errors)
+		{
+			G_Printf("^3vg_admin: %s: %d problem(s), first: %s\n", lname, p.errors, p.firstError);
+		}
+		if (vg_admin_db.numLevels == 0)
+		{
+			/* An empty levels file would leave even !help unusable;
+			 * the defaults only grant harmless commands to level 0. */
+			G_Printf("^3vg_admin: %s defines no level, using the built-in defaults\n", lname);
+			vg_AdminDB_DefaultLevels(&vg_admin_db);
+		}
+	}
+
+	/* Database. A missing file is normal (fresh install): it is
+	 * created on the first change. The engine cannot tell "missing"
+	 * from "unreadable" (both are -1), so the guard against turning a
+	 * read problem into data loss is on the content: a file that
+	 * yields errors and not a single valid record is most likely not
+	 * an admin database at all (wrong vg_admindb, damaged file), and
+	 * saving is disabled until the admin fixes it and runs
+	 * !readconfig. */
+	vg_admin_dbWritable = qtrue;
+	if (vg_admin_load(dname, &p))
+	{
+		if (p.errors)
+		{
+			G_Printf("^3vg_admin: %s: %d problem(s), first: %s\n", dname, p.errors, p.firstError);
+			if (vg_admin_db.numAdmins + vg_admin_db.numBans + vg_admin_db.numMutes + vg_admin_db.numWarns == 0)
+			{
+				vg_admin_dbWritable = qfalse;
+				G_Printf("^1vg_admin: %s has errors and no valid record; it will NOT be overwritten until fixed (!readconfig)\n", dname);
+			}
+		}
+		/* Keep the state as loaded in <db>.bak: one step of history
+		 * for hand edits and tool mistakes. */
+		if (vg_admin_dbWritable)
+		{
+			char bak[MAX_QPATH];
+
+			Com_sprintf(bak, sizeof(bak), "%s.bak", dname);
+			vg_admin_writeFile(bak, qfalse);
+		}
+	}
+
+	/* Report admins whose level is not defined (they keep the number
+	 * for protection but have no permissions). */
+	for (i = 0; i < vg_admin_db.numAdmins; i++)
+	{
+		if (vg_AdminDB_FindLevel(&vg_admin_db, vg_admin_db.admins[i].level) < 0)
+		{
+			G_Printf("^3vg_admin: admin %.8s (%s) has undefined level %d: no permissions\n",
+			         vg_admin_db.admins[i].id, vg_admin_db.admins[i].name, vg_admin_db.admins[i].level);
+		}
+	}
+
+	if (vg_Admin_ParseDuration(vg_admin_warnexpire.string, &warnSecs) != 0)
+	{
+		warnSecs = 0;   /* "perm"/invalid: warnings never expire */
+	}
+	pruned = vg_AdminDB_Prune(&vg_admin_db, vg_Admin_Now(), warnSecs);
+	if (pruned > 0)
+	{
+		vg_Admin_SaveDB();
+	}
+
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		vg_Admin_RefreshSlot(i);
+	}
+
+	G_Printf("vg_admin: %d levels, %d admins, %d bans, %d mutes, %d warnings (%s, %s)\n",
+	         vg_admin_db.numLevels, vg_admin_db.numAdmins, vg_admin_db.numBans, vg_admin_db.numMutes,
+	         vg_admin_db.numWarns, lname, dname);
+}
+
+/* ------------------------------------------------------------------ */
+/* Life cycle hooks                                                    */
+/* ------------------------------------------------------------------ */
+
+void vg_Admin_Init(void)
+{
+	memset(vg_admin_slots, 0, sizeof(vg_admin_slots));
+	vg_admin_nextMuteCheck = 0;
+
+	if (!vg_admin.integer)
+	{
+		/* Off: nothing is loaded, so nothing is enforced either. The
+		 * database stays untouched on disk. */
+		vg_AdminDB_Clear(&vg_admin_db);
+		vg_admin_dbWritable = qfalse;
+		G_Printf("vg_admin: admin system disabled (vg_admin 0)\n");
+		return;
+	}
+	if (vg_adminlog.string[0] && !vg_Admin_SafeFileName(vg_adminlog.string))
+	{
+		G_Printf("^3vg_admin: vg_adminlog \"%s\" is not a safe file name, admin log disabled\n", vg_adminlog.string);
+	}
+	vg_admin_loadAll();
+}
+
+void vg_Admin_Frame(int levelTime)
+{
+	int      i;
+	int      now;
+	qboolean changed = qfalse;
+
+	if (!vg_admin.integer || levelTime < vg_admin_nextMuteCheck)
+	{
+		return;
+	}
+	vg_admin_nextMuteCheck = levelTime + 1000;
+	if (vg_admin_db.numMutes == 0)
+	{
+		return;
+	}
+
+	/* Lift timed mutes that ran out: for the connected player (if any)
+	 * clear the session flag, then drop the record. */
+	now = vg_Admin_Now();
+	for (i = 0; i < vg_admin_db.numMutes; )
+	{
+		vg_admin_rec_t *m = &vg_admin_db.mutes[i];
+
+		if (m->expires != 0 && m->expires <= now)
+		{
+			int c;
+
+			for (c = 0; c < MAX_CLIENTS; c++)
+			{
+				if (level.clients[c].pers.connected != CON_DISCONNECTED && !strcmp(vg_admin_slots[c].id, m->id)
+				    && level.clients[c].sess.muted)
+				{
+					level.clients[c].sess.muted = qfalse;
+					trap_SendServerCommand(c, "cpm \"^2Your mute has expired\"");
+					ClientUserinfoChanged(c);
+				}
+			}
+			vg_AdminDB_RemoveMute(&vg_admin_db, m->id);
+			changed = qtrue;
+			continue;   /* the next record moved into slot i */
+		}
+		i++;
+	}
+	if (changed)
+	{
+		vg_Admin_SaveDB();
+	}
+}
+
+char *vg_Admin_ClientConnect(int clientNum, qboolean firstTime, qboolean isBot)
+{
+	gclient_t       *client;
+	vg_admin_slot_t *s;
+	int             now;
+	int             b;
+
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return NULL;
+	}
+	client = &level.clients[clientNum];
+	s      = &vg_admin_slots[clientNum];
+	memset(s, 0, sizeof(*s));
+
+	if (!vg_admin.integer)
+	{
+		return NULL;
+	}
+
+	/* Identity: bots and clients without a usable cl_guid have none
+	 * (docs/ADMIN.md "Identity"). The raw GUID is never stored. */
+	if (!isBot && vg_Link_GuidValid(client->pers.cl_guid))
+	{
+		if (vg_Link_GuidHash(client->pers.cl_guid, s->id) != 0)
+		{
+			s->id[0] = '\0';
+		}
+	}
+	if (!s->id[0])
+	{
+		return NULL;
+	}
+
+	now = vg_Admin_Now();
+
+	/* Local ban (this server's database), kept apart from WolfGuard's
+	 * global bans: the caller asks WolfGuard right after this. The text
+	 * names the source so the player knows whom to ask. */
+	b = vg_AdminDB_FindBan(&vg_admin_db, s->id, now);
+	if (b >= 0)
+	{
+		static char    msg[MAX_STRING_CHARS];
+		vg_admin_rec_t *ban = &vg_admin_db.bans[b];
+		char           until[40];
+
+		if (ban->expires == 0)
+		{
+			Q_strncpyz(until, "permanently", sizeof(until));
+		}
+		else
+		{
+			char t[32];
+
+			/* Rounded UP to the minute: never tell a player a time
+			 * at which the ban is still active. */
+			if (WG_Msg_FormatUtcCeil((unsigned long)ban->expires, t, sizeof(t)) != 0)
+			{
+				Q_strncpyz(t, "?", sizeof(t));
+			}
+			Com_sprintf(until, sizeof(until), "until %s UTC", t);
+		}
+		Com_sprintf(msg, sizeof(msg), "You are banned from this server (local ban #%d) %s.%s%s",
+		            ban->num, until, ban->reason[0] ? " Reason: " : "", ban->reason);
+		G_LogPrintf("vg_admin: refused client %d (local ban #%d, id %.8s)\n", clientNum, ban->num, s->id);
+		s->id[0] = '\0';
+		return msg;
+	}
+
+	s->level        = vg_AdminDB_LevelOf(&vg_admin_db, s->id);
+	s->greetPending = firstTime;
+
+	/* A mute survives reconnects: that is the point of storing it. */
+	if (vg_AdminDB_FindMute(&vg_admin_db, s->id, now) >= 0)
+	{
+		client->sess.muted = qtrue;
+	}
+	return NULL;
+}
+
+void vg_Admin_ClientBegin(int clientNum)
+{
+	vg_admin_slot_t *s;
+	int             li;
+	char            name[VG_ADMIN_NAME_MAX];
+
+	if (!vg_admin.integer || clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return;
+	}
+	s = &vg_admin_slots[clientNum];
+
+	/* Keep the stored name of admins current (for !levlist-like views
+	 * and the database's readability). Saved only when it changed. */
+	vg_Admin_SlotName(clientNum, name, sizeof(name));
+	if (s->id[0] && vg_AdminDB_TouchName(&vg_admin_db, s->id, name))
+	{
+		vg_Admin_SaveDB();
+	}
+
+	if (!s->greetPending)
+	{
+		return;
+	}
+	s->greetPending = qfalse;
+	li              = vg_AdminDB_FindLevel(&vg_admin_db, s->level);
+	if (s->level > 0 && li >= 0 && vg_admin_db.levels[li].greeting[0])
+	{
+		char msg[VG_ADMIN_LINE_MAX];
+
+		vg_Admin_FormatGreeting(vg_admin_db.levels[li].greeting, level.clients[clientNum].pers.netname,
+		                        vg_admin_db.levels[li].name, msg, sizeof(msg));
+		vg_Admin_Announce("%s", msg);
+	}
+}
+
+void vg_Admin_ClientDisconnect(int clientNum)
+{
+	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
+	{
+		memset(&vg_admin_slots[clientNum], 0, sizeof(vg_admin_slots[clientNum]));
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Targets                                                             */
+/* ------------------------------------------------------------------ */
+
+int vg_Admin_Target(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf)
+{
+	vg_admin_cand_t cands[MAX_CLIENTS];
+	char            names[MAX_CLIENTS][VG_ADMIN_NAME_MAX];
+	int             matches[8];
+	int             n = 0;
+	int             i;
+	int             count;
+	int             t;
+	qboolean        immune;
+
+	if (argIndex >= ctx->args.argc)
+	{
+		vg_Admin_Reply(ctx, "^3!%s:^7 no player given", ctx->args.argv[0]);
+		return -1;
+	}
+	/* Every slot that is connecting or connected (a cheater can be
+	 * removed before he finishes loading). */
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		if (level.clients[i].pers.connected == CON_DISCONNECTED)
+		{
+			continue;
+		}
+		Q_strncpyz(names[n], level.clients[i].pers.netname, sizeof(names[n]));
+		cands[n].slot = i;
+		cands[n].name = names[n];
+		cands[n].id   = vg_admin_slots[i].id;
+		n++;
+	}
+
+	count = vg_Admin_MatchTarget(ctx->args.argv[argIndex], cands, n, matches, 8);
+	if (count == 0)
+	{
+		char arg[64];
+
+		vg_Admin_Sanitize(ctx->args.argv[argIndex], arg, sizeof(arg));
+		vg_Admin_Reply(ctx, "^3!%s:^7 no player matches '%s' (use the slot number from !listplayers)", ctx->args.argv[0], arg);
+		return -1;
+	}
+	if (count > 1)
+	{
+		/* Anti-impersonation: never guess. List the candidates with
+		 * slot and short id so the admin can repeat the command
+		 * unambiguously. */
+		vg_Admin_Reply(ctx, "^3!%s:^7 %d players match, use the slot number:", ctx->args.argv[0], count);
+		for (i = 0; i < count && i < 8; i++)
+		{
+			char nm[VG_ADMIN_NAME_MAX];
+			char sid[VG_ADMIN_SHORTID_LEN + 1];
+
+			vg_Admin_SlotName(matches[i], nm, sizeof(nm));
+			vg_Admin_ShortId(vg_admin_slots[matches[i]].id, sid);
+			vg_Admin_Reply(ctx, "  %2d  %-8s  %s^7", matches[i], sid, nm);
+		}
+		return -1;
+	}
+
+	t = matches[0];
+	if (t == ctx->clientNum)
+	{
+		if (!allowSelf)
+		{
+			vg_Admin_Reply(ctx, "^3!%s:^7 not on yourself", ctx->args.argv[0]);
+			return -1;
+		}
+		return t;
+	}
+	immune = vg_AdminDB_LevelHasPerm(&vg_admin_db, vg_admin_slots[t].level, VG_PERM_IMMUNE) ? qtrue : qfalse;
+	if (!vg_Admin_CanTarget(ctx->level, vg_Admin_IsConsole(ctx), vg_admin_slots[t].level, immune))
+	{
+		char nm[VG_ADMIN_NAME_MAX];
+
+		vg_Admin_SlotName(t, nm, sizeof(nm));
+		vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d%s)", ctx->args.argv[0], nm,
+		               vg_admin_slots[t].level, immune ? ", immune" : "");
+		vg_Admin_Log(ctx, "protected", t, NULL);
+		return -1;
+	}
+	return t;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dispatch                                                            */
+/* ------------------------------------------------------------------ */
+
+/* Run one tokenised command for an issuer. Returns qtrue if argv[0]
+ * named an admin command (handled, refused or failed), qfalse if not
+ * (the caller then treats the text as normal chat / unknown command). */
+static qboolean vg_admin_run(gentity_t *ent, const char *line)
+{
+	static vg_admin_ctx_t ctx;   /* large (args + output): not on the stack */
+	const vg_admin_cmd_t  *cmd;
+
+	memset(&ctx, 0, sizeof(ctx));
+	if (vg_Admin_Tokenize(line, &ctx.args) == 0)
+	{
+		return qfalse;
+	}
+	cmd = vg_admin_findCmd(ctx.args.argv[0]);
+	if (!cmd)
+	{
+		return qfalse;
+	}
+
+	if (ent)
+	{
+		vg_admin_slot_t *s;
+
+		ctx.ent       = ent;
+		ctx.clientNum = (int)(ent - g_entities);
+		s             = &vg_admin_slots[ctx.clientNum];
+		ctx.level     = s->level;
+		vg_Admin_SlotName(ctx.clientNum, ctx.name, sizeof(ctx.name));
+		vg_Admin_ShortId(s->id, ctx.shortId);
+
+		if (!vg_Admin_RateCheck(&s->rate, level.time))
+		{
+			if (!s->rateWarned)
+			{
+				s->rateWarned = qtrue;
+				vg_Admin_Log(&ctx, "ratelimited", -1, NULL);
+			}
+			vg_Admin_Reply(&ctx, "^3admin:^7 too many commands, wait a few seconds");
+			vg_Admin_Flush(&ctx);
+			return qtrue;
+		}
+		s->rateWarned = qfalse;
+	}
+	else
+	{
+		ctx.ent       = NULL;
+		ctx.clientNum = -1;
+		ctx.level     = VG_ADMIN_CONSOLE_LEVEL;
+		Q_strncpyz(ctx.name, "console", sizeof(ctx.name));
+		Q_strncpyz(ctx.shortId, "console", sizeof(ctx.shortId));
+	}
+
+	if (!vg_Admin_Has(&ctx, cmd->perm))
+	{
+		/* Logged, so probing for commands is visible to the admins. */
+		vg_Admin_Reply(&ctx, "^3!%s:^7 you do not have permission for this command (see !help)", cmd->name);
+		vg_Admin_Log(&ctx, "denied", -1, vg_Admin_ArgsRest(&ctx.args, 1));
+	}
+	else
+	{
+		cmd->fn(&ctx);
+	}
+	vg_Admin_Flush(&ctx);
+	return qtrue;
+}
+
+qboolean vg_Admin_ChatCommand(gentity_t *ent, const char *text)
+{
+	if (!vg_admin.integer || !ent || !ent->client || !text)
+	{
+		return qfalse;
+	}
+	while (*text == ' ')
+	{
+		text++;
+	}
+	/* Only lines starting with '!' are candidates; vg_admin_run then
+	 * only takes KNOWN commands, so "!!!" or "!gg" stays chat. */
+	if (text[0] != '!' || !text[1])
+	{
+		return qfalse;
+	}
+	return vg_admin_run(ent, text);
+}
+
+/* Rebuild a command line from the engine's argv, quoting arguments
+ * that contain blanks (the engine removed the original quotes, so
+ * "/!put "Some Guy" r" arrives as argv "Some Guy"). */
+static void vg_admin_joinArgv(int start, char *out, int size)
+{
+	int  i;
+	char arg[MAX_TOKEN_CHARS];
+
+	out[0] = '\0';
+	for (i = start; i < trap_Argc(); i++)
+	{
+		trap_Argv(i, arg, sizeof(arg));
+		if (out[0])
+		{
+			Q_strcat(out, size, " ");
+		}
+		if (strchr(arg, ' '))
+		{
+			Q_strcat(out, size, va("\"%s\"", arg));
+		}
+		else
+		{
+			Q_strcat(out, size, arg);
+		}
+	}
+}
+
+qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
+{
+	char line[VG_ADMIN_LINE_MAX];
+
+	if (!ent || !ent->client || cmd[0] != '!')
+	{
+		return qfalse;
+	}
+	if (!vg_admin.integer)
+	{
+		trap_SendServerCommand((int)(ent - g_entities), "print \"The admin system is disabled on this server.\n\"");
+		return qtrue;
+	}
+	vg_admin_joinArgv(0, line, sizeof(line));
+	if (!vg_admin_run(ent, line))
+	{
+		trap_SendServerCommand((int)(ent - g_entities), "print \"Unknown admin command. Type !help for the list.\n\"");
+	}
+	return qtrue;
+}
+
+qboolean vg_Admin_ConsoleCommand(const char *cmd)
+{
+	char line[VG_ADMIN_LINE_MAX];
+
+	if (cmd[0] == '!')
+	{
+		vg_admin_joinArgv(0, line, sizeof(line));
+	}
+	else if (!Q_stricmp(cmd, "vg_adm"))
+	{
+		/* Prefix-less form: "vg_adm kick 3" = "!kick 3". Handy in
+		 * scripts and for rcon tools that treat '!' specially. */
+		vg_admin_joinArgv(1, line, sizeof(line));
+		if (!line[0])
+		{
+			G_Printf("usage: vg_adm <command> [arguments]   (same as !<command>; try: vg_adm help)\n");
+			return qtrue;
+		}
+	}
+	else if (!Q_stricmp(cmd, "vg_admin_setlevel"))
+	{
+		/* Bootstrap of the first admin, console/rcon only (this
+		 * function is only reached from ConsoleCommand). */
+		char rest[VG_ADMIN_LINE_MAX];
+
+		vg_admin_joinArgv(1, rest, sizeof(rest));
+		if (!rest[0])
+		{
+			G_Printf("usage: vg_admin_setlevel <slot|name|#shortid> <level>\n");
+			return qtrue;
+		}
+		Com_sprintf(line, sizeof(line), "setlevel %s", rest);
+	}
+	else
+	{
+		return qfalse;
+	}
+
+	if (!vg_admin.integer)
+	{
+		G_Printf("vg_admin: the admin system is disabled (set vg_admin 1 and change the map)\n");
+		return qtrue;
+	}
+	if (!vg_admin_run(NULL, line))
+	{
+		G_Printf("vg_admin: unknown command. Try: !help\n");
+	}
+	return qtrue;
+}
+
+/* ------------------------------------------------------------------ */
+/* Basic commands                                                      */
+/* ------------------------------------------------------------------ */
+
+static void vg_admin_cmdHelp(vg_admin_ctx_t *ctx)
+{
+	int  i;
+	char line[256];
+	int  shown = 0;
+
+	if (ctx->args.argc > 1)
+	{
+		const char *want = ctx->args.argv[1];
+		const vg_admin_cmd_t *c;
+
+		if (want[0] == '!')
+		{
+			want++;
+		}
+		c = vg_admin_findCmd(want);
+		/* Commands the issuer may not use are reported as unknown:
+		 * !help must not hand out the list of hidden commands. */
+		if (!c || !vg_Admin_Has(ctx, c->perm))
+		{
+			char w[32];
+
+			vg_Admin_Sanitize(want, w, sizeof(w));
+			vg_Admin_Reply(ctx, "^3!help:^7 no command you can use is called '%s'", w);
+			return;
+		}
+		vg_Admin_Reply(ctx, "^3!%s^7 %s", c->name, c->syntax);
+		vg_Admin_Reply(ctx, "  %s", c->help);
+		vg_Admin_Reply(ctx, "  permission: %s (letter %c)", vg_Admin_PermName(c->perm), vg_Admin_PermLetter(c->perm));
+		return;
+	}
+
+	vg_Admin_Reply(ctx, "^3!help:^7 commands you can use (!help <command> for details):");
+	line[0] = '\0';
+	for (i = 0; i < vg_admin_numCmds(); i++)
+	{
+		const vg_admin_cmd_t *c = vg_admin_cmdAt(i);
+
+		if (!vg_Admin_Has(ctx, c->perm))
+		{
+			continue;
+		}
+		if (strlen(line) + strlen(c->name) + 2 > 72)
+		{
+			vg_Admin_Reply(ctx, "  %s", line);
+			line[0] = '\0';
+		}
+		Q_strcat(line, sizeof(line), va("!%s ", c->name));
+		shown++;
+	}
+	if (line[0])
+	{
+		vg_Admin_Reply(ctx, "  %s", line);
+	}
+	if (!shown)
+	{
+		vg_Admin_Reply(ctx, "  (none)");
+	}
+}
+
+static void vg_admin_cmdAdmintest(vg_admin_ctx_t *ctx)
+{
+	if (vg_Admin_IsConsole(ctx))
+	{
+		vg_Admin_Reply(ctx, "^3!admintest:^7 the console has every permission");
+		return;
+	}
+	vg_Admin_Announce("^3admintest:^7 %s^7 is a level %d user (%s^7)", ctx->name, ctx->level,
+	                  vg_admin_levelName(ctx->level)[0] ? vg_admin_levelName(ctx->level) : "undefined level");
+	vg_Admin_Log(ctx, "ok", -1, NULL);
+}
+
+static void vg_admin_cmdTime(vg_admin_ctx_t *ctx)
+{
+	qtime_t qt;
+	int     t = trap_RealTime(&qt);
+	char    utc[32];
+
+	if (WG_Msg_FormatUtc((unsigned long)t, utc, sizeof(utc)) != 0)
+	{
+		Q_strncpyz(utc, "?", sizeof(utc));
+	}
+	/* qt is the server's local calendar time; UTC is what ban end
+	 * times are shown in, so both are given. */
+	vg_Admin_Reply(ctx, "^3!time:^7 server time %04d-%02d-%02d %02d:%02d:%02d (local), %s UTC",
+	               qt.tm_year + 1900, qt.tm_mon + 1, qt.tm_mday, qt.tm_hour, qt.tm_min, qt.tm_sec, utc);
+}
+
+static void vg_admin_cmdListplayers(vg_admin_ctx_t *ctx)
+{
+	int i;
+	int n   = 0;
+	int now = vg_Admin_Now();
+	int warnSecs;
+
+	if (vg_Admin_ParseDuration(vg_admin_warnexpire.string, &warnSecs) != 0)
+	{
+		warnSecs = 0;
+	}
+	vg_Admin_Reply(ctx, "^3!listplayers:^7 slot lvl id       team marks name");
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		gclient_t  *cl = &level.clients[i];
+		char       nm[VG_ADMIN_NAME_MAX];
+		char       sid[VG_ADMIN_SHORTID_LEN + 1];
+		char       marks[16];
+		const char *team;
+		int        warns;
+
+		if (cl->pers.connected == CON_DISCONNECTED)
+		{
+			continue;
+		}
+		switch (cl->sess.sessionTeam)
+		{
+		case TEAM_AXIS:   team = "R"; break;
+		case TEAM_ALLIES: team = "B"; break;
+		default:          team = "S"; break;
+		}
+		if (cl->pers.connected == CON_CONNECTING)
+		{
+			team = "C";   /* still loading */
+		}
+		/* Marks: M = muted, W<n> = warnings, B = bot. */
+		marks[0] = '\0';
+		if (cl->sess.muted)
+		{
+			Q_strcat(marks, sizeof(marks), "M");
+		}
+		warns = vg_admin_slots[i].id[0] ? vg_AdminDB_CountWarns(&vg_admin_db, vg_admin_slots[i].id, now, warnSecs)
+		        : vg_admin_slots[i].localWarns;
+		if (warns > 0)
+		{
+			Q_strcat(marks, sizeof(marks), va("W%d", warns));
+		}
+		if (g_entities[i].r.svFlags & SVF_BOT)
+		{
+			Q_strcat(marks, sizeof(marks), "B");
+		}
+		vg_Admin_SlotName(i, nm, sizeof(nm));
+		vg_Admin_ShortId(vg_admin_slots[i].id, sid);
+		vg_Admin_Reply(ctx, "  %4d %3d %-8s %-4s %-5s %s^7", i, vg_admin_slots[i].level, sid, team, marks, nm);
+		n++;
+	}
+	vg_Admin_Reply(ctx, "  %d player%s. Target players by slot number to be exact.", n, n == 1 ? "" : "s");
+}
+
+static void vg_admin_cmdSetlevel(vg_admin_ctx_t *ctx)
+{
+	int      t;
+	int      newLevel;
+	qboolean immune;
+	char     nm[VG_ADMIN_NAME_MAX];
+
+	if (ctx->args.argc < 3)
+	{
+		vg_Admin_Reply(ctx, "^3usage:^7 !setlevel <player> <level>");
+		return;
+	}
+	if (vg_Admin_ParseInt(ctx->args.argv[2], &newLevel) != 0 || newLevel < 0)
+	{
+		vg_Admin_Reply(ctx, "^3!setlevel:^7 the level must be a number >= 0");
+		return;
+	}
+	if (vg_AdminDB_FindLevel(&vg_admin_db, newLevel) < 0)
+	{
+		vg_Admin_Reply(ctx, "^3!setlevel:^7 level %d is not defined (see !levlist)", newLevel);
+		return;
+	}
+	/* Self-targeting is allowed by the resolver here so the rule below
+	 * gives the precise answer ("only below your own level"). */
+	t = vg_Admin_Target(ctx, 1, qtrue);
+	if (t < 0)
+	{
+		return;
+	}
+	vg_Admin_SlotName(t, nm, sizeof(nm));
+	if (!vg_admin_slots[t].id[0])
+	{
+		vg_Admin_Reply(ctx, "^3!setlevel:^7 %s^7 has no valid cl_guid (bot or old client), levels cannot be stored", nm);
+		return;
+	}
+	immune = vg_AdminDB_LevelHasPerm(&vg_admin_db, vg_admin_slots[t].level, VG_PERM_IMMUNE) ? qtrue : qfalse;
+	if (t == ctx->clientNum || !vg_Admin_SetLevelAllowed(ctx->level, vg_Admin_IsConsole(ctx), vg_admin_slots[t].level, immune, newLevel))
+	{
+		vg_Admin_Reply(ctx, "^3!setlevel:^7 you can only change players below your level, to a level below yours");
+		vg_Admin_Log(ctx, "denied", t, ctx->args.argv[2]);
+		return;
+	}
+	if (vg_AdminDB_SetLevel(&vg_admin_db, vg_admin_slots[t].id, level.clients[t].pers.netname, newLevel, ctx->name, vg_Admin_Now()) != 0)
+	{
+		vg_Admin_Reply(ctx, "^3!setlevel:^7 failed: the admin table is full");
+		vg_Admin_Log(ctx, "failed", t, ctx->args.argv[2]);
+		return;
+	}
+	vg_Admin_SaveDB();
+	vg_admin_slots[t].level = newLevel;
+	vg_Admin_Announce("^3setlevel:^7 %s^7 is now a level %d user (%s^7)", nm, newLevel, vg_admin_levelName(newLevel));
+	vg_Admin_Log(ctx, "ok", t, ctx->args.argv[2]);
+}
+
+static void vg_admin_cmdLevlist(vg_admin_ctx_t *ctx)
+{
+	int i;
+
+	vg_Admin_Reply(ctx, "^3!levlist:^7 level admins name");
+	for (i = 0; i < vg_admin_db.numLevels; i++)
+	{
+		int j;
+		int admins = 0;
+
+		for (j = 0; j < vg_admin_db.numAdmins; j++)
+		{
+			if (vg_admin_db.admins[j].level == vg_admin_db.levels[i].level)
+			{
+				admins++;
+			}
+		}
+		vg_Admin_Reply(ctx, "  %5d %6d %s^7", vg_admin_db.levels[i].level, admins, vg_admin_db.levels[i].name);
+	}
+}
+
+static void vg_admin_cmdLevinfo(vg_admin_ctx_t *ctx)
+{
+	int                    lvl;
+	int                    i;
+	char                   perms[512];
+	char                   letters[VG_PERM_COUNT + 1];
+	int                    n = 0;
+	const vg_admin_level_t *l;
+
+	if (ctx->args.argc < 2 || vg_Admin_ParseInt(ctx->args.argv[1], &lvl) != 0)
+	{
+		vg_Admin_Reply(ctx, "^3usage:^7 !levinfo <level>");
+		return;
+	}
+	i = vg_AdminDB_FindLevel(&vg_admin_db, lvl);
+	if (i < 0)
+	{
+		vg_Admin_Reply(ctx, "^3!levinfo:^7 level %d is not defined", lvl);
+		return;
+	}
+	l = &vg_admin_db.levels[i];
+	vg_Admin_FormatPerms(l->perms, perms, sizeof(perms));
+	for (i = 0; i < VG_PERM_COUNT; i++)
+	{
+		if (l->perms[i])
+		{
+			letters[n++] = vg_Admin_PermLetter(i);
+		}
+	}
+	letters[n] = '\0';
+	vg_Admin_Reply(ctx, "^3!levinfo:^7 level %d: %s^7", l->level, l->name);
+	vg_Admin_Reply(ctx, "  greeting: %s^7", l->greeting[0] ? l->greeting : "(none)");
+	vg_Admin_Reply(ctx, "  letters:  %s", letters[0] ? letters : "(none)");
+	vg_Admin_Reply(ctx, "  permissions: %s", perms[0] ? perms : "(none)");
+}
+
+static void vg_admin_cmdReadconfig(vg_admin_ctx_t *ctx)
+{
+	vg_admin_loadAll();
+	vg_Admin_Reply(ctx, "^3!readconfig:^7 %d levels, %d admins, %d bans, %d mutes, %d warnings loaded",
+	               vg_admin_db.numLevels, vg_admin_db.numAdmins, vg_admin_db.numBans, vg_admin_db.numMutes,
+	               vg_admin_db.numWarns);
+	/* The issuer's own level may have changed with the reload. */
+	if (!vg_Admin_IsConsole(ctx))
+	{
+		ctx->level = vg_admin_slots[ctx->clientNum].level;
+	}
+	vg_Admin_Log(ctx, "ok", -1, NULL);
+}

@@ -1,0 +1,138 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ *
+ * This file is part of VanguardMod.
+ *
+ * VanguardMod is built on ETLegacy (https://www.etlegacy.com),
+ * which is licensed under GPL-3.0-or-later.
+ */
+
+/*
+ * g_vg_admin_local.h — private interface between the admin system's
+ * game glue (g_vg_admin.c: dispatch, files, clients, the basic
+ * commands) and the moderation/match commands (g_vg_admin_cmds.c).
+ * Nothing outside these two files includes it; the rest of qagame
+ * only sees the vg_Admin_* hooks in g_vanguard.h. Design:
+ * docs/ADMIN.md.
+ */
+
+#ifndef VANGUARD_GAME_G_VG_ADMIN_LOCAL_H
+#define VANGUARD_GAME_G_VG_ADMIN_LOCAL_H
+
+#include "g_local.h"
+#include "g_vanguard.h"
+#include "g_vg_admin_core.h"
+
+/* Size of the buffered reply. Replies to a client are sent as "print"
+ * server commands; one command must stay below MAX_STRING_CHARS
+ * (1024) including the quoting, and every command takes a slot in the
+ * client's reliable command buffer (64 slots — overflowing it drops
+ * the client!). So output is collected and sent in chunks of up to
+ * this size instead of one command per line. */
+#define VG_ADMIN_OUT_CHUNK 900
+
+/* One running command: who issued it, with which rights, and its
+ * arguments. Built by the dispatcher, passed to every handler. */
+typedef struct
+{
+	gentity_t       *ent;                       /* NULL = server console/rcon  */
+	int             clientNum;                  /* -1 = console                */
+	int             level;                      /* VG_ADMIN_CONSOLE_LEVEL for console */
+	char            name[VG_ADMIN_NAME_MAX];    /* sanitised display name      */
+	char            shortId[VG_ADMIN_SHORTID_LEN + 1];
+	vg_admin_args_t args;                       /* argv[0] = command name      */
+	char            out[VG_ADMIN_OUT_CHUNK + 256];
+	int             outLen;
+} vg_admin_ctx_t;
+
+typedef void (*vg_admin_fn_t)(vg_admin_ctx_t *ctx);
+
+/* A command: name (without '!'), the permission it needs, handler,
+ * syntax and one-line help for !help. */
+typedef struct
+{
+	const char    *name;
+	int           perm;
+	vg_admin_fn_t fn;
+	const char    *syntax;
+	const char    *help;
+} vg_admin_cmd_t;
+
+/* The moderation and match commands of g_vg_admin_cmds.c, appended to
+ * the dispatcher's own table. */
+extern const vg_admin_cmd_t vg_admin_modCmds[];
+extern const int            vg_admin_numModCmds;
+
+/* -------- shared helpers, implemented in g_vg_admin.c -------- */
+
+/** @brief The loaded database (levels, admins, bans, mutes, warnings). */
+vg_admin_db_t *vg_Admin_DB(void);
+
+/** @brief Current Unix time (seconds, UTC), from the engine clock. */
+int vg_Admin_Now(void);
+
+/** @brief now + secs, clamped so it cannot overflow an int. */
+int vg_Admin_ExpiryFrom(int now, int secs);
+
+/** @brief Whether the issuer is the server console/rcon. */
+qboolean vg_Admin_IsConsole(const vg_admin_ctx_t *ctx);
+
+/** @brief Whether the issuer holds a permission (console: always). */
+qboolean vg_Admin_Has(const vg_admin_ctx_t *ctx, int perm);
+
+/**
+ * @brief Append text to the issuer's reply (buffered, see
+ *        VG_ADMIN_OUT_CHUNK); a line break is added. printf-style.
+ */
+void QDECL vg_Admin_Reply(vg_admin_ctx_t *ctx, const char *fmt, ...) _attribute((format(printf, 2, 3)));
+
+/** @brief Send what is buffered (also done after every command). */
+void vg_Admin_Flush(vg_admin_ctx_t *ctx);
+
+/**
+ * @brief Public message to every player (chat area) and the server
+ *        console. The text must already be sanitised.
+ */
+void QDECL vg_Admin_Announce(const char *fmt, ...) _attribute((format(printf, 1, 2)));
+
+/**
+ * @brief Resolve argument argIndex to a connected player and apply the
+ *        protection rule. Prints the reason to the issuer and returns
+ *        -1 if there is no single match or the target is protected.
+ * @param allowSelf whether the issuer may target themself
+ */
+int vg_Admin_Target(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf);
+
+/** @brief guid_sha256 of a slot ("" = none: bot, no cl_guid). */
+const char *vg_Admin_SlotId(int slot);
+
+/** @brief Admin level of a slot (0 if none). */
+int vg_Admin_SlotLevel(int slot);
+
+/** @brief Re-read the level of a slot from the database. */
+void vg_Admin_RefreshSlot(int slot);
+
+/** @brief Sanitised display name of a slot. */
+void vg_Admin_SlotName(int slot, char *out, int size);
+
+/**
+ * @brief Write the database (atomic: temp file + rename). Refused (with
+ *        a console warning) while the file on disk could not be read,
+ *        so a read error can never be turned into data loss.
+ * @return qtrue if written
+ */
+qboolean vg_Admin_SaveDB(void);
+
+/**
+ * @brief One line in the admin log (vg_adminlog) and games.log.
+ * @param result  "ok", "denied", "failed", "usage", ...
+ * @param target  slot of the target or -1
+ * @param detail  extra text (sanitised here), may be NULL
+ */
+void vg_Admin_Log(const vg_admin_ctx_t *ctx, const char *result, int target, const char *detail);
+
+/** @brief Per-slot warning counter for players without an id (bots). */
+int vg_Admin_BumpLocalWarn(int slot);
+
+#endif /* VANGUARD_GAME_G_VG_ADMIN_LOCAL_H */

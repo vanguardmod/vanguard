@@ -34,7 +34,7 @@
 
 #include "g_local.h"
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
-#include "g_vanguard.h"         /* VanguardMod: fun-mode shove + body dragging (g_vg_funmods.c) */
+#include "g_vanguard.h"         /* VanguardMod: fun-mode shove + body dragging (g_vg_funmods.c), vg_Admin_* chat/console hooks */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -2989,6 +2989,15 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText)
  */
 void G_Say_f(gentity_t *ent, int mode /*, qboolean arg0*/)
 {
+	/* VanguardMod: "!command" in any chat mode goes to the admin system
+	 * and is NOT broadcast (docs/ADMIN.md "Issuing commands"). Before
+	 * the mute check on purpose: a muted admin can still administrate,
+	 * and the commands answer privately. Unknown "!words" stay chat. */
+	if (trap_Argc() >= 2 && vg_Admin_ChatCommand(ent, ConcatArgs(1)))
+	{
+		return;
+	}
+
 	if (ent->client->sess.muted)
 	{
 		trap_SendServerCommand(ent - g_entities, "print \"Can't chat - you are muted\n\"");
@@ -5380,6 +5389,12 @@ void ClientCommand(int clientNum)
 		return;
 	}
 #endif
+
+	/* VanguardMod: "/!command" from the client console. */
+	if (cmd[0] == '!' && vg_Admin_ClientCommand(ent, cmd))
+	{
+		return;
+	}
 
 	if (G_commandCheck(ent, cmd))
 	{
