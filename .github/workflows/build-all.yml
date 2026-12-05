@@ -269,8 +269,8 @@ jobs:
   #   vanguard-<version>-client.zip  the pk3 + description.txt
   # the SERVER ZIP also with manual/ (the PDF of the manual release
   # pinned in docs/MANUAL_VERSION, see "Fetch the pinned manual"; PDF
-  # only, no HTML; the client ZIP gets none), and artifact "manual" with the same PDF for release.yml to
-  # attach as a separate asset (only when the manual was fetched; output
+  # only, no HTML; the client ZIP gets none), and artifact "manual"
+  # with the same PDF for release.yml to attach as a separate asset (only when the manual was fetched; output
   # `manual` says which tag, empty = packaged without manual).
   # and fails if any REQUIRED platform is missing from either
   # (verify-release-layout.sh). macOS is bundled when the optional
