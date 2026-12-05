@@ -334,6 +334,19 @@ matrix".
 | [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Config builder: generates and validates `server.cfg` from `cup` / `public` / `scrim` profiles |
 | [vanguardmod.com](https://vanguardmod.com) | Website. Downloads, public server list and WolfGuard ban list are being rolled out (live site still shows "coming soon") |
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: start with
+[`CONTRIBUTING.md`](CONTRIBUTING.md) (Deutsch:
+[`CONTRIBUTING.de.md`](CONTRIBUTING.de.md)) — build, tests, code rules
+and how to write the changelog entry. What changed:
+[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) (the changelog; see
+[`CHANGELOG.md`](CHANGELOG.md)). **WolfGuard / anti-cheat bypasses and
+security problems: report them privately** (*Security → Report a
+vulnerability*, see
+[SECURITY.md](https://github.com/vanguardmod/.github/blob/main/SECURITY.md)),
+never in a public issue.
+
 ## More documentation in this repo
 
 - [`docs/ADMIN.md`](docs/ADMIN.md) — design of the built-in admin system
