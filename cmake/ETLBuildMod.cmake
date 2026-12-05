@@ -515,6 +515,9 @@ if(BUILD_MOD_PK3)
 		)
 	endif()
 
+	# Vanguard i18n: the pk3 is rebuilt when a translation changes.
+	file(GLOB VANGUARD_LOCALE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/locale/*.po")
+
 	add_custom_command(
 		OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3
 		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/etmain ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}
@@ -523,6 +526,11 @@ if(BUILD_MOD_PK3)
 		# pk3). The staged dir doubles as the server's fs_game dir, so drop them
 		# again: otherwise 200+ MB of paks are duplicated and loaded twice.
 		COMMAND ${CMAKE_COMMAND} -E remove -f ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/pak0.pk3 ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/pak1.pk3 ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/pak2.pk3 ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/mp_bin.pk3
+		# Vanguard i18n: append VanguardMod's own translations
+		# (assets/locale/<lang>.po) to the staged ETLegacy catalogue
+		# locale/mod/<lang>.po - the one file cgame/ui read per language.
+		# See cmake/VanguardLocale.cmake and docs/I18N.md.
+		COMMAND ${CMAKE_COMMAND} -DVG_SRC=${CMAKE_CURRENT_SOURCE_DIR} -DVG_STAGE=${CMAKE_CURRENT_BINARY_DIR}/${MODNAME} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/VanguardLocale.cmake
 		# Version header is generated in the build tree and staged into ui/ for menu includes.
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_BINARY_DIR}/etmain/ui/version_generated.h ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/ui/version_generated.h
 		# Vanguard: stage misc/description.txt to the mod root so FS_GetModList
@@ -537,7 +545,7 @@ if(BUILD_MOD_PK3)
 		# Vanguard: tar list extended with the other platforms' cgame/ui
 		# basenames (no qagame/tvgame, see above).
 		COMMAND ${CMAKE_COMMAND} -E tar c ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3 --format=zip $<TARGET_FILE_NAME:cgame> $<TARGET_FILE_NAME:ui> ${VANGUARD_EXTRA_MOD_NAMES} ${ETMAIN_FILES_SHALLOW_REL} ui/version_generated.h
-		DEPENDS cgame ui ${VANGUARD_EXTRA_MOD_FILES} ${ETMAIN_FILES} ${CMAKE_CURRENT_BINARY_DIR}/etmain/ui/version_generated.h ${CMAKE_CURRENT_SOURCE_DIR}/misc/description.txt remove_old_pk3_files "${ETMAIN_STAGE_STAMP}"
+		DEPENDS cgame ui ${VANGUARD_EXTRA_MOD_FILES} ${ETMAIN_FILES} ${VANGUARD_LOCALE_FILES} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/VanguardLocale.cmake ${CMAKE_CURRENT_BINARY_DIR}/etmain/ui/version_generated.h ${CMAKE_CURRENT_SOURCE_DIR}/misc/description.txt remove_old_pk3_files "${ETMAIN_STAGE_STAMP}"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/
 		VERBATIM
 	)
