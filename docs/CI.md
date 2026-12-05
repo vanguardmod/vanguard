@@ -52,7 +52,7 @@ appear at
   Omni-bot runtime.
 - `vanguard-v0.4.4-client.zip` — client `.pk3` only.
 
-Since the release after v0.9.0 the server ZIP also carries `manual/`
+Since v0.10.0 the server ZIP also carries `manual/`
 (the English and German PDF of the manual release pinned in
 `docs/MANUAL_VERSION`; PDF only, none in the client ZIP), and
 both PDFs are attached as separate assets

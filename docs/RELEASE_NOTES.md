@@ -3,7 +3,17 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
-## Unreleased
+## v0.10.0 — Fun-mode feature pack, admin system, global ban list (2026-12-05)
+
+> Fun servers get eleven new optional features (shove, goomba stomp,
+> weapon wars, instagib, regeneration and more), every server gets a
+> built-in **admin system** (`!commands`, levels, local bans) and
+> enforces the signed **global WolfGuard ban list** out of the box.
+> Multi-region hit detection is fixed: the helmet now comes off only
+> once, and shots through the head or body are no longer thrown away as
+> misses, so expect more hits to register than in v0.9.0. Cup mode
+> keeps its rules; the fun features are ignored there. The manual (v0.6.1,
+> English and German) now comes inside the server download.
 
 ### Fun-mode feature pack
 

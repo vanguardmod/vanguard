@@ -1,0 +1,158 @@
+^7VanguardMod v0.10.0^9 - Fun-mode feature pack, admin system, global ban list
+(2026-12-05)
+
+Fun servers get eleven new optional features (shove, goomba stomp, weapon wars,
+instagib, regeneration and more), every server gets a built-in ^7admin system^9
+(^8!commands^9, levels, local bans) and enforces the signed ^7global WolfGuard ban
+^7list^9 out of the box. Multi-region hit detection is fixed: the helmet now comes
+off only once, and shots through the head or body are no longer thrown away as
+misses, so expect more hits to register than in v0.9.0. Cup mode keeps its
+rules; the fun features are ignored there. The manual (v0.6.1, English and
+German) now comes inside the server download.
+
+^dFun-mode feature pack
+
+Eleven new fun-mode features, each with its own ^8vg_fun_*^9 cvar, all off by
+default and ignored on cup servers (^8vg_fun 0^9). Details and every cvar:
+^8docs/VG_FUN_MODE.md^9.
+
+* ^7Shove^9 (^8vg_fun_shove^9, ^8_strength^9, ^8_cooldown^9): push a player in front of you with
+  ^8+activate^9, even with ^8g_shove 0^9. Spawn-shielded players can not shove enemies.
+* ^7Goomba stomp^9 (^8vg_fun_goomba^9, ^8_damage^9): land on an enemy's head to hurt him;
+  damage grows with fall speed, credited as ^8MOD_CRUSH^9.
+* ^7Weapon wars^9 (^8vg_fun_weaponwar^9 = ^8panzer^9 / ^8sniper^9 / ^8rifle^9 / ^8knife^9, plus
+  ^8_ammo_regen^9, ^8_damage^9, ^8_reload^9): everyone spawns with only that weapon plus
+  knife and class tools. Bots take part.
+* ^7Headshot-only^9 (^8vg_fun_headshotonly^9) and ^7instagib^9 (^8vg_fun_instagib^9), combinable
+  with weapon wars.
+* ^7Infinite sprint^9 (^8vg_fun_infinitesprint^9), ^7low gravity^9 (^8vg_fun_lowgrav^9), both
+  client-predicted.
+* ^7Health and ammo regeneration^9 (^8vg_fun_regen_health^9, ^8_regen_health_delay^9,
+  ^8vg_fun_regen_ammo^9).
+* ^7Knockback multiplier^9 (^8vg_fun_knockback^9).
+* ^7Body dragging^9 (^8vg_fun_dragbodies^9): medics drag wounded teammates into cover by
+  holding ^8+activate^9.
+* Players see the active features when they join; the new client command
+  ^8/vg_funinfo^9 lists them, and ^8vg_status^9 ends with an ^8Active features^9 line.
+* Fixed: the server console no longer repeats a ^8cvar ... given initial values^9
+  warning every frame for float fun cvars (e.g. ^8vg_fun_fastreload_multiplier^9).
+
+^dAdmin system
+
+* ^7VanguardMod now has its own admin system^9 (no Lua needed). Admins get a level
+  with permissions and use ^8!commands^9 in chat, as ^8/!command^9 in the console, or
+  over rcon (^8!kick 3^9, or prefix-less ^8vg_adm kick 3^9). Commands: ^8!help^9,
+  ^8!admintest^9, ^8!time^9, ^8!listplayers^9, ^8!kick^9, ^8!ban^9, ^8!unban^9, ^8!showbans^9, ^8!mute^9,
+  ^8!unmute^9, ^8!warn^9, ^8!put^9, ^8!spec999^9, ^8!setlevel^9, ^8!levlist^9, ^8!levinfo^9, ^8!readconfig^9,
+  ^8!lock^9, ^8!unlock^9, ^8!shuffle^9, ^8!swap^9, ^8!restart^9, ^8!map^9, ^8!nextmap^9, ^8!cancelvote^9,
+  ^8!passvote^9, ^8!rename^9. ^8!help^9 lists only what you may use.
+* ^7First admin:^9 ^8vg_admin_setlevel <slot> 5^9 from the server console or rcon (slot
+  numbers: ^8!listplayers^9). Six default levels (Guest ... Server Owner) are
+  written to ^8vg_adminlevels.cfg^9 on first start; edit it and run ^8!readconfig^9.
+* ^7Local bans^9 (^8!ban <player> 7d reason^9, no duration = permanent, which needs the
+  ^8permban^9 permission) apply to this server only and are separate from WolfGuard
+  bans; the connect screen says "local ban #N". Mutes are stored too and survive
+  reconnects. A plain number without a unit (^8!ban foo 7^9) is refused on purpose.
+* Players are identified by ^8guid_sha256^9, never the raw GUID; bots and clients
+  without a ^8cl_guid^9 cannot be banned or promoted (use ^8!kick^9). An admin can only
+  act on lower levels; a name that matches several players is refused with a
+  list of slot numbers.
+* New cvars: ^8vg_admin^9 (default ^81^9, read at map start), ^8vg_adminlevels^9,
+  ^8vg_admindb^9, ^8vg_adminlog^9 (action log; rotate it with your host's tools),
+  ^8vg_admin_warnexpire^9 (^81d^9), ^8vg_admin_warnlimit^9 (^80^9 = no automatic kick). Details:
+  ^8docs/ADMIN.md^9 and chapter 3 of the manual.
+
+^dDownloads
+
+* ^7The manual is now in the download, in English and German.^9 The VanguardMod
+  manual PDFs (^8vanguardmod-manual-<tag>.pdf^9 and the German
+  ^8vanguardmod-manual-<tag>-de.pdf^9) are attached to every release on their own,
+  and the server ZIP carries both under ^8manual/^9 (the client ZIP stays pk3-only).
+  The bundled manual release is pinned in ^8docs/MANUAL_VERSION^9 (manual v0.6.1).
+
+^dFor players
+
+* ^8/vg_link CODE^9 links your player to your vanguardmod.com account: type the
+  8-character code from your account page on a website-verified server, then
+  reload the account page after about a minute. The mod sends nothing to the
+  web; the server shows a hashed request for 120 s in its public server info
+  (key ^8vg_link^9) and the website picks it up. The code is never shown to others
+  or logged. Needs a valid ^8cl_guid^9 (the ET: Legacy client); one request per 10
+  s.
+
+^dFor server admins
+
+* ^8vg_link_enable^9 (default ^81^9, archived): ^80^9 switches ^8/vg_link^9 off and withdraws
+  pending requests. The new serverinfo key ^8vg_link^9 holds up to 3 pending
+  requests (81 characters each). If the server info is nearly full (it is
+  limited to 1024 characters), a request is refused with a message instead of
+  pushing other keys out.
+
+^dHit detection fixes
+
+* ^7The helmet now comes off once, as intended.^9 With the multi-region hitboxes
+  (^8vanguard_hitbox_mode 1^9, the default) the "lost helmet" state of a player was
+  wiped again right after every head hit when the shooter had any ping (lag
+  compensation restored the player's flags from before the hit). The helmet flew
+  off on every head hit, stayed on the model and the HUD head, and every head
+  hit got the 80 % helmet reduction instead of only the first. Now: first head
+  hit of a life knocks the helmet off at 80 % damage (scoped K43/Garand: full),
+  every later head hit does full head damage, and the helmet is back only after
+  a respawn (a revive keeps it off, as in stock ET).
+* ^7Shots through the body are no longer rejected as misses.^9 The capsule test
+  measured the shot only up to where it entered the player's bounding box, so a
+  bullet through the middle of the head or torso (which lie well inside the box)
+  often counted as "AABB hit but no capsule" and did no damage with
+  ^8vanguard_hitbox_strict 1^9 (the default). The test now follows the shot through
+  the whole box. In a rig test with 10 debug shots through a standing player's
+  head and body from the side and back, 8 were rejected before and none after;
+  expect noticeably more hits to register than in v0.9.0.
+* ^8vanguard_hitbox_debug 1^9: the ^8VG_DIAG: mdx_hit_test^9 line now names ^8attacker=^9
+  and ^8target=^9, and a new ^8VG_DIAG: hit^9 line shows the region, multiplier, final
+  damage, the target's health before the hit and the helmet state (^8popped(first
+  ^8head hit)^9 / ^8already-off^9).
+
+^dWolfGuard: global ban list
+
+* ^7Every server now enforces the signed global WolfGuard ban list^9 out of the box,
+  with no agent and no setup: the server downloads it from vanguardmod.com every
+  5 minutes (in a background thread, the game never waits), checks its Ed25519
+  signature against the root key compiled into the mod, and refuses listed
+  players at connect with the usual WolfGuard ban message (ban id + appeal
+  link). Players already on the server are removed when a new list lists them.
+  Works with or without ^8wg_bridge^9; the agent's deny cache is unchanged.
+* ^7Integrity without https:^9 the list is fetched over plain HTTP on purpose (the
+  mod has no TLS stack); the signature, an expiry of 7 days and a strictly
+  increasing serial (older lists are refused) protect it. Redirects are not
+  followed and are logged with their target.
+* ^7New cvars:^9 ^8wg_banlist^9 (default ^81^9; ^80^9 = off), ^8wg_banlist_url^9 (command line
+  only), ^8wg_banlist_interval^9 (default ^8300^9, minimum ^860^9). New serverinfo key ^8wg_bl^9
+  (serial of the enforced list, ^8none^9 or ^8off^9). ^8wg_status^9 and the banner show a
+  "Ban list" line; ^8wg_banlist_status^9 prints the details and ^8wg_banlist_refresh^9
+  (or ^8wg_banlist refresh^9) downloads at once.
+* The last good list is kept in ^8<homepath>/vanguard/wolfguard/banlist.txt^9
+  (re-verified at every map start; an expired list is not enforced).
+* ^7Privacy:^9 the list contains only SHA-256 hashes of player GUIDs and public ban
+  ids - no names, no IP addresses, no reasons. The download sends nothing about
+  the server's players.
+* The website currently lists global bans (^8G^9) only; temporary entries (^8T^9) are
+  understood and enforced until their end time if they ever appear.
+* For developers: Monocypher 4.0.2 (CC0 / BSD-2-Clause) is vendored in
+  ^8vendor/monocypher/^9 for the signature check (qagame only); ^8tools/wg_keytool/^9 is
+  the offline key tool (^8-DBUILD_WG_KEYTOOL=ON^9, never shipped);
+  ^8tests/wg_banlist/run_tests.sh^9 runs in CI.
+
+^dIn-game changelog
+
+* ^7The CHANGELOG menu now shows VanguardMod's own release notes^9, one entry per
+  release, newest first ("CHANGELOG - VanguardMod v0.9.0"), instead of the ET:
+  Legacy and Enemy Territory changelogs (1.0 to 2.84). Those are upstream
+  history and no longer ship in the pk3; the last entry, "ETLegacy 2.83.2 base",
+  links to https://github.com/etlegacy/etlegacy/releases.
+* For maintainers: ^8tools/gen_changelogs.py^9 generates the entries from this file;
+  CI fails if they are out of date (see ^8docs/RELEASE_PROCESS.md^9, "In-game
+  changelog").
+* The copyright notices (COPYRIGHT, LICENSE, file headers, docs and the v0.1.0
+  in-game changelog entry) now name the maintainer by the handle "wahke" with
+  https://vanguardmod.com as contact; the personal e-mail address is no longer
+  published.
