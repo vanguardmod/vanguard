@@ -99,7 +99,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.7.3 | Falldamage Tier 2 (`vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*`) | shipped |
 | v0.7.4 | Fast-reload (`vg_fun_fastreload_multiplier`) | shipped |
 | v0.9.0 | Throwing knives (`vg_fun_throwknives_*`) | shipped |
-| unreleased | Feature pack: shove, goomba, weapon wars, headshot-only, instagib, infinite sprint, low gravity, regeneration, knockback, body dragging (see below) | merged |
+| v0.10.0 | Feature pack: shove, goomba, weapon wars, headshot-only, instagib, infinite sprint, low gravity, regeneration, knockback, body dragging (see below) | shipped |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`) | backlog |
 
@@ -513,7 +513,7 @@ first-person weapon and the HUD head were not drawn while a thrown
 knife existed. Not reproducible with `vanguard_dev 0` (the production
 setting); not investigated further.
 
-## Fun-mode feature pack (unreleased)
+## Fun-mode feature pack (v0.10.0)
 
 Eleven more fun features, all in `src/game/g_vg_funmods.c` (server)
 plus small hooks in `bg_pmove.c`, `g_active.c`, `g_cmds.c`,
