@@ -12,6 +12,18 @@
 #endif
 #define GROUP_NAME		"grpIngameMain"
 
+/* VANGUARD (v0.12.0): ADMIN entry for players with an admin level on
+ * this server. ui_vg_adminlevel is set by the UI from the server's
+ * vgadm_perms (src/ui/ui_vg_admin.c, "0" until the server says
+ * otherwise, empty before any server). For an admin the window grows
+ * by one row (VG_ADMIN_ROW_Y) and the logo below moves down with it;
+ * everybody else sees the stock menu. Faking the cvar only shows a
+ * button whose menu refuses to open (the UI checks its own level) and
+ * whose commands the server refuses. */
+#define VG_ADMIN_ROW_Y	WINDOW_HEIGHT
+#define VG_ISADMIN		cvarTest "ui_vg_adminlevel" hideCvar { "0" ; "" }
+#define VG_NOTADMIN		cvarTest "ui_vg_adminlevel" showCvar { "0" ; "" }
+
 // Main Menu //
 menuDef {
 	name		"ingame_main"
@@ -32,6 +44,22 @@ menuDef {
 
 // Window //
 	WINDOW( _("MENU"), 50 )
+
+	// VANGUARD: the extra row of an admin, drawn like the window it
+	// continues (same fill and frame; its top edge lies on the
+	// window's bottom edge, so it reads as one longer window).
+	itemDef {
+		name		"vgAdminRow"
+		group		GROUP_NAME
+		rect		0 $evalint(VG_ADMIN_ROW_Y-1) WINDOW_WIDTH 25
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 .9
+		border		WINDOW_BORDER_FULL
+		bordercolor	.5 .5 .5 .5
+		visible		1
+		decoration
+		VG_ISADMIN
+	}
 
 // Buttons //
 // FIXME: tooltips with BUTTONEXT don't work when conditionalScript or cvartest is used?! ...
@@ -55,6 +83,9 @@ menuDef {
 #ifdef OLD_CLIENT
 	BUTTONEXT( 6, 224, WINDOW_WIDTH-12, 18, _("^1UPGRADE NOW"), .3, 14, clearFocus ; uiScript validate_openURL "https://www.etlegacy.com", tooltip _("Upgrade!") )
 #endif
+	// VANGUARD (v0.12.0): opens the admin menu (/vg_adminmenu), which
+	// closes this one. "exec" runs the UI's own console command.
+	BUTTONEXT( 6, VG_ADMIN_ROW_Y, WINDOW_WIDTH-12, 18, _("ADMIN"), .3, 14, exec "vg_adminmenu", tooltip _("Admin menu: players, admin actions and the admin panel") VG_ISADMIN )
 
 // Vanilla client warning //
 #ifdef OLD_CLIENT
@@ -102,9 +133,25 @@ menuDef {
 		forecolor   1 1 1 1
 		visible     1
 		decoration
+		VG_NOTADMIN
 	}
 
-	LABEL( 15, WINDOW_HEIGHT+68, 64, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER, 32, 8 )
+	LABEL( 15, WINDOW_HEIGHT+68, 64, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_NOTADMIN, 32, 8 )
+
+	// VANGUARD (v0.12.0): the same logo one row lower under an
+	// admin's longer window (see VG_ADMIN_ROW_Y).
+	itemDef {
+		name        "legacy_logo_admin"
+		rect        15 $evalint(WINDOW_HEIGHT+24) 64 64
+		style       WINDOW_STYLE_SHADER
+		background  "ui/assets/vanguardmod/logo_pause"
+		forecolor   1 1 1 1
+		visible     1
+		decoration
+		VG_ISADMIN
+	}
+
+	LABEL( 15, WINDOW_HEIGHT+92, 64, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_ISADMIN, 32, 8 )
 #else
 	itemDef {
 		name        "legacy_logo"
@@ -114,9 +161,25 @@ menuDef {
 		forecolor   1 1 1 1
 		visible     1
 		decoration
+		VG_NOTADMIN
 	}
 
-	LABEL( 15, WINDOW_HEIGHT+68, 64, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER, 32, 8 )
+	LABEL( 15, WINDOW_HEIGHT+68, 64, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_NOTADMIN, 32, 8 )
+
+	// VANGUARD (v0.12.0): the same logo one row lower under an
+	// admin's longer window (see VG_ADMIN_ROW_Y).
+	itemDef {
+		name        "legacy_logo_admin"
+		rect        15 $evalint(WINDOW_HEIGHT+24) 64 64
+		style       WINDOW_STYLE_SHADER
+		background  "ui/assets/vanguardmod/logo_pause"
+		forecolor   1 1 1 1
+		visible     1
+		decoration
+		VG_ISADMIN
+	}
+
+	LABEL( 15, WINDOW_HEIGHT+92, 64, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_ISADMIN, 32, 8 )
 #endif
 
 #ifdef NON_RELEASE_BUILD

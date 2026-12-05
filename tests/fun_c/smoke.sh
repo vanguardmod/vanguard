@@ -221,8 +221,17 @@ A="$(pick 1)"; B="$(pick 2)"
 if [ -z "$A" ] || [ -z "$B" ]; then fail "bots on both teams alive"; tail -n 30 "${WORK}/server.log"; exit 1; fi
 pass "bots alive: axis ${A}, allies ${B}"
 log_mark
-rcon "vg_funtest hurt ${B} ${A} ${GIB}" > /dev/null
-wait_log "^ *[0-9:]* *Kill: ${A} ${B} " 20 && pass "off: simulated kill reaches player_die" || fail "off: simulated kill reaches player_die"
+# Up to three tries with freshly picked bots: right after start_match
+# the round may still be restarting (a hit then lands on a player who
+# is respawned a moment later), which made this first check flaky.
+OK=0
+for _ in 1 2 3; do
+	A="$(pick 1)"; B="$(pick 2)"
+	[ -n "$A" ] && [ -n "$B" ] || { sleep 1; continue; }
+	rcon "vg_funtest hurt ${B} ${A} ${GIB}" > /dev/null
+	if wait_log "^ *[0-9:]* *Kill: ${A} ${B} " 10; then OK=1; break; fi
+done
+[ "$OK" = 1 ] && pass "off: simulated kill reaches player_die" || fail "off: simulated kill reaches player_die"
 expect_not "$(log_new)" "VG_Spree|VG_Fear" "off: no announcements, no fear"
 C="$(pick 2 "$B")"
 [ -n "$C" ] || C="$(pick 2)"

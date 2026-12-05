@@ -29,11 +29,25 @@
  * would leave 64 junk cvars in every config. A console command is
  * dispatched to the UI module directly (cgame does not claim it, the
  * listen-server game does not either) and leaves nothing behind.
+ *
+ * v0.12.0 admin panel: vgadm_out / vgadm_chat / vgadm_bans / vgadm_ban
+ * carry free text (player names, reasons, the server's replies), which
+ * cannot be "rebuilt" from validated pieces. They are translated
+ * (vg_TrDecode), cleaned (vg_AdmProto_CleanText) and handed over
+ * HEX-ENCODED, so no character of them can end the console command or
+ * start another one; numbers and names are range/class-checked first
+ * and a row with one bad field is dropped whole.
  */
 
 #include "cg_local.h"
 #include "cg_vg_admin.h"
 #include "../game/bg_vg_admin_proto.h"
+#include "../game/bg_vg_i18n.h"   /* vg_TrDecode: panel texts in the player's language */
+
+/* At most this many lines of one vgadm_out chunk reach the panel. A
+ * reply chunk is <= ~900 bytes, so a real one has far fewer; the cap
+ * only stops a broken server from flooding the console buffer. */
+#define CG_VGADM_MAX_OUT_LINES 40
 
 /* Upper bound of admin commands the server may announce; the server
  * has ~40. More are ignored (a broken server cannot make us register
@@ -136,6 +150,147 @@ static void CG_VgAdmin_List(void)
 	trap_SendConsoleCommand(out);
 }
 
+/* ------------------------------------------------------------------ */
+/* Admin panel (v0.12.0)                                               */
+/* ------------------------------------------------------------------ */
+
+/* Translate (vg_Tr segments -> player's language), clean and hex-encode
+ * one panel text for the UI. out must hold VG_ADMPROTO_HEX_MAX. */
+static void CG_VgAdmin_PanelText(const char *in, char *out)
+{
+	static char decoded[MAX_STRING_CHARS];
+	char        clean[VG_ADMPROTO_TEXT_MAX];
+
+	if (vg_TrHasSegment(in))
+	{
+		vg_TrDecode(in, decoded, sizeof(decoded), CG_TranslateString);
+	}
+	else
+	{
+		Q_strncpyz(decoded, in, sizeof(decoded));
+	}
+	vg_AdmProto_CleanText(decoded, clean, sizeof(clean));
+	vg_AdmProto_HexEncode(clean, out, VG_ADMPROTO_HEX_MAX);
+}
+
+/* vgadm_out <command> "<text>": the reply to one of this admin's own
+ * commands. The chunk holds several lines; each becomes one
+ * "vgadm_ui_out <command> <hex>" console command for the UI. */
+static void CG_VgAdmin_Out(void)
+{
+	char       name[VG_ADMPROTO_CMD_MAX];
+	static char text[MAX_STRING_CHARS];
+	static char decoded[MAX_STRING_CHARS];
+	char       hex[VG_ADMPROTO_HEX_MAX];
+	char       *line;
+	int        n = 0;
+
+	Q_strncpyz(name, CG_Argv(1), sizeof(name));
+	if (!vg_AdmProto_ValidCmdName(name))
+	{
+		Q_strncpyz(name, "-", sizeof(name));
+	}
+	/* Decode the whole chunk first: a segment never spans lines, but
+	 * decoding once is cheaper and keeps the line split simple. */
+	Q_strncpyz(text, CG_Argv(2), sizeof(text));
+	if (vg_TrHasSegment(text))
+	{
+		vg_TrDecode(text, decoded, sizeof(decoded), CG_TranslateString);
+	}
+	else
+	{
+		Q_strncpyz(decoded, text, sizeof(decoded));
+	}
+	line = decoded;
+	while (*line && n < CG_VGADM_MAX_OUT_LINES)
+	{
+		char *nl = strchr(line, '\n');
+		char clean[VG_ADMPROTO_TEXT_MAX];
+
+		if (nl)
+		{
+			*nl = '\0';
+		}
+		vg_AdmProto_CleanText(line, clean, sizeof(clean));
+		vg_AdmProto_HexEncode(clean, hex, sizeof(hex));
+		trap_SendConsoleCommand(va("vgadm_ui_out %s %s\n", name, hex));
+		n++;
+		if (!nl)
+		{
+			break;
+		}
+		line = nl + 1;
+	}
+}
+
+/* vgadm_chat <kind> "<text>": an admin chat line or a report. */
+static void CG_VgAdmin_Chat(void)
+{
+	char kind[16];
+	char hex[VG_ADMPROTO_HEX_MAX];
+
+	Q_strncpyz(kind, CG_Argv(1), sizeof(kind));
+	if (!vg_AdmProto_ValidChatKind(kind))
+	{
+		return;
+	}
+	CG_VgAdmin_PanelText(CG_Argv(2), hex);
+	trap_SendConsoleCommand(va("vgadm_ui_chat %s %s\n", kind, hex));
+}
+
+/* vgadm_bans <page> <pages> <total> */
+static void CG_VgAdmin_Bans(void)
+{
+	int page, pages, total;
+
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 1, 99999, &page) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(2), 1, 99999, &pages) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(3), 0, 9999999, &total) != 0)
+	{
+		return;
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_bans %d %d %d\n", page, pages, total));
+}
+
+/* vgadm_ban <num> <shortid> <secsleft> "<name>" "<by>" "<reason>" */
+static void CG_VgAdmin_Ban(void)
+{
+	int  num, left;
+	char sid[VG_ADMPROTO_SID_LEN + 2];
+	char nm[VG_ADMPROTO_HEX_MAX];
+	char by[VG_ADMPROTO_HEX_MAX];
+	char reason[VG_ADMPROTO_HEX_MAX];
+
+	Q_strncpyz(sid, CG_Argv(2), sizeof(sid));
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 1, VG_ADMPROTO_BANNUM_MAX, &num) != 0
+	    || !vg_AdmProto_ValidSid(sid)
+	    || vg_AdmProto_ParseInt(CG_Argv(3), -1, VG_ADMPROTO_SECS_MAX, &left) != 0)
+	{
+		return;   /* the whole row is dropped, never a partial copy */
+	}
+	CG_VgAdmin_PanelText(CG_Argv(4), nm);
+	CG_VgAdmin_PanelText(CG_Argv(5), by);
+	CG_VgAdmin_PanelText(CG_Argv(6), reason);
+	/* 3 x <= 638 hex characters would pass the 1024-byte console line
+	 * limit; real names (36) and reasons (<= 128) are far shorter, so
+	 * the reason is the field that gets cut if the line is too long. */
+	if (strlen(nm) + strlen(by) + strlen(reason) + 64 > MAX_STRING_CHARS)
+	{
+		int keep = MAX_STRING_CHARS - 64 - (int)strlen(nm) - (int)strlen(by);
+
+		keep &= ~1;   /* whole bytes only */
+		if (keep < 2)
+		{
+			Q_strncpyz(reason, "-", sizeof(reason));
+		}
+		else
+		{
+			reason[keep] = '\0';
+		}
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_ban %d %s %d %s %s %s\n", num, sid, left, nm, by, reason));
+}
+
 qboolean CG_VgAdmin_ServerCommand(const char *cmd)
 {
 	/* Both names start with "vgadm_": one cheap test first, so the
@@ -154,12 +309,40 @@ qboolean CG_VgAdmin_ServerCommand(const char *cmd)
 		CG_VgAdmin_List();
 		return qtrue;
 	}
+	if (!Q_stricmp(cmd, "vgadm_out"))
+	{
+		CG_VgAdmin_Out();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_chat"))
+	{
+		CG_VgAdmin_Chat();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_bans"))
+	{
+		CG_VgAdmin_Bans();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_ban"))
+	{
+		CG_VgAdmin_Ban();
+		return qtrue;
+	}
 	return qfalse;
 }
 
 void CG_VgAdmin_Init(void)
 {
 	cg_vgadm_numCmds = 0;
+	/* v0.12.0: tell the server (through the userinfo, see
+	 * vg_Admin_PanelClient) that this client understands the admin
+	 * panel messages. USERINFO cvars set by cgame are sent with the
+	 * next userinfo update; the engine does that by itself when the
+	 * value changes. Not archived and not meant to be touched:
+	 * setting it to 0 only makes the server stop sending the extra
+	 * panel copies (console and chat output are unaffected). */
+	trap_Cvar_Register(NULL, "cg_vgadmpanel", "1", CVAR_USERINFO | CVAR_ROM);
 	/* Until the server says otherwise (ClientBegin), this client is no
 	 * admin here: a menu opened on the previous server must not keep
 	 * its state on this one. The server's vgadm_perms follows. */

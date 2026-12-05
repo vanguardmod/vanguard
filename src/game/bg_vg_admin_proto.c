@@ -235,3 +235,201 @@ int vg_AdmProto_ValidCmdName(const char *s)
 	}
 	return 1;
 }
+
+/* ------------------------------------------------------------------ */
+/* Admin panel (v0.12.0)                                               */
+/* ------------------------------------------------------------------ */
+
+int vg_AdmProto_ValidSid(const char *s)
+{
+	int i;
+
+	if (!s)
+	{
+		return 0;
+	}
+	if (s[0] == '-' && !s[1])
+	{
+		return 1;
+	}
+	for (i = 0; i < VG_ADMPROTO_SID_LEN; i++)
+	{
+		if (!vg_admproto_isHexLower(s[i]))
+		{
+			return 0;   /* also catches a string shorter than 8 */
+		}
+	}
+	return s[VG_ADMPROTO_SID_LEN] == '\0';
+}
+
+int vg_AdmProto_ParseInt(const char *s, int min, int max, int *out)
+{
+	/* C90 has no long long: at most 10 digits and an overflow check
+	 * before every step keep the value inside 32 bits. */
+	int neg = 0;
+	int n   = 0;
+	long v  = 0;
+
+	if (!s || !out)
+	{
+		return -1;
+	}
+	if (*s == '-')
+	{
+		neg = 1;
+		s++;
+	}
+	for (; *s; s++, n++)
+	{
+		if (!vg_admproto_isDigit(*s) || n >= 10)
+		{
+			return -1;
+		}
+		/* Checked BEFORE the multiplication: long is only 32 bits on
+		 * Windows, so v * 10 must never be allowed to overflow. */
+		if (v > (2147483647L - (*s - '0')) / 10)
+		{
+			return -1;
+		}
+		v = v * 10 + (*s - '0');
+	}
+	if (n == 0)
+	{
+		return -1;
+	}
+	if (neg)
+	{
+		v = -v;
+	}
+	if (v < (long)min || v > (long)max)
+	{
+		return -1;
+	}
+	*out = (int)v;
+	return 0;
+}
+
+int vg_AdmProto_ValidChatKind(const char *s)
+{
+	return s && (!strcmp(s, "ac") || !strcmp(s, "report"));
+}
+
+int vg_AdmProto_CleanText(const char *in, char *out, int size)
+{
+	int n = 0;
+
+	if (size <= 0)
+	{
+		return 0;
+	}
+	for (; in && *in && n < size - 1; in++)
+	{
+		unsigned char c = (unsigned char)*in;
+
+		if (c == '\t')
+		{
+			c = ' ';
+		}
+		else if (c < 32 || c == 127)
+		{
+			continue;
+		}
+		else if (c == '"')
+		{
+			c = '\'';
+		}
+		/* A colour code is two bytes; if only the '^' still fits,
+		 * stop instead of leaving a lone '^' at the end (it would
+		 * colour whatever the UI draws next to it). */
+		if (c == '^' && in[1] && n >= size - 2)
+		{
+			break;
+		}
+		out[n++] = (char)c;
+	}
+	out[n] = '\0';
+	return n;
+}
+
+void vg_AdmProto_HexEncode(const char *in, char *out, int size)
+{
+	static const char digits[] = "0123456789abcdef";
+	int               n = 0;
+
+	if (size <= 0)
+	{
+		return;
+	}
+	if (!in || !in[0])
+	{
+		if (size >= 2)
+		{
+			out[0] = '-';
+			out[1] = '\0';
+		}
+		else
+		{
+			out[0] = '\0';
+		}
+		return;
+	}
+	for (; *in && n + 2 < size; in++)
+	{
+		unsigned char c = (unsigned char)*in;
+
+		out[n++] = digits[c >> 4];
+		out[n++] = digits[c & 15];
+	}
+	out[n] = '\0';
+}
+
+static int vg_admproto_hexVal(char c)
+{
+	if (vg_admproto_isDigit(c))
+	{
+		return c - '0';
+	}
+	if (c >= 'a' && c <= 'f')
+	{
+		return c - 'a' + 10;
+	}
+	return -1;
+}
+
+int vg_AdmProto_HexDecode(const char *in, char *out, int size)
+{
+	int n = 0;
+
+	if (size <= 0)
+	{
+		return -1;
+	}
+	out[0] = '\0';
+	if (!in)
+	{
+		return -1;
+	}
+	if (in[0] == '-' && !in[1])
+	{
+		return 0;
+	}
+	if (!in[0])
+	{
+		return -1;
+	}
+	while (in[0])
+	{
+		int hi = vg_admproto_hexVal(in[0]);
+		int lo = in[1] ? vg_admproto_hexVal(in[1]) : -1;
+
+		if (hi < 0 || lo < 0 || (hi == 0 && lo == 0) || n >= size - 1)
+		{
+			out[0] = '\0';
+			return -1;
+		}
+		out[n++] = (char)(hi * 16 + lo);
+		in      += 2;
+	}
+	out[n] = '\0';
+	return 0;
+}

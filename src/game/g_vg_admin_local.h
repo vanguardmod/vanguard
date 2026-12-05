@@ -99,6 +99,13 @@ void QDECL vg_Admin_Reply(vg_admin_ctx_t *ctx, const char *fmt, ...) _attribute(
 void vg_Admin_Flush(vg_admin_ctx_t *ctx);
 
 /**
+ * @brief Whether a slot's cgame understands the v0.12.0 admin panel
+ *        messages (vgadm_out, vgadm_chat, vgadm_bans/vgadm_ban): its
+ *        userinfo carries cg_vgadmpanel >= 1. Bots never do.
+ */
+qboolean vg_Admin_PanelClient(int slot);
+
+/**
  * @brief Public message to every player (chat area) and the server
  *        console. The text must already be sanitised.
  */

@@ -3,7 +3,8 @@
 // Opened with the console command /vg_adminmenu (bind a key:
 // "bind F9 vg_adminmenu"); only for players the server reports with an
 // admin level > 0. Code: src/ui/ui_vg_admin.c (uiScript vgAdmin ...,
-// feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS), data from
+// feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS /
+// FEEDER_VG_ADMINOUT; the panel is ui/vg_adminpanel.menu), data from
 // cgame (src/cgame/cg_vg_admin.c). Design: docs/ADMIN.md.
 //
 // Every button sends a normal "!command <slot> ..." to the server, so
@@ -251,14 +252,43 @@ menuDef {
 	}
 	VGINPUT( 348, _("New name:"), "ui_vg_adm_newname", 35, _("New name for RENAME") )
 
-	// Two hint lines; the first wraps to three lines in German, so the
-	// second starts 34 units lower.
-	LABEL( LIST_X, 368, LIST_W, 30, _("Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."), .16, ITEM_ALIGN_LEFT, 0, 8 )
-	LABEL( LIST_X, 402, LIST_W, 12, _("Greyed-out buttons are not allowed at your admin level."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+// Last results (v0.12.0): what the server answered to this admin's
+// commands, newest at the bottom - the same rows as the RESULTS tab of
+// the admin panel (FEEDER_VG_ADMINOUT, filled from vgadm_out, see
+// src/ui/ui_vg_admin.c). Before, the answer of a button was only in
+// the console. Four rows; the panel (INFO PANEL) shows the full list.
+	LABEL( LIST_X, 366, LIST_W, 10, _("LAST RESULTS"), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	itemDef {
+		name			"vgAdminResults"
+		group			GROUP_NAME
+		rect			LIST_X 377 LIST_W 42
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.14
+		textaligny		-2
+		forecolor		.8 .8 .8 1
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINOUT
+		elementtype		LISTBOX_TEXT
+		elementwidth	LIST_W
+		elementheight	10
+		// maxChars 60: a row of the panel (wrapped at 108 characters)
+		// is cut here instead of running under the scrollbar; the full
+		// text is in the panel's RESULTS tab.
+		columns			1 2 296 60
+		notselectable
+		visible			1
+	}
+
+	// The two hint lines moved under the player buttons (column 2 has
+	// room there since the results took their place).
+	LABEL( COL2_X, 46+15*BTN_STEP+4, COL2_W, 56, _("Actions use the slot number of the selected player. The answer appears under LAST RESULTS and in the console."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( COL2_X, 46+15*BTN_STEP+64, COL2_W, 30, _("Greyed-out buttons are not allowed at your admin level."), .16, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Player actions //
 	LABEL( COL2_X, 30, COL2_W, 12, _("PLAYER"), .2, ITEM_ALIGN_LEFT, 0, 9 )
-	VGBTN( COL2_X, 46+0*BTN_STEP, COL2_W, _("FINGER"), uiScript vgAdmin finger, "ui_vg_admp_finger", _("Level, id, last seen, aliases, warnings (in the console)") )
+	VGBTN( COL2_X, 46+0*BTN_STEP, COL2_W, _("FINGER"), uiScript vgAdmin finger, "ui_vg_admp_finger", _("Level, id, last seen, aliases and warnings of the selected player") )
 	VGBTN( COL2_X, 46+1*BTN_STEP, COL2_W, _("KICK"), uiScript vgAdmin kick, "ui_vg_admp_kick", _("Kick the selected player (reason optional)") )
 	VGBTN( COL2_X, 46+2*BTN_STEP, COL2_W, _("BAN"), uiScript vgAdmin ban, "ui_vg_admp_ban", _("Ban the selected player for the chosen duration") )
 	// "MUTE CHAT"/"UNMUTE CHAT", not "MUTE"/"UN-MUTE": both of those
@@ -275,10 +305,14 @@ menuDef {
 	// default; it was handled by "uiScript vgAdmin report" since
 	// v0.11.0 but had no button.
 	VGBTN( COL2_X, 46+10*BTN_STEP, COL2_W, _("REPORT"), uiScript vgAdmin report, "ui_vg_admp_report", _("Report the selected player to the online admins (uses the reason)") )
+	// INFO PANEL (v0.12.0): the admin panel - results, search
+	// (finger/seen), bans with UNBAN, admin chat. Every admin may open
+	// it; its buttons follow the level like these.
+	BUTTONEXT( COL2_X, 46+11*BTN_STEP, COL2_W, BTN_H, _("INFO PANEL"), .24, 11, close vg_admin ; open vg_adminpanel_results, tooltip _("Results, player search, bans and admin chat in one window") )
 	// REFRESH needs no permission: vgadm_list answers every admin.
 	BUTTONEXT( COL2_X, 46+12*BTN_STEP, COL2_W, BTN_H, _("REFRESH"), .24, 11, uiScript vgAdmin refresh, tooltip _("Reload levels and marks from the server") )
-	VGBTN( COL2_X, 46+13*BTN_STEP, COL2_W, _("LIST PLAYERS"), uiScript vgAdmin listplayers, "ui_vg_admp_listplayers", _("Print !listplayers in the console (short ids)") )
-	VGBTN( COL2_X, 46+14*BTN_STEP, COL2_W, _("SHOW BANS"), uiScript vgAdmin showbans, "ui_vg_admp_showbans", _("Print the local bans in the console") )
+	VGBTN( COL2_X, 46+13*BTN_STEP, COL2_W, _("LIST PLAYERS"), uiScript vgAdmin listplayers, "ui_vg_admp_listplayers", _("!listplayers: slots, levels and short ids (under LAST RESULTS)") )
+	VGBTN( COL2_X, 46+14*BTN_STEP, COL2_W, _("SHOW BANS"), uiScript vgAdmin showbans, "ui_vg_admp_showbans", _("The local bans; INFO PANEL has the table with UNBAN") )
 
 // Match controls //
 	LABEL( COL3_X, 30, COL3_W, 12, _("MATCH"), .2, ITEM_ALIGN_LEFT, 0, 9 )
