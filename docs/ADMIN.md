@@ -337,8 +337,8 @@ Two ban sources, kept strictly apart:
 | | Local ban (this system) | WolfGuard ban |
 |--|--|--|
 | Who decides | an admin on this server | the WolfGuard agent / backend |
-| Scope | this server (this database) | global (all servers with the agent) |
-| Storage | `vg_admin.db` `[ban]` | WolfGuard deny cache / agent |
+| Scope | this server (this database) | global: every server through the signed global ban list (no agent needed), plus agent verdicts where an agent runs |
+| Storage | `vg_admin.db` `[ban]` | `wolfguard/banlist.txt` (global list, see `docs/WOLFGUARD.md`) / WolfGuard deny cache / agent |
 | Lifted by | `!unban` | the WolfGuard backend only |
 
 Both are checked in `ClientConnect` at the same place, before anything
