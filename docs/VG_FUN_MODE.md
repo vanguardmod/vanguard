@@ -903,6 +903,179 @@ health, limbo, gravity, charge bar, clip/reserve and some XP. Made for
 `tests/fun_c/smoke.sh` (bots cannot aim on command); refused without
 `sv_cheats 1`, every use logged (`VG_FunTest:`).
 
+## Fun mode: explosives & projectiles (v0.13.0)
+
+Five more fun features around grenades, rockets and dynamite, all in
+`src/game/g_vg_fun_explosives.c` (server only, no cgame change) with
+the maths in the SDK-free `src/game/g_vg_fun_explosives_core.c`
+(unit-tested in `tests/funexplosives/`). One-line hooks: `g_cmds.c`
+(`Cmd_Activate2_f`), `g_weapon.c` (`FireWeapon`, `G_ArmDynamite`,
+`Bullet_Fire_Extended`), `g_combat.c` (`player_die`, `G_RadiusDamage`,
+`etpro_RadiusDamage`). Same rules as the pack above: every cvar **off
+by default**, **ignored on cup servers** (`vg_fun 0`), read once per
+frame (`vg_FunB_Refresh()`), clamped to its range, settable by maps
+([map settings](#for-mappers)). Only stock assets.
+
+### Grenade kicking
+
+Walk up to a grenade, smoke can, airstrike canister, dynamite or
+satchel and press `+activate` to kick it away.
+
+| Cvar | Cup default | Fun default | Range | Description |
+|---|---|---|---|---|
+| `vg_fun_kick` | 0 | 0 | 0..63 | What can be kicked (bitmask): 1 hand grenades, 2 rifle grenades, 4 smoke grenades, 8 airstrike canisters, 16 dynamite, 32 satchels. `15` = everything but dynamite and satchels |
+| `vg_fun_kick_force` | 500 | 500 | 100..2000 | Kick speed in units/s |
+| `vg_fun_kick_lift` | 200 | 200 | 0..1000 | Extra upward speed in units/s |
+| `vg_fun_kick_range` | 80 | 80 | 32..160 | Reach from the player's body in units |
+| `vg_fun_kick_angle` | 30 | 30 | 5..90 | Half-angle (degrees) of the horizontal cone around the facing direction |
+| `vg_fun_kick_cooldown` | 1000 | 1000 | 100..10000 | ms between two kicks of one player |
+| `vg_fun_kick_owner` | 0 | 0 | 0..2 | 0 the thrower keeps the kills, 1 the kicker becomes owner, 2 only for an enemy's projectile (kick it back) |
+| `vg_fun_kick_classes` | 0 | 0 | 0..31 | Classes that may kick (bit 1 soldier, 2 medic, 4 engineer, 8 field ops, 16 covert ops; 0 = all) |
+| `vg_fun_kick_teams` | 3 | 3 | 1..3 | Whose projectiles: 1 own team's, 2 enemy's, 3 both |
+
+- Reach: at most `_range` from the body, inside `±_angle` of where the
+  player faces (horizontal), at most 64 units above/below, no wall in
+  between; the nearest such projectile is kicked. Direction: the view
+  direction with the pitch clamped (looking down = flat kick along the
+  floor, looking up = at most a 60° lob) plus `_lift`.
+- Order on `+activate` (fresh press only): body dragging, then the
+  kick, then the stock shove / uniform stealing. A player standing
+  closer on the activate line is shoved instead, so `vg_fun_shove`
+  keeps working next to a grenade.
+- Fuses keep running (a kicked grenade still explodes on time, kicked
+  armed dynamite keeps ticking). Kicked dynamite that lands away from
+  the objective no longer destroys it.
+- Dynamite and satchels never change owner (their team decides who may
+  defuse / detonate them). With `_owner 1`/`2` the other projectiles
+  also take the kicker's team for friendly-fire rules and smoke colour.
+- Bots never kick. Every kick is logged: `Kick: <client> <entity> <weapon>`.
+
+### Party panzer and medpack panzer
+
+One panzerfaust / bazooka shot fires a pattern of rockets; a panzer
+that keeps killing its owner turns into a med-pack launcher.
+
+| Cvar | Cup default | Fun default | Range | Description |
+|---|---|---|---|---|
+| `vg_fun_partypanzer` | 0 | 0 | 0/1 | Party panzer on |
+| `vg_fun_partypanzer_pattern` | `10001/01010/00100/01010/10001` | same | up to 5×5 | Rows of `1`/`0` (also `x` `o` `*` / `.` `-`), top row first, rows separated by `/` (maps: `+`). Default: an X of 9 rockets |
+| `vg_fun_partypanzer_spread` | 3 | 3 | 0.5..20 | Degrees between two neighbouring cells |
+| `vg_fun_partypanzer_damage` | 1.0 | 1.0 | 0..2 | Damage multiplier of every pattern rocket (0 = harmless fireworks) |
+| `vg_fun_partypanzer_max` | 9 | 9 | 1..25 | Rockets per shot at most |
+| `vg_fun_partypanzer_maxlive` | 60 | 60 | 10..300 | Rockets alive on the whole map at most (extra cells are skipped) |
+| `vg_fun_partypanzer_cooldown` | 0 | 0 | 0..60000 | ms between two patterns of one player (a shot in between is one normal rocket) |
+| `vg_fun_partypanzer_teams` | 3 | 3 | 1..3 | 1 Axis, 2 Allies, 3 both |
+| `vg_fun_panzer_suicides` | 0 | 0 | 0..50 | After this many panzer self-kills on the map the player's panzer fires med packs (0 = off) |
+| `vg_fun_panzer_medpack_count` | 1 | 1 | 1..5 | Med packs per shot (fanned out 6° apart) |
+| `vg_fun_panzer_medpack_speed` | 900 | 900 | 200..2500 | Launch speed of the packs in units/s |
+
+- The stock rocket becomes the first rocket of the pattern; the rest
+  leave the same muzzle as one volley. Extra rockets cost no ammo. An
+  invalid pattern (typo, more than 5 rows/columns) fires one rocket and
+  prints one warning in the server console.
+- Medpack panzer: the counter is per player and per map (reset on map
+  change and reconnect) and only counts while the feature is on. The
+  packs are normal medic packs (pick-up, healing, 30 s sink). The
+  player gets one centre-print when the switch happens.
+
+### Rocket physics: speed, gravity, guided, homing
+
+| Cvar | Cup default | Fun default | Range | Description |
+|---|---|---|---|---|
+| `vg_fun_rocket_speed` | 0 | 0 | 0, 300..6000 | Rocket speed in units/s (0 = stock 2500) |
+| `vg_fun_rocket_gravity` | 0 | 0 | 0, 50..3000 | Rockets fall like a mortar shell, units/s² (800 = player gravity; 0 = straight line) |
+| `vg_fun_rocket_guided` | 0 | 0 | 0..2 | 1 guided (follows the shooter's crosshair), 2 homing (seeks the nearest visible enemy in front of it) |
+| `vg_fun_rocket_guided_speed` | 1200 | 1200 | 0, 300..6000 | Speed of guided/homing rockets (0 = `vg_fun_rocket_speed`) |
+| `vg_fun_rocket_turnrate` | 120 | 120 | 10..720 | How fast a steered rocket turns, degrees/s |
+| `vg_fun_rocket_steer_delay` | 150 | 150 | 0..2000 | ms of straight flight before steering starts |
+| `vg_fun_rocket_homing_range` | 2000 | 2000 | 200..8000 | Seeker range in units |
+| `vg_fun_rocket_homing_angle` | 60 | 60 | 5..180 | Seeker cone half-angle in degrees |
+| `vg_fun_rocket_homing_warn` | 1 | 1 | 0/1 | Centre-print "Homing rocket locked on you!" to the target (once per rocket) |
+| `vg_fun_rocket_maxsteered` | 16 | 16 | 1..64 | Steered rockets on the map at most (more fly straight) |
+
+- Applies to panzerfaust and bazooka rockets, including party-panzer
+  rockets. Guided rockets fly straight on when the shooter dies.
+  Homing ignores players with the spawn shield and disguised covert
+  ops, and keeps its target while it stays visible and in range.
+- Gravity and steering are computed on the server every frame and sent
+  as a new straight segment; the client draws the curve with its stock
+  interpolation, no client change. The rocket keeps the stock 20 s
+  lifetime.
+
+### Shootable projectiles
+
+Bullets and explosions can blow up rockets in flight, grenades,
+satchels, dynamite and airstrike canisters.
+
+| Cvar | Cup default | Fun default | Range | Description |
+|---|---|---|---|---|
+| `vg_fun_vulnerable` | 0 | 0 | 0..255 | What can be shot (bitmask): 1 rockets, 2 hand grenades, 4 rifle grenades, 8 airstrike canisters (before the strike is called: cancels it), 16 satchels, 32 unarmed dynamite, 64 armed dynamite, 128 mortar shells |
+| `vg_fun_vulnerable_health` | 20 | 20 | 1..500 | Hit points of a projectile |
+| `vg_fun_vulnerable_size` | 12 | 12 | 2..64 | Hit radius for bullets in units |
+| `vg_fun_vulnerable_splash` | 1 | 1 | 0/1 | Explosions damage projectiles too (linear fall-off, line of sight) |
+| `vg_fun_vulnerable_team` | 0 | 0 | 0/1 | 0 only enemies' projectiles can be hit, 1 everyone's |
+| `vg_fun_vulnerable_credit` | 0 | 0 | 0/1 | 0 the owner keeps the kills of the explosion, 1 the player who destroyed it gets them |
+| `vg_fun_vulnerable_delay` | 100 | 100 | 0..2000 | ms from "destroyed" to the explosion |
+
+- A destroyed projectile explodes where it is, with its normal damage
+  (planted armed dynamite blown on the objective destroys it — that is
+  why armed dynamite is a separate bit).
+- Bullets are tested against the projectile where the shooter saw it
+  (his command time, up to 400 ms back), so fast rockets can actually
+  be hit. The bullet itself is not stopped.
+- Log line per destroyed projectile: `Projectile_Destroyed: <by> <entity> <weapon>`.
+
+### Dynamite: fuse and chain reaction
+
+| Cvar | Cup default | Fun default | Range | Description |
+|---|---|---|---|---|
+| `vg_fun_dynamite_time` | 0 | 0 | 0, 5..120 | Fuse of armed dynamite in seconds (0 = stock 30) |
+| `vg_fun_dynamite_chain` | 0 | 0 | 0..2 | 1 an exploding dynamite sets off other dynamite nearby, 2 any explosion does |
+| `vg_fun_dynamite_chain_radius` | 0 | 0 | 0, 32..2000 | Chain radius in units (0 = the blast's own splash radius) |
+| `vg_fun_dynamite_chain_delay` | 300 | 300 | 0..5000 | ms between the blast and the chained explosion |
+| `vg_fun_dynamite_chain_unarmed` | 0 | 0 | 0/1 | Unarmed dynamite chains too |
+| `vg_fun_dynamite_chain_team` | 0 | 0 | 0..2 | 0 any team's dynamite, 1 only the blast's team, 2 only the other team |
+
+- A chained armed dynamite explodes through its normal timer: on an
+  objective it destroys it exactly as if its fuse had run out (map
+  scripts, announcements, XP). A wall between blocks the chain. The
+  stock rule that frees other dynamite on the **same** objective when
+  it is destroyed still applies.
+- Fuse: the engineer gets "Dynamite is now armed with a N second timer!".
+  The dynamite's pulsing light still speeds up as for 30 s (client
+  side, cosmetic) and Omni-bot keeps its own 30 s estimate. Map scripts
+  that count 30 s themselves are not adjusted.
+
+### Activation (example)
+
+```
+\rcon vg_fun 1
+\rcon map_restart
+\rcon vg_fun_kick 15
+\rcon vg_fun_partypanzer 1
+\rcon vg_fun_rocket_guided 2
+\rcon vg_fun_vulnerable 31
+\rcon vg_fun_dynamite_time 15
+\rcon vg_fun_dynamite_chain 1
+```
+
+### Diagnostic
+
+With `developer 1` the server log gets:
+
+```
+VG_Kick: nothing kickable in view client=0 at=(790 2184 -519)
+VG_Kick: candidate 321 weapon=29 at (817 2181 -544) dist=66 not in cone/range
+VG_Panzer: party client=0 rockets=9
+VG_Panzer: selfkill client=4 count=1
+VG_Panzer: medpacks client=4 count=1
+VG_Rocket: homing lock rocket=313 target=9
+VG_Vuln: bullet hit missile=301 weapon=5 team=1 owner=3 by=0 byteam=2 damage=18 hp=2
+VG_Dyna: chain dynamite=287 armed=1 dist=140 delay=300
+```
+
+Always logged (log file): `Kick:`, `Projectile_Destroyed:`, `Dynamite_Chain:`.
+
 ## For mappers
 
 A map can choose its own fun settings: a weapon-war map that is always
@@ -958,6 +1131,9 @@ which sound files play is the operator's choice). Values
 must be 1..31 characters of `A-Z a-z 0-9 . + -`; numeric values are
 clamped to the same ranges as the cvars. To switch a weapon war off
 for your map, write `vg_fun_weaponwar off` (empty values are refused).
+The explosives & projectiles settings (v0.13.0) are allowed too; write
+the party-panzer pattern with `+` between the rows, because `/` is not
+a legal value character: `vg_fun_partypanzer_pattern 010+111+010`.
 
 **Never allowed** (refused and logged): `vg_fun` itself (a map can never
 turn a cup server into a fun server), `vg_fun_mapsettings` (the

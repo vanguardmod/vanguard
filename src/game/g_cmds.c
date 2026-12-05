@@ -4565,6 +4565,14 @@ void Cmd_Activate2_f(gentity_t *ent)
 		return;
 	}
 
+	/* VanguardMod fun mode: kick a grenade / canister in view
+	 * (vg_fun_kick), fresh press only. Yields to the shove when a
+	 * player is closer on the activate line. qfalse when off. */
+	if (!ent->client->activateHeld && vg_FunB_KickActivate(ent))
+	{
+		return;
+	}
+
 	AngleVectors(ent->client->ps.viewangles, forward, right, up);
 	CalcMuzzlePointForActivate(ent, forward, right, up, offset);
 	VectorMA(offset, CH_ACTIVATE_DIST, forward, end);

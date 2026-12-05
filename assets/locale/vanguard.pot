@@ -1011,6 +1011,71 @@ msgid "fun mode: a player drops a ring of live grenades"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "grenade kicking"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "party panzer ({1} rockets)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "medpack panzer after {1} self-kills"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "rocket speed {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "rocket gravity {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "guided rockets"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "homing rockets"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "shootable projectiles"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "dynamite fuse {1} s"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "dynamite chain reaction"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "^1Homing rocket locked on you!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "^3Too many panzer self-kills: your panzer now fires med packs!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_explosives.c
+msgid "Dynamite is now armed with a {1} second timer!"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_insanity.c
 msgid "instant spawn"
 msgstr ""
