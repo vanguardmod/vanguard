@@ -90,14 +90,12 @@
 
 #include "cg_local.h"
 #include "cg_vanguard_mdx.h"
+#include "../game/bg_vg_skel.h" /* v0.11.1: renderer-exact skeleton formulas shared with qagame */
 
-/* sintable[4096] — looked up by AnglesToAxisBroken below. The
- * header is upstream-vendored and has no FEATURE_SERVERMDX gate
- * around the table itself, so including it here adds ~16 KB of
- * static const data to the cgame module — acceptable given the
- * alternative is shipping a parallel sin LUT or computing sin()
- * per bone per frame. */
-#include "../game/g_mdx_lut.h"
+/* v0.11.1: the sintable LUT (../game/g_mdx_lut.h) is no longer included:
+ * its only user, the AnglesToAxisBroken port, went away with the switch
+ * to the renderer-exact bone math below (AngleVectors, like the renderer's
+ * LocalAngleVector). Saves ~16 KB of static data in cgame. */
 
 #define VG_MDX_MAX 16
 
@@ -166,60 +164,42 @@ static float vg_mdx_read_vec(const byte *data)
 	return cast.f;
 }
 
+/* v0.11.1: the LUT-based vg_mdx_AnglesToAxisBroken and the chord-based
+ * vg_mdx_calculate_bone (ports of the server's approximations) were
+ * removed - positions now come from the renderer-exact direction lerp in
+ * vg_mdx_calculate_bone_lerp below. */
+
 /* ============================================================= */
-/* AnglesToAxisBroken — direct port of g_mdx.c:186                */
+/* v0.11.1 renderer-exact helpers (mirror g_mdx.c exact path)      */
 /* ============================================================= */
 
-static void vg_mdx_AnglesToAxisBroken(const short angles[2], vec3_t matrix[3])
+/* Clamp a snapshot frame index into the model (cgame inherits the
+ * snapshot lerp, which can briefly point past the end on transitions). */
+static int vg_mdx_clamp_frame(const vg_mdx_model_t *m, int frame)
 {
-	int   idx;
-	float sp, sy, cp, cy;
-
-	idx = angles[0] >> 4;
-	if (idx < 0)
-	{
-		idx += 4096;
-	}
-	sp = sintable[idx];
-	cp = sintable[(idx + 1024) & 0x0FFF];
-
-	idx = angles[1] >> 4;
-	if (idx < 0)
-	{
-		idx += 4096;
-	}
-	sy = sintable[idx];
-	cy = sintable[(idx + 1024) & 0x0FFF];
-
-	matrix[0][0] = cp * cy;
-	matrix[0][1] = cp * sy;
-	matrix[0][2] = -sp;
-
-	matrix[1][0] = -sy;
-	matrix[1][1] = cy;
-	matrix[1][2] = 0;
-
-	matrix[2][0] = sp * cy;
-	matrix[2][1] = sp * sy;
-	matrix[2][2] = cp;
+	if (frame < 0)              { return 0; }
+	if (frame >= m->frame_count) { return m->frame_count - 1; }
+	return frame;
 }
 
-/* ============================================================= */
-/* Per-bone local position from bind-pose + per-frame delta       */
-/* ============================================================= */
-
-static void vg_mdx_calculate_bone(vec3_t dest,
-                                  const vg_mdx_bone_t *bone,
-                                  const vg_mdx_frame_bone_t *frameBone)
+/* Unit parent->child direction of bone i in one frame (formula shared
+ * with the server in bg_vg_skel.c). */
+static void vg_mdx_bone_dir(const vg_mdx_model_t *m, int frame, int i, vec3_t dir)
 {
-	vec3_t tmp;
-	vec3_t axis[3];
+	const vg_mdx_frame_bone_t *fb = &m->frames[vg_mdx_clamp_frame(m, frame)].bones[i];
 
-	tmp[0] = bone->parent_dist;
-	tmp[1] = 0.0f;
-	tmp[2] = 0.0f;
-	vg_mdx_AnglesToAxisBroken(frameBone->offset_angles, axis);
-	vec3_rotate(tmp, axis, dest);
+	BG_VgSkelDir(SHORT2ANGLE(fb->offset_angles[0]), SHORT2ANGLE(fb->offset_angles[1]), dir);
+}
+
+/* Shortest-route Euler lerp of bone i (bg_vg_skel.c): a linear lerp across
+ * the +-180 seam spins the bone axis the long way round - in pain/death
+ * animations that threw the old HEAD sphere ~13 units off the skull. */
+static void vg_mdx_lerp_angles(const vg_mdx_model_t *m, const vg_mdx_model_t *oldm,
+                               int frame, int oldframe, float backlerp, int i, vec3_t out)
+{
+	BG_VgSkelLerpAngles(m->frames[vg_mdx_clamp_frame(m, frame)].bones[i].anglesF,
+	                    oldm->frames[vg_mdx_clamp_frame(oldm, oldframe)].bones[i].anglesF,
+	                    backlerp, out);
 }
 
 /* ============================================================= */
@@ -245,8 +225,6 @@ static void vg_mdx_calculate_bone_lerp(vg_mdx_model_t *legsModel,
 	const vg_mdx_bone_t       *bone;
 	const vg_mdx_frame_bone_t *frameBone;
 	const vg_mdx_frame_bone_t *oldFrameBone;
-	vec3_t                     point;
-	vec3_t                     oldpoint;
 	float                      forwardlerp;
 
 	/* legsModel is the canonical skeleton — its torso_weight values
@@ -302,13 +280,43 @@ static void vg_mdx_calculate_bone_lerp(vg_mdx_model_t *legsModel,
 	frameBone    = &boneFrameModel->frames[frame].bones[i];
 	oldFrameBone = &oldBoneFrameModel->frames[oldframe].bones[i];
 
-	vg_mdx_calculate_bone(point,    bone, frameBone);
-	vg_mdx_calculate_bone(oldpoint, bone, oldFrameBone);
+	/* v0.11.1: renderer-exact position, mirroring the server's
+	 * mdx_calculate_bone_lerp exact path (g_mdx.c, see the note above
+	 * mdx_exact_math there) which in turn mirrors the engine's
+	 * R_CalcBoneLerp: lerp + renormalise the parent->child DIRECTION
+	 * (not the chord between the two frames' points), and blend the
+	 * legs/torso frames by torsoWeight for the partially weighted spine
+	 * bones. The overlay is only drawn for the multi-region hitbox, where
+	 * the server always uses the exact path, so no mode gate here. */
+	{
+		float  tw = legsModel->bones[i].torso_weight;
+		vec3_t dirNew, dirOld, dir;
 
-	/* mdx_bones[i] = mdx_bones[parent] + point + backlerp * (oldpoint - point) */
-	VectorAdd(vg_mdx_scratch[bone->parent_index], point, vg_mdx_scratch[i]);
-	VectorSubtract(oldpoint, point, oldpoint);
-	VectorMA(vg_mdx_scratch[i], backlerp, oldpoint, vg_mdx_scratch[i]);
+		(void)frameBone; (void)oldFrameBone;
+
+		if (tw == 1.0f)
+		{
+			vg_mdx_bone_dir(torsoModel, body->torsoFrame, i, dirNew);
+			vg_mdx_bone_dir(oldTorsoModel, body->oldTorsoFrame, i, dirOld);
+			BG_VgSkelSlerpNormal(dirOld, dirNew, 1.0f - body->torsoBacklerp, dir);
+		}
+		else
+		{
+			vg_mdx_bone_dir(legsModel, body->frame, i, dirNew);
+			vg_mdx_bone_dir(oldLegsModel, body->oldframe, i, dirOld);
+			BG_VgSkelSlerpNormal(dirOld, dirNew, 1.0f - body->backlerp, dir);
+			if (tw != 0.0f)
+			{
+				vec3_t tNew, tOld, tDir;
+
+				vg_mdx_bone_dir(torsoModel, body->torsoFrame, i, tNew);
+				vg_mdx_bone_dir(oldTorsoModel, body->oldTorsoFrame, i, tOld);
+				BG_VgSkelSlerpNormal(tOld, tNew, 1.0f - body->torsoBacklerp, tDir);
+				BG_VgSkelSlerpNormal(dir, tDir, tw, dir);
+			}
+		}
+		VectorMA(vg_mdx_scratch[bone->parent_index], bone->parent_dist, dir, vg_mdx_scratch[i]);
+	}
 }
 
 /* ============================================================= */
@@ -672,9 +680,33 @@ static void vg_mdx_compute_bone_axis_local(vg_mdx_model_t *legsModel,
 
 	frameBone    = &boneFrameModel->frames[frame].bones[i];
 	oldFrameBone = &oldBoneFrameModel->frames[oldframe].bones[i];
+	(void)frameBone; (void)oldFrameBone; (void)backlerp;
 
-	VectorScale(oldFrameBone->anglesF, backlerp, angles);
-	VectorMA(angles, 1.0f - backlerp, frameBone->anglesF, angles);
+	/* v0.11.1: renderer-exact angles (mirror of the server's exact path
+	 * in mdx_bone_orientation): shortest-route lerp, and Spine1-3 blend
+	 * torsoWeight of the way from the legs frame to the torso frame. */
+	{
+		float tw = legsModel->bones[i].torso_weight;
+
+		if (tw == 1.0f)
+		{
+			vg_mdx_lerp_angles(torsoModel, oldTorsoModel, body->torsoFrame, body->oldTorsoFrame,
+			                   body->torsoBacklerp, i, angles);
+		}
+		else
+		{
+			vg_mdx_lerp_angles(legsModel, oldLegsModel, body->frame, body->oldframe,
+			                   body->backlerp, i, angles);
+			if (tw != 0.0f)
+			{
+				vec3_t tangles;
+
+				vg_mdx_lerp_angles(torsoModel, oldTorsoModel, body->torsoFrame, body->oldTorsoFrame,
+				                   body->torsoBacklerp, i, tangles);
+				BG_VgSkelBlendTorsoAngles(angles, tangles, tw);
+			}
+		}
+	}
 
 	AnglesToAxis(angles, intrinsic);
 	TransposeMatrix(intrinsic, outAxis);
@@ -747,6 +779,33 @@ qboolean vg_mdx_compute_bone_world_with_offset(const refEntity_t *body,
 	                           body, boneIndex, qtrue);
 
 	VectorCopy(vg_mdx_scratch[boneIndex], modelLocal);
+
+	/* v0.11.1: rotate torso-weighted bones about the torso parent by the
+	 * body's torsoAxis, exactly like the server (mdx_bone_orientation,
+	 * "Apply torso rotation to origin") and the renderer (R_CalcBones,
+	 * "adjust for torso rotations") do. Until v0.11.0 the overlay skipped
+	 * this and only rotated the bone AXIS: every capsule above the pelvis
+	 * was drawn as if the torso never pitched, yawed or leaned. Offline
+	 * check: at a torso pitch of 30 degrees (target looking ~40 degrees
+	 * up or down - torso pitch is 75% of view pitch) the drawn HEAD
+	 * sphere sat ~10-13 units off the rendered head (e.g. in front of the
+	 * face of a crouching target looking up). The SERVER always applied
+	 * the rotation, so this was a draw-only error - hits were judged on
+	 * the correct capsules, but the dev overlay suggested otherwise. The
+	 * recursive lerp above already filled scratch[torso_parent] (the
+	 * torso parent, Bip01 Spine, is an ancestor of every weighted bone). */
+	if (legs->bones[boneIndex].torso_weight != 0.0f
+	    && legs->torso_parent >= 0 && legs->torso_parent < legs->bone_count)
+	{
+		vec3_t tmp, rotated;
+		float  tw = legs->bones[boneIndex].torso_weight;
+
+		VectorSubtract(modelLocal, vg_mdx_scratch[legs->torso_parent], tmp);
+		vec3_rotate(tmp, ((refEntity_t *)body)->torsoAxis, rotated);
+		VectorAdd(rotated, vg_mdx_scratch[legs->torso_parent], rotated);
+		VectorSubtract(rotated, modelLocal, rotated);
+		VectorMA(modelLocal, tw, rotated, modelLocal);
+	}
 
 	haveOffset = (boneLocalOffset != NULL) &&
 	             (boneLocalOffset[0] != 0.0f ||

@@ -77,51 +77,30 @@
 // skeleton bone. mdx_bone_lookup is case-sensitive (strcmp),
 // so the bone-name spelling must match the .mdx exactly.
 //
-// _vg_head applies a `+6.5` offset along the head bone's local
-// X axis. The Bip01 Head bone-origin in the 3DS-Max biped
-// skeleton sits at the atlas / skull-base — a radius-6 sphere
-// centered there lands on the chin/upper-neck in the visible
-// mesh, far below the actual skull-cap. v0.4.1 first attempted
-// `offset 0 0 6.5` (Z), copying the legacy mdx_head_position
-// constant verbatim — but mdx_head_position uses world-frame
-// `orientation.axis[2]` (an MDM tag's axis, modeled with `axis[2]
-// = up` by convention), whereas mdx_tag_orientation rotates
-// interntag offsets by the BONE-LOCAL axis matrix from
-// mdx_bone_orientation. For a 3DS-Max biped bone, local +X is
-// the bone direction (parent → child), confirmed by
-// `mdx_calculate_bone` (g_mdx.c:1402) where parent_dist is
-// placed on `tmp[0]` (X). So for Bip01 Head — whose child
-// direction is "up the skull" in the rest pose — bone-local +X
-// is the world-up direction the offset has to follow. v0.4.1
-// shipped with `0 0 6.5` and produced a sphere that wandered to
-// the back of the head (top-down view: on the medic-pack
-// backpack); v0.4.2 switches to the correct axis.
+// _vg_head (v0.11.1): anchored on the MDM tag `tag_head` - the very
+// tag cgame hangs the visible head model on (CG_PositionRotatedEntityOnTag
+// in cg_players.c) - instead of on the raw `Bip01 Head` bone, with
+// `headangles` so the head's own rotation (view angles minus torso angles,
+// plus lean roll) is applied like the renderer applies it. The offset is
+// in the head's frame (x forward, y left, z up): 0.5 forward, 6.5 up -
+// the same skull-centre constants ETLegacy's own server head box uses
+// (mdx_head_position in g_mdx.c), so the sphere centre is exactly where
+// the stock engine believes the head is.
 //
-// Magnitude history: v0.4.2-v0.5.1 used 6.5; v0.5.2 retuned to
-// 2.0 based on measured `delta head-neck Z = 10.85` from the
-// rc3 diagnostic; v0.5.2.1 reverts to 6.5. Reason for the
-// revert: the original Phase 7.0.1 bug was LATERAL displacement
-// (cgame's MatrixWeight skip — fixed independently in v0.5.2's
-// Stage 3). The vertical capsule position was already correct
-// at 6.5 — the "displacement" perception was the broken cgame
-// visualisation drifting away from the (correctly-placed)
-// server-side capsule. With Stage 3 now correcting the cgame
-// overlay, the v0.5.2 magnitude reduction overshot in the wrong
-// direction and dropped the capsule to neck/shoulder level
-// (live-test screenshots confirmed). Restoring 6.5 puts the
-// sphere centre at ~+10.85 over neck — at the face/forehead
-// zone with the radius-6 sphere covering chin (+4.85) to top of
-// helmet (+16.85), matching the visible head model.
+// History: v0.4.2 - v0.11.0 used `"Bip01 Head" offset 6.5 0 0` (bone
+// local +X). In the bind pose that lands within 0.7 units of the tag_head
+// point (tag_head = bone + (-0.24, 0.22, 0), its up axis is bone +X
+// rotated 12 degrees), but it ignored the head rotation: a target looking
+// far up or down (head pitch = 25% of view pitch relative to the torso)
+// or turning the head against the torso moved the visible skull up to
+// ~2.5 units away from the sphere. Using the engine's own tag removes
+// that and the hand-tuned bone offset in one go.
 //
-// The 0.5 forward component that mdx_head_position also applies
-// is intentionally omitted — for an isotropic radius-6 sphere
-// it has no effect on the hit volume centre.
-//
-// NOTE: cgame's vg_hit_areas[] HEAD entry mirrors this offset
-// for the wireframe visualisation. Keep them in sync — every
-// .hit retune of _vg_head requires a matching cgame edit.
+// NOTE: cgame's dev overlay (cg_vanguard_dev.c, HEAD entry) draws this
+// sphere from the rendered head entity (cent->pe.headRefEnt) with the
+// same 0.5 / 6.5 offset. Keep both in sync.
 
-TAG _vg_head      "Bip01 Head" offset 6.5 0 0
+TAG _vg_head      tag_head offset 0.5 0 6.5 headangles
 TAG _vg_neck      "Bip01 Neck"
 TAG _vg_spine_lo  "Bip01 Spine"
 TAG _vg_spine_mid "Bip01 Spine1"

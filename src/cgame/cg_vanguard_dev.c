@@ -121,6 +121,11 @@ typedef struct
 	                          /* the offset rotates with the bone like the server */
 	                          /* trace does — see                                 */
 	                          /* vg_mdx_compute_bone_world_with_offset.           */
+	qboolean    headFrame;    /* v0.11.1: anchor on the RENDERED head entity      */
+	                          /* (cent->pe.headRefEnt = tag_head x head angles),  */
+	                          /* offset1 in the head frame (x fwd, y left, z up). */
+	                          /* Mirrors `TAG _vg_head tag_head offset 0.5 0 6.5  */
+	                          /* headangles` in human_base.hit; bone1 unused.     */
 } vg_hit_area_t;
 
 /* Mirrors etmain/animations/human_base.hit (Pass 1+2 retune). Keep
@@ -128,37 +133,32 @@ typedef struct
  * from .hit at build time, drift between client and server here is
  * the cost of a quick visualisation. */
 static const vg_hit_area_t vg_hit_areas[] = {
-	/* HEAD — sphere radius 7 on Bip01 Head, +6.5 along the head bone's
-	 * local X (the parent-to-child / bone-direction axis in the 3DS-Max
-	 * biped convention; for Bip01 Head this is "up the skull" in the
-	 * bind pose). The axis is +X per mdx_calculate_bone (g_mdx.c:1402);
-	 * v0.4.1 first tried `0 0 6.5` (Z) by analogy with mdx_head_position
-	 * but that helper applies its offset along an MDM tag's world-frame
-	 * axis[2] — bone-local conventions differ. v0.4.2 switched to the
-	 * correct axis.
+	/* HEAD — sphere radius 7, centre 0.5 forward / 6.5 up in the frame
+	 * of the visible head (v0.11.1). The server anchors _vg_head on the
+	 * MDM tag `tag_head` with `headangles` - the same tag and rotation
+	 * cgame uses to place the head model (CG_PositionRotatedEntityOnTag)
+	 * - and 0.5/6.5 are ETLegacy's own skull-centre constants
+	 * (mdx_head_position). The overlay therefore reads the rendered head
+	 * entity itself (headFrame = qtrue): no bone math, no drift.
 	 *
-	 * Offset history: v0.4.2-v0.5.1 used 6.5; v0.5.2 retuned to 2.0
-	 * based on measured delta-Z without realising the perceived
-	 * displacement was the cgame MatrixWeight bug (Stage 3, fixed in
-	 * v0.5.2 alongside the offset change). v0.5.2.1 reverted to 6.5
-	 * — live-test confirmed the v0.5.2 sphere sat at neck/shoulder.
-	 * The 6.5 value places the sphere centre at ~+10.85 above neck-
-	 * bone (face / forehead zone).
+	 * History: v0.4.2 - v0.11.0 anchored on the Bip01 Head bone with a
+	 * bone-local +6.5 X offset and ignored the head rotation (see the
+	 * comment above TAG _vg_head in human_base.hit for the full story,
+	 * incl. the v0.5.2 2.0 / v0.5.2.1 6.5 retunes).
 	 *
 	 * Radius history: v0.4.2-v0.5.2.2 used radius 6 (legacy
-	 * g_realHead inheritance, g_combat.c:988-989). v0.5.2.3 bumps to 7
-	 * — cup-test feedback "headshots almost impossible"
-	 * indicated the visible helmet's ~7-8 unit half-width was outside
-	 * the radius-6 sphere; r=7 covers the lateral edge. See
+	 * g_realHead inheritance). v0.5.2.3 bumps to 7 - cup-test feedback
+	 * "headshots almost impossible" indicated the visible helmet's ~7-8
+	 * unit half-width was outside the radius-6 sphere. See
 	 * docs/notes/PHASE_7_0_2_AUDIT.md §G.1.
 	 *
 	 * Mirror of `radius 7` on the HIT head line in
 	 * etmain/animations/human_base.hit. Both must be kept in sync —
 	 * any retune touches both files. */
-	{ "Bip01 Head",       NULL,                VG_SHAPE_SPHERE,
+	{ "tag_head",         NULL,                VG_SHAPE_SPHERE,
 	  { 7, 7, 7 }, { 0, 0, 0 }, IMPACTPOINT_HEAD,
 	  { 1.0f, 0.2f, 0.2f },                                  /* red */
-	  { 6.5f, 0, 0 }, { 0, 0, 0 } },
+	  { 0.5f, 0, 6.5f }, { 0, 0, 0 }, qtrue },
 
 	/* NECK — sphere radius 4 on Bip01 Neck (no offset). v0.5.2.3
 	 * fills the throat/collar gap between the HEAD sphere bottom
@@ -632,6 +632,50 @@ static const centity_t *vg_EntityForClient(int clientNum)
 }
 
 /**
+ * @brief World position of a point given in the frame of the rendered
+ *        head (x forward, y left, z up) - v0.11.1 HEAD anchor.
+ *
+ *        Primary: cent->pe.headRefEnt, the head entity CG_Player placed on
+ *        tag_head with the head angles applied - exactly the transform the
+ *        server's `TAG _vg_head tag_head ... headangles` reproduces.
+ *        Fallback (no head model this frame, e.g. bodyRefEnt came from the
+ *        manual reconstruction): tag_head of the body without the head
+ *        rotation, still within ~2.5 units.
+ */
+static qboolean vg_GetHeadFrameOrigin(const centity_t *cent, const refEntity_t *body,
+                                      const vec3_t offset, vec3_t outWorld)
+{
+	vec3_t        axis[3];
+	orientation_t lerped;
+	int           i;
+
+	if (cent->pe.headRefEnt.hModel != 0)
+	{
+		VectorCopy(cent->pe.headRefEnt.origin, outWorld);
+		AxisCopy(((centity_t *)cent)->pe.headRefEnt.axis, axis); /* AxisCopy takes non-const */
+	}
+	else
+	{
+		if (trap_R_LerpTag(&lerped, body, "tag_head", 0) < 0)
+		{
+			return qfalse;
+		}
+		VectorCopy(body->origin, outWorld);
+		for (i = 0; i < 3; i++)
+		{
+			VectorMA(outWorld, lerped.origin[i], body->axis[i], outWorld);
+		}
+		MatrixMultiply(lerped.axis, ((refEntity_t *)body)->axis, axis);
+	}
+
+	for (i = 0; i < 3; i++)
+	{
+		VectorMA(outWorld, offset[i], axis[i], outWorld);
+	}
+	return qtrue;
+}
+
+/**
  * @brief Render all 10 multi-region capsules for a single player slot.
  */
 static void vg_DrawPlayerMultibox(int clientNum, float alpha)
@@ -650,7 +694,18 @@ static void vg_DrawPlayerMultibox(int clientNum, float alpha)
 	{
 		const vg_hit_area_t *area = &vg_hit_areas[i];
 
-		if (!vg_GetBoneOrigin(&body, area->bone1, area->offset1, o1))
+		if (area->headFrame)
+		{
+			/* v0.11.1: HEAD from the rendered head entity, see the table
+			 * entry. headRefEnt is cached by CG_Player for every drawn
+			 * player (also the predicted one in third person); its axis
+			 * already contains tag_head x head angles x body axis. */
+			if (!vg_GetHeadFrameOrigin(cent, &body, area->offset1, o1))
+			{
+				continue;
+			}
+		}
+		else if (!vg_GetBoneOrigin(&body, area->bone1, area->offset1, o1))
 		{
 			continue;
 		}

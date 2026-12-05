@@ -1821,7 +1821,7 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 		 *
 		 * To localise the discrepancy without guessing, this block
 		 * resolves a representative set of .hit interntags (_vg_head
-		 * with its 6.5,0,0 offset; _vg_neck, _vg_spine_mid,
+		 * (since v0.11.1 tag_head + 0.5,0,6.5 in the head frame); _vg_neck, _vg_spine_mid,
 		 * _vg_pelvis, _vg_clav_l, _vg_clav_r with no offset) to
 		 * world-space coordinates via mdx_diag_resolve_tag_world —
 		 * the same cachetag + mdx_tag_orientation path mdx_hit_test
@@ -1953,15 +1953,18 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 				 * directions; if a future retune needs a forward or
 				 * sideways component, these tell us which world
 				 * direction each maps to. */
-				G_Printf("VG_DIAG_DUMP:   head_bone.axis[0] (bone-local +X = up-the-skull) = (%.4f, %.4f, %.4f)\n",
+				/* v0.11.1: _vg_head now hangs on tag_head with headangles, so
+				 * these are the HEAD frame axes (forward / left / up), the same
+				 * frame the visible head model is drawn in. */
+				G_Printf("VG_DIAG_DUMP:   head.axis[0] (head forward)                  = (%.4f, %.4f, %.4f)\n",
 				         (double)head_axis[0][0],
 				         (double)head_axis[0][1],
 				         (double)head_axis[0][2]);
-				G_Printf("VG_DIAG_DUMP:   head_bone.axis[1] (bone-local +Y)               = (%.4f, %.4f, %.4f)\n",
+				G_Printf("VG_DIAG_DUMP:   head.axis[1] (head left)                     = (%.4f, %.4f, %.4f)\n",
 				         (double)head_axis[1][0],
 				         (double)head_axis[1][1],
 				         (double)head_axis[1][2]);
-				G_Printf("VG_DIAG_DUMP:   head_bone.axis[2] (bone-local +Z)               = (%.4f, %.4f, %.4f)\n",
+				G_Printf("VG_DIAG_DUMP:   head.axis[2] (head up)                       = (%.4f, %.4f, %.4f)\n",
 				         (double)head_axis[2][0],
 				         (double)head_axis[2][1],
 				         (double)head_axis[2][2]);
@@ -1971,10 +1974,23 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 				G_Printf("VG_DIAG_DUMP:   refent.frameModel=%d frame=%d oldframe=%d backlerp=%.3f\n",
 				         (int)refent.frameModel, (int)refent.frame,
 				         (int)refent.oldframe, (double)refent.backlerp);
-				G_Printf("VG_DIAG_DUMP:   _vg_head      (Bip01 Head + 6.5,0,0)        = (%.2f, %.2f, %.2f)\n",
+				G_Printf("VG_DIAG_DUMP:   _vg_head      (tag_head + 0.5,0,6.5 head frame) = (%.2f, %.2f, %.2f)\n",
 				         (double)o_head_pos[0],
 				         (double)o_head_pos[1],
 				         (double)o_head_pos[2]);
+				/* v0.11.1: print ETLegacy's own skull centre for the same
+				 * refent (mdx_head_position = what the stock head box uses,
+				 * i.e. where the engine draws the head). With the tag_head
+				 * anchor the two must agree to a few hundredths of a unit;
+				 * a gap here means the HEAD sphere left the visible head. */
+				{
+					vec3_t stockHead;
+
+					mdx_head_position(targ, &refent, stockHead);
+					G_Printf("VG_DIAG_DUMP:   stock head    (mdx_head_position)      = (%.2f, %.2f, %.2f) gap=%.2f\n",
+					         (double)stockHead[0], (double)stockHead[1], (double)stockHead[2],
+					         (double)Distance(stockHead, o_head_pos));
+				}
 				G_Printf("VG_DIAG_DUMP:   _vg_neck      (Bip01 Neck, no offset)       = (%.2f, %.2f, %.2f)\n",
 				         (double)o_neck_pos[0],
 				         (double)o_neck_pos[1],
