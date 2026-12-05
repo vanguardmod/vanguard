@@ -17,8 +17,10 @@
  * SLOT number (never a name — names are chosen by players and could be
  * ambiguous or crafted), so permissions, the protection rule, the rate
  * limit and the admin log stay in one place on the server. Nothing in
- * this file decides who may do what; the level the server announced is
- * only used to open the menu and to show the admin his level.
+ * this file decides who may do what: the level and the command list the
+ * server announced only open the menu, show the admin his level and
+ * grey out the buttons he could not use anyway (v0.11.1) - a forged
+ * cvar re-enables a button the server still refuses.
  *
  * Data flow: the server sends vgadm_perms / vgadm_list to cgame
  * (src/game/bg_vg_admin_proto.h); cgame validates them and hands them
@@ -61,23 +63,82 @@ static struct
 	int          nextBuild;                  /* realTime of the next rebuild */
 } uiVgAdm;
 
+static void UI_VgAdmin_Send(const char *line);
+
 /* ------------------------------------------------------------------ */
 /* Data from cgame                                                     */
 /* ------------------------------------------------------------------ */
 
+/* Button commands of the menu (etmain/ui/vg_admin.menu, VGBTN) whose
+ * state follows the server's command list: for each one the cvar
+ * "ui_vg_admp_<name>" is 1 if the admin's level has it, else 0, and the
+ * menu shows either the live button or its greyed twin. The names are
+ * the server's command names (g_vg_admin*.c tables), i.e. exactly the
+ * words vgadm_perms lists. A command the server adds later simply has
+ * no button until the menu gets one; a button whose command the server
+ * does not list (renamed, removed, or a level without it) is greyed. */
+static const char *const uiVgAdmButtonCmds[] =
+{
+	"finger", "kick",    "ban",     "mute",       "unmute",   "warn",
+	"put",    "rename",  "report",  "listplayers", "showbans", "restart",
+	"nextmap", "lock",   "unlock",  "shuffle",    "swap",     "cancelvote",
+	"passvote", "spec999", "map"
+};
+
 void UI_VgAdmin_Perms_f(void)
 {
-	int level = Q_atoi(UI_Argv(1));
+	int    level = Q_atoi(UI_Argv(1));
+	int    argc  = trap_Argc();
+	size_t b;
 
 	uiVgAdm.level = level > 0 ? level : 0;
 	if (!uiVgAdm.level)
 	{
 		memset(uiVgAdm.have, 0, sizeof(uiVgAdm.have));
 	}
-	/* For the ADMIN button of the in-game main menu (cvarTest) and the
-	 * level line of the admin menu. Faking it only shows a button: the
-	 * server refuses every command of a non-admin. */
+	/* For the level line of the admin menu (CVARLABEL) - and usable
+	 * as a cvarTest by any menu that wants an admin-only entry. Faking
+	 * it changes nothing: the server refuses every command of a
+	 * non-admin. */
 	trap_Cvar_Set("ui_vg_adminlevel", va("%d", uiVgAdm.level));
+
+	/* Permission state of the buttons. Arguments 2.. are the command
+	 * names cgame has validated ([a-z0-9], src/cgame/cg_vg_admin.c) -
+	 * here they are only compared against our fixed table, never used
+	 * to build a cvar name, so the set of cvars the UI writes is fixed
+	 * (21 non-archived ui_vg_admp_* cvars, gone with the session).
+	 * Level 0 (or a server without the list) leaves every button
+	 * greyed; the menu does not open then anyway. */
+	for (b = 0; b < ARRAY_LEN(uiVgAdmButtonCmds); b++)
+	{
+		qboolean allowed = qfalse;
+		int      i;
+
+		for (i = 2; i < argc && uiVgAdm.level > 0; i++)
+		{
+			if (!Q_stricmp(UI_Argv(i), uiVgAdmButtonCmds[b]))
+			{
+				allowed = qtrue;
+				break;
+			}
+		}
+		trap_Cvar_Set(va("ui_vg_admp_%s", uiVgAdmButtonCmds[b]), allowed ? "1" : "0");
+	}
+
+	/* The server sends vgadm_perms again whenever this admin's level
+	 * changes (e.g. !setlevel by another admin). If the menu is open
+	 * right then, its own row would keep the old level in the list
+	 * until the next REFRESH: ask for the list now. vgadm_list is
+	 * rate-limited on the server, so this cannot be abused. */
+	if (uiVgAdm.level > 0)
+	{
+		menuDef_t *m = Menus_FindByName("vg_admin");
+
+		if (m && (m->window.flags & WINDOW_VISIBLE))
+		{
+			UI_VgAdmin_Send("vgadm_list");
+		}
+	}
 }
 
 /* Copy src into dst if every character is in the allowed class
@@ -195,6 +256,20 @@ void UI_VgAdmin_OpenMenu_f(void)
 
 	/* Same steps as UIMENU_INGAME in UI_SetActiveMenu: take the keys,
 	 * close whatever is open, open ours on the modal stack. */
+	/* v0.11.1 mouse fix: UI_SetActiveMenu begins every menu with
+	 * "cursorVisible = qtrue" and the quick-chat / fireteam / limbo
+	 * style menus (UIMENU_WM_QUICKMESSAGE ...) turn it OFF again; it
+	 * stays off until the next UI_SetActiveMenu. This command opens its
+	 * menu without that function, so after a vsay menu (V) the admin
+	 * menu had no mouse cursor. Set it like UI_SetActiveMenu does. */
+	uiInfo.uiDC.cursorVisible = qtrue;
+	/* The quick-chat / team / class menus set cl_bypassMouseInput 1
+	 * (their onOpen) so the mouse keeps aiming; with it set, the engine
+	 * hands mouse motion to the game instead of the UI (CL_MouseEvent).
+	 * Menus_CloseAll below runs their onClose, which resets it, but an
+	 * admin menu must never inherit "mouse goes to the game", so clear
+	 * it here as well. */
+	trap_Cvar_Set("cl_bypassMouseInput", "0");
 	trap_Key_SetCatcher(KEYCATCH_UI);
 	Menus_CloseAll();
 	Menus_ActivateByName("vg_admin", qtrue);
@@ -238,7 +313,16 @@ static void UI_VgAdmin_BuildRows(void)
 		r->slot = n;
 		Q_strncpyz(r->name, Info_ValueForKey(info, "n"), sizeof(r->name));
 		team = Q_atoi(Info_ValueForKey(info, "t"));
-		Q_strncpyz(r->team, team == TEAM_AXIS ? "^1AX" : team == TEAM_ALLIES ? "^4AL" : "^7SP", sizeof(r->team));
+		/* Team tag, one colour code + two letters, drawn in the same
+		 * font/scale as the other columns (one drawText per cell).
+		 * v0.11.0 used ^4 (pure blue 0,0,1) for Allies: on the dark,
+		 * semi-transparent menu that is nearly invisible and turned
+		 * into coloured smear in scaled screenshots. Now ^1 red for
+		 * Axis, ^D light blue (0,.5,1) for Allies, ^9 grey for
+		 * spectators - all readable on dark and on the red
+		 * selected-row fill. Language-neutral on purpose: the column
+		 * is 28 units wide, "Alliierte" would not fit. */
+		Q_strncpyz(r->team, team == TEAM_AXIS ? "^1AX" : team == TEAM_ALLIES ? "^DAL" : "^9SP", sizeof(r->team));
 		if (uiVgAdm.have[n])
 		{
 			Com_sprintf(r->level, sizeof(r->level), "%d", uiVgAdm.lvl[n]);
@@ -413,6 +497,14 @@ void UI_VgAdmin_Script(char **args)
 	    || !Q_stricmp(action, "showbans") || !Q_stricmp(action, "listplayers"))
 	{
 		UI_VgAdmin_Send(va("!%s", action));
+		return;
+	}
+	if (!Q_stricmp(action, "denied"))
+	{
+		/* The greyed twin of a button the admin's level lacks
+		 * (vg_admin.menu, VGBTN): explain instead of sending a
+		 * command the server would only refuse. */
+		Com_Printf("%s\n", __("Not allowed at your admin level."));
 		return;
 	}
 	if (!Q_stricmp(action, "refresh"))

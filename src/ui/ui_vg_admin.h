@@ -20,7 +20,7 @@
 
 /* Console commands of the UI module (registered in ui_atoms.c). */
 void UI_VgAdmin_OpenMenu_f(void);   /* vg_adminmenu: open the menu       */
-void UI_VgAdmin_Perms_f(void);      /* vgadm_ui_perms <level> (from cgame) */
+void UI_VgAdmin_Perms_f(void);      /* vgadm_ui_perms <level> [cmd ...] (from cgame) */
 void UI_VgAdmin_List_f(void);       /* vgadm_ui_list ... (from cgame)    */
 
 /* Feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS (menudef.h). */

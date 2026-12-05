@@ -1159,11 +1159,19 @@ msgid "Thank you for playing VanguardMod"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "Not allowed at your admin level"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Your admin level:"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
 msgid "#"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Lvl"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1175,7 +1183,7 @@ msgid "Reason:"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Reason for kick, ban, mute and warn (optional for kick, ban and mute)"
+msgid "Reason for kick, ban, mute, warn and report (optional for kick, ban and mute)"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1207,7 +1215,7 @@ msgid "Permanent"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "Duration for ban and mute (permanent bans need the permban permission)"
+msgid "Duration for ban and mute - click for the next value, right-click for the previous (permanent bans need the permban permission)"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1220,6 +1228,10 @@ msgstr ""
 
 #: etmain/ui/vg_admin.menu
 msgid "Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Greyed-out buttons are not allowed at your admin level."
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1239,11 +1251,15 @@ msgid "Ban the selected player for the chosen duration"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "MUTE CHAT"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Mute the selected player for the chosen duration"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
-msgid "UNMUTE"
+msgid "UNMUTE CHAT"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1283,6 +1299,14 @@ msgid "Give the selected player the new name"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "REPORT"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Report the selected player to the online admins (uses the reason)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Reload levels and marks from the server"
 msgstr ""
 
@@ -1303,7 +1327,15 @@ msgid "Print the local bans in the console"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "RESTART THIS MAP"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Restart the current map"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "LOAD NEXT MAP"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1311,7 +1343,15 @@ msgid "Go to the next map of the rotation"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "LOCK BOTH TEAMS"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Lock both teams"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "UNLOCK BOTH TEAMS"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1324,6 +1364,10 @@ msgstr ""
 
 #: etmain/ui/vg_admin.menu
 msgid "Shuffle the teams by XP (restarts the map)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "SWAP SIDES"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1352,6 +1396,14 @@ msgstr ""
 
 #: etmain/ui/vg_admin.menu
 msgid "Move players with ping 999 to the spectators"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "MAP LIST"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Changing the map is not allowed at your admin level."
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
@@ -1389,6 +1441,10 @@ msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "Select a player first."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Not allowed at your admin level."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
