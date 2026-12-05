@@ -674,6 +674,73 @@ qboolean vg_Admin_ClientCommand(struct gentity_s *ent, const char *cmd);
 qboolean vg_Admin_ConsoleCommand(const char *cmd);
 
 /* ------------------------------------------------------------------ */
+/* Fun mode: explosives & projectiles (g_vg_fun_explosives.c).        */
+/* Grenade kicking, party / medpack panzer, rocket physics (speed,    */
+/* gravity, guided, homing), shootable projectiles, dynamite fuse and */
+/* chain. Every entry point is a no-op in cup mode (vg_fun 0) or when */
+/* the feature's own vg_fun_* cvar is off. Docs: docs/VG_FUN_MODE.md. */
+/* ------------------------------------------------------------------ */
+
+/** @brief Register the group's vg_fun_* cvars (from vg_Fun_Init). */
+void vg_FunB_RegisterCvars(void);
+
+/** @brief Re-read the group's cvars into its cache (every G_RunFrame). */
+void vg_FunB_Refresh(void);
+
+/**
+ * @brief Append the group's active features to the /vg_funinfo list
+ *        (vg_Tr segments, ", "-separated like the pack's own entries).
+ */
+void vg_FunB_AddInfo(char *buf, int size);
+
+/**
+ * @brief +activate (Cmd_Activate2_f, fresh press only): kick a grenade /
+ *        canister the player looks at. qtrue = kicked, skip the rest of
+ *        the activate handling (shove, uniform stealing) this frame.
+ */
+qboolean vg_FunB_KickActivate(struct gentity_s *ent);
+
+/**
+ * @brief FireWeapon hook right after the weapon's fire function:
+ *        party-panzer pattern, medpack panzer, rocket physics. Returns
+ *        the projectile to report to Omni-bot (may differ from shot when
+ *        the rocket was replaced by a med pack; NULL is allowed).
+ */
+struct gentity_s *vg_FunB_WeaponFired(struct gentity_s *ent, struct gentity_s *shot);
+
+/**
+ * @brief player_die hook (victim still alive at this point): counts
+ *        panzer self-kills for vg_fun_panzer_suicides.
+ */
+void vg_FunB_PlayerDie(struct gentity_s *self, struct gentity_s *attacker, int meansOfDeath);
+
+/**
+ * @brief G_RadiusDamage / etpro_RadiusDamage hook: an explosion at
+ *        origin. Sets off dynamite nearby (vg_fun_dynamite_chain) and
+ *        damages shootable projectiles (vg_fun_vulnerable_splash).
+ *        Never explodes anything synchronously (no recursion): it only
+ *        schedules detonations for a later think.
+ */
+void vg_FunB_Explosion(const float *origin, struct gentity_s *inflictor, struct gentity_s *attacker, float damage, float radius);
+
+/**
+ * @brief Bullet_Fire_Extended hook: the bullet flew from start to end
+ *        (end = where the stock trace stopped). Damages the nearest
+ *        shootable projectile on that segment (vg_fun_vulnerable).
+ */
+void vg_FunB_Bullet(struct gentity_s *attacker, const float *start, const float *end, int damage);
+
+/**
+ * @brief Dynamite fuse in milliseconds (G_ArmDynamite): stockMs in cup
+ *        mode / with vg_fun_dynamite_time 0, else the configured time.
+ */
+int vg_FunB_DynamiteFuseMs(int stockMs);
+
+/**
+ * @brief G_ArmDynamite: tell the engineer the configured fuse. qfalse =
+ *        nothing sent (stock fuse), the caller prints the stock text.
+ */
+qboolean vg_FunB_DynamiteNotice(struct gentity_s *ent, int fuseMs);
 /* Fun: sprees, insanity, gravity, fear, XP (group C, v0.13.0)         */
 /* g_vg_fun_insanity.c, g_vg_fun_sprees.c, rules in g_vg_fun_c_core.c   */
 /* ------------------------------------------------------------------ */

@@ -865,6 +865,10 @@ void vg_Fun_Init(void)
 	vg_Fun_RegisterCvar("vg_fun_regen_ammo",           "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_knockback",            "1.0", CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_dragbodies",           "0",   CVAR_ARCHIVE);
+	/* Fun: explosives & projectiles (g_vg_fun_explosives.c): kicking,
+	 * party/medpack panzer, rocket physics, shootable projectiles,
+	 * dynamite. Registered there to keep this list conflict-free. */
+	vg_FunB_RegisterCvars();
 
 	/* Fun: sprees, insanity, gravity, fear, XP (group C, v0.13.0):
 	 * the cvars live with their code (g_vg_fun_insanity.c), the per-map

@@ -1223,3 +1223,43 @@ msgstr "SPIELERLISTE"
 
 msgid "SEND TO ADMINS"
 msgstr "AN ADMINS SENDEN"
+
+# Fun mode: explosives & projectiles (src/game/g_vg_fun_explosives.c)
+msgid "grenade kicking"
+msgstr "Granaten wegkicken"
+
+msgid "party panzer ({1} rockets)"
+msgstr "Party-Panzer ({1} Raketen)"
+
+msgid "medpack panzer after {1} self-kills"
+msgstr "Medipack-Panzer nach {1} Selbstkills"
+
+msgid "rocket speed {1}"
+msgstr "Raketentempo {1}"
+
+msgid "rocket gravity {1}"
+msgstr "Raketen-Schwerkraft {1}"
+
+msgid "guided rockets"
+msgstr "gelenkte Raketen"
+
+msgid "homing rockets"
+msgstr "zielsuchende Raketen"
+
+msgid "shootable projectiles"
+msgstr "abschießbare Geschosse"
+
+msgid "dynamite fuse {1} s"
+msgstr "Dynamit-Zünder {1} s"
+
+msgid "dynamite chain reaction"
+msgstr "Dynamit-Kettenreaktion"
+
+msgid "^1Homing rocket locked on you!"
+msgstr "^1Zielsuchende Rakete hat dich erfasst!"
+
+msgid "^3Too many panzer self-kills: your panzer now fires med packs!"
+msgstr "^3Zu viele Panzer-Selbstkills: Deine Panzerfaust verschießt jetzt Medipacks!"
+
+msgid "Dynamite is now armed with a {1} second timer!"
+msgstr "Dynamit ist jetzt scharf mit {1} Sekunden Zünder!"
