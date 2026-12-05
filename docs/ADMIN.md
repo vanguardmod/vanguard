@@ -126,6 +126,14 @@ to letter strings (key `letters`, see below).
 | `seen` | `E` | `!seen` (phase 2) |
 | `adminchat` | `A` | `!ac` / `/ac`, and **receiving** admin chat and player reports (phase 2) |
 | `report` | `T` | `!report` (phase 2; meant for everybody) |
+| `slap` | `x` | `!slap` (v0.13.0, fun mode only, see [Fun commands](#fun-commands-v0130)) |
+| `fling` | `y` | `!fling` (v0.13.0, fun mode only) |
+| `launch` | `L` | `!launch` (v0.13.0, fun mode only) |
+| `throw` | `o` | `!throw` (v0.13.0, fun mode only) |
+| `pip` | `j` | `!pip` (v0.13.0, fun mode only) |
+| `pop` | `O` | `!pop` (v0.13.0, fun mode only) |
+| `burn` | `U` | `!burn` (v0.13.0, fun mode only) |
+| `lol` | `D` | `!lol` (v0.13.0, fun mode only) |
 | `immune` | `!` | cannot be targeted by anyone but the console |
 
 Two keys hold the permissions of a level; both are optional and they
@@ -180,6 +188,11 @@ its permissions. Levels with `*` get the four new permissions
 automatically; for the others add them by hand (or with the config
 builder) and run `!readconfig` — at least `report` for level 0, so
 players can call an admin.
+
+**Upgrading to v0.13.0:** the eight fun commands (`slap fling launch
+throw pip pop burn lol`) are granted only by `*` (levels 4 and 5 of the
+default file). Give them to lower levels by name (`flags = ... pip pop`)
+if you want; they also need `vg_fun 1` and `vg_fun_tyranny 1`.
 
 ## Issuing commands
 
@@ -284,6 +297,51 @@ Skipped on purpose: joke commands (`!slap`, `!lol`, `!gib`, ...).
 | `!ac` | `<message>` | admin chat: goes to every connected player whose level has `adminchat` and to the server console; also `/ac <message>`; logged |
 | `!report` | `<player> <reason>` | sends "X reports Y (slot, short id): reason" to every connected admin with `adminchat`; the reporter learns how many admins got it ("no admin is online, logged" otherwise); logged. No protection rule (reporting an admin must be possible), no self-report, one report per 30 s per player |
 | `!ban` | `#<id> [duration] [reason]` | offline ban: same duration and `permban` rules and the same protection rule (the stored level counts); nobody is dropped, the ban applies at the next connect. Confirmed to the issuer only (an absent player is not named in public chat) |
+
+## Fun commands (v0.13.0)
+
+Code: `src/game/g_vg_fun_admin.c`; headless test
+`tests/fun_c/admin_smoke.sh`. The classic "tyranny" toys, for fun
+servers only. Each command needs **all** of:
+
+1. its own permission (table above; default only via `*`);
+2. `vg_fun 1` **and** `vg_fun_tyranny 1`. `vg_fun_tyranny` is a fun
+   cvar, so on a cup server (`vg_fun 0`) it is always off, whatever is
+   written in it, and maps cannot set it;
+3. a per-admin cooldown (`vg_fun_tyranny_cooldown`, ms; the console has
+   none) and, for the target `all`, `vg_fun_tyranny_all 1`;
+4. the protection rule: higher or equal levels and `immune` players are
+   never affected, also not by `all` (silently skipped there).
+
+Every use is announced to everybody in the chat (players should know
+it was an admin, not a bug) and written to the admin log, one line per
+target. Not during the intermission. Targets must be alive on a team
+(`!pip` also works on wounded players).
+
+| Command | Syntax | What it does |
+|---------|--------|--------------|
+| `!slap` | `<player\|all>` | `vg_fun_tyranny_slap_damage` damage (default 10, never lethal unless `vg_fun_tyranny_slap_kill 1`) and a push of `vg_fun_tyranny_slap_force` in a random direction |
+| `!fling` | `<player\|all>` | throws the player in a random direction at `vg_fun_tyranny_fling_speed` (default 1500); the landing can hurt (normal fall damage) |
+| `!throw` | `<player\|all>` | the same along his view direction |
+| `!launch` | `<player\|all>` | the same straight up |
+| `!pip` | `<player\|all>` | a harmless shower of sparks at his feet |
+| `!pop` | `<player\|all>` | knocks his helmet off (the stock helmet loss, no damage); "no helmet left" if it is already gone |
+| `!burn` | `<player\|all>` | sets him on fire like a flamethrower hit (stock burn damage, can kill; counts as self-inflicted) |
+| `!lol` | `<player\|all>` | drops a ring of `vg_fun_tyranny_lol_count` (default 6, max 16) live grenades of his team around him; they are his grenades (his kills, friendly-fire rules apply). Refused while fewer than 128 entity slots are free |
+
+| Cvar | Default | Range | Meaning |
+|------|---------|-------|---------|
+| `vg_fun_tyranny` | `0` | 0/1 | the switch; needs `vg_fun 1` |
+| `vg_fun_tyranny_cooldown` | `2000` | 0..60000 ms | per-admin wait between two fun commands |
+| `vg_fun_tyranny_all` | `0` | 0/1 | allow `all` as target |
+| `vg_fun_tyranny_slap_damage` | `10` | 0..100 | slap damage |
+| `vg_fun_tyranny_slap_kill` | `0` | 0/1 | a slap may kill |
+| `vg_fun_tyranny_slap_force` | `400` | 0..2000 | slap push (units/s) |
+| `vg_fun_tyranny_fling_speed` | `1500` | 100..3000 | fling/throw/launch speed (units/s) |
+| `vg_fun_tyranny_lol_count` | `6` | 1..16 | grenades of `!lol` |
+
+The admin menu has no buttons for them yet; they work typed (`!slap
+name`) and from the console (`vg_adm slap 3`).
 
 ## In-game admin menu
 

@@ -1322,6 +1322,109 @@ msgstr "SPIELERLISTE"
 msgid "SEND TO ADMINS"
 msgstr "AN ADMINS SENDEN"
 
+# Fun mode, admin fun commands (g_vg_fun_admin.c, v0.13.0)
+msgid "^3!{1}:^7 fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)"
+msgstr "^3!{1}:^7 Spaßbefehle sind auf diesem Server aus (braucht vg_fun 1 und vg_fun_tyranny 1)"
+
+msgid "^3!{1}:^7 not during the intermission"
+msgstr "^3!{1}:^7 nicht während der Pause zwischen den Maps"
+
+msgid "^3usage:^7 !{1} <player|all>"
+msgstr "^3Aufruf:^7 !{1} <Spieler|all>"
+
+msgid "^3!{1}:^7 wait {2} more seconds"
+msgstr "^3!{1}:^7 warte noch {2} Sekunden"
+
+msgid "^3!{1}:^7 'all' is off on this server (vg_fun_tyranny_all 0)"
+msgstr "^3!{1}:^7 'all' ist auf diesem Server aus (vg_fun_tyranny_all 0)"
+
+msgid "^3!{1}:^7 nobody to do that to right now"
+msgstr "^3!{1}:^7 gerade ist niemand dafür da"
+
+msgid "^3!{1}:^7 that player is not alive on a team"
+msgstr "^3!{1}:^7 dieser Spieler lebt gerade nicht in einem Team"
+
+msgid "^3slap:^7 {1}^7 slapped everybody"
+msgstr "^3slap:^7 {1}^7 hat allen eine Ohrfeige verpasst"
+
+msgid "^3slap:^7 {1}^7 was slapped by {2}"
+msgstr "^3slap:^7 {1}^7 hat von {2} eine Ohrfeige bekommen"
+
+msgid "^3throw:^7 {1}^7 threw everybody"
+msgstr "^3throw:^7 {1}^7 hat alle geworfen"
+
+msgid "^3throw:^7 {1}^7 was thrown by {2}"
+msgstr "^3throw:^7 {1}^7 wurde von {2} geworfen"
+
+msgid "^3launch:^7 {1}^7 launched everybody into the air"
+msgstr "^3launch:^7 {1}^7 hat alle in die Luft geschossen"
+
+msgid "^3launch:^7 {1}^7 was launched into the air by {2}"
+msgstr "^3launch:^7 {1}^7 wurde von {2} in die Luft geschossen"
+
+msgid "^3fling:^7 {1}^7 flung everybody"
+msgstr "^3fling:^7 {1}^7 hat alle weggeschleudert"
+
+msgid "^3fling:^7 {1}^7 was flung by {2}"
+msgstr "^3fling:^7 {1}^7 wurde von {2} weggeschleudert"
+
+msgid "^3pip:^7 {1}^7 pipped everybody"
+msgstr "^3pip:^7 {1}^7 hat allen Funken unter die Füße gesprüht"
+
+msgid "^3pip:^7 {1}^7 was pipped by {2}"
+msgstr "^3pip:^7 {2} hat {1}^7 Funken unter die Füße gesprüht"
+
+msgid "^3!pop:^7 no helmet left to pop"
+msgstr "^3!pop:^7 da ist kein Helm mehr zum Abschlagen"
+
+msgid "^3pop:^7 {1}^7 popped everybody's helmet"
+msgstr "^3pop:^7 {1}^7 hat allen den Helm abgeschlagen"
+
+msgid "^3pop:^7 {1}^7 lost the helmet to {2}"
+msgstr "^3pop:^7 {2} hat {1}^7 den Helm abgeschlagen"
+
+msgid "^3burn:^7 {1}^7 set everybody on fire"
+msgstr "^3burn:^7 {1}^7 hat alle angezündet"
+
+msgid "^3burn:^7 {1}^7 was set on fire by {2}"
+msgstr "^3burn:^7 {1}^7 wurde von {2} angezündet"
+
+msgid "^3!lol:^7 the server is too busy right now (entities), try again later"
+msgstr "^3!lol:^7 der Server ist gerade zu ausgelastet (Entities), versuch es später noch mal"
+
+msgid "^3lol:^7 {1}^7 made everybody drop grenades"
+msgstr "^3lol:^7 {1}^7 hat bei allen scharfe Granaten fallen lassen"
+
+msgid "^3lol:^7 {1}^7 dropped a few grenades, thanks to {2}"
+msgstr "^3lol:^7 {1}^7 hat dank {2} ein paar Granaten fallen lassen"
+
+msgid "fun mode: slap a player (a little damage and a push)"
+msgstr "Spaßmodus: einem Spieler eine Ohrfeige geben (etwas Schaden und ein Stoß)"
+
+msgid "fun mode: fling a player in a random direction"
+msgstr "Spaßmodus: einen Spieler in eine zufällige Richtung schleudern"
+
+msgid "fun mode: throw a player forward"
+msgstr "Spaßmodus: einen Spieler nach vorn werfen"
+
+msgid "fun mode: launch a player into the air"
+msgstr "Spaßmodus: einen Spieler in die Luft schießen"
+
+msgid "fun mode: sparks at a player's feet (harmless)"
+msgstr "Spaßmodus: Funken an den Füßen eines Spielers (harmlos)"
+
+msgid "fun mode: knock a player's helmet off"
+msgstr "Spaßmodus: einem Spieler den Helm abschlagen"
+
+msgid "fun mode: set a player on fire"
+msgstr "Spaßmodus: einen Spieler anzünden"
+
+msgid "fun mode: a player drops a ring of live grenades"
+msgstr "Spaßmodus: ein Spieler lässt einen Ring scharfer Granaten fallen"
+
+msgid "admin fun commands"
+msgstr "Admin-Spaßbefehle"
+
 # Fun mode: explosives & projectiles (src/game/g_vg_fun_explosives.c)
 msgid "grenade kicking"
 msgstr "Granaten wegkicken"

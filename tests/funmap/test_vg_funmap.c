@@ -81,6 +81,12 @@ static void testWhitelist(void)
 	check(vg_FunMapCore_CanonicalKey("vg_fun") == NULL, "vg_fun refused");
 	check(vg_FunMapCore_CanonicalKey("VG_FUN") == NULL, "VG_FUN refused");
 	check(vg_FunMapCore_CanonicalKey("vg_fun_mapsettings") == NULL, "vg_fun_mapsettings refused");
+	/* v0.13.0: whether admins may slap players is the operator's call,
+	 * never a map's, and the sound paths are the operator's too. */
+	check(vg_FunMapCore_CanonicalKey("vg_fun_tyranny") == NULL, "vg_fun_tyranny refused");
+	check(vg_FunMapCore_CanonicalKey("vg_fun_tyranny_all") == NULL, "vg_fun_tyranny_all refused");
+	check(vg_FunMapCore_CanonicalKey("vg_fun_sprees_sound_spree") == NULL, "sound paths refused");
+	check(vg_FunMapCore_CanonicalKey("vg_fun_sprees") != NULL, "vg_fun_sprees allowed");
 	check(vg_FunMapCore_CanonicalKey("rconpassword") == NULL, "rconpassword refused");
 	check(vg_FunMapCore_CanonicalKey("g_gravity") == NULL, "g_gravity refused");
 	check(vg_FunMapCore_CanonicalKey("sv_hostname") == NULL, "sv_hostname refused");

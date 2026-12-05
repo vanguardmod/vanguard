@@ -535,6 +535,30 @@ static void test_phase2_levels(void)
 	      && vg_Admin_PermByLetter('E') == VG_PERM_SEEN && vg_Admin_PermByLetter('A') == VG_PERM_ADMINCHAT
 	      && vg_Admin_PermByLetter('T') == VG_PERM_REPORT, "phase2 permission names and letters");
 	check(VG_PERM_IMMUNE == VG_PERM_COUNT - 1, "immune stays the last permission");
+
+	/* v0.13.0 fun-mode commands: names, letters, letters unique (the
+	 * loop at the top checks uniqueness for all), only "*" levels get
+	 * them by default (level 3 = Admin must NOT be able to burn
+	 * players after an upgrade), and "*-U" removes one. */
+	check(vg_Admin_PermByName("slap") == VG_PERM_SLAP && vg_Admin_PermByLetter('x') == VG_PERM_SLAP
+	      && vg_Admin_PermByLetter('y') == VG_PERM_FLING && vg_Admin_PermByLetter('L') == VG_PERM_LAUNCH
+	      && vg_Admin_PermByLetter('o') == VG_PERM_THROW && vg_Admin_PermByLetter('j') == VG_PERM_PIP
+	      && vg_Admin_PermByLetter('O') == VG_PERM_POP && vg_Admin_PermByLetter('U') == VG_PERM_BURN
+	      && vg_Admin_PermByLetter('D') == VG_PERM_LOL && vg_Admin_PermByName("lol") == VG_PERM_LOL,
+	      "fun permission names and letters");
+	check(!vg_AdminDB_LevelHasPerm(&db, 3, VG_PERM_SLAP) && !vg_AdminDB_LevelHasPerm(&db, 3, VG_PERM_LOL),
+	      "fun defaults: level 3 has no fun command");
+	check(vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_SLAP) && vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_LOL),
+	      "fun defaults: * includes the fun commands");
+	{
+		unsigned char fp[VG_PERM_COUNT];
+		char          bad[64];
+
+		vg_Admin_ParseFlags("*-U", "", fp, bad, sizeof(bad));
+		check(fp[VG_PERM_SLAP] && !fp[VG_PERM_BURN] && !fp[VG_PERM_IMMUNE], "fun: *-U removes burn only");
+		vg_Admin_ParseFlags("", "pip pop", fp, bad, sizeof(bad));
+		check(fp[VG_PERM_PIP] && fp[VG_PERM_POP] && !fp[VG_PERM_SLAP], "fun: names grant single commands");
+	}
 }
 
 /* Phase 2: name history. */
