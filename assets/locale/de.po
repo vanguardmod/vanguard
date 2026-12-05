@@ -419,6 +419,11 @@ msgstr "Goomba-Stampfer x{1}"
 msgid "weapon war: {1}"
 msgstr "Waffenkrieg: {1}"
 
+# Map settings ("for mappers", g_vg_funmap.c): short form in the
+# "(map: ...)" list, value = the map's weapon-war word.
+msgid "weapon war {1}"
+msgstr "Waffenkrieg {1}"
+
 msgid "headshots only"
 msgstr "nur Kopfschüsse"
 
@@ -430,6 +435,10 @@ msgstr "unendlicher Sprint"
 
 msgid "low gravity x{1}"
 msgstr "niedrige Schwerkraft x{1}"
+
+# vg_fun_gravity: absolute player gravity in units/s^2.
+msgid "gravity {1}"
+msgstr "Schwerkraft {1}"
 
 msgid "health regen {1}/s"
 msgstr "Gesundheits-Regeneration {1}/s"
@@ -451,6 +460,18 @@ msgstr "^7Der Spaßmodus ist an. Aktive Funktionen: ^3{1}"
 
 msgid "^7Fun mode: ^3{1}^7 (details: /vg_funinfo)"
 msgstr "^7Spaßmodus: ^3{1}^7 (Details: /vg_funinfo)"
+
+# Map settings: {1} = map name, {2} = list of settings the map chose.
+msgid "^7Set by this map ({1}): ^3{2}"
+msgstr "^7Von dieser Map gesetzt ({1}): ^3{2}"
+
+msgid "^7This map suggests fun settings, but the server ignores them (vg_fun_mapsettings 0)."
+msgstr "^7Diese Map schlägt Spaßmodus-Einstellungen vor, aber der Server ignoriert sie (vg_fun_mapsettings 0)."
+
+# Join line when the map chose settings: {1} = all active features,
+# {2} = the ones the map chose.
+msgid "^7Fun mode: ^3{1}^7 (map: ^3{2}^7; details: /vg_funinfo)"
+msgstr "^7Spaßmodus: ^3{1}^7 (Map: ^3{2}^7; Details: /vg_funinfo)"
 
 msgid "Account linking is disabled on this server."
 msgstr "Die Kontoverknüpfung ist auf diesem Server deaktiviert."

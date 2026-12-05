@@ -631,6 +631,16 @@ msgid "change a player's name"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_funmap.c
+msgid "weapon war {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmap.c src/game/g_vg_funmods.c
+msgid "gravity {1}"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_funmods.c
 msgid "^7Dragging {1}^7 - hold +activate"
 msgstr ""
@@ -738,6 +748,21 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_funmods.c
 msgid "^7Fun mode is on. Active features: ^3{1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "^7Set by this map ({1}): ^3{2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "^7This map suggests fun settings, but the server ignores them (vg_fun_mapsettings 0)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "^7Fun mode: ^3{1}^7 (map: ^3{2}^7; details: /vg_funinfo)"
 msgstr ""
 
 #. vg_Tr

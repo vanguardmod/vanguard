@@ -847,11 +847,24 @@ void vg_Fun_Init(void)
 	 * interval in seconds, _knockback a multiplier on g_knockback. */
 	vg_Fun_RegisterCvar("vg_fun_infinitesprint",       "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_lowgrav",              "1.0", CVAR_ARCHIVE);
+	/* Freely adjustable player gravity in units/s^2 (0 = off, use
+	 * g_gravity; otherwise clamped to 100..1600 where it is read,
+	 * vg_FunGravity_Base). The base that _lowgrav then scales; made for
+	 * moon/space maps via the map settings (g_vg_funmap.c). */
+	vg_Fun_RegisterCvar("vg_fun_gravity",              "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_regen_health",         "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_regen_health_delay",   "5",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_regen_ammo",           "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_knockback",            "1.0", CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_dragbodies",           "0",   CVAR_ARCHIVE);
+	/* Map settings ("for mappers", g_vg_funmap.c): SP_worldspawn already
+	 * collected the worldspawn keys; now that every vg_fun_* cvar is
+	 * registered, add the sidecar maps/<mapname>.vgfun, take the
+	 * operator's values as baseline and log what applies. Must come
+	 * before the refresh below so the first frame already plays with
+	 * the map's settings. */
+	vg_FunMap_Finish();
+
 	/* Read the values once now so the first frame already sees them
 	 * (G_RunFrame refreshes the cache every frame afterwards). */
 	vg_FunMods_Refresh();
@@ -890,9 +903,9 @@ static const char *s_vg_fun_cs_keys[] =
 	 *
 	 * Deliberately NOT mirrored, because cgame already gets the result
 	 * through the networked playerState:
-	 *   - vg_fun_lowgrav: qagame writes the scaled gravity into
-	 *     ps.gravity (g_active.c), which is a networked playerState field
-	 *     that cgame's prediction uses as-is.
+	 *   - vg_fun_lowgrav / vg_fun_gravity: qagame writes the resulting
+	 *     gravity into ps.gravity (g_active.c), which is a networked
+	 *     playerState field that cgame's prediction uses as-is.
 	 *   - vg_fun_knockback / _shove / _goomba / _dragbodies: these change
 	 *     ps.velocity on the server (with PMF_TIME_KNOCKBACK, like stock
 	 *     knockback); the client rebases its prediction on the snapshot.
@@ -915,8 +928,11 @@ void vg_Fun_UpdateConfigstring(void)
 		/* v0.7.4: copy the raw cvar string, not an integer rendering.
 		 * bg_pmove parses it the same way on both sides (atoi for the
 		 * int cvars, Q_atof for vg_fun_fastreload_multiplier), so the
-		 * server and cgame stay in agreement even for float values. */
-		trap_Cvar_VariableStringBuffer(s_vg_fun_cs_keys[i], value, sizeof(value));
+		 * server and cgame stay in agreement even for float values.
+		 * Map settings: publish the effective value (map override if one
+		 * applies), the same one bg_pmove's server branch reads, so a
+		 * map's double jump / weapon war is predicted correctly too. */
+		vg_Fun_EffectiveString(s_vg_fun_cs_keys[i], value, sizeof(value));
 		Info_SetValueForKey(info, s_vg_fun_cs_keys[i], value);
 	}
 
@@ -987,6 +1003,22 @@ static const char *vg_Fun_RegistryDefault(const char *cvar_name)
 	return NULL;
 }
 
+qboolean vg_Fun_IsRegistered(const char *name)
+{
+	return vg_Fun_RegistryDefault(name) ? qtrue : qfalse;
+}
+
+void vg_Fun_EffectiveString(const char *cvar_name, char *buf, int bufsize)
+{
+	/* Map setting first (g_vg_funmap.c answers only with vg_fun 1 and
+	 * vg_fun_mapsettings 1), otherwise the operator's cvar. */
+	if (vg_FunMap_Lookup(cvar_name, buf, bufsize))
+	{
+		return;
+	}
+	trap_Cvar_VariableStringBuffer(cvar_name, buf, bufsize);
+}
+
 int vg_Fun_GetInt(const char *cvar_name, int cup_default)
 {
 	vmCvar_t   tmp;
@@ -996,6 +1028,14 @@ int vg_Fun_GetInt(const char *cvar_name, int cup_default)
 	if (vg_fun.integer == 0)
 	{
 		return cup_default;
+	}
+
+	/* Fun mode: a map setting for this map beats the cvar (temporary
+	 * override, the cvar itself stays untouched; see g_vg_funmap.c).
+	 * atoi = the same parse the engine uses for vmCvar_t.integer. */
+	if (vg_FunMap_Lookup(cvar_name, buf, sizeof(buf)))
+	{
+		return atoi(buf);
 	}
 
 	regDefault = vg_Fun_RegistryDefault(cvar_name);
@@ -1024,6 +1064,12 @@ void vg_Fun_GetString(const char *cvar_name, const char *cup_default, char *buf,
 		return;
 	}
 
+	/* Map setting override, see vg_Fun_GetInt. */
+	if (vg_FunMap_Lookup(cvar_name, buf, bufsize))
+	{
+		return;
+	}
+
 	trap_Cvar_Register(&tmp, cvar_name, cup_default, CVAR_ARCHIVE);
 	trap_Cvar_Update(&tmp);
 	Q_strncpyz(buf, tmp.string, bufsize);
@@ -1038,6 +1084,13 @@ float vg_Fun_GetFloat(const char *cvar_name, float cup_default)
 	if (vg_fun.integer == 0)
 	{
 		return cup_default;
+	}
+
+	/* Map setting override, see vg_Fun_GetInt. Q_atof = the engine's
+	 * parse for vmCvar_t.value. */
+	if (vg_FunMap_Lookup(cvar_name, buf, sizeof(buf)))
+	{
+		return Q_atof(buf);
 	}
 
 	/* Registered default string first, see vg_Fun_RegistryDefault. */
