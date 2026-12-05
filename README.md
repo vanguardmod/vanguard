@@ -19,18 +19,16 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.9.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.9.0)**
-  (2026-12-04): WolfGuard bridge — the mod can carry out verdicts
-  (kick, temp/global ban, ban check at connect via a deny cache) from a
-  WolfGuard agent on the same machine. **The agent is not publicly
-  available yet**; without one (the default) nothing is kicked or
-  banned and servers run like v0.8.1 plus new admin tools (`wg_players`,
-  `wg_denycache`, `/wg_status`, `wg_cvarrules`). Fun servers can enable
-  throwing knives. Cup Mode is unchanged.
-- **Previous:** [v0.8.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.8.1)
-  (2026-12-04): cup servers apply 30 client cvar restrictions on every
-  map (see [Cup client cvar rules](#cup-client-cvar-rules)); clearer
-  WolfGuard startup banner.
+- **Latest release: [v0.11.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.11.0)**
+  (2026-12-05): in-game admin menu (`/vg_adminmenu`), name history
+  with `!finger` / `!seen`, admin chat, `!report`, offline bans;
+  VanguardMod's own texts in German (`/cl_lang de`); map makers can set
+  fun settings per map (worldspawn keys or `maps/<mapname>.vgfun`) and
+  `vg_fun_gravity`. Cup Mode is unchanged. Existing admin levels files
+  need the new permissions added by hand (see the release notes).
+- **Previous:** [v0.10.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.10.0)
+  (2026-12-05): fun-mode feature pack, built-in admin system, global
+  WolfGuard ban list, multi-region hit fixes.
 
 ## Download
 
@@ -89,8 +87,8 @@ features (all off / at cup values unless `vg_fun 1`):
 | Health / ammo regeneration | `vg_fun_regen_health`, `_regen_health_delay`, `vg_fun_regen_ammo` | v0.10.0 |
 | Knockback multiplier | `vg_fun_knockback` | v0.10.0 |
 | Medics drag wounded teammates | `vg_fun_dragbodies` | v0.10.0 |
-| Free gravity (absolute value, e.g. moon maps) | `vg_fun_gravity` | after v0.10.0 (unreleased) |
-| Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | after v0.10.0 (unreleased) |
+| Free gravity (absolute value, e.g. moon maps) | `vg_fun_gravity` | v0.11.0 |
+| Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | v0.11.0 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
