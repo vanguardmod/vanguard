@@ -15,4 +15,4 @@ vg_kill_client
 # Only the rig's own server (pidfile, see rig-env.sh); other dedicated
 # servers on the machine keep running.
 vg_kill_server
-echo "rig down: own server=$(vg_server_pid || echo stopped) clients=$(pgrep -cx etl.x86_64 || true)"
+echo "rig down: own server=$(vg_server_pid || echo stopped) clients=$(vg_client_pids | wc -l)"

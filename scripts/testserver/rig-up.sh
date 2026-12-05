@@ -52,7 +52,7 @@ for _ in $(seq 1 60); do
 	if vg_rcon status | grep -q "$VG_CLIENT_NAME"; then
 		# A few seconds for cgame/ui init and the bots to fill in.
 		sleep 6
-		echo "rig up: server pid=$(vg_server_pid) clients=$(pgrep -cx etl.x86_64)"
+		echo "rig up: server pid=$(vg_server_pid) clients=$(vg_client_pids | wc -l)"
 		exit 0
 	fi
 	sleep 1
