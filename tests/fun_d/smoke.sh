@@ -206,11 +206,23 @@ pick() {
 	return 1
 }
 
+# pick_wait <team> [not-client]: like pick, but waits up to ~20 s for a
+# living player (right after a kill the whole team may be in limbo, and
+# a bare pick would end the script under set -e).
+pick_wait() {
+	local c
+	for _ in $(seq 1 40); do
+		if c="$(pick "$@")"; then echo "$c"; return 0; fi
+		sleep 0.5
+	done
+	return 1
+}
+
 # ================= 1. fun mode =================
 start_server 1 oasis
 bots_up 6 4
 
-AX="$(pick 1)"; AL="$(pick 2)"
+AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
 echo "axis client ${AX}, allied client ${AL}"
 
 # --- every feature refuses while off
@@ -235,7 +247,7 @@ expect "$R" "play dead \(/vg_playdead\)" "vg_status lists play dead"
 M=$(log_lines)
 DOWN=""
 for _ in $(seq 1 60); do
-	AX="$(pick 1 || true)"
+	AX="$(pick_wait 1 || true)"
 	[ -z "${AX}" ] && { sleep 0.5; continue; }
 	rcon "vg_fund_test playdead ${AX}" > /dev/null
 	if wait_log "$M" "VG_PlayDead: down client=${AX} " 1; then DOWN="${AX}"; break; fi
@@ -263,7 +275,7 @@ rcon "vg_fun_playdead_mintime 1000" > /dev/null
 M=$(log_lines)
 DOWN=""
 for _ in $(seq 1 60); do
-	AL="$(pick 2 || true)"
+	AL="$(pick_wait 2 || true)"
 	[ -z "${AL}" ] && { sleep 0.5; continue; }
 	rcon "vg_fund_test playdead ${AL}" > /dev/null
 	if wait_log "$M" "VG_PlayDead: down client=${AL} " 1; then DOWN="${AL}"; break; fi
@@ -288,7 +300,7 @@ rcon "bot dontshoot 1" > /dev/null 2>&1 || true
 M=$(log_lines)
 OK=""
 for _ in $(seq 1 30); do
-	AX="$(pick 1 || true)"; AL="$(pick 2 || true)"
+	AX="$(pick_wait 1 || true)"; AL="$(pick_wait 2 || true)"
 	[ -z "${AX}" ] || [ -z "${AL}" ] && { sleep 0.5; continue; }
 	R="$(rcon "vg_fund_test poison ${AX} ${AL}")"
 	if printf '%s' "$R" | grep -q injected; then OK=1; break; fi
@@ -325,22 +337,25 @@ rcon "vg_fun_poison_cure 7" > /dev/null
 rcon "vg_fun_dogtags 1" > /dev/null
 rcon "vg_fun_dogtags_lifetime 60" > /dev/null
 M=$(log_lines)
-AX="$(pick 1)"; AL="$(pick 2)"
+AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
 rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
 if wait_log "$M" "VG_DogTag: drop tag=[0-9]+ victim=${AL} team=2 attacker=${AX}" 3; then pass "dog tags: drop on enemy kill"; else fail "dog tags: drop"; fi
 TAG="$(log_since "$M" | sed -n "s/.*VG_DogTag: drop tag=\([0-9]*\) victim=${AL} .*/\1/p" | tail -n 1)"
 # suicide: no tag
 M2=$(log_lines)
-AX2="$(pick 1)"
+AX2="$(pick_wait 1)"
 rcon "vg_fund_test kill ${AX2} ${AX2}" > /dev/null
 sleep 0.5
 expect_not "$(log_since "$M2")" "VG_DogTag: drop tag=[0-9]+ victim=${AX2} " "dog tags: no tag on suicide"
-# collect by an axis player (enemy of the allied victim)
+# collect by an axis player (enemy of the allied victim). Deny is off
+# for this check: an allied bot walking by would otherwise often deny
+# the tag before the teleported axis bot lands on it.
+rcon "vg_fun_dogtags_deny 0" > /dev/null
 if [ -n "${TAG}" ]; then
 	M2=$(log_lines)
 	COL=""
 	for _ in $(seq 1 10); do
-		COL="$(pick 1)"
+		COL="$(pick_wait 1)"
 		rcon "vg_fund_test goto ${COL} ${TAG}" > /dev/null
 		# a bot walking by may beat the teleported one to it
 		if wait_log "$M2" "VG_DogTag: confirm [0-9]+ ${AL}" 1; then
@@ -359,8 +374,9 @@ if [ -n "${TAG}" ]; then
 	fi
 fi
 # deny: kill an axis bot, an axis team mate walks over the tag
+rcon "vg_fun_dogtags_deny 1" > /dev/null
 M=$(log_lines)
-AX="$(pick 1)"; AL="$(pick 2)"
+AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
 rcon "vg_fund_test kill ${AL} ${AX}" > /dev/null
 wait_log "$M" "VG_DogTag: drop tag=[0-9]+ victim=${AX} " 3 || true
 TAG="$(log_since "$M" | sed -n "s/.*VG_DogTag: drop tag=\([0-9]*\) victim=${AX} .*/\1/p" | tail -n 1)"
@@ -368,7 +384,7 @@ if [ -n "${TAG}" ]; then
 	M2=$(log_lines)
 	OKD=""
 	for _ in $(seq 1 10); do
-		MATE="$(pick 1 "${AX}")"
+		MATE="$(pick_wait 1 "${AX}")"
 		rcon "vg_fund_test goto ${MATE} ${TAG}" > /dev/null
 		if wait_log "$M2" "VG_DogTag: (deny ${MATE} ${AX}|confirm [0-9]+ ${AX})" 1; then OKD=1; break; fi
 	done
@@ -376,27 +392,36 @@ if [ -n "${TAG}" ]; then
 else
 	fail "dog tags: second drop"
 fi
-# lifetime and cap
-rcon "vg_fun_dogtags_lifetime 5" > /dev/null
+# cap first (long lifetime: the kills below may have to wait for a
+# respawn, and the tags must not expire meanwhile), then the lifetime.
+# The kills alternate between the teams so neither runs out of
+# living players.
+rcon "vg_fun_dogtags_lifetime 120" > /dev/null
 rcon "vg_fun_dogtags_max 2" > /dev/null
 M=$(log_lines)
-for _ in 1 2 3 4; do
-	AX="$(pick 1)"; AL="$(pick 2)"
-	rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
+for i in 1 2 3 4; do
+	AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
+	if [ $((i % 2)) = 1 ]; then rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
+	else rcon "vg_fund_test kill ${AL} ${AX}" > /dev/null; fi
 	sleep 0.3
 done
 wait_log "$M" "VG_DogTag: remove tag=[0-9]+ victim=[0-9]+ why=cap" 3 && pass "dog tags: cap removes the oldest" || fail "dog tags: cap"
 R="$(rcon "vg_fund_test tags")"
 N="$(printf '%s' "$R" | sed -n 's/.*VG_DogTag: \([0-9]*\) tag(s) lying.*/\1/p' | tail -n 1)"
 if [ -n "$N" ] && [ "$N" -le 2 ]; then pass "dog tags: at most 2 lying ($N)"; else fail "dog tags: cap count ($R)"; fi
-wait_log "$M" "VG_DogTag: remove tag=[0-9]+ victim=[0-9]+ why=expired" 8 && pass "dog tags: expire after lifetime" || fail "dog tags: expire"
+# the lifetime is fixed when a tag drops, so expiry needs a new tag
+rcon "vg_fun_dogtags_lifetime 5" > /dev/null
+AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
+M=$(log_lines)
+rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
+wait_log "$M" "VG_DogTag: remove tag=[0-9]+ victim=[0-9]+ why=expired" 9 && pass "dog tags: expire after lifetime" || fail "dog tags: expire"
 rcon "vg_fun_dogtags_lifetime 60" > /dev/null
-AX="$(pick 1)"; AL="$(pick 2)"
+AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
 M=$(log_lines)
 rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
 sleep 0.3
 rcon "vg_fun_dogtags 0" > /dev/null
-wait_log "$M" "why=featureoff" 3 && pass "dog tags: switch-off removes the tags" || fail "dog tags: switch-off"
+wait_log "$M" "why=featureoff" 6 && pass "dog tags: switch-off removes the tags" || fail "dog tags: switch-off"
 R="$(rcon "vg_fund_test tags")"
 expect "$R" "VG_DogTag: 0 tag\(s\) lying" "dog tags: none left after switch-off"
 
@@ -404,7 +429,7 @@ expect "$R" "VG_DogTag: 0 tag\(s\) lying" "dog tags: none left after switch-off"
 rcon "vg_fun_hurtspeed 1" > /dev/null
 rcon "vg_fun_hurtspeed_start 50" > /dev/null
 rcon "vg_fun_hurtspeed_floor 0.6" > /dev/null
-C="$(pick 1)"
+C="$(pick_wait 1)"
 rcon "vg_fund_test hp ${C} 25" > /dev/null
 sleep 0.3
 set -- $(state "$C")
@@ -438,11 +463,11 @@ R="$(rcon vg_status)"
 expect "$R" "vg_fun = 0 \(cup\)" "cup: master is 0"
 expect_not "$R" "play dead|poison syringes|dog tags|wounded are slower" "cup: no group D feature listed"
 M=$(log_lines)
-AX="$(pick 1)"; AL="$(pick 2)"
+AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
 rcon "vg_fund_test playdead ${AX}" > /dev/null
 R="$(rcon "vg_fund_test poison ${AX} ${AL}")"
 rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
-C="$(pick 1)"
+C="$(pick_wait 1)"
 rcon "vg_fund_test hp ${C} 10" > /dev/null
 sleep 0.5
 set -- $(state "$C")
