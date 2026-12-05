@@ -216,7 +216,7 @@ Delete the cache and re-bootstrap to pull a newer Omni-Bot:
 
 **Copyright Notice**
 
-Copyright (c) 2026 wahke <info@wahke.lu> (https://wahke.lu)  
+Copyright (c) 2026 wahke (https://vanguardmod.com)  
 Copyright (c) 2026 VanguardMod Project Contributors
 
 Licensed under GPL-3.0-or-later. Part of VanguardMod project.

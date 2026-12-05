@@ -6,7 +6,7 @@
  * Copyright (C) 2012-2024 ET:Legacy team <mail@etlegacy.com>
  *
  * VanguardMod
- * Copyright (C) 2026 wahke <info@wahke.lu> (https://wahke.lu)
+ * Copyright (C) 2026 wahke
  * Copyright (C) 2026 VanguardMod Project Contributors
  *
  * This file is part of ET: Legacy - http://www.etlegacy.com
