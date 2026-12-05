@@ -81,6 +81,11 @@ Since v0.4.4 the version flows from a single source of truth:
 #    (not a draft), then set its tag in docs/MANUAL_VERSION.
 # 1. Push the version-bump commit to main (RELEASE_NOTES section,
 #    docs/MANUAL_VERSION, optionally bump VANGUARD_VERSION to match).
+#    After writing the RELEASE_NOTES section, regenerate the in-game
+#    changelogs and commit them in the same commit (CI fails otherwise,
+#    see "In-game changelog" below):
+python3 tools/gen_changelogs.py
+git add etmain/changelogs/
 git push origin main
 
 # 2. Tag the commit and push the tag.
@@ -278,10 +283,44 @@ starting with `%PDF`).
   - **`docs/RELEASE_NOTES.md`** — prepend a `## vX.Y.Z — DATE — TITLE`
     section. The release workflow extracts this section verbatim as
     the GitHub Release body, so the format matters.
+  - **`etmain/changelogs/`** — never edited by hand: run
+    `python3 tools/gen_changelogs.py` after writing the release notes
+    and commit the result. See "In-game changelog".
   - **`VANGUARD_VERSION`** (optional) — only matters for non-git
     builds (tarball downloads of the source). If you skip this, a
     tarball rebuild lands on whatever was committed last, which is
     almost always fine.
+
+### In-game changelog
+
+The main menu's CHANGELOG popup (`etmain/ui/changelog.menu`, loader
+`src/ui/ui_main_changelog.c`) shows the files in `etmain/changelogs/`,
+which the build packs into the mod pk3. They are generated from
+`docs/RELEASE_NOTES.md` by `tools/gen_changelogs.py` (Python 3, standard
+library only):
+
+  - one `VanguardMod_vX.Y.Z.changelog` per released `## vX.Y.Z` section
+    — `## Unreleased` and release candidates (`-rcN`) are skipped, so
+    the file of a new release appears as soon as its section is renamed
+    from `Unreleased` to `vX.Y.Z` and the script is re-run;
+  - one `ETLegacy_2.83.2_base.changelog` pointing to the upstream
+    ET: Legacy / Enemy Territory history
+    (https://github.com/etlegacy/etlegacy/releases), which is no longer
+    shipped with the mod;
+  - Markdown is converted to the plain-text format the loader expects
+    (ET colour codes, ASCII only, rows wrapped at 80 visible
+    characters); the script refuses output that the loader's static
+    limits would truncate. Details in the script's header.
+
+The popup title comes from the file name ("CHANGELOG - VanguardMod
+v0.9.0"); entries are sorted newest first with a numeric-aware order.
+
+The script deletes every other file in the directory. CI
+(`ci.yml`, job `build-linux`, step "In-game changelogs match
+RELEASE_NOTES.md") runs its unit tests and
+`python3 tools/gen_changelogs.py --check`, which fails if the committed
+files differ from what the notes produce. An edit to an already
+released section therefore also needs a re-run.
 
 ### What does NOT need editing per release
 

@@ -1,0 +1,64 @@
+^7VanguardMod v0.4.2^9 - 2026-04-29 - HEAD anchor offset axis correction
+
+Patch release on top of v0.4.1 to correct the offset axis used for the
+HEAD-sphere anchor. v0.4.1 added ^8offset 0 0 6.5^9 to the ^8_vg_head^9 interntag in
+^8human_base.hit^9 by analogy with the legacy ^8mdx_head_position^9 constant - but that
+helper applies its ^8+6.5^9 along an MDM tag's world-frame ^8axis[2]^9, which is NOT the
+same as a bone-local axis applied via ^8mdx_tag_orientation^9's
+^8vec3_rotate(tag->offset, tmpaxis, ...)^9 chain. Live-test on Pterodactyl with 13
+screenshots in varied poses (frontal, profile, top-down, crouch, prone, sprint)
+confirmed the symptom: HEAD-sphere wandered consistently to the back of the head
+- most visibly the top-down view where it overlapped the medic-pack red cross on
+the player's back.
+
+Recon (^8docs/notes/CGAME_BONE_CALC_RECON.md^9 follow-up):
+
+* The offset is rotated by the bone's local-axis matrix from
+  ^8mdx_bone_orientation^9 (^8g_mdx.c:1644-1664^9). For a 3DS-Max biped bone, local +X
+  is the bone direction (parent -> child), not local +Z. Confirmed in
+  ^8mdx_calculate_bone^9 (^8g_mdx.c:1402^9) where ^8parent_dist^9 is placed on ^8tmp[0]^9 (X)
+  before the per-frame rotation.
+* For ^8Bip01 Head^9 whose parent is ^8Bip01 Neck^9 and whose child direction is "up the
+  skull" in the bind pose, the bone-local +X corresponds to world-up for an
+  upright player.
+* v0.4.1's ^80 0 6.5^9 rotated through the bone-local axis landed on bone-local +Z,
+  which for ^8Bip01 Head^9 is the skull-back direction - hence the "sphere on the
+  medic pack" symptom.
+
+Fix:
+
+* ^8etmain/animations/human_base.hit^9 - ^8TAG _vg_head^9 offset switched from ^80 0 6.5^9
+  to ^86.5 0 0^9. Comment block updated to document the correction and contrast with
+  the legacy ^8mdx_head_position^9 axis convention.
+* ^8src/cgame/cg_vanguard_dev.c^7 ^8vg_hit_areas[]^9 - HEAD entry's ^8offset1^9 switched
+  from ^8(0, 0, 6.5)^9 to ^8(6.5, 0, 0)^9 to mirror the .hit-side anchor.
+* ^8src/cgame/cg_vanguard_mdx.c^9 - temporary one-shot ^8VG_DIAG: Bip01 Head bone-axis
+  ^8...^9 print added inside ^8vg_mdx_compute_bone_world_with_offset^9. Fires once per
+  cgame session for the ^8Bip01 Head^9 lookup. Logs the bone- local axis matrix rows
+  in MODEL frame plus the rotated offset vector, so we can verify the axis
+  convention from the live-test log even if the visual fix lands wrong (in which
+  case v0.4.3 ships with the right axis informed by the diagnostic data).
+  Removed in v0.4.3 once the visual fix is confirmed.
+
+Server-cgame parity unchanged from v0.4.1: both sides apply the same ^8+6.5^9 along
+^8Bip01 Head^9 local +X, both rotate via the same bone-axis math chain.
+Visualisation continues to track trace position 1:1.
+
+Expected impact:
+
+* HEAD-sphere visualisation centers on the skull from all viewing angles
+  (top-down: above the helmet, NOT on the backpack). Animation tracking via
+  bone-local rotation - sphere follows head tilt and rotation.
+* HEAD impactpoint hit-rate climbs as the trace position finally lands on the
+  visible skull. Carry-over expectation from v0.4.1: ~10-15% of total body
+  shots, varying with match style.
+
+If the v0.4.2 visual fix STILL lands wrong (sphere not at skull centre), the
+^8VG_DIAG: Bip01 Head bone-axis^9 log lines from a brief Pterodactyl run-through
+will let v0.4.3 ship with the correct axis the same day. The candidate fallbacks
+per the v0.4.2 brief are ^80 6.5 0^9, ^8-6.5 0 0^9, ^80 0 -6.5^9, ^80 -6.5 0^9, or a world-frame
+offset added post-bone-world-transform that bypasses bone-axis rotation
+entirely.
+
+No gameplay logic changes outside the HEAD trace position. Same hit-detection,
+multipliers, capsule geometry as v0.4.1.

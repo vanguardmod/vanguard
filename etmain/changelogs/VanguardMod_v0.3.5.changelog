@@ -1,0 +1,17 @@
+^7VanguardMod v0.3.5^9 - 2026-04-28 - Diagnostic build (Pass 0.5)
+
+Instrumentation release for Pterodactyl multi-user testing. Adds a ^8VG_DIAG^9
+server-log print after each ^8mdx_hit_test^9 call to diagnose the ~50% "unknown"
+hit-rate observed in v0.3.4 live-test sessions.
+
+No gameplay changes vs v0.3.4. Same ^8human_base.hit^9 geometry, same damage
+multipliers, same cvars. Only addition is diagnostic logging.
+
+To analyze: check Pterodactyl ^8logs/server.log^9 for ^8VG_DIAG^9 lines after a test
+session. Each successful damage trace will produce one line with raw ^8impactpoint^9
+/ ^8hit_type^9 / ^8fraction^9 / ^8mod^9 values. Reference enum (bg_public.h): ^8UNUSED=0
+^8HEAD=1 CHEST=2 GUT=3 GROIN=4 SHOULDER_RIGHT=5 SHOULDER_LEFT=6 KNEE_RIGHT=7
+^8KNEE_LEFT=8 LEGS=9^9.
+
+The diagnostic print will be reverted (or absorbed into the next tune) in
+v0.3.6.

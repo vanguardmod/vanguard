@@ -1,0 +1,39 @@
+^7VanguardMod v0.3.3^9 - 2026-04-28 - Internal testing release
+
+Phase 6 multi-region damage pipeline activation, deployed for Pterodactyl
+test-server validation before the v0.4.0 feature release. ^7Not for public
+^7distribution^9 - the feature is gated behind ^8vanguard_hitbox_mode^9 (default 1) and
+falls back byte-identically to vanilla on ^8mode 0^9, but it has not yet been
+validated under real network conditions with distinct clients.
+
+* ^7Multi-box damage pipeline live.^9 ^8G_Damage^9 now routes through ^8mdx_hit_test^9
+  against ^8etmain/animations/human_base.hit^9 when ^8vanguard_hitbox_mode >= 1^9,
+  applies per-region damage multipliers from the ^8vanguard_dmg_*^9 cvars, and maps
+  the 9 fine-grained ^8IMPACTPOINT_*^9 values onto the 4 ^8HR_*^9 hit-region buckets
+  used by the existing stats array. Activation depends on the BONE_HITTESTS
+  pipeline (Phase 6.0, ^8ecaaf27^9), the ^8vg_Hitbox_*^9 subsystem (^80f5dfe3^9), the API
+  implementation (^8098fa09^9), and the G_Damage wiring (this release).
+
+* ^711 hitbox cvars.^9 ^8vanguard_hitbox_mode^9 (LATCH + SERVERINFO, default 1) plus 9
+  per-region damage multipliers (^8vanguard_dmg_head^9 2.0, ^8_chest^9 1.3, ^8_gut^9 1.1,
+  ^8_groin^9 1.2, ^8_shoulder_l/r^9 0.8, ^8_knee_l/r^9 0.6, ^8_legs^9 0.7) plus
+  ^8vanguard_dmg_default^9 (1.0, fallback for ^8IMPACTPOINT_UNUSED^9). All damage
+  multipliers are ARCHIVE- only - admins can tune mid-match without a map
+  restart.
+
+* ^7Mode=0 byte-identical to vanilla.^9 Operators rolling back to legacy
+  single-region damage just set ^8vanguard_hitbox_mode 0^9 + map restart (the cvar
+  is LATCH). The wrapper-IF + goto-label pattern in ^8g_combat.c:1696^9 keeps the
+  legacy ^8IsHeadShot/IsLegShot/IsArmShot^9 chain untouched on mode=0.
+
+* ^7Antilag-safe.^9 ^8Bullet_Fire^9 already wraps the trace + damage call chain in
+  ^8G_HistoricalTraceBegin/End^9, so by the time ^8G_Damage^9 runs, the target is in its
+  rewound pose. Multi-box mirrors the existing ^8IsHeadShot^9 /
+  ^8mdx_gentity_to_grefEntity^9 pattern (^8targ->timeShiftTime^9 when set, else
+  ^8level.time^9).
+
+* ^7Weapon-class gating mirrors ^8IsHeadShot^7.^9 Multi-box only activates for
+  headshot-capable weapons (^8GetMODTableData(mod)->isHeadshot^9). Explosives,
+  grenades, flamethrower, knife, MG42 etc. fall through to the legacy chain
+  unchanged - preserving the existing stats convention that "non-headshot
+  weapons don't log a region."

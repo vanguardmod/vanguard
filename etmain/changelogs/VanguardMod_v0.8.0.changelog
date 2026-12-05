@@ -1,0 +1,63 @@
+^7VanguardMod v0.8.0^9 - WolfGuard phase 1 and every platform (2026-12-04)
+
+Two big pieces: the first open part of the WolfGuard anti-cheat (it only
+^7collects and logs^9 - nothing is detected, kicked or banned yet) and builds for
+every platform ET: Legacy runs on. Cup mode (^8vg_fun 0^9, the default) plays
+exactly as before.
+
+^dWolfGuard phase 1 (server operators)
+
+Open, server-side signal collection, in every build. New cvars:
+
+* ^8wg_telemetry^9 - Default: ^80^9; What it does: ^81^9: aim, shot, hit and session
+  telemetry as JSON Lines in ^8<fs_homepath>/vanguard/wolfguard/telemetry/^9; ^82^9:
+  also every usercmd (~10 KB/s per player). Off by default; not archived, put it
+  in ^8server.cfg^9 to keep it on
+* ^8wg_telemetry_salt^9 - Default: auto; What it does: secret key for the GUID
+  pseudonyms; generated on first start and archived, never printed. On
+  panels/containers without a persistent home path set it in ^8server.cfg^9,
+  otherwise the pseudonyms change on every restart
+* ^8wg_checks^9 - Default: ^81^9; What it does: log-only usercmd plausibility checks
+  (clock, timing, turn rate, fire macro); writes ^8WolfGuard: check=...^9 lines to
+  the console and ^8games.log^9
+* ^8wg_integrity^9 - Default: read-only; What it does: serverinfo key: ^8ok^9 or
+  ^8weak:<cvars>^9 when ^8sv_pure 1^9, ^8sv_cheats 0^9, ^8g_antiwarp 1^9 or ^8sv_wh_active 1^9 is
+  not set
+
+* ^7Privacy:^9 no names and no IPs anywhere; players appear only as slot number and
+  a salted HMAC hash of their GUID (a pseudonym, not anonymous: whoever has the
+  salt and a GUID can match it).
+* ^8wg_integrity^7 is a self-report^9 of the server, not a protection seal: a modified
+  build can make it say anything.
+* ^8wg_status^9 shows provider, telemetry, checks and integrity state.
+* Log and file formats: ^8docs/WOLFGUARD.md^9 (check and integrity lines,
+  thresholds) and ^8docs/WG_TELEMETRY.md^9 (telemetry records, privacy details).
+* Cost: the checks add a few dozen operations per human usercmd; ^8wg_checks 0^9
+  turns them off. With ^8wg_telemetry 0^9 (default) no file is written.
+
+^dEvery platform
+
+* New: ^7Linux i386, aarch64 (ARM64, e.g. Raspberry Pi 64-bit) and armv7 (32-bit
+  ^7ARM)^9, and ^7macOS^9 (one universal module for Intel and Apple Silicon) - next to
+  Linux x86_64 and Windows x64/x86. Bots (Omni-bot) work on all of them except
+  armv7 (no 32-bit ARM Omni-bot library exists).
+* ^7New archive layout:^9 the pk3 now carries only the client modules (^8cgame^9, ^8ui^9)
+  for all 7 platforms - no more ^8qagame^9/^8tvgame^9, which the engine never loaded
+  from there. The server ZIP has the loose ^8qagame^9/^8tvgame^9 for all 7 platforms and
+  no longer contains loose ^8cgame^9/^8ui^9.
+* ^7Smaller downloads:^9 the shipped modules no longer contain debug info (Linux
+  modules are about 70 % smaller); the pk3 clients download shrinks accordingly.
+
+^dUpgrade notes
+
+* ^7Server operators:^9 replace the contents of your ^8vanguard/^9 directory with the
+  new server ZIP as described in ^8INSTALL.md^9 (keep your own ^8.cfg^9 files). If you
+  unpack over the old version instead, delete the old ^8vanguard_v0.7.*.pk3^9 and
+  the loose ^8cgame*^9/^8ui*^9 files v0.7.x put into ^8vanguard/^9 - they are no longer part
+  of the release and the old pk3 would still be offered to clients.
+* Clients download the new pk3 automatically on a pure server.
+* Server configs need no change: all new cvars have safe defaults.
+* ^7Building it yourself:^9 the ^8-DFEATURE_WOLFGUARD^9 CMake option is gone (there is
+  one open build; the closed WolfGuard part will be a separate agent process).
+  ^8-DFEATURE_WOLFGUARD=ON^9 now stops at configure time - remove it from your build
+  scripts. The commands CI uses for every platform are in ^8docs/BUILDING.md^9.

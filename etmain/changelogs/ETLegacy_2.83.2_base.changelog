@@ -1,0 +1,13 @@
+^7ET: Legacy base^9
+
+VanguardMod is based on ^7ET: Legacy 2.83.2^9 (GPL-3.0), which in turn is based
+on the Wolfenstein: Enemy Territory GPL source release by id Software.
+
+The ET: Legacy and Enemy Territory changelogs that this menu showed before
+(Enemy Territory 1.0 up to the ET: Legacy 2.84 work in progress) are upstream
+history, not VanguardMod changes, so they are no longer shipped with the mod.
+They are still available upstream:
+
+  ^7https://github.com/etlegacy/etlegacy/releases^9
+
+The entries above this one list the VanguardMod releases, newest first.

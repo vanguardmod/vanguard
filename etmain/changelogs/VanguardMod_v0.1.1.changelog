@@ -1,0 +1,31 @@
+^7VanguardMod v0.1.1^9 - 2026-04-26
+
+* ^7Dev mode^9 (^8vanguard_dev^9 cvar). Server-authorised hitbox visualisation for
+  hitbox tuning, match-dispute analysis and mod development. Boxes are
+  colour-coded (red head / yellow torso / green legs-when-prone) and update at
+  full client framerate. Off by default; ^8vanguard_dev 1^9 (rcon or
+  ^8configs/vanguard_dev.cfg^9) flips it on with a loud red banner. Auto-unlocks
+  ^8sv_cheats^9 for in-engine inspection tools (noclip, cg_thirdperson, give, ...).
+  Banner repeats every 5 minutes; an additional warning fires if the server is
+  heartbeating to a public master list. See ^8docs/DEV_MODE.md^9.
+* ^7Client-side hitbox rendering refactor.^9 The original implementation drove
+  visualisation through the server's ^8g_debugPlayerHitboxes^9 path, which
+  broadcasts ~24 EV_RAILTRAIL events per visible player per frame. Real-world
+  test with two visible players pushed observed ping from ~30 ms to ~900 ms.
+  Visualisation now runs entirely in cgame (^8src/cgame/cg_vanguard_dev.c^9) from
+  existing snapshot data - zero added server traffic, identical visuals.
+* ^7Omni-Bot integration^9 for the local test server. Bots can be added with ^8bot
+  ^8addbot <team> <skill> [name]^9 so hitbox tuning and gameplay shakeouts no longer
+  need two human players. The Omni-Bot runtime (~26 MB) is fetched from
+  ^8mirror.etlegacy.com^9 by ^8scripts/bootstrap.sh^9 on first build with
+  ^8FEATURE_OMNIBOT=ON^9, and cached under ^8vendor/omnibot-runtime/^9 so subsequent
+  bootstraps skip the download. Linux mod build only - Windows cross builds
+  remain ^8FEATURE_OMNIBOT=OFF^9. See the new "Bots" section in ^8docs/TESTING.md^9.
+* ^7Known limitation:^9 ^8sv_cheats^9 is read-only on Pterodactyl- managed servers.
+  Hitbox visualisation still works (it depends on no server-side cvars being
+  flipped), but the CVAR_CHEAT-protected client tools (noclip, cg_thirdperson,
+  ...) refuse to run with "cheats not enabled" on those hosts. Use a self-hosted
+  dev server for inspection-from-arbitrary-angles.
+* ^7Release process.^9 New ^8docs/RELEASE_PROCESS.md^9 documents the six version-bump
+  locations, the multi-platform build sequence, the pure-server pk3-only
+  deployment caveat that motivated this release, and a sample bump procedure.

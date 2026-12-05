@@ -1,0 +1,40 @@
+^7VanguardMod v0.3.7^9 - 2026-04-29 - Diagnostic build (bone resolution)
+
+Diagnostic-only release for Pterodactyl multi-user testing. Adds a rate-limited
+^8VG_DIAG^9 print at the failure path of ^8vg_GetBoneOrigin^9
+(^8src/cgame/cg_vanguard_dev.c^9) so we can identify which of the ten "Bip01 *"
+bone-names fail ^8trap_R_LerpTag^9 lookup in the cgame VM.
+
+The v0.3.6 live-test surfaced that the multi-region capsules are not permanently
+visible despite a render-loop that draws every area unconditionally. Inspection
+ruled out highlight-gating (none exists) and the alpha cvar default
+(^8cg_vanguardDevAlpha "0.4"^9). The remaining failure mode is ^8vg_GetBoneOrigin^9
+returning ^8qfalse^9 -> ^8continue;^9 skipping that area. The strong hypothesis is that
+the ^8.mdm^9 tag-list does not export the MDX skeleton bones under those names, so
+all but one (or zero) of the per-frame ^8trap_R_LerpTag^9 calls fails silently.
+
+This release adds throttled logging at that exact failure path:
+
+* ^7Per-bone-name throttle.^9 Each distinct bone-name prints at most once per second
+  per cgame instance. With 10 capsules at 60 Hz that prevents 600 prints/sec
+  spam if all ten fail.
+* ^7Refent context.^9 Each line emits ^8bone='<name>'^9, ^8frameModel=<qhandle>^9,
+  ^8frame=<int>^9, ^8torsoFrame=<int>^9 so we can tell whether the failure is structural
+  ("bone unknown to every model") or transient ("frameModel == 0 first frame
+  after spawn").
+* ^7No cvar gate.^9 The diagnostic always prints in v0.3.7 because we want a
+  30-second live-test session to capture the full set of failing bones without
+  requiring an admin to flip a toggle. The output is conditional on the failure
+  path itself, so a clean run produces zero lines.
+
+No gameplay changes vs v0.3.6. Same hit-detection, same multipliers, same
+render-loop logic. Only addition is failure logging.
+
+To diagnose: connect to a v0.3.7 server, walk around visible players for ~30
+seconds, then check ^8server.log^9 for ^8VG_DIAG: vg_GetBoneOrigin FAIL^9 lines. The
+collected bone-name list determines the v0.3.8 fix path (rename to MDM tag
+conventions, switch to a different lookup API, or compute origins from a parent
+tag + offset).
+
+This print will be removed (or properly cvar-gated) in v0.3.8 once the fix
+lands.

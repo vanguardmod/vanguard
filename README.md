@@ -272,7 +272,10 @@ matrix".
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
 - [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
-- [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes
+- [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes;
+  the in-game CHANGELOG menu shows the same notes, generated into
+  `etmain/changelogs/` by `tools/gen_changelogs.py` (see
+  [`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md) "In-game changelog")
 - [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md) — branding rules
 
 ## License

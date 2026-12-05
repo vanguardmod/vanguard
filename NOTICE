@@ -67,6 +67,12 @@ ET: Legacy — https://www.etlegacy.com
   The etmain/ assets packed into vanguard_<version>.pk3 come from
   ETLegacy as well, including the ETL-icon-font.ttf font (font name
   table: "Copyright (c) 2022, ET:Legacy Team").
+  Exception: etmain/changelogs/ holds VanguardMod's own release
+  changelogs (generated from docs/RELEASE_NOTES.md by
+  tools/gen_changelogs.py). The id Software / ETLegacy changelogs
+  that came with the ETLegacy tree (Enemy Territory 1.0 ... ETLegacy
+  2.84) are no longer shipped; a short note in the menu points to
+  https://github.com/etlegacy/etlegacy/releases instead.
 
 ------------------------------------------------------------------
 

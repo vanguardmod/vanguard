@@ -1,0 +1,113 @@
+^7VanguardMod v0.7.2.3^9 - CS_SERVERINFO overflow fix + airborne diag (2026-05-03)
+
+^7Phase 13c follow-up to v0.7.2.2.^9 Two changes: (1) drop the erroneous
+^8CVAR_SERVERINFO^9 OR-in from ^8vg_Fun_RegisterCvar^9 that was added in v0.7.2.1 - it
+never solved the cgame visibility problem it was meant to fix and caused
+^8Info_SetValueForKey: Info string length exceeded^9 warnings in production. (2) add
+a second airborne diagnostic block (^8VG_DJ[A]^9) to ^8PM_CheckJump^9 so we can finally
+observe what happens on a true mid-air press. The v0.7.2.2 ground-press diag
+(^8VG_DJ[S]^9) is retained for ground-state comparison. No production behaviour
+change at ^8vanguard_dev=0^9. Cup-orthodox preserved; Phase 8.0a NULL-guard
+untouched; v0.7.2.1 splash bypass + v0.7.2.2 idempotent-register untouched.
+
+^dBug - CS_SERVERINFO buffer overflow (FIX)
+
+* fix(vg_fun): ^8vg_Fun_RegisterCvar^9 no longer auto-applies ^8CVAR_SERVERINFO^9 to
+  registered cvars. The 9 ^8vg_fun_*^9 cvars (5 falldmg + 4 doublejump) drop out of
+  the ^8CS_SERVERINFO^9 configstring entirely.
+* ^7Why it was wrong^9: v0.7.2.1's OR-in was added under the assumption that
+  ^8CVAR_SERVERINFO^9 would let cgame read the values via
+  ^8trap_Cvar_VariableStringBuffer^9. It does not - cgame's local cvar pool is not
+  auto-populated from ^8CS_SERVERINFO^9. The correct cgame-side read pattern is
+  ^8Info_ValueForKey(CS_SERVERINFO_string, "name")^9, e.g. ^8cg_servercmds.c:276^9 for
+  ^8vanguard_dev^9. Until cgame uses that path, the values are server-only anyway -
+  and falldmg / doublejump are server-authoritative gameplay cvars that cgame
+  doesn't strictly need for the gate logic (the server-side pmove fires the jump
+  regardless of client mispredict).
+* ^7Why it was also actively harmful^9: 9 extra cvars pushed the ^8CS_SERVERINFO^9
+  configstring past ^8MAX_INFO_STRING^9 (1024 bytes), producing repeated
+  ^8Info_SetValueForKey: Info string length exceeded^9 warnings in the server log.
+* ^8vg_fun^9 master switch keeps ^8CVAR_SERVERINFO^9 (registered separately via
+  ^8gameCvarTable^9 in ^8g_cvars.c^9). UI mode- indication still works.
+
+^dDiagnostic - Airborne ^8VG_DJ[A]^d block
+
+* diag(pmove): new server-side log line in ^8PM_CheckJump^9 (^8#ifndef CGAMEDLL^9, gated
+  by ^8vanguard_dev=1^9). Fires when ^8groundEntityNum == ENTITYNUM_NONE^9 (1023) AND
+  ^8cmd.upmove >= 10^9, regardless of ^8PMF_JUMP_HELD^9. Throttled to 1 per 100ms
+  (server- static last-fire timestamp; designed for solo-tester use).
+* ^7Why a second diag^9: v0.7.2.2's ^8VG_DJ[S]^9 block requires ^8!PMF_JUMP_HELD^9 (rising
+  edge), which suppresses subsequent ticks once the player holds SPACE through
+  the first jump. As a result, every captured line in v0.7.2.2 testing showed
+  ^8ground=1022^9 (^8ENTITYNUM_WORLD^9 - player on map geometry), not ^8ground=1023^9
+  (^8ENTITYNUM_NONE^9 - airborne). We never observed a true mid-air press. The new
+  ^8[A]^9 block fixes that.
+* Same field set as ^8[S]^9 plus a ^8held=^9 field (so we can see ^8PMF_JUMP_HELD^9 state
+  explicitly). Distinct prefix lets log readers ^8grep VG_DJ\[A\]^9 for
+  airborne-only observations.
+* v0.7.2.2's ^8VG_DJ[S]^9 block is retained unchanged - useful for ground-state
+  comparison and to keep the existing CI gate semantics stable.
+
+^dNotes / out-of-scope
+
+* WolfGuard untouched.
+* Phase 8.0a NULL-guard at ^8g_combat.c:1781-1784^9 untouched.
+* v0.7.2.1 splash-bypass helpers untouched.
+* v0.7.2.2 idempotent ^8vg_Fun_RegisterCvar^9 registration loop untouched.
+* cgame ^8vg_pm_cvar_int^9 reads still go through ^8trap_Cvar_VariableStringBuffer^9
+  (will return empty for the ^8vg_fun_*^9 cvars). The actual cgame cvar-visibility
+  fix - swapping to ^8Info_ValueForKey(CS_SERVERINFO, ...)^9 - is a separate later
+  release once we have airborne diag data on the actual server-side eligibility
+  behaviour.
+* No tagging convention change: four-digit hotfix per Memory #4.
+
+^dCI gates added / inverted
+
+* ^7Inverted^9 ^8Verify Phase 13c vg_Fun_RegisterCvar SERVERINFO OR-in REMOVED^9 (was:
+  must be present; now: must be absent). Code-only grep anchored to leading
+  whitespace + identifier so the comment-block reference is not matched.
+* ^7Extended^9 ^8Verify Phase 13b/c PM_CheckJump diagnostic strings in qagame Linux SO^9
+  - threshold raised from >=1 to >=2, pattern broadened to ^8VG_DJ\[(S|A)\]^9 so
+  both diag blocks are required.
+* All other v0.7.2.2 gates retained.
+
+^dVerification
+
+* Build: cmake --build green for qagame + cgame + ui + tvgame + mod_pk3.
+* SERVERINFO OR-in code-only grep: 0 hits (REMOVED).
+* ^8VG_DJ[A] air:^9 format string in qagame: present.
+* ^8VG_DJ[S] press:^9 format string still in qagame: present.
+* Both diagnostics ABSENT from cgame (^8#ifndef CGAMEDLL^9): 0 hits.
+* Idempotent loop pattern in source: still present (1 hit).
+* Regression: v0.7.2.1 splash bypass helpers (2/2), Phase 8.0a NULL-guard
+  reference, vg_Fun_GetInt + vg_Hitbox_IsActive + WG_Active +
+  vg_perf_traces_total + mdx_hit_test all alive (5/5).
+
+^dLive-test plan (post-release)
+
+1. ^8\set vanguard_dev 1^9, ^8\set vg_fun 1^9, ^8\set vg_fun_doublejump 1^9, ^8\set
+   ^8vg_fun_doublejump_classes 31^9, ^8\set vg_fun_doublejump_height 400^9,
+   ^8\map_restart^9.
+2. Test A - deliberate key-release: jump from ground -> release SPACE -> wait
+   <850ms -> press SPACE again mid-air. Repeat across classes.
+3. Test B - natural play: just hold/release as feels natural and try to
+   double-jump.
+4. Grep server log for ^8VG_DJ\[(S|A)\]^9 to see ground vs airborne observations
+   side by side.
+5. Run a few map_restart cycles. Grep ^8Info_SetValueForKey: Info string length
+   ^8exceeded^9 - expected 0 (or significantly fewer) hits compared to v0.7.2.2.
+
+^dDecision tree for v0.7.2.4 based on ^8VG_DJ[A]^d data
+
+* ^8VG_DJ[A]^9 lines appear with ^8candj=yes^9 and player feels jump - Diagnosis: Issue
+  resolved by Phase 13b idempotent register or some upstream side-effect; just
+  remove diag; v0.7.2.4 fix: Diag cleanup only
+* ^8VG_DJ[A]^9 lines with ^8ground=1023 candj=no^9 and one of the expected gates failing
+  - Diagnosis: Targeted gate fix; v0.7.2.4 fix: Gate-specific
+* ^8VG_DJ[A]^9 lines with ^8candj=yes^9 but player still feels nothing - Diagnosis:
+  PMF_JUMP_HELD blocks the actual fire path despite passing the rising-edge gate
+  elsewhere; or velocity gets re-zeroed downstream; v0.7.2.4 fix: Trace
+  post-^8PM_CheckJump^9 flow
+* No ^8VG_DJ[A]^9 lines at all even on confirmed airborne presses - Diagnosis:
+  Player input not reaching ^8PM_CheckJump^9 (cmd.upmove dropped, or pmove not
+  invoked); v0.7.2.4 fix: cmd-flow audit

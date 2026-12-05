@@ -1,0 +1,25 @@
+^7VanguardMod v0.1.0^9 - initial release
+
+* VanguardMod scaffold overlaid on top of the full ETLegacy upstream source tree
+  (imported via ^8scripts/bootstrap.sh^9).
+* WolfGuard anti-cheat integration boundary (^8wolfguard/wolfguard.h^9 + null
+  provider). Server-side only.
+* Mod-only build flow producing ^8cgame^9, ^8qagame^9, ^8tvgame^9, ^8ui^9 for Linux x86_64 plus
+  Windows x64 / x86 cross builds.
+* Multi-arch ^8vanguard_v0.1.0.pk3^9 packaging via upstream's ^8mod_pk3^9 target with
+  Vanguard-specific patches in ^8cmake/ETLBuildMod.cmake^9.
+* Local test-server harness (^8scripts/testserver/^9).
+* cJSON vendored under ^8vendor/cjson/^9 to remove the ^8libcjson-dev^9 system
+  dependency (relevant for MinGW cross builds with no system libcjson).
+* ^8g_xp_saver.c^9 neutralised: upstream-flagged as needing rework and depends on an
+  SDK-internal sqlite layer not in the public API. Replaced with a stub
+  (^8g_xp_saver_stub.c^9); restore or re-implement when VanguardMod's persistence
+  story lands.
+
+^7Copyright Notice^9
+
+Copyright (c) 2026 wahke <info@wahke.lu> (https://wahke.lu) Copyright (c) 2026
+VanguardMod Project Contributors
+
+Licensed under GPL-3.0-or-later. Part of VanguardMod project. Built on ETLegacy
+(https://www.etlegacy.com).

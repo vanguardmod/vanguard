@@ -1,0 +1,33 @@
+^7VanguardMod v0.8.1^9 - Cup cvar rules, banner (2026-12-04)
+
+Small follow-up to v0.8.0. Cup servers get a vetted set of client cvar
+restrictions; the WolfGuard startup banner wording is fixed. Public and custom
+servers play exactly as before.
+
+* ^7Cup client cvar rules (cup servers, please read):^9 with
+  ^8vanguard_netcode_profile cup^9 the server now applies 30 client cvar
+  restrictions on every map load and ^8map_restart^9
+  (^8configs/vanguard_cvarrules_cup.cfg^9, inside the pk3). Players' values outside
+  a rule are silently set back every frame and restored when they disconnect;
+  nobody is kicked and nothing is logged yet (reporting comes with v0.9.x).
+  Noticeable for players: ^8cg_fov^9 75-130, ^8snaps 40^9, ^8rate^9 25000-45000,
+  ^8cl_maxpackets^9 100-125, ^8com_maxfps^9 40-250 (0 = unlimited becomes 40),
+  ^8cl_timenudge 0^9, keyboard turning off (^8cl_yawspeed^9/^8cl_pitchspeed 0^9), ^8m_pitch^9 at
+  least 0.015 in either direction, ^8cg_shadows^9 0-1, ^8r_mapOverBrightBits^9 at most
+  2, and client-side demo recording on (^8cg_autoAction^9 bit 1). New cvar
+  ^8vanguard_cup_cvarrules^9 (default ^81^9, archived): ^80^9 keeps the cup profile without
+  the rules. Public and custom profiles are unchanged. Table with reasons:
+  ^8docs/CVAR_RULES.md^9.
+* ^8sv_cvar^7 byte budget:^9 the rule set must fit one 1024-byte configstring. The
+  server now warns at 960 bytes and drops a rule that does not fit, naming it,
+  instead of silently breaking the whole set (upstream behaviour). Applies to
+  every ^8sv_cvar^9 use, e.g. large ^8.config^9 files.
+* ^7Startup banner / ^8wg_status^7:^9 the WolfGuard lines now say what runs in every
+  build: ^8WolfGuard: phase 1 (log-only signal collection)^9 and ^8Provider: null (no
+  ^8enforcement)^9. v0.8.0 printed ^8WolfGuard: [ NOT INCLUDED ]^9 / ^8Protection:
+  ^8disabled^9, which read as "no WolfGuard in this build". Nothing else changed.
+* ^7Releases:^9 macOS is now an optional platform in the release pipeline. If the
+  macOS build is late, the release is published with the other six platforms and
+  says so; macOS is added afterwards as an extra
+  ^8zzz_vanguard_modules_<version>.pk3^9 (the main pk3 is never changed). Details:
+  ^8docs/RELEASE_PROCESS.md^9 "macOS backfill".
