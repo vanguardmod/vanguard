@@ -9,7 +9,7 @@ kicked or banned by WolfGuard: the mod plays like v0.8.1, plus new admin tools,
 a server-side ^8rate^9/^8snaps^9 log check and optional throwing knives for fun servers.
 Cup mode plays exactly as before.
 
-^dFor players
+^3For players
 
 * ^7Throwing knives (fun servers only):^9 on servers with ^8vg_fun 1^9 and
   ^8vg_fun_throwknives 1^9, throw the held knife with the alt-fire key (^8weapalt^9,
@@ -17,8 +17,10 @@ Cup mode plays exactly as before.
   knife kill, then lies on the ground - walk over it to get it back. Default 3
   knives per life. Cup servers cannot enable it; there ^8weapalt^9 with the knife
   works as before. Bots do not throw.
+
 * ^8/wg_status^9 (console, everyone): shows the server's WolfGuard state - provider,
   agent, integrity, cvar rule set, actions this map.
+
 * ^7If a server with a WolfGuard agent removes you^9, you see one of: ^8Kicked by
   ^8WolfGuard: <reason>^9; ^8Banned from this server by WolfGuard until <YYYY-MM-DD
   ^8HH:MM> UTC. Ban ID <WG-XXXX-XXXX>. Appeal: <URL>^9; ^8Banned from all VanguardMod
@@ -26,7 +28,7 @@ Cup mode plays exactly as before.
   connect screen when you try to rejoin. ^7This wording is not final^9 and may
   change in a later release.
 
-^dFor server admins
+^3For server admins
 
 New cvars:
 
@@ -55,8 +57,10 @@ New commands:
   slot, GUID hash, WolfGuard tier, per-session check and cvar-violation counters
   and name (^8anon^9 hides it), plus the WolfGuard actions of the current map. Never
   written to ^8games.log^9 or disk.
+
 * ^8wg_denycache^9 lists cached bans; ^8wg_denycache remove <ban id|hash>^9 lifts one on
   this server.
+
 * ^8wg_status^9 now also shows the bridge, agent, enforcement, deny cache and cvar
   rule set state.
 
@@ -65,12 +69,14 @@ What else changes on your server:
 * ^7Startup banner:^9 ^8Provider: bridge off (no enforcement)^9 without ^8wg_bridge^9 (the
   default), ^8agent not connected (deny cache only)^9 or ^8agent connected (enforcing)^9
   with it.
+
 * ^7New log lines in ^8games.log^7:^9 ^8WolfGuard: cvarrules=<name> rules=<n> bytes=<b>^9
   after every map load with a rule set (sets over 960 bytes are refused with a
   ^8[warn]^9 line), and ^8WolfGuard: cvar_violation client=<slot> guid_hash=<hash>
   ^8cvar=<rate|snaps> ...^9 when a player's ^8rate^9/^8snaps^9 breaks the active rules (at
   most one line per player and cvar per 30 s; log only, no kick). With an agent,
   one ^8WolfGuard: act ...^9 line per verdict. No names, no IP addresses.
+
 * ^7With an agent connected^9 (^8wg_bridge^9 set and the agent authenticated): the mod
   carries out the agent's verdicts (bots are never acted on) and refuses banned
   players at connect. Banned players are identified by a SHA-256 hash of their
@@ -78,12 +84,14 @@ What else changes on your server:
   ^8<homepath>/vanguard/wolfguard/denycache^9, which keeps working while the agent
   is down and across restarts, until each ban ends. The serverinfo keys ^8wg_agent^9
   (^8up^9/^8down^9) and ^8wg_proof^9 appear (read-only), only with ^8wg_bridge^9 set.
+
 * ^7The bridge is open:^9 the protocol is documented in ^8docs/WG_BRIDGE.md^9, and
   ^8tools/wg_test_agent.py^9 (Python 3, no dependencies) is a test agent that speaks
   it - for testing, not an anti-cheat. The agent only gets slot numbers, session
   ids and GUID hashes, never names, IPs or raw GUIDs. Authentication: owner
   check on the socket directory plus an HMAC-SHA-256 challenge. The game never
   waits for the agent.
+
 * ^7Licensing:^9 ^8NOTICE^9 now lists every third-party component in the repository and
   in the release ZIPs (version, link, path, licence) with the full text of the
   permissive licences compiled into the modules; ^8vendor/luasql/LICENSE^9 was
@@ -91,7 +99,7 @@ What else changes on your server:
   upstream; it is redistributed unchanged as ETLegacy distributes it. The
   shipped binaries are unaffected.
 
-^dFixed since rc1
+^3Fixed since rc1
 
 * ^7Banner:^9 the WolfGuard line now reads ^8WolfGuard: phase 2 bridge (verdicts via
   ^8agent)^9 instead of ^8phase 1 (log-only signal collection)^9, which contradicted
@@ -99,24 +107,30 @@ What else changes on your server:
   enforced right now is still shown by the ^8Provider^9 line (^8bridge off (no
   ^8enforcement)^9 / ^8agent not connected (deny cache only)^9 / ^8agent connected
   ^8(enforcing)^9). If a script matches the old banner text, update it.
+
 * ^7No more ^8cvar_violation^7 at connect:^9 on cup servers every connecting player was
   logged with ^8cvar=snaps value=20^9 (the client's default, checked before the
   client had applied the ^8sv_cvar^9 rules). ^8rate^9 / ^8snaps^9 are now judged 10 s after
   the player enters the map, using the value at that moment; a later change into
   a bad value is still logged at once (at most one line per 30 s, as before).
+
 * ^8wg_denycache^7 list:^9 the ban end is rounded up to the full minute like in the
   player's ban message and the ^8act^9 log line, so all three show the same time
   (the list showed one minute less).
 
-^dUpgrade notes (v0.8.x -> v0.9.0)
+^3Upgrade notes (v0.8.x -> v0.9.0)
 
 * Same ZIP layout as v0.8.x: replace the ^8vanguard/^9 contents as usual and delete
   the old ^8vanguard_v0.8.*.pk3^9 (see ^8INSTALL.md^9 "Upgrading").
+
 * ^7No config change is needed.^9 Without ^8wg_bridge^9 there is no enforcement and no
   deny cache; cup servers keep their cvar rules.
+
 * If you parse ^8games.log^9: expect the new ^8WolfGuard: cvarrules=^9 and ^8WolfGuard:
   ^8cvar_violation^9 lines.
+
 * If your homepath is the install directory, keep ^8vanguard/wolfguard/^9 when
   replacing files (deny cache, telemetry).
+
 * ^8wg_bridge^9, ^8wg_bridge_secret^9 and ^8wg_appeal_url^9 are set at server start (^8+set^9 on
   the command line); they cannot be changed over rcon.

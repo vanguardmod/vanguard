@@ -10,7 +10,7 @@ ignored there. Existing admin levels files are not changed: add the new
 permissions yourself (see below). The manual (v0.7.0, English and German) comes
 inside the server download.
 
-^dAdmin system, phase 2
+^3Admin system, phase 2
 
 * ^7In-game admin menu:^9 ^8/vg_adminmenu^9 (bind a key, e.g. ^8bind F9 vg_adminmenu^9)
   opens a menu with the player list (slot, name, team, admin level, marks),
@@ -20,26 +20,31 @@ inside the server download.
   swap, cancel/pass vote, spec 999. It opens only for players with an admin
   level on that server; every button sends the normal ^8!command^9 with the slot
   number, so the server checks permissions as for typed commands.
+
 * ^7New commands:^9 ^8!finger <player|#id>^9 (level, short id, first/last seen, aliases,
   warnings, mute/ban), ^8!seen <name|#id>^9 (when a player was last here, searches
   old names too), ^8!ac <text>^9 and ^8/ac <text>^9 (admin chat), ^8!report <player>
   ^8<reason>^9 (for players: goes to the online admins and the admin log; one per 30
   s).
+
 * ^7Offline bans:^9 ^8!ban #1a2b3c4d 7d reason^9 bans a player who is not connected (at
   least the 8-digit short id, from ^8!seen^9, ^8!finger^9 or the log; a full 64-digit id
   works even if this server never saw him).
+
 * ^7Name history^9 in ^8vg_admin.db^9: per hashed id the last 6 names and first/last
   visit, never an IP. New cvar ^8vg_admin_historyexpire^9 (default ^890d^9; ^8perm^9 keeps
   forever, ^8off^9 records nothing).
+
 * ^7Tab completion:^9 ^8/!k<Tab>^9 completes the admin commands you may use, and player
   names after them.
+
 * ^7New permissions^9 ^8finger^9 (F), ^8seen^9 (E), ^8adminchat^9 (A, also receives admin chat
   and reports) and ^8report^9 (T). New default levels give ^8report^9 to everybody, ^8seen^9
   from level 1, ^8finger^9 and ^8adminchat^9 from level 2. ^7Existing levels files are not
   ^7changed:^9 add at least ^8report^9 to level 0 (and the others where you want them)
   and run ^8!readconfig^9; levels with ^8*^9 have them already.
 
-^dFun mode for mappers, free gravity
+^3Fun mode for mappers, free gravity
 
 * ^7Maps can choose their fun settings.^9 A mapper adds worldspawn keys
   (^8"vg_fun_weaponwar" "sniper"^9, ^8"vg_fun_gravity" "400"^9) or ships a sidecar file
@@ -49,31 +54,39 @@ inside the server download.
   to restore on the next map. Only ^8vg_fun_*^9 gameplay settings are accepted,
   never ^8vg_fun^9 itself, never ^8vg_fun_mapsettings^9, never a non-fun cvar; rejected
   keys are logged.
+
 * New cvar ^8vg_fun_mapsettings^9 (default 1): 0 ignores all map settings, at once.
   An operator who changes one overridden cvar during the map wins for that cvar.
+
 * Applied map settings are logged at map start (^8VG_FunMap: ...^9) and shown in the
   join line (^8map: weapon war sniper^9), ^8/vg_funinfo^9 and ^8vg_status^9.
+
 * ^7Free gravity^9 (^8vg_fun_gravity^9, 0 = off, else 100..1600 units/s2): sets the
   players' gravity independent of ^8g_gravity^9; ^8vg_fun_lowgrav^9 still scales it.
   Client-predicted like low gravity.
+
 * ^8vg_fun_weaponwar^9 accepts ^8off^9 / ^8none^9 as "no weapon war".
+
 * No mapscript command on purpose: unknown script actions stop the map from
   loading on other mods. Details: ^8docs/VG_FUN_MODE.md^9 "For mappers".
 
-^dLanguages: English and German
+^3Languages: English and German
 
 * ^7VanguardMod's own texts are now also available in German.^9 Pick the language in
   the ET: Legacy client (Options -> System -> Language, or ^8/cl_lang de^9 in the
   console; ^8/cl_lang en^9 for English). Server messages switch at once, menus after
   ^8/vid_restart^9. Anything without a translation stays English.
+
 * Translated: ^8/vg_link^9 and ^8/vg_funinfo^9 replies, the fun-mode join line and
   feature list, throwing-knife notices, medic body drag, admin replies, ^8!help^9
   texts, admin announcements in the chat, mute / warn notices, ^8/wg_status^9 and
   ^8/wg_players^9 labels, the VanguardMod credits screen, load screen and changelog
   menu messages.
+
 * Stay English: kick/ban reasons in the "Server Disconnected" dialog (shown by
   the engine, not the mod), WolfGuard enforcement messages, texts a server admin
   configures (greetings, reasons).
+
 * For developers and translators: server texts are sent as translatable
   sentences with their values (^8vg_Tr^9, ^8src/game/bg_vg_i18n.h^9) and translated by
   each player's cgame; the catalogue is ^8assets/locale/vanguard.pot^9 +

@@ -5,7 +5,7 @@ Two big pieces: the first open part of the WolfGuard anti-cheat (it only
 every platform ET: Legacy runs on. Cup mode (^8vg_fun 0^9, the default) plays
 exactly as before.
 
-^dWolfGuard phase 1 (server operators)
+^3WolfGuard phase 1 (server operators)
 
 Open, server-side signal collection, in every build. New cvars:
 
@@ -27,36 +27,45 @@ Open, server-side signal collection, in every build. New cvars:
 * ^7Privacy:^9 no names and no IPs anywhere; players appear only as slot number and
   a salted HMAC hash of their GUID (a pseudonym, not anonymous: whoever has the
   salt and a GUID can match it).
+
 * ^8wg_integrity^7 is a self-report^9 of the server, not a protection seal: a modified
   build can make it say anything.
+
 * ^8wg_status^9 shows provider, telemetry, checks and integrity state.
+
 * Log and file formats: ^8docs/WOLFGUARD.md^9 (check and integrity lines,
   thresholds) and ^8docs/WG_TELEMETRY.md^9 (telemetry records, privacy details).
+
 * Cost: the checks add a few dozen operations per human usercmd; ^8wg_checks 0^9
   turns them off. With ^8wg_telemetry 0^9 (default) no file is written.
 
-^dEvery platform
+^3Every platform
 
 * New: ^7Linux i386, aarch64 (ARM64, e.g. Raspberry Pi 64-bit) and armv7 (32-bit
   ^7ARM)^9, and ^7macOS^9 (one universal module for Intel and Apple Silicon) - next to
   Linux x86_64 and Windows x64/x86. Bots (Omni-bot) work on all of them except
   armv7 (no 32-bit ARM Omni-bot library exists).
+
 * ^7New archive layout:^9 the pk3 now carries only the client modules (^8cgame^9, ^8ui^9)
   for all 7 platforms - no more ^8qagame^9/^8tvgame^9, which the engine never loaded
   from there. The server ZIP has the loose ^8qagame^9/^8tvgame^9 for all 7 platforms and
   no longer contains loose ^8cgame^9/^8ui^9.
+
 * ^7Smaller downloads:^9 the shipped modules no longer contain debug info (Linux
   modules are about 70 % smaller); the pk3 clients download shrinks accordingly.
 
-^dUpgrade notes
+^3Upgrade notes
 
 * ^7Server operators:^9 replace the contents of your ^8vanguard/^9 directory with the
   new server ZIP as described in ^8INSTALL.md^9 (keep your own ^8.cfg^9 files). If you
   unpack over the old version instead, delete the old ^8vanguard_v0.7.*.pk3^9 and
   the loose ^8cgame*^9/^8ui*^9 files v0.7.x put into ^8vanguard/^9 - they are no longer part
   of the release and the old pk3 would still be offered to clients.
+
 * Clients download the new pk3 automatically on a pure server.
+
 * Server configs need no change: all new cvars have safe defaults.
+
 * ^7Building it yourself:^9 the ^8-DFEATURE_WOLFGUARD^9 CMake option is gone (there is
   one open build; the closed WolfGuard part will be a separate agent process).
   ^8-DFEATURE_WOLFGUARD=ON^9 now stops at configure time - remove it from your build

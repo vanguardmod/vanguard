@@ -16,12 +16,14 @@ Root cause traced through ^8src/game/g_mdx.c^9:
   ^8mdx_tag_orientation^9 (^8g_mdx.c:1686^9). For ^8_vg_head^9 the lookup resolves to the
   raw ^8Bip01 Head^9 bone origin - which sits at the atlas (skull-base / upper neck)
   in the 3DS-Max biped skeleton, not at the visible skull centre.
+
 * The legacy realhead trace path ^8mdx_head_position^9 (^8g_mdx.c:2946-2971^9, used by
   ^8g_combat.c:G_BuildHead^9 when ^8g_realHead & REALHEAD_HEAD^9) has compensated for
   this since the original ETLegacy implementation by applying ^8+6.5^9 units along
   the head bone's local Z and ^8+0.5^9 along its local X. Those constants are ^7not^9
   inherited by ^8mdx_hit_test^9 - the multi-region path silently lost them when
   v0.3.3 declared ^8_vg_head^9 with no offset modifier.
+
 * The cgame visualisation correctly mirrored the trace position (chin/atlas), so
   v0.4.0's sphere visually matched where the server actually hit. The mismatch
   was between the server ^7and the player model^9, not between server and
@@ -37,8 +39,10 @@ Fix:
   skull. The 0.5 forward offset that ^8mdx_head_position^9 also applies is
   intentionally omitted - for an isotropic radius-6 sphere it has no effect on
   the hit volume centre.
+
 * ^8src/cgame/cg_vanguard_dev.c^7 ^8vg_hit_areas[]^9 - HEAD entry gains an ^8offset1 = (0,
   ^80, 6.5)^9 field matching the .hit-side anchor.
+
 * ^8src/cgame/cg_vanguard_mdx.c^9 - new ^8vg_mdx_compute_bone_world_with_offset^9
   function ports the bone-local-axis path from qagame's ^8mdx_bone_orientation^9
   (^8g_mdx.c:1644-1664^9): reads the per-frame ^8anglesF^9 field that the v0.4.0 parser
@@ -47,6 +51,7 @@ Fix:
   the rotated vector to the bone's model-local origin before the world
   transform. The v0.4.0 ^8vg_mdx_compute_bone_world^9 becomes a thin wrapper that
   passes a zero offset.
+
 * ^8src/cgame/cg_vanguard_dev.c^7 ^8vg_GetBoneOrigin^9 - accepts the offset and routes
   to the new helper. The fallback path (when ^8vg_mdx_*^9 rejects the lookup) also
   applies the offset, in tag-local frame via the engine ^8trap_R_LerpTag^9 axis - an

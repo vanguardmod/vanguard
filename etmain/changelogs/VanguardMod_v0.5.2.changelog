@@ -11,11 +11,12 @@ infrastructure (^8VG_DIAG_DUMP^9, ^8vanguard_diag_dump^9 cvar) so future Phase 7
 recons can reuse the same toolchain. Both are off by default - no production
 impact.
 
-^dStage 2a - HEAD offset retuned from measured data
+^3Stage 2a - HEAD offset retuned from measured data
 
 The v0.4.2 ^8_vg_head^9 offset of ^86.5 0 0^9 (in bone-local +X, the "up the skull" axis
 for ^8Bip01 Head^9) placed the radius-6 head sphere's centre at the top of the
 cranium instead of face level
+
 * shots aimed at the visible nose missed the sphere entirely. v0.5.2-rc3's
   multi-pose ^8VG_DIAG_DUMP^9 measurements quantified the issue: across 5 samples (3
   idle + 2 crouch), ^8delta head- neck Z = 10.85^9 was constant regardless of pose,
@@ -31,14 +32,16 @@ neck-base to top-of-head.
 ^7Live-test verification^9 on a dedicated Linux test server, multi-pose:
 
 * dump #1 (active combat, torsoBacklerp=0.108): ^8delta head-neck Z = 6.45^9 [OK]
+
 * dump #2 (animation transition, torsoBacklerp=-0.359): ^8delta head-neck Z =
   ^83.35^9, ^8|delta| = 5.80^9 (pose- distorted, expected during fast turn/look)
+
 * dump #3 (active combat, torsoBacklerp=0.632): ^8delta head-neck Z = 6.21^9 [OK]
 
 Anatomical target (delta_z in [5, 7]) hit on stable poses; animation-transition
 edge cases vary but |delta| stays in the 6-unit ballpark.
 
-^dStage 3 - cgame ^8MatrixWeight^d torso-axis fix
+^3Stage 3 - cgame ^8MatrixWeight^3 torso-axis fix
 
 The cgame visualisation function ^8vg_mdx_compute_bone_axis_local^9 in
 ^8cg_vanguard_mdx.c^9 was skipping the ^8MatrixWeight(torsoAxis, torso_weight)^9 step
@@ -60,13 +63,13 @@ update at the end of ^8vg_mdx_compute_bone_axis_local^9 to compose the weighted
 torso rotation into the bone basis. Bones with ^8torso_weight = 0^9 (legs/pelvis)
 are unchanged because ^8MatrixWeight^9 with weight=0 is identity.
 
-^dDiagnostic infrastructure carried forward
+^3Diagnostic infrastructure carried forward
 
 The ^8VG_DIAG_DUMP^9 block and ^8vanguard_diag_dump^9 cvar from rc3 stay in qagame for
 future Phase 7.0.x recons. Cvar-gated on ^8vanguard_hitbox_debug 1^9 (default 0)
 plus the explicit manual trigger; off by default, no production cost.
 
-^dFiles touched
+^3Files touched
 
 * ^8etmain/animations/human_base.hit^9 - Change: ^8_vg_head^9 offset 6.5 -> 2.0; comment
   block updated
@@ -75,23 +78,29 @@ plus the explicit manual trigger; off by default, no production cost.
 * ^8src/cgame/cg_vanguard_mdx.c^9 - Change: new ^8vg_mdx_MatrixWeight^9 helper;
   ^8vg_mdx_compute_bone_axis_local^9 torso-mix step added
 
-^dLive-test path (6 tests from ^8docs/notes/PHASE_7_0_1_AUDIT.md^d Sec. H)
+^3Live-test path (6 tests from ^8docs/notes/PHASE_7_0_1_AUDIT.md^3 Sec. H)
 
 1. HEAD on visible nose -> expect HIT impactpoint=1
+
 2. HEAD-side displacement (8 units lateral) -> expect REJECT
+
 3. CHEST -> expect HIT impactpoint=2
+
 4. SHOULDER -> expect HIT impactpoint=5/6
+
 5. Pose variation (crouch) -> tests 1+3+4 still hit
+
 6. ^8vanguard_hitbox_strict 0^9 -> falls through to legacy
 
 Pass criteria: 5 of 6 produce hits at the visible mesh, test 2 rejects, test 6
 falls through.
 
-^dKnown limitations
+^3Known limitations
 
 * ^7Capsule coverage gaps deferred to v0.5.3.^9 The Phase 6 ^8human_base.hit^9 capsule
   placement may still leave dead zones (Hals/Kragen, knee/groin border) - those
   measurements will use this rc3 diagnostic toolchain in a separate session.
+
 * ^7Animation-transition pose distortion.^9 Dump #2 in the validation showed a 3.35
   delta_z during an animation transition (negative torsoBacklerp). Expected -
   bone-axis interpolation can briefly distort bone-local-X projection onto

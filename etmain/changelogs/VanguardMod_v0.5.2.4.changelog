@@ -9,7 +9,7 @@ zipping. The brand string never made it onto end users' disks, forcing wahke to
 copy ^8description.txt^9 by hand on the test PC just to see ^8^^88^8Vanguard^^77^8Mod^9 in the
 engine's mod selector.
 
-^dWhat changed
+^3What changed
 
 * ^8.github/workflows/release.yml^9 - both ^8Assemble server ZIP^9 and ^8Assemble client
   ^8ZIP^9 steps now ^8cp build/vanguard/description.txt "${STAGING}/vanguard/"^9 before
@@ -18,7 +18,7 @@ engine's mod selector.
   v0.5.2.3 release notes) so future maintainers don't accidentally drop the file
   on a re-sync.
 
-^dWhat did NOT change
+^3What did NOT change
 
 * ^7NECK capsule^9 - already shipped correctly in v0.5.2.3.
   ^8etmain/animations/human_base.hit:175^9 carries ^8HIT body _vg_neck radius 4
@@ -30,11 +30,13 @@ engine's mod selector.
   ^8g_debugHitboxes 1^9, the cause is local pak loading (an older
   ^8vanguard_v0.5.2.x.pk3^9 shadowing the new one) - see "Verifying the deployed
   pk3" below. ^7No source change in v0.5.2.4.^9
+
 * ^7HEAD radius 7^9 - still ^8radius 7^9 on line 162 of the shipped ^8human_base.hit^9.
   Verified the same way.
+
 * ^7ARM cylinders^9 - TAG bridges + 4 HIT blocks all present in the shipped pk3.
 
-^dVerifying the deployed pk3 on a test PC
+^3Verifying the deployed pk3 on a test PC
 
 If ^8g_debugHitboxes 1^9 shows HEAD/CHEST/GUT/SHOULDER but no NECK sphere - and the
 running build is supposedly v0.5.2.4+ - the local pk3 is likely stale or
@@ -44,16 +46,19 @@ shadowed:
    ^8vanguard_v0.5.2.2.pk3^9 and ^8vanguard_v0.5.2.4.pk3^9 coexist, the engine loads
    both and a future filename collision (e.g. a hand-rolled ^8vanguard.pk3^9) could
    shadow the new one.
+
 2. In-game: ^8\fs_referencedPakNames^9 lists every pk3 the renderer loaded. The
    newest ^8vanguard_v*^9 should appear; if it does not, the file is in the wrong
    directory.
+
 3. Server-side: ^8\sv_referencedPakNames^9 mirrors what the server pushed to the
    client.
+
 4. As a one-shot sanity check, ^8unzip -p vanguard/vanguard_v*.pk3
    ^8animations/human_base.hit | grep _vg_neck^9 from the OS shell should print at
    least three lines (TAG + HIT + the spine box's bone reference).
 
-^dWhy this is a single-purpose release
+^3Why this is a single-purpose release
 
 Phase 7.0 lesson #3 (^8docs/notes/PHASE_7_0_2_AUDIT.md^9 and ^8PHASE_7_3_AUDIT.md^9 Sec.
 7): crash-bugs vs. tuning-bugs vs. deployment bugs each ship in their own
@@ -61,12 +66,13 @@ release. v0.5.2.4 is only the deployment fix. No source code is touched, no
 behaviour changes, no live-test required beyond confirming the staged
 ^8description.txt^9 actually appears in the published ZIPs.
 
-^dVerification (release-time)
+^3Verification (release-time)
 
 Once tagged + pushed, the workflow run for ^8v0.5.2.4^9 should produce:
 
 * ^8vanguard-v0.5.2.4-client.zip^9 containing ^8vanguard/description.txt^9 +
   ^8vanguard/vanguard_v0.5.2.4.pk3^9.
+
 * ^8vanguard-v0.5.2.4-server.zip^9 containing the same plus all .so/.dll modules and
   the omni-bot runtime.
 

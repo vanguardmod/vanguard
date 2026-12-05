@@ -18,10 +18,12 @@ This release adds throttled logging at that exact failure path:
 * ^7Per-bone-name throttle.^9 Each distinct bone-name prints at most once per second
   per cgame instance. With 10 capsules at 60 Hz that prevents 600 prints/sec
   spam if all ten fail.
+
 * ^7Refent context.^9 Each line emits ^8bone='<name>'^9, ^8frameModel=<qhandle>^9,
   ^8frame=<int>^9, ^8torsoFrame=<int>^9 so we can tell whether the failure is structural
   ("bone unknown to every model") or transient ("frameModel == 0 first frame
   after spawn").
+
 * ^7No cvar gate.^9 The diagnostic always prints in v0.3.7 because we want a
   30-second live-test session to capture the full set of failing bones without
   requiring an admin to flip a toggle. The output is conditional on the failure

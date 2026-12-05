@@ -2603,7 +2603,13 @@ void CG_DrawSpectator(hudComponent_t *comp)
 	}
 	else
 #endif
-	if (cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR || cg.generatingNoiseHud)
+	/* VANGUARD (v0.11.1): hidden while a UI menu is open, like the
+	 * spectator hints (CG_DrawSpectatorMessage): the centred
+	 * "SPECTATOR" sat behind the admin menu's CLOSE button and the
+	 * changelog's button row and showed through as a ghost label. The
+	 * HUD editor's preview (generatingNoiseHud) always shows it. */
+	if (cg.generatingNoiseHud
+	    || (cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR && !(trap_Key_GetCatcher() & KEYCATCH_UI)))
 	{
 		s = CG_TranslateString(va("%s", "SPECTATOR"));
 	}
@@ -2956,6 +2962,18 @@ void CG_DrawSpectatorMessage(hudComponent_t *comp)
 	static int lastconfigGet = 0;
 
 	if (cgs.clientinfo[cg.clientNum].shoutcaster)
+	{
+		return;
+	}
+
+	/* VANGUARD (v0.11.1): no "Press <key> to open Limbo Menu / follow"
+	 * hints while a UI menu (ESC menu, admin menu, changelog...) is
+	 * open. The menus are drawn semi-transparent over the HUD, so the
+	 * three white lines showed through the buttons and read like part
+	 * of the menu; they only matter when the player can act on them,
+	 * i.e. with the menu closed. The HUD editor's preview
+	 * (generatingNoiseHud) keeps them. */
+	if ((trap_Key_GetCatcher() & KEYCATCH_UI) && !cg.generatingNoiseHud)
 	{
 		return;
 	}

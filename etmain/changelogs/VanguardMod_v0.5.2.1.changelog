@@ -14,13 +14,15 @@ needed. v0.5.2.1 reverts the HEAD offset back to 6.5 in both ^8human_base.hit^9 
 ^8cg_vanguard_dev.c^9. Stage 3 (cgame ^8MatrixWeight^9) and the diagnostic
 infrastructure stay - those were independently correct.
 
-^dChanges
+^3Changes
 
 * ^8etmain/animations/human_base.hit^9: ^8_vg_head^9 offset ^82.0 0 0^9 -> ^86.5 0 0^9. Comment
   block updated to document the v0.4.2-v0.5.1-v0.5.2-v0.5.2.1 magnitude history
   and why the v0.5.2 retune was wrong.
+
 * ^8src/cgame/cg_vanguard_dev.c^9: ^8vg_hit_areas[]^9 HEAD entry ^8{ 2.0f, 0, 0 }^9 -> ^8{
   ^86.5f, 0, 0 }^9. Same comment update.
+
 * ^8src/game/g_combat.c^9: ^8VG_DIAG_DUMP^9 block extended with three new
   ^8head_bone.axis[k] (bone-local +X/+Y/+Z)^9 lines showing the head bone's
   WORLD-frame axis matrix. Makes any future offset tuning data-driven:
@@ -30,7 +32,7 @@ infrastructure stay - those were independently correct.
   the player's. Useful for e.g. shifting the capsule centre forward of the bone
   if a future mesh measurement shows skull-centre is forward of Bip01 Head.
 
-^dWhy the v0.5.2 retune was wrong
+^3Why the v0.5.2 retune was wrong
 
 Phase 7.0.1's original bug report described capsules as "systematisch LATERAL
 versetzt" (sideways, not vertical). That was the cgame ^8MatrixWeight^9 skip -
@@ -50,29 +52,38 @@ centre down to chin level, leaving the sphere covering upper-neck to eye-level -
 missing the upper half of the head, exactly what the live-test screenshots
 showed.
 
-^dVerification
+^3Verification
 
 Local rebuild + diagnostic test on a dedicated Linux server:
 
 * ^8human_base.hit^9 shipped in pk3: ^8offset 6.5 0 0^9 [OK]
+
 * 4 of 4 manual ^8vanguard_diag_dump 1^9 triggers fired correctly across active
   combat
+
 * ^8delta head-neck Z^9 measurements: 9.40, 9.49, 9.72, 10.78 (previously ~10.85;
   small variance from animation pose relative to bone-rest pose)
+
 * ^8head_bone.axis[0]^9 (bone-local +X) consistently projects ~(small_x, small_y,
   +0.96-0.97) onto world - confirms the +X axis is the up-the-skull / vertical
   direction across all sampled poses, validating the v0.4.2 axis decision.
+
 * ^8head_bone.axis[1]^9 (bone-local +Y) tracks the head's looking-forward direction
   (matches ^8refent.axis[0]^9 when head and body align; differs by head-yaw when
   looking around).
 
-^dLive-test path (unchanged from v0.5.2)
+^3Live-test path (unchanged from v0.5.2)
 
 1. HEAD on visible nose -> expect HIT impactpoint=1
+
 2. HEAD-side displacement (8 units lateral) -> expect REJECT
+
 3. CHEST -> expect HIT impactpoint=2
+
 4. SHOULDER -> expect HIT impactpoint=5/6
+
 5. Pose variation (crouch) -> tests 1+3+4 still hit
+
 6. ^8vanguard_hitbox_strict 0^9 -> falls through to legacy
 
 If 6/6 green, tag v0.5.2.1. If the head sphere is still off, the

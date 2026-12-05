@@ -8,10 +8,11 @@ byte-identical to upstream. Memory #8's vg_fun feature roadmap progresses:
 Falldamage (v0.7.1) and Double-Jump (v0.7.2) both shipped; xp-save, fast-reload,
 class-modifiers remain on the backlog.
 
-^dvg_fun feature: Double-Jump
+^3vg_fun feature: Double-Jump
 
 * feat(movement): ^8vg_fun_doublejump^9 master toggle + 3 sub-cvars enable a second
   mid-air jump. Cup mode (vg_fun=0) preserves engine single-jump behaviour.
+
 * 4 new cvars (all CVAR_ARCHIVE):
   * ^8vg_fun_doublejump^9 (default ^80^9) - master toggle
   * ^8vg_fun_doublejump_height^9 (default ^8270^9 = engine ^8JUMP_VELOCITY^9) - second-jump
@@ -21,65 +22,78 @@ class-modifiers remain on the backlog.
   * ^8vg_fun_doublejump_stamina^9 (default ^80^9 = no cost) - sprint-bar drain per
     double-jump (units of 100 on STAT_SPRINTTIME's 0..20000 scale)
 
-^dImplementation
+^3Implementation
 
 * New ^8PMF_VG_DOUBLEJUMPED = 128^9 flag in ^8pm_flags^9 (bit 7, free in upstream layout
   - sits between ^8PMF_TIME_KNOCKBACK^9 bit 6 and ^8PMF_TIME_WATERJUMP^9 bit 8). Tracks
   "second-jump-used-this-airtime" state.
+
 * ^8PM_CheckJump^9 (^8bg_pmove.c:822^9) modified in-place: eligibility check at top,
   gates the existing 850ms ^8PM_JUMP_DELAY^9 anti-bunnyhop on ^8!canDoubleJump^9,
   executes the second jump with the configurable height + sets the flag + drains
   stamina.
+
 * ^8PM_GroundTrace^9 (^8bg_pmove.c:~2078^9) clears ^8PMF_VG_DOUBLEJUMPED^9 at the landing
   instant (^8groundEntityNum^9 NONE -> real entity), restoring second-jump credit
   per airtime.
+
 * New helper ^8vg_pm_cvar_int^9 in ^8bg_pmove.c^9 reads cvars via
   ^8trap_Cvar_VariableStringBuffer^9 (available in ^7both^9 cgame and qagame syscalls -
   ^8trap_Cvar_VariableIntegerValue^9 is qagame-only). Ensures cgame prediction
   agrees with qagame authoritative pmove.
 
-^dCup-orthodox preservation
+^3Cup-orthodox preservation
 
 * ^8vg_fun=0^9 short-circuits all double-jump logic via the master-gate check;
   eligibility evaluation returns false immediately
+
 * Engine's 850ms ^8PM_JUMP_DELAY^9 cooldown stays active in the standard branch (no
   bunnyhop regression)
+
 * Phase 6 multi-region hitbox / Phase 7 strict-mode / Phase 8.0a NULL-guard /
   Phase 8.0b Falldamage all untouched (movement layer is independent of damage /
   hitbox layers)
+
 * WolfGuard imposes zero constraints - current ^8wg_interface_t^9 (v0.6.0) has no
   per-frame velocity-check hook (only
   init/shutdown/client_connect/disconnect/frame). Future protected builds with
   velocity-check hooks can whitelist via ^8pm_flags & PMF_VG_DOUBLEJUMPED^9.
 
-^dCI
+^3CI
 
 * New gate in ^8.github/workflows/ci.yml^9 build-linux job: ^8strings | grep -c
   ^8"vg_fun_doublejump"^9 must return >= 4 (catches accidental drop of any cvar
   registration).
 
-^dVerification (local)
+^3Verification (local)
 
 * [OK] Build green for qagame + cgame + ui + tvgame + mod_pk3 (with
   ^8-Werror=implicit-function-declaration^9 plus standard warnings - zero warnings
   emitted)
+
 * [OK] CI gate sim: 4 cvar names found exactly (^8vg_fun_doublejump^9, ^8_height^9,
   ^8_classes^9, ^8_stamina^9)
+
 * [OK] Phase 8.0a NULL-guard at ^8g_combat.c:1781-1784^9 intact (static grep)
+
 * [OK] Regression: vg_Fun_GetInt + vg_Hitbox_IsActive + WG_Active +
   vg_perf_traces_total + mdx_hit_test all alive in qagame.so
 
-^dOut of scope (deferred per audit Sec. 11)
+^3Out of scope (deferred per audit Sec. 11)
 
 * ^7Triple-jump^9 - Tier 2; defer indefinitely unless concrete demand surfaces
+
 * ^7Per-class height^9 (e.g. light-class jumps higher) - Tier 2
+
 * ^7Jump-pads / map entities^9 - Phase 13+ territory
+
 * ^7Diagnostic cvar ^8vanguard_diag_doublejump^9 - server-side hook needed in
   ^8g_active.c::ClientThink^9; deferred to v0.7.2.x if cup-tester demand surfaces
   (cgame can't directly log because it's shared bg_pmove code)
+
 * ^7WolfGuard whitelist flag^9 - current WG has no velocity-check; documented for
   v0.8.x
 
-^dReference
+^3Reference
 
 * Audit: ^8docs/notes/PHASE_12_DOUBLEJUMP_RECON.md^9

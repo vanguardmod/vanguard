@@ -10,18 +10,21 @@ netcode tuning without editing ^8server.cfg^9. Phase 7.3 (movement) and Phase 7.
   * ^8public^9 (no-op, byte-identical to v0.4.x)
   * ^8cup^9 (sv_fps 40, g_antilag 1, g_antiwarp 1)
   * ^8custom^9 (admin owns server.cfg, profile flag advertises intent)
+
 * ^7Cup preset is verified, not just set.^9 Each ^8trap_Cvar_Set^9 call is followed by a
   ^8trap_Cvar_VariableIntegerValue^9 read-back; mismatches log a yellow ^8VG_Netcode:
   ^8WARNING ...^9 line pointing the admin at the documented escape hatch. Catches
   the Pterodactyl / managed-host case where engine cvars are locked at the layer
   above qagame.
+
 * ^8vanguard_competitive.cfg^9 gains one line: ^8set vanguard_netcode_profile "cup"^9.
+
 * ^8docs/CUP_VS_PUBLIC.md^9 documents what each profile does, the lag-comp contains
   multi-region finding from Phase A audit, the ^8MAX_CLIENT_MARKERS=40^9
   history-window math at sv_fps 40, the Pterodactyl gotcha, and three ways for
   admins to verify which profile is active.
 
-^dPhase 7.2 Sub-Goal 1 - already correct (no code change)
+^3Phase 7.2 Sub-Goal 1 - already correct (no code change)
 
 Phase A recon (^8docs/notes/PHASE_7_2_AUDIT.md^9) found that ETLegacy's lag-comp
 infrastructure (^8G_StoreClientPosition^9 / ^8G_AdjustSingleClientPosition^9) already
@@ -32,14 +35,14 @@ the antilag layer rewinds. The recon question was a worry rather than a bug;
 documented in ^8docs/CUP_VS_PUBLIC.md^9 so future maintainers don't repeat the
 trace.
 
-^dPhase 7.2 Sub-Goal 3 - antiwarp via cup preset
+^3Phase 7.2 Sub-Goal 3 - antiwarp via cup preset
 
 The cup preset re-asserts ^8g_antiwarp 1^9 (already default in v0.4.x, but a
 server-config drift could have turned it off). Per-client warp-incident
 diagnostic logging is deferred to a follow-up ticket - wait for a cup operator
 to actually need it before adding the infrastructure.
 
-^dRelease-helper script
+^3Release-helper script
 
 New ^8scripts/release.sh^9 automates the pre-flight portion of cutting a release:
 working-tree-clean check, branch check, repo-name auto- detect,
@@ -48,7 +51,7 @@ reminder, and printing the exact ^8git add / commit / push / tag / push --tags^9
 sequence the admin then runs by hand. ^7Does not auto-execute git commands^9 - the
 actual release decision stays a manual step.
 
-^dLag-comp history window - accepted limitation
+^3Lag-comp history window - accepted limitation
 
 The cup preset bumps ^8sv_fps^9 from 20 to 40, which halves the lag-comp rewind
 history ^8MAX_CLIENT_MARKERS = 40^9 (^8g_local.h:912^9) covers - from 2 seconds at
@@ -67,12 +70,12 @@ hypothetical Phase 7.2.1 ticket. Not pre-emptively shipped because the constant
 is referenced by modular arithmetic across ^8g_antilag.c^9 and a change wants its
 own validation pass. v0.5.0 ships with the existing 40-marker ring.
 
-^dNo gameplay changes vs v0.4.4
+^3No gameplay changes vs v0.4.4
 
 Out of the box, a v0.5.0 server with ^8vanguard_netcode_profile^9 unset (or set to
 ^8public^9) behaves byte-identically to v0.4.4. The profile is opt-in.
 
-^dWhat's NOT in this release
+^3What's NOT in this release
 
 Phase 7.3 (movement physics), Phase 7.4 (UI / HUD changes), and Phase 7.1
 (sounds) all deferred to subsequent v0.5.x releases. Tight-hitbox capsule tuning

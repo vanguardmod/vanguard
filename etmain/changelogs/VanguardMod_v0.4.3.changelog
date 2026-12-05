@@ -2,7 +2,7 @@
 
 Three changes shipped together:
 
-^dStrict-hitbox mode (server-side)
+^3Strict-hitbox mode (server-side)
 
 ^8G_Damage^9's multi-region branch (^8g_combat.c^9, gated on ^8vg_Hitbox_IsActive() &&
 ^8weapon-is-headshot^9) used to fall through to the legacy chain when ^8mdx_hit_test^9
@@ -16,16 +16,19 @@ exactly the behaviour competitive players had been complaining about.
   ^8mdx_hit_test^9 miss inside the multi-region branch returns immediately from
   ^8G_Damage^9 instead of falling through. The trace is treated as a clean miss; the
   broad-phase tolerance no longer leaks into the damage path.
+
 * ^7Cup-compatibility:^9 ^8set vanguard_hitbox_strict 0^9 restores the v0.4.x
   byte-identical behaviour for organisers who need to lock a tournament to the
   legacy semantics.
+
 * ^7Diagnostic note:^9 under ^8vanguard_hitbox_debug 1^9 each rejection emits one
   ^8VG_DIAG: strict-hitbox reject ...^9 line so admins can audit the rejection rate
   during a tuning session.
+
 * Non-headshot weapons (explosives, throwables) are unaffected - they don't
   enter the multi-region branch in the first place.
 
-^dCgame hitbox position-lag fix
+^3Cgame hitbox position-lag fix
 
 The visualisation in v0.4.0-v0.4.2 manually rebuilt its body refEntity from
 ^8cent->lerpOrigin^9 / ^8cent->lerpAngles^9 / ^8cent->pe.legs.*^9, which produced a visible
@@ -44,28 +47,34 @@ The v0.4.2 ^8VG_DIAG: Bip01 Head bone-axis^9 one-shot diagnostic print is remove
 this release - the bone-axis convention is now well understood and documented in
 ^8docs/notes/CGAME_BONE_CALC_RECON.md^9.
 
-^dSPDX copyright headers + LICENSE / COPYRIGHT / NOTICE
+^3SPDX copyright headers + LICENSE / COPYRIGHT / NOTICE
 
 Long-overdue legal hygiene pass.
 
 * ^7SPDX-License-Identifier headers^9 added to all VanguardMod-specific source files
   (cgame ^8cg_vanguard_*^9, game ^8g_vanguard_*^9, the WolfGuard public surface, the
   test-server launcher, the Vanguard cmake modules, the bootstrap script).
+
 * ^7SPDX modifications block^9 appended to imported ETLegacy files that VanguardMod
   has touched (^8g_mdx.{c,h}^9, ^8bg_animgroup.c^9, ^8bg_public.h^9, ^8g_combat.c^9,
   ^8cmake/ETLVersion.cmake^9, ^8cmake/ETLBuildMod.cmake^9). The original upstream
   copyright headers are kept verbatim - the Vanguard block sits below them and
   only covers our changes.
+
 * ^8LICENSE^9 cleaned up - the placeholder GPL-2.0 paragraph is replaced by an
   actual SPDX-tagged GPL-3.0-or-later notice that points at ^8COPYING.txt^9 (which
   already carries the full GPL-3.0 text from the upstream import).
+
 * ^7New ^8COPYRIGHT^9 root file lists the primary VanguardMod copyright holders and
   points at ^8git shortlog^9 for the contributor list.
+
 * ^7New ^8NOTICE^9 root file acknowledges ETLegacy, Wolfenstein: Enemy Territory,
   Quake III Arena, cJSON, and the Zinx Verituse MDX bone math - the third-party
   stack VanguardMod is built on, with each component's license terms.
+
 * ^7Markdown docs^9 under ^8docs/^9 get a Copyright Notice footer so the same SPDX
   information is reachable from documentation consumers.
+
 * ^7Asset header^9 added to ^8etmain/animations/human_base.hit^9
   * the ^8.hit^9 format supports ^8//^9 comments at the top so the SPDX block is visible
     to anyone inspecting the asset.
