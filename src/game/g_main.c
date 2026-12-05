@@ -4754,6 +4754,8 @@ void G_RunFrame(int levelTime)
 	 * frame into their cache (g_vg_funmods.c), so the per-client hooks
 	 * never query the cvar system themselves. */
 	vg_FunMods_Refresh();
+	/* Fun group explosives & projectiles (g_vg_fun_explosives.c), same idea. */
+	vg_FunB_Refresh();
 
 	level.axisAirstrikeCounter   -= level.frameTime;
 	level.alliedAirstrikeCounter -= level.frameTime;

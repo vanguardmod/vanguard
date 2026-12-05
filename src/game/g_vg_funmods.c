@@ -1077,6 +1077,8 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	{
 		VG_FM_ADD(vg_Tr("medics drag bodies"));
 	}
+	/* Explosives & projectiles group (g_vg_fun_explosives.c). */
+	vg_FunB_AddInfo(buf, size);
 
 #undef VG_FM_ADD
 }

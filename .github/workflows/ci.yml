@@ -163,6 +163,18 @@ jobs:
           set -euo pipefail
           tests/funmap/run_tests.sh
 
+      - name: Fun-mode explosives core tests (party pattern, steering, hit tests)
+        run: |
+          # The maths behind the explosives & projectiles fun group
+          # (src/game/g_vg_fun_explosives_core.c, SDK-free): the
+          # party-panzer pattern parser, the turn-rate limited steering
+          # of guided/homing rockets, the bullet-vs-projectile ray test,
+          # the grenade-kick cone and the splash fall-off. Pinned here
+          # (C90, -pedantic -Werror) because a sign error would not
+          # crash, it would just play wrong.
+          set -euo pipefail
+          tests/funexplosives/run_tests.sh
+
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |
           # The admin system's decisions (who may do what to whom,

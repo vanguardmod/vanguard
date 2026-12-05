@@ -5,6 +5,37 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Fun mode: explosives & projectiles
+
+Five new fun features (all off by default, ignored on cup servers,
+settable by maps; details and every setting in `docs/VG_FUN_MODE.md`):
+
+- **Grenade kicking** (`vg_fun_kick`): walk up to a grenade, smoke can,
+  airstrike canister, dynamite or satchel and press `+activate` to kick
+  it away. Force, lift, reach, cone, cooldown, who becomes the owner,
+  classes and teams are configurable. A player standing in front is
+  still shoved as before.
+- **Party panzer** (`vg_fun_partypanzer`): one panzer shot fires a
+  pattern of rockets (default: an X of 9; any pattern up to 5×5), with
+  spread, damage, per-shot and map-wide caps and a cooldown.
+  **Medpack panzer** (`vg_fun_panzer_suicides`): after N panzer
+  self-kills on a map the player's panzer fires med packs.
+- **Rocket physics**: rocket speed (`vg_fun_rocket_speed`), falling
+  rockets (`vg_fun_rocket_gravity`), and guided (follow your crosshair)
+  or homing (seek the nearest visible enemy) rockets
+  (`vg_fun_rocket_guided`), with turn rate, seeker range/cone, a
+  lock-on warning and a cap on steered rockets.
+- **Shootable projectiles** (`vg_fun_vulnerable`): bullets and
+  explosions blow up rockets in flight, grenades, satchels, dynamite,
+  mortar shells, or cancel an airstrike before it is called. Hit
+  points, hit size, team rule, kill credit and delay are configurable;
+  bullets use the shooter's view time so fast rockets can be hit.
+- **Dynamite**: configurable fuse (`vg_fun_dynamite_time`) and chain
+  reactions (`vg_fun_dynamite_chain`: dynamite sets off dynamite, or
+  any explosion does) with radius, delay, unarmed and team options.
+- New server log lines: `Kick:`, `Projectile_Destroyed:`,
+  `Dynamite_Chain:`; new German translations for all new player texts.
+
 ### Fun mode: room for more settings
 
 - The internal list of fun-mode settings (`vg_fun_*`) holds up to 512
