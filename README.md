@@ -85,7 +85,7 @@ features (all off / at cup values unless `vg_fun 1`):
 | Goomba stomp | `vg_fun_goomba`, `_damage` | unreleased |
 | Weapon wars (panzer / sniper / rifle / knife) | `vg_fun_weaponwar`, `_ammo_regen`, `_damage`, `_reload` | unreleased |
 | Headshot-only, instagib | `vg_fun_headshotonly`, `vg_fun_instagib` | unreleased |
-| Infinite sprint, low gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav` | unreleased |
+| Infinite sprint, low gravity, free gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav`, `vg_fun_gravity` | unreleased |
 | Health / ammo regeneration | `vg_fun_regen_health`, `_regen_health_delay`, `vg_fun_regen_ammo` | unreleased |
 | Knockback multiplier | `vg_fun_knockback` | unreleased |
 | Medics drag wounded teammates | `vg_fun_dragbodies` | unreleased |
@@ -93,6 +93,14 @@ features (all off / at cup values unless `vg_fun 1`):
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
 same list on join and with `/vg_funinfo`. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
+
+**For mappers:** a map can choose its own fun settings (e.g. always
+`vg_fun_weaponwar sniper`, or `vg_fun_gravity 200` on a moon map) with
+worldspawn keys in the .bsp or a sidecar file `maps/<mapname>.vgfun` in
+its pk3. They apply only in fun mode, only for that map, never write
+the operator's cvars and can be switched off with
+`vg_fun_mapsettings 0`. Only `vg_fun_*` gameplay settings are allowed,
+never `vg_fun` itself. See [For mappers](docs/VG_FUN_MODE.md#for-mappers).
 
 ### Netcode profiles
 

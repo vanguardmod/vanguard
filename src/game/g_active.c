@@ -1430,7 +1430,12 @@ void ClientThink_real(gentity_t *ent)
 	}
 
 	client->ps.aiState = AISTATE_COMBAT;
-	client->ps.gravity = g_gravity.value;
+	/* VanguardMod fun mode: vg_fun_gravity replaces g_gravity as the
+	 * player's base gravity when it is set (0 = off -> g_gravity, the
+	 * stock line; always g_gravity in cup mode). Precedence, see
+	 * docs/VG_FUN_MODE.md: vg_fun_gravity sets the base, vg_fun_lowgrav
+	 * then scales it. Both come from the fun cache (incl. map settings). */
+	client->ps.gravity = vg_FunGravity_Base(g_gravity.value);
 	/* VanguardMod fun mode: vg_fun_lowgrav scales the player gravity
 	 * (1.0 = off, always 1.0 in cup mode). g_gravity itself is never
 	 * changed, so nothing has to be restored; ps.gravity is networked and

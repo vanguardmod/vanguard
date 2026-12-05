@@ -149,6 +149,20 @@ jobs:
           set -euo pipefail
           tests/vg_link/run_tests.sh
 
+      - name: Fun-mode map settings core tests (whitelist, values, sidecar parser)
+        run: |
+          # Maps can suggest fun settings (worldspawn keys "vg_fun_*" or
+          # maps/<mapname>.vgfun, docs/VG_FUN_MODE.md "For mappers").
+          # The whitelist that keeps a map away from vg_fun itself, the
+          # operator switch vg_fun_mapsettings and every non-fun cvar,
+          # the value check and the sidecar parser live in the SDK-free
+          # src/game/g_vg_funmap_core.c and are pinned here (C90,
+          # -pedantic -Werror). The game smoke test
+          # (tests/funmap/smoke.sh) needs a server build and the WET
+          # assets and is run by hand.
+          set -euo pipefail
+          tests/funmap/run_tests.sh
+
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |
           # The admin system's decisions (who may do what to whom,

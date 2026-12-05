@@ -34,7 +34,7 @@
  *   headshot-only   vg_fun_headshotonly
  *   instagib        vg_fun_instagib
  *   infinite sprint vg_fun_infinitesprint   (pmove only: bg_pmove.c)
- *   low gravity     vg_fun_lowgrav
+ *   low gravity     vg_fun_lowgrav (scale), vg_fun_gravity (absolute base)
  *   regeneration    vg_fun_regen_health, _regen_health_delay,
  *                   vg_fun_regen_ammo
  *   knockback       vg_fun_knockback
@@ -55,6 +55,14 @@
  * so instead vg_FunMods_Refresh() reads all pack cvars once per server
  * frame (G_RunFrame) into s_fm and the hooks only read s_fm. A change
  * made by an admin therefore takes effect on the next server frame.
+ *
+ * Map settings
+ * ------------
+ * A map can suggest values for these cvars (worldspawn keys or
+ * maps/<mapname>.vgfun, see g_vg_funmap.c). They reach this file through
+ * the same vg_Fun_Get* helpers, so nothing here needs to know whether a
+ * value came from the operator or from the map; only the info lines
+ * below name the map settings separately.
  *
  * Clean-room note
  * ---------------
@@ -135,6 +143,7 @@ typedef struct
 	qboolean infiniteSprint;   /* vg_fun_infinitesprint (info only here)        */
 
 	float lowGrav;             /* gravity scale, 0.1..1.0, 1.0 = off            */
+	int gravity;               /* player base gravity, 100..1600, 0 = off       */
 	int regenHealth;           /* HP per second, 0..100, 0 = off                */
 	int regenHealthDelay;      /* seconds without damage first, 0..60           */
 	int regenAmmo;             /* seconds per clip, 0..300, 0 = off             */
@@ -161,7 +170,11 @@ static vg_weaponwar_t vg_FM_ParseWeaponWar(const char *s)
 {
 	static char lastWarned[32] = "";
 
-	if (!s[0])
+	/* "off" / "none" are explicit spellings of "no weapon war": a map
+	 * setting cannot be empty (g_vg_funmap_core.c refuses empty values),
+	 * so a map that wants to switch a server-wide weapon war off for
+	 * itself writes "off". Accepted silently, without the typo hint. */
+	if (!s[0] || !Q_stricmp(s, "off") || !Q_stricmp(s, "none"))
 	{
 		return VG_WW_NONE;
 	}
@@ -212,6 +225,19 @@ void vg_FunMods_Refresh(void)
 
 	/* Low gravity only lowers: values >= 1.0 (and cup mode) are "off". */
 	s_fm.lowGrav          = Com_Clamp(0.1f, 1.0f, vg_Fun_GetFloat("vg_fun_lowgrav", 1.0f));
+	/* Absolute player gravity: 0 or less = off (g_gravity applies), any
+	 * other value is clamped to 100..1600. Below 100 players would float
+	 * off for many seconds per jump; above 1600 a normal jump barely
+	 * leaves the ground and ps.gravity is a 16-bit network field. */
+	s_fm.gravity = vg_Fun_GetInt("vg_fun_gravity", 0);
+	if (s_fm.gravity > 0)
+	{
+		s_fm.gravity = vg_FM_ClampInt(s_fm.gravity, 100, 1600);
+	}
+	else
+	{
+		s_fm.gravity = 0;
+	}
 	s_fm.regenHealth      = vg_FM_ClampInt(vg_Fun_GetInt("vg_fun_regen_health", 0), 0, 100);
 	s_fm.regenHealthDelay = vg_FM_ClampInt(vg_Fun_GetInt("vg_fun_regen_health_delay", 5), 0, 60);
 	s_fm.regenAmmo        = vg_FM_ClampInt(vg_Fun_GetInt("vg_fun_regen_ammo", 0), 0, 300);
@@ -664,6 +690,22 @@ float vg_FunLowGrav_Scale(void)
 	return s_fm.lowGrav;
 }
 
+/*
+ * Free gravity (vg_fun_gravity). Same approach as low gravity above: only
+ * the per-player ps.gravity changes, g_gravity is never written, so
+ * grenades, items and bodies keep the map's gravity and nothing needs
+ * restoring. Precedence with low gravity: vg_fun_gravity replaces
+ * g_gravity as the *base*, vg_fun_lowgrav still scales that base
+ * (g_active.c multiplies). So "gravity 400" alone gives 400, plus
+ * "lowgrav 0.5" gives 200. Kept as two cvars because lowgrav is the
+ * simple relative switch that works on every map, while gravity is the
+ * absolute value a moon map wants regardless of the server's g_gravity.
+ */
+float vg_FunGravity_Base(float stockGravity)
+{
+	return s_fm.gravity > 0 ? (float)s_fm.gravity : stockGravity;
+}
+
 /* ------------------------------------------------------------------ */
 /* Regeneration                                                       */
 /* ------------------------------------------------------------------ */
@@ -1005,6 +1047,10 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	{
 		VG_FM_ADD("infinite sprint");
 	}
+	if (s_fm.gravity > 0)
+	{
+		VG_FM_ADD(va("gravity %d", s_fm.gravity));
+	}
 	if (s_fm.lowGrav < 1.0f)
 	{
 		VG_FM_ADD(va("low gravity x%.2f", (double)s_fm.lowGrav));
@@ -1032,12 +1078,25 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 void vg_FunMods_PrintActive(gentity_t *ent)
 {
 	char list[MAX_STRING_CHARS];
+	char mapList[MAX_STRING_CHARS];
 
 	vg_FM_BuildActiveList(list, sizeof(list));
+	/* Map settings that apply right now (already included in the active
+	 * list above, because they come through the same helpers); named
+	 * separately so players and admins see that the map chose them. */
+	vg_FunMap_Describe(mapList, sizeof(mapList));
 
 	if (!ent)
 	{
 		G_Printf("^7  Active features:  %s\n", list[0] ? list : "(none)");
+		if (mapList[0])
+		{
+			G_Printf("^7  Map settings:     %s (%s)\n", mapList, level.rawmapname);
+		}
+		else if (vg_FunMap_IgnoredByOperator())
+		{
+			G_Printf("^7  Map settings:     ignored (vg_fun_mapsettings 0)\n");
+		}
 		return;
 	}
 
@@ -1047,6 +1106,14 @@ void vg_FunMods_PrintActive(gentity_t *ent)
 		return;
 	}
 	CP(va("print \"^7Fun mode is on. Active features: ^3%s\n\"", list[0] ? list : "none"));
+	if (mapList[0])
+	{
+		CP(va("print \"^7Set by this map (%s): ^3%s\n\"", level.rawmapname, mapList));
+	}
+	else if (vg_FunMap_IgnoredByOperator())
+	{
+		CP("print \"^7This map suggests fun settings, but the server ignores them (vg_fun_mapsettings 0).\n\"");
+	}
 }
 
 void vg_FunInfo_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
@@ -1059,6 +1126,7 @@ void vg_FunInfo_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 void vg_FunMods_ClientBegin(gentity_t *ent)
 {
 	char list[MAX_STRING_CHARS];
+	char mapList[MAX_STRING_CHARS];
 
 	if (!vg_Fun_IsActive() || (ent->r.svFlags & SVF_BOT))
 	{
@@ -1067,6 +1135,14 @@ void vg_FunMods_ClientBegin(gentity_t *ent)
 	vg_FM_BuildActiveList(list, sizeof(list));
 	if (!list[0])
 	{
+		return;
+	}
+	vg_FunMap_Describe(mapList, sizeof(mapList));
+	if (mapList[0])
+	{
+		/* e.g. "Fun mode: weapon war: sniper (map: weapon war sniper)" -
+		 * tells the joining player the map, not the server, chose it. */
+		CP(va("print \"^7Fun mode: ^3%s^7 (map: ^3%s^7; details: /vg_funinfo)\n\"", list, mapList));
 		return;
 	}
 	CP(va("print \"^7Fun mode: ^3%s^7 (details: /vg_funinfo)\n\"", list));
