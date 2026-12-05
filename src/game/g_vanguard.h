@@ -680,6 +680,8 @@ qboolean vg_Admin_ConsoleCommand(const char *cmd);
 
 /** @brief Register the group's vg_fun_* cvars (from vg_Fun_Init). */
 void vg_FunC_RegisterCvars(void);
+/* g_vg_fun_admin.c: vg_fun_tyranny* cvars of the admin fun commands. */
+void vg_FunAdmin_RegisterCvars(void);
 
 /** @brief Forget per-map state (from vg_Fun_Init, every map start). */
 void vg_FunC_Init(void);

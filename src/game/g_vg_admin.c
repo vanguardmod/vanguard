@@ -129,16 +129,27 @@ static const vg_admin_cmd_t vg_admin_baseCmds[] =
 /* Command table lookup                                                */
 /* ------------------------------------------------------------------ */
 
-/* Total number of commands (base + moderation). */
+/* Total number of commands (base + moderation + fun mode, v0.13.0). */
 static int vg_admin_numCmds(void)
 {
-	return VG_ADMIN_NUM_BASE + vg_admin_numModCmds;
+	return VG_ADMIN_NUM_BASE + vg_admin_numModCmds + vg_admin_numFunCmds;
 }
 
-/* Command i of the combined table. */
+/* Command i of the combined table: base, then moderation, then the
+ * fun-mode commands (g_vg_fun_admin.c) — !help lists them in this
+ * order. */
 static const vg_admin_cmd_t *vg_admin_cmdAt(int i)
 {
-	return i < VG_ADMIN_NUM_BASE ? &vg_admin_baseCmds[i] : &vg_admin_modCmds[i - VG_ADMIN_NUM_BASE];
+	if (i < VG_ADMIN_NUM_BASE)
+	{
+		return &vg_admin_baseCmds[i];
+	}
+	i -= VG_ADMIN_NUM_BASE;
+	if (i < vg_admin_numModCmds)
+	{
+		return &vg_admin_modCmds[i];
+	}
+	return &vg_admin_funCmds[i - vg_admin_numModCmds];
 }
 
 static const vg_admin_cmd_t *vg_admin_findCmd(const char *name)
