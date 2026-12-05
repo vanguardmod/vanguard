@@ -81,14 +81,14 @@ features (all off / at cup values unless `vg_fun 1`):
 | Falldamage tier 2: landing thresholds and stun times | `vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*` | v0.7.4 |
 | Fast-reload | `vg_fun_fastreload_multiplier` | v0.7.4 |
 | Throwing knives (weapalt / MOUSE2 with the knife, pick-up refills) | `vg_fun_throwknives`, `_count`, `_damage`, `_speed`, `_classes`, `_lifetime` | v0.9.0 |
-| Shove with `+activate` | `vg_fun_shove`, `_strength`, `_cooldown` | unreleased |
-| Goomba stomp | `vg_fun_goomba`, `_damage` | unreleased |
-| Weapon wars (panzer / sniper / rifle / knife) | `vg_fun_weaponwar`, `_ammo_regen`, `_damage`, `_reload` | unreleased |
-| Headshot-only, instagib | `vg_fun_headshotonly`, `vg_fun_instagib` | unreleased |
-| Infinite sprint, low gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav` | unreleased |
-| Health / ammo regeneration | `vg_fun_regen_health`, `_regen_health_delay`, `vg_fun_regen_ammo` | unreleased |
-| Knockback multiplier | `vg_fun_knockback` | unreleased |
-| Medics drag wounded teammates | `vg_fun_dragbodies` | unreleased |
+| Shove with `+activate` | `vg_fun_shove`, `_strength`, `_cooldown` | v0.10.0 |
+| Goomba stomp | `vg_fun_goomba`, `_damage` | v0.10.0 |
+| Weapon wars (panzer / sniper / rifle / knife) | `vg_fun_weaponwar`, `_ammo_regen`, `_damage`, `_reload` | v0.10.0 |
+| Headshot-only, instagib | `vg_fun_headshotonly`, `vg_fun_instagib` | v0.10.0 |
+| Infinite sprint, low gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav` | v0.10.0 |
+| Health / ammo regeneration | `vg_fun_regen_health`, `_regen_health_delay`, `vg_fun_regen_ammo` | v0.10.0 |
+| Knockback multiplier | `vg_fun_knockback` | v0.10.0 |
+| Medics drag wounded teammates | `vg_fun_dragbodies` | v0.10.0 |
 | Free gravity (absolute value, e.g. moon maps) | `vg_fun_gravity` | after v0.10.0 (unreleased) |
 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | after v0.10.0 (unreleased) |
 
