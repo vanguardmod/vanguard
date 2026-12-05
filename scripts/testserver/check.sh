@@ -35,7 +35,9 @@ bad() { echo "  FAIL $1"; total=$((total + 1)); }
 count() { if [ -f "$2" ]; then grep -cF -- "$1" "$2"; else echo 0; fi; }
 
 echo "== check: ${1:-}"
-if pgrep -x etlded.x86_64 >/dev/null; then ok "server process"; else bad "server process"; fi
+# The rig's OWN server (pidfile, rig-env.sh): a name match would also
+# pass on any other etlded.x86_64 running on the machine.
+if vg_server_pid >/dev/null; then ok "server process"; else bad "server process"; fi
 if pgrep -x etl.x86_64 >/dev/null; then ok "client process"; else bad "client process"; fi
 
 st="$(vg_rcon status)"
