@@ -85,8 +85,12 @@ menuDef {
 	}
 
 // Inputs used by the player actions //
+// The duration names are wrapped in _() so the i18n extractor finds them;
+// the UI translates every cvarStrList display entry at parse time
+// (ui_parse.c), while the values (10m, 1d, perm) stay untranslated
+// because they are sent to the server as the !ban/!mute duration.
 	EDITFIELDLEFT( LIST_X, 312, LIST_W, 12, _("Reason:"), .2, 9, "ui_vg_adm_reason", 100, 36, _("Reason for kick, ban, mute and warn (optional for kick, ban and mute)") )
-	MULTI( LIST_X, 328, LIST_W, 12, _("Duration:"), .2, 9, "ui_vg_adm_duration", cvarStrList { "10 minutes"; "10m"; "30 minutes"; "30m"; "1 hour"; "1h"; "1 day"; "1d"; "1 week"; "1w"; "Permanent"; "perm" }, _("Duration for ban and mute (permanent bans need the permban permission)") )
+	MULTI( LIST_X, 328, LIST_W, 12, _("Duration:"), .2, 9, "ui_vg_adm_duration", cvarStrList { _("10 minutes"); "10m"; _("30 minutes"); "30m"; _("1 hour"); "1h"; _("1 day"); "1d"; _("1 week"); "1w"; _("Permanent"); "perm" }, _("Duration for ban and mute (permanent bans need the permban permission)") )
 	EDITFIELDLEFT( LIST_X, 344, LIST_W, 12, _("New name:"), .2, 9, "ui_vg_adm_newname", 35, 36, _("New name for RENAME") )
 
 	LABEL( LIST_X, 364, LIST_W, 40, _("Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."), .16, ITEM_ALIGN_LEFT, 0, 8 )
