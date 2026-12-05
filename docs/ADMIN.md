@@ -3,8 +3,9 @@
 Owner decision (2026-12-05): VanguardMod gets its **own** admin system,
 built into the game module (qagame). No Lua suite: release builds are
 configured with `FEATURE_LUA=OFF`, and an admin system is too central to
-depend on an optional scripting layer. A GUI comes later, on top of the
-same commands (see [GUI plan](#gui-plan)).
+depend on an optional scripting layer. Phase 2 adds the in-game admin
+menu on top of the same commands (see [In-game admin menu](#in-game-admin-menu)
+and [GUI plan](#gui-plan)).
 
 This document is the design reference. The user-facing description is
 chapter 3 ("Server Admin") of the manual
@@ -13,7 +14,8 @@ chapter 3 ("Server Admin") of the manual
 Clean-room note: the design and code are VanguardMod's own. Command
 names (`!kick`, `!ban`, `!setlevel`, `!put`, ...) and the idea of
 numbered levels with permission letters follow the public documentation
-of the "shrubbot" family of admin systems, because ET admins know them.
+of the "shrubbot" family of admin systems, because ET admins know them
+(phase 2 adds `!finger`, `!seen`, `!ac` and `!report` in the same spirit).
 No code from closed mods is used; the permission letters are
 VanguardMod's own and do **not** match any other mod one to one.
 
@@ -25,14 +27,18 @@ VanguardMod's own and do **not** match any other mod one to one.
 - [Issuing commands](#issuing-commands)
 - [Targeting players](#targeting-players)
 - [Commands (phase 1)](#commands-phase-1)
+- [Commands (phase 2)](#commands-phase-2)
+- [In-game admin menu](#in-game-admin-menu)
+- [Admin menu protocol](#admin-menu-protocol)
 - [Storage](#storage)
+- [Name history](#name-history)
 - [Local bans and WolfGuard bans](#local-bans-and-wolfguard-bans)
 - [Logging and privacy](#logging-and-privacy)
 - [Security](#security)
 - [Cvars](#cvars)
 - [Code layout and tests](#code-layout-and-tests)
 - [GUI plan](#gui-plan)
-- [Phase 2](#phase-2)
+- [Phase 3](#phase-3)
 
 ## Overview
 
@@ -65,7 +71,7 @@ value WolfGuard and the website (`/vg_link`) use. Consequences:
 - In-game lists show a **short id**: the first 8 hex characters of the
   hash. It is enough to tell players apart and to target one
   (`#1a2b3c4d`), and reveals nothing new (the hash is not reversible).
-- Website accounts (phase 2): `/vg_link` already ties `guid_sha256` to
+- Website accounts (phase 3): `/vg_link` already ties `guid_sha256` to
   a vanguardmod.com account, so a later website admin panel can grant
   levels per account without any new identity in the mod.
 
@@ -115,6 +121,10 @@ to letter strings (key `letters`, see below).
 | `cancelvote` | `c` | `!cancelvote` |
 | `passvote` | `V` | `!passvote` |
 | `rename` | `R` | `!rename` |
+| `finger` | `F` | `!finger` (phase 2) |
+| `seen` | `E` | `!seen` (phase 2) |
+| `adminchat` | `A` | `!ac` / `/ac`, and **receiving** admin chat and player reports (phase 2) |
+| `report` | `T` | `!report` (phase 2; meant for everybody) |
 | `immune` | `!` | cannot be targeted by anyone but the console |
 
 Two keys hold the permissions of a level; both are optional and they
@@ -152,9 +162,9 @@ it:
 
 | Level | Name | Flags |
 |-------|------|-------|
-| 0 | Guest | `help admintest time` |
-| 1 | Regular | + `listplayers` |
-| 2 | Moderator | + `kick mute warn put spec999 showbans` |
+| 0 | Guest | `help admintest time report` |
+| 1 | Regular | + `listplayers seen` |
+| 2 | Moderator | + `kick mute warn put spec999 showbans finger adminchat` |
 | 3 | Admin | + `ban unban lock shuffle swap restart map nextmap cancelvote passvote rename levlist` |
 | 4 | Senior Admin | `*` (everything but `immune`) |
 | 5 | Server Owner | `* immune` |
@@ -163,12 +173,21 @@ An admin record whose level is not defined in the levels file keeps
 its number (protection still works) but has no permissions; the load
 reports it.
 
+**Upgrading from phase 1:** the mod writes the default levels only when
+the levels file is missing, so an existing `vg_adminlevels.cfg` keeps
+its permissions. Levels with `*` get the four new permissions
+automatically; for the others add them by hand (or with the config
+builder) and run `!readconfig` — at least `report` for level 0, so
+players can call an admin.
+
 ## Issuing commands
 
 | Source | Syntax | Rights |
 |--------|--------|--------|
 | Chat (say, team, fireteam) | `!kick foo spam` | the player's level |
 | Client console | `/!kick foo spam` | the player's level |
+| Client console, admin chat | `/ac text` (= `/!ac text`) | the player's level |
+| In-game admin menu | buttons send `/!kick 3 ...` | the player's level |
 | Server console / rcon | `!kick foo spam` or `vg_adm kick foo spam` | unlimited ("console") |
 | Bootstrap | `vg_admin_setlevel <player> <level>` | console/rcon only |
 
@@ -183,10 +202,14 @@ reports it.
   mistake; rate limits still apply).
 - `!help` lists only the commands the issuer may use; `!help CMD` shows
   the syntax.
-- Tab completion: the server cannot extend the client's completion
-  without a client-side change. Phase 2 (with the in-game menu) sends
-  the allowed command list to cgame so `/!` completes; phase 1 relies
-  on `!help`.
+- Tab completion (phase 2): at every map start, and whenever the level
+  changes, the server sends the client its level and the commands it
+  may use (`vgadm_perms`, see [Admin menu protocol](#admin-menu-protocol)).
+  cgame registers them as console commands, so `/!k<Tab>` completes to
+  `/!kick`, and after a command `<Tab>` offers the names of the
+  connected players (names with a blank, `;`, `"` or `\` are left out:
+  a crafted name must not run a command in the admin's console; the
+  slot number always works).
 
 ## Targeting players
 
@@ -194,7 +217,13 @@ A target argument is resolved in this order:
 
 1. **Slot number** — all digits (`!kick 3`). Exact and unambiguous.
 2. **Short id** — `#` + at least 4 hex characters of `guid_sha256`
-   (`!ban #1a2b3c4d 1d`).
+   (`!ban #1a2b3c4d 1d`). Phase 2: `!ban`, `!finger` and `!seen` also
+   reach players who are **not connected**: a `#id` that matches nobody
+   here is looked up in the database (history, admins, bans, mutes,
+   warnings). Offline it needs at least 8 hex digits (the short id) and
+   must name exactly one stored identity; a full 64-digit id that is
+   stored nowhere (from another server's log or the website) is accepted
+   for `!ban`. A connected player always wins over a stored one.
 3. **Name** — color codes are stripped and case is ignored. An exact
    name match wins; otherwise a substring match. If more than one
    player matches, nothing happens and the matches are listed with slot
@@ -245,6 +274,69 @@ Warnings expire after `vg_admin_warnexpire`; with `vg_admin_warnlimit`
 
 Skipped on purpose: joke commands (`!slap`, `!lol`, `!gib`, ...).
 
+## Commands (phase 2)
+
+| Command | Syntax | What it does |
+|---------|--------|--------------|
+| `!finger` | `<player\|#id>` | level and level name, short id, online slot or "offline", first/last seen (UTC), aliases, active warnings, mute and local ban with end time. Read-only: no protection rule, self allowed |
+| `!seen` | `<name\|#id>` | searches every stored name (old aliases too, color codes and case ignored), newest visit first, at most 5 lines: short id, newest name, "online now (slot n)" or "3d 4h ago", other names |
+| `!ac` | `<message>` | admin chat: goes to every connected player whose level has `adminchat` and to the server console; also `/ac <message>`; logged |
+| `!report` | `<player> <reason>` | sends "X reports Y (slot, short id): reason" to every connected admin with `adminchat`; the reporter learns how many admins got it ("no admin is online, logged" otherwise); logged. No protection rule (reporting an admin must be possible), no self-report, one report per 30 s per player |
+| `!ban` | `#<id> [duration] [reason]` | offline ban: same duration and `permban` rules and the same protection rule (the stored level counts); nobody is dropped, the ban applies at the next connect. Confirmed to the issuer only (an absent player is not named in public chat) |
+
+## In-game admin menu
+
+`/vg_adminmenu` (bind it: `bind F9 vg_adminmenu`) opens the admin menu
+for a player the server reports with a level above 0; for everybody else
+it prints "You have no admin level on this server". The menu
+(`etmain/ui/vg_admin.menu`, code `src/ui/ui_vg_admin.c`) shows:
+
+- **Player list:** slot, name, team, admin level, marks (`M` muted,
+  `W<n>` warnings, `B` bot), refreshed on open, after every action and
+  with REFRESH. Names and teams come from the public player
+  configstrings; level and marks from `vgadm_list`, which the server
+  answers only for `listplayers`.
+- **Inputs:** reason (kick, ban, mute, warn), duration (10 minutes,
+  30 minutes, 1 hour, 1 day, 1 week, permanent), new name (rename).
+- **Player buttons:** FINGER, KICK, BAN, MUTE, UN-MUTE, WARN, PUT AXIS /
+  ALLIES / SPEC, RENAME, LIST PLAYERS, SHOW BANS.
+- **Match buttons:** RESTART MAP, NEXT MAP, LOCK / UNLOCK TEAMS,
+  SHUFFLE TEAMS, SWAP TEAMS, CANCEL VOTE, PASS VOTE, SPEC 999, and a
+  list of the installed maps with CHANGE MAP.
+
+Every button sends the **same client command** an admin could type,
+always with the **slot number** (`!kick 3 reason`, `!ban 3 1d reason`,
+`!put 3 r`, `!map oasis`), so permissions, the protection rule, the
+rate limit and the log stay in one place on the server; a button for a
+command the admin may not use answers "no permission". The menu never
+puts a player name into a command (names are chosen by players). Text
+typed into the menu is cleaned before it goes into the client's command
+buffer (`;`, line breaks, `"`, `\`, `//`), and again on the server.
+
+Labels are English in the menu file; the UI translates every menu text
+at load time through the mod's language catalog (`cl_lang`), so the
+German menu needs only the catalog entries.
+
+## Admin menu protocol
+
+Defined in `src/game/bg_vg_admin_proto.{c,h}` (a `bg_` file: compiled
+into qagame and cgame, and into the unit tests).
+
+| Direction | Command | Content |
+|-----------|---------|---------|
+| server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0` |
+| client → server | `vgadm_list` | request the player list (permission `listplayers`, one answer per second) |
+| server → client | `vgadm_list <first> <slot>:<level>:<shortid>:<marks> ...` | one entry per connected player, 16 per command, `first` = 1 on the first chunk; `-` for no short id / no marks |
+
+Trust model: the client is never trusted — `vgadm_perms` only decides
+whether the menu opens and what tab-completes; the server checks every
+command again. In the other direction cgame copies server data into its
+own console (the UI module cannot receive server commands), so every
+field is validated strictly (slot 0..63, level digits, short id exactly
+8 lower-case hex digits, marks `[A-Z0-9]`, command names `[a-z0-9]`) and
+the console text is rebuilt from the validated values: a broken or
+hostile server cannot inject a command through it.
+
 ## Storage
 
 ### Decision: plain text files, not SQLite
@@ -271,7 +363,7 @@ that matter here:
 - **Tooling:** the levels file is meant to be generated by the
   config builder (server-tools) and edited by hand; both are trivial
   with text.
-- **Multi-server sharing (phase 2):** a shared SQLite file on a network
+- **Multi-server sharing (phase 3):** a shared SQLite file on a network
   share is unsafe (file locking over NFS/SMB) and does not reach servers
   on other hosts anyway. Sharing will go through the website backend
   (sync of admins and bans by `guid_sha256`), which works the same for
@@ -297,8 +389,9 @@ flags    = help admintest time
 ```
 
 **Admin database** (`vg_admindb`, default `vg_admin.db`) — written by
-the mod on every change; safe to edit by hand while the server is
-stopped (or followed by `!readconfig`).
+the mod on every change (the name history lazily, see
+[Name history](#name-history)); safe to edit by hand while the server
+is stopped (or followed by `!readconfig`).
 
 ```ini
 # vg_admindb 1
@@ -323,12 +416,47 @@ id = ... name = ... reason = ... by = ... created = ... expires = ...
 
 [warn]
 id = ... name = ... reason = ... by = ... created = ...
+
+[player]                  # phase 2: name history
+id    = <64 hex>
+first = 1764930000        # first visit
+last  = 1764933000        # last visit (connect, map start, disconnect)
+alias = newest name       # repeatable, newest first, at most 6
+alias = older name
 ```
 
 Times are Unix seconds (UTC). Limits per file: 32 levels, 1024
-admins, 1024 bans, 256 mutes, 1024 warnings; values are sanitised and
-truncated (names 35, reasons 127 characters). Expired bans, mutes and
-warnings are pruned on load and on save.
+admins, 1024 bans, 256 mutes, 1024 warnings, 2048 `[player]` records
+of 6 names each; values are sanitised and truncated (names 35, reasons
+127 characters). Expired bans, mutes and warnings are pruned on load
+and on save. The version line stays `# vg_admindb 1`: phase 1 mods
+skip the unknown `[player]` section (but would drop it on their next
+save).
+
+## Name history
+
+Phase 2 remembers, per identity (`guid_sha256`), the names a player
+used and when he was first and last here. It feeds `!seen`, `!finger`
+and the offline `!ban #id`.
+
+- **What is stored:** the hashed id, the first and the last visit, up
+  to 6 names (newest first; the oldest falls off). Never an IP, never
+  the raw GUID. Bots and clients without a valid `cl_guid` are not
+  recorded.
+- **When:** at every `ClientBegin` (connect and map start), on a name
+  change during the map (checked once per second), and at disconnect
+  ("last seen" is the time he left). A name that differs only in color
+  codes or case updates the spelling of the existing entry.
+- **Saving:** the history changes all the time, so it is not written on
+  every change: at most once a minute while it has changes, at map end
+  (`G_ShutdownGame`), and with every other database save.
+- **Retention:** `vg_admin_historyexpire` (default `90d`): a player not
+  seen for that long is dropped at the next map start. `perm` (or `0`)
+  keeps everybody; `off` records nothing and removes the stored history
+  at the next map start (`!seen` then says so). The table holds 2048
+  players; when it is full, the one seen longest ago makes room.
+- Bans, mutes, warnings and admin records are not affected by the
+  retention; `!finger` shows their names even without history.
 
 ## Local bans and WolfGuard bans
 
@@ -363,16 +491,23 @@ admin action, including refused ones:
   the full record in the database); never the raw GUID, never IPs.
 - Names and arguments are sanitised (quotes, control characters) so a
   crafted name cannot forge log lines.
-- Retention: the database prunes expired records itself. The log is
-  append-only; rotate it with the host's tools (e.g. logrotate, keep
-  30-90 days) — the manual describes this.
+- Retention: the database prunes expired records itself; the name
+  history follows `vg_admin_historyexpire` (see
+  [Name history](#name-history)). The log is append-only; rotate it
+  with the host's tools (e.g. logrotate, keep 30-90 days) — the manual
+  describes this.
+- Phase 2: an offline target is logged with its name and short id like
+  a connected one (`target_id=1a2b3c4d`, never the full id); `!ac`
+  messages and `!report` reasons are logged as `args`.
 - `games.log` gets a short `vg_admin:` line per action as well, so
   existing log parsers see admin actions.
 
 ## Security
 
 - **Rate limit:** at most 5 commands per 10 seconds per player
-  (console unlimited); excess is refused and logged once.
+  (console unlimited); excess is refused and logged once. Phase 2 adds
+  one `!report` per 30 s per player and one `vgadm_list` answer per
+  second.
 - **No console injection:** commands act through game functions
   (`trap_DropClient`, `SetTeam`, session flags). The few that go through
   the server console use fixed strings (`map_restart 0`, `vstr nextmap`,
@@ -410,9 +545,15 @@ admin action, including refused ones:
 | `vg_adminlog` | `vg_admin.log` | archive | admin action log, empty = off |
 | `vg_admin_warnexpire` | `1d` | archive | how long a warning counts (duration syntax) |
 | `vg_admin_warnlimit` | `0` | archive | warnings until automatic kick, `0` = never |
+| `vg_admin_historyexpire` | `90d` | archive | phase 2: how long the name history of a player is kept after his last visit (duration syntax); `perm`/`0` = forever, `off` = no history |
+
+Client-side (phase 2, set by the menu, not archived): `ui_vg_adminlevel`
+(the level the server announced, shown in the menu), `ui_vg_adm_reason`,
+`ui_vg_adm_duration`, `ui_vg_adm_newname` (the menu's input fields).
 
 Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
-`vg_admin_setlevel <player> <level>`.
+`vg_admin_setlevel <player> <level>`. Client commands: `/!<command>`,
+`/ac <text>`, `/vg_adminmenu` (UI), `vgadm_list` (used by the menu).
 
 ## Code layout and tests
 
@@ -420,8 +561,11 @@ Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 |------|---------|
 | `src/game/g_vg_admin_core.{c,h}` | SDK-free core: permissions, flags/letters parser, duration parser/formatter, text sanitiser, name cleaning, player matching, protection rule, file-name check, map-name check, tokenizer, database model + text format (parse/write), prune |
 | `src/game/g_vg_admin.c` | game glue: cvars, file I/O, chat/console dispatch, rate limit, connect check, greeting, mute expiry, log, core commands |
-| `src/game/g_vg_admin_cmds.c` | moderation and match commands |
-| `tests/admin/` | unit tests of the core (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27992 with a throw-away homepath, Omni-bots, every phase 1 command over rcon; run by hand) |
+| `src/game/g_vg_admin_cmds.c` | moderation and match commands; phase 2: `!finger`, `!seen`, `!ac`, `!report`, offline `!ban` |
+| `src/game/bg_vg_admin_proto.{c,h}` | phase 2: admin menu wire protocol (format + validators), shared by qagame and cgame |
+| `src/cgame/cg_vg_admin.{c,h}` | phase 2: receives `vgadm_perms`/`vgadm_list`, registers `!commands` for tab completion, completes player names, hands validated data to the UI |
+| `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`) |
+| `tests/admin/` | unit tests of the core and the protocol (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27993 with a throw-away homepath, Omni-bots, a seeded name history, every phase 1 and phase 2 command over rcon; run by hand) |
 
 What the smoke test cannot cover headless: commands issued by a real
 player (chat and `/!cmd`, permission refusals, rate limit, greeting) and
@@ -432,21 +576,20 @@ the release (checklist: `!help` as level 0 shows only help/admintest/
 time; `!kick` as level 0 is refused and logged as `denied`; six fast
 commands trigger the rate limit; `!ban <you> 1m` from a second admin
 refuses the reconnect with "local ban #N" until it expires; `!mute`
-survives a reconnect).
+survives a reconnect). Phase 2 adds, for a real client: `/vg_adminmenu`
+as level 0 prints the refusal, as admin opens the menu with levels and
+marks filled in; each button acts on the selected slot; `/!k<Tab>`
+completes; `/ac hi` reaches a second admin; `!report` from a level 0
+player reaches the admins; `!seen`/`!finger` show the real player's
+history after a reconnect with another name.
 
 Like `/vg_link`, the core is split from the glue so CI can test it
 without building the game.
 
 ## GUI plan
 
-a. **In-game admin menu** (phase 2): a cgame/ui menu that lists the
-   players (from `!listplayers`-like data the server sends to admins
-   only) with buttons kick / ban (duration picker) / mute / put / warn.
-   The buttons send the **same** `!commands` as client commands
-   (`/!kick 3 reason`), so permissions, protection and logging stay in
-   one place. Phase 1 groundwork: every command already accepts slot
-   numbers and the client-console form `/!cmd`, which is all a menu
-   needs to send.
+a. **In-game admin menu** — done in phase 2, see
+   [In-game admin menu](#in-game-admin-menu).
 b. **Config builder** (server-tools): edit levels (name, greeting,
    permission checkboxes from the table above) and write
    `vg_adminlevels.cfg`; set the cvars.
@@ -455,13 +598,15 @@ c. **Website remote admin** (later): manage admins and bans by
    backend channel to the server (same transport question as
    WolfGuard), so it waits for that.
 
-## Phase 2
+## Phase 3
 
-- `!finger`-like details (level, first/last seen, aliases, warnings)
-- name/alias history per `guid_sha256`, `!seen`
-- admin chat (`/ac`, `!ac`), `!report` for players
-- offline ban by id (`!ban #<full hash>`, from the log or website)
+Done in phase 2: `!finger`, name/alias history and `!seen`, admin chat
+(`!ac`, `/ac`), `!report`, offline ban by id, the in-game admin menu
+and `/!` tab completion. Still open:
+
 - multi-server shared database through the website backend
-- website remote admin, in-game admin menu, `/!` tab completion
+- website remote admin (manage admins and bans per linked account)
 - optional salted IP hash for evasion checks (privacy review first)
 - `!rename` lock, `!nextmap` preview, per-user permission overrides
+- offline `!setlevel`/`!mute` by id; per-permission buttons in the menu
+  (today every button is shown and the server refuses)
