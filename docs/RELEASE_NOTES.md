@@ -36,6 +36,60 @@ settable by maps; details and every setting in `docs/VG_FUN_MODE.md`):
 - New server log lines: `Kick:`, `Projectile_Destroyed:`,
   `Dynamite_Chain:`; new German translations for all new player texts.
 
+### Fun mode: sprees, insanity, crazy gravity, fear, XP
+
+All off by default and ignored on cup servers (`vg_fun 0`); details,
+every cvar and its range in `docs/VG_FUN_MODE.md` ("Sprees, insanity,
+crazy gravity, fear, XP"). Text in English and German.
+
+- **Kill announcements** (`vg_fun_sprees`, bitmask): killing sprees
+  every N kills (killing spree, rampage, dominating, unstoppable,
+  godlike, legendary), double/triple/multi/mega/monster kills within a
+  time window, first blood, revenge, "spree ended by", medic revive
+  sprees. Popup, centre print or chat; server-wide cap per second;
+  optional sound per family (any sound file the clients have, e.g.
+  stock WET/ETL sounds). Each announcement is also logged
+  (`VG_Spree:`).
+- **Killer info** (`vg_fun_killerhp`): "Killed by X (37 HP, 24 m)";
+  optionally the killer reads the distance too.
+- **Fear** (`vg_fun_fear`): a `/kill` within N ms of enemy damage counts
+  as a kill for that enemy (obituary, stats, XP, sprees).
+- **Insanity switches:** instant spawn from limbo
+  (`vg_fun_instantspawn`, optional delay and team), infinite ammo
+  (`vg_fun_infiniteammo`: full reserve and/or a clip that never empties,
+  predicted by the client; grenades optional), no charge cost
+  (`vg_fun_nocharge`, per class). Both flooding switches pause while the
+  server runs low on entity slots, so they cannot crash it.
+- **Crazy gravity** (`vg_fun_crazygravity`): a random player gravity in
+  a range every N seconds, with countdown and announcement.
+- **XP tweaks:** XP for damage dealt (`vg_fun_damagexp`), and flak
+  jacket, enemy recognition and MG cooldown for every class with the
+  skill level (`vg_fun_classmod_carry`).
+- Test tool for server admins and CI-like checks: `vg_funtest`
+  (rcon, `sv_cheats 1` only).
+
+### Admin panel
+
+- **Admin work without the console:** a new admin panel (INFO PANEL in
+  the admin menu, or `/vg_adminpanel`) with three tabs. RESULTS shows
+  the server's answer to every admin command you give, from the menu or
+  typed: finger, seen, help, level info, kick and ban confirmations,
+  refusals. BANS lists the local bans page by page with UNBAN per row.
+  ADMIN CHAT shows admin chat (`/ac`) and player reports with the time
+  and has a field to answer; a "new" counter shows unread lines.
+- **Search and info buttons:** a search field (name, part of a name,
+  slot or #id) with FINGER and SEEN, and PLAYER LIST, LEVELS, LEVEL
+  INFO, HELP, ADMIN TEST and TIME. Like the admin menu, every button
+  follows your level (greyed out if your level lacks the command).
+- **Last results in the admin menu:** the admin menu shows the latest
+  answers under its inputs, so a button's result is visible at once.
+- **ADMIN in the ESC menu:** players with an admin level see an ADMIN
+  entry under EXIT that opens the admin menu.
+- Console and chat output are unchanged. The panel data is sent only to
+  v0.12.0+ clients, checked field by field and transported so that no
+  player name or reason can run a command on the admin's client. German
+  labels with `cl_lang de`.
+
 ### Fun mode: room for more settings
 
 - The internal list of fun-mode settings (`vg_fun_*`) holds up to 512

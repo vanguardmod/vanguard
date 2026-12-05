@@ -101,8 +101,9 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.9.0 | Throwing knives (`vg_fun_throwknives_*`) | shipped |
 | v0.10.0 | Feature pack: shove, goomba, weapon wars, headshot-only, instagib, infinite sprint, low gravity, regeneration, knockback, body dragging (see below) | shipped |
 | v0.11.0 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`, `vg_fun_mapsettings`) and free gravity (`vg_fun_gravity`), see [For mappers](#for-mappers) | shipped |
+| v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | in progress |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
-| v0.7.x | Class modifiers (`vg_fun_classmod_*`) | backlog |
+| v0.7.x | Class modifiers (`vg_fun_classmod_*`): skill carry-over `vg_fun_classmod_carry` done in v0.13.0; max HP per class open | backlog |
 
 ## Falldamage (v0.7.1+) — first vg_fun-controlled feature
 
@@ -707,7 +708,9 @@ velocity change like stock knockback.
   setting applies, `Map settings: ... (<map>)`.
 - `CS_VG_FUN` additionally carries `vg_fun_infinitesprint`,
   `vg_fun_weaponwar` and `vg_fun_weaponwar_reload` (pmove needs them);
-  the other pack cvars are server-only.
+  the other pack cvars are server-only. Since v0.13.0 also
+  `vg_fun_infiniteammo`, `vg_fun_infiniteammo_explosives` and
+  `vg_fun_classmod_carry` (see below).
 
 ### Diagnostic
 
@@ -720,6 +723,173 @@ VG_Drag: release medic=0 body=2 pos=(696 2380 -493)
 VG_Regen: ammo client=1 weapon=3 reserve=90
 VG_Knockback: client=2 scale=3.00 knockback=10 kvel=150
 ```
+
+## Sprees, insanity, crazy gravity, fear, XP (v0.13.0)
+
+Group C of the v0.13.0 fun features. Code: `src/game/g_vg_fun_sprees.c`
+(announcements, killer info, fear), `src/game/g_vg_fun_insanity.c`
+(instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP,
+skill carry-over, cvar registration) and the SDK-free rules in
+`src/game/g_vg_fun_c_core.c` (unit test `tests/fun_c/run_tests.sh`,
+in CI; headless bot test `tests/fun_c/smoke.sh`, by hand). Same rules
+as the pack above: every feature **off by default**, **ignored on cup
+servers** (`vg_fun 0`), read once per frame (`vg_FunC_Refresh()`),
+values clamped where read, settable by maps (all keys except the
+sound paths, see [For mappers](#for-mappers)). No new model, sound or
+texture, no new `MOD_*`.
+
+| Cvar | Default | Range | Description |
+|---|---|---|---|
+| `vg_fun_sprees` | 0 | 0..63 | Kill announcements, bitmask: 1 killing sprees, 2 multikills, 4 first blood, 8 revenge, 16 spree ended, 32 medic revive sprees (63 = all) |
+| `vg_fun_sprees_step` | 5 | 2..50 | A spree line every N kills (5, 10, 15, ...) |
+| `vg_fun_sprees_ended_min` | 5 | 2..100 | Shortest spree whose end is announced |
+| `vg_fun_sprees_multikill_ms` | 3000 | 500..10000 | Window between two kills of a multikill (restarts with every kill) |
+| `vg_fun_sprees_revive_step` | 5 | 2..50 | A revive-spree line every N revives |
+| `vg_fun_sprees_print` | 0 | 0..2 | Where: 0 popup (left), 1 centre of the screen, 2 chat |
+| `vg_fun_sprees_maxpersec` | 4 | 1..20 | Server-wide cap of announcements per second (extra lines are dropped, still logged) |
+| `vg_fun_sprees_sound_spree` | "" | path | Optional sound per family: `sound/....wav` or `.ogg` that the clients have; "" = none |
+| `vg_fun_sprees_sound_multikill` | "" | path | (as above) |
+| `vg_fun_sprees_sound_firstblood` | "" | path | (as above) |
+| `vg_fun_sprees_sound_revenge` | "" | path | (as above) |
+| `vg_fun_sprees_sound_ended` | "" | path | (as above) |
+| `vg_fun_sprees_sound_revive` | "" | path | (as above) |
+| `vg_fun_killerhp` | 0 | 0..7 | Killer info on death, bitmask: 1 the killer's health, 2 the distance, 4 the killer reads "You killed X from N m" |
+| `vg_fun_killerhp_unitspermetre` | 40 | 8..200 | Game units per metre for the distance (a player is 72 units, ~1.8 m) |
+| `vg_fun_fear` | 0 | 0, 100..30000 | Fear window in ms: a `/kill` this soon after enemy damage counts as a kill for that enemy (0 = off) |
+| `vg_fun_fear_announce` | 1 | 0/1 | Popup "X was scared to death by Y" |
+| `vg_fun_fear_xp` | 1 | 0/1 | The enemy gets the normal kill XP |
+| `vg_fun_instantspawn` | 0 | 0/1 | Players in limbo respawn at once instead of waiting for the reinforcement wave |
+| `vg_fun_instantspawn_delay` | 0 | 0..30000 | ms in limbo before the instant spawn |
+| `vg_fun_instantspawn_teams` | 0 | 0..2 | 0 both teams, 1 only Axis, 2 only Allies |
+| `vg_fun_infiniteammo` | 0 | 0..3 | Bitmask: 1 the reserve stays full (reloads still happen), 2 the clip never empties (no reload); 3 = both |
+| `vg_fun_infiniteammo_explosives` | 0 | 0/1 | Hand grenades and rifle grenades count as well |
+| `vg_fun_nocharge` | 0 | 0/1 | The charge bar never empties (packs, mines, airstrikes, panzer, ...) |
+| `vg_fun_nocharge_classes` | 0 | 0..31 | Class bitmask: 1 soldier, 2 medic, 4 engineer, 8 field ops, 16 covert ops (0 = all) |
+| `vg_fun_nocharge_reserve` | 128 | 64..512 | Free entity slots to keep: below that, no-charge and infinite grenades pause (anti-crash) |
+| `vg_fun_crazygravity` | 0 | 0/1 | A new random player gravity every interval |
+| `vg_fun_crazygravity_min` | 200 | 100..1600 | Lowest gravity |
+| `vg_fun_crazygravity_max` | 1200 | 100..1600 | Highest gravity |
+| `vg_fun_crazygravity_interval` | 30 | 5..600 | Seconds between two changes |
+| `vg_fun_crazygravity_warn` | 3 | 0..10 | Countdown popups before a change (seconds) |
+| `vg_fun_crazygravity_announce` | 1 | 0/1 | Announce the new value (centre print) and the countdown |
+| `vg_fun_crazygravity_mindelta` | 200 | 0..1500 | A new value differs from the old one by at least this much (where the range allows) |
+| `vg_fun_damagexp` | 0 | 0..100 | XP per 100 damage dealt to enemies, in the weapon's skill (0 = off) |
+| `vg_fun_classmod_carry` | 0 | 0..7 | Class skill rewards for every class, bitmask: 1 flak jacket, 2 enemy recognition with binoculars, 4 MG overheat cooldown |
+
+### Activation
+
+```
+\rcon vg_fun 1
+\rcon map_restart
+\rcon vg_fun_sprees 63
+\rcon vg_fun_killerhp 3
+\rcon vg_fun_fear 2000
+\rcon vg_fun_crazygravity 1
+```
+
+A "chaos server": `vg_fun_instantspawn 1`, `vg_fun_infiniteammo 3`,
+`vg_fun_nocharge 1`.
+
+### Kill announcements
+
+- **Spree:** every `_step` enemy kills in one life: "X is on a killing
+  spree! (5 kills)", then rampage (10), dominating (15), unstoppable
+  (20), godlike (25), legendary (30 and more; with step 5).
+- **Multikill:** kills within `_multikill_ms` of each other: double,
+  triple, multi (4), mega (5), monster kill (6+).
+- **First blood:** the first enemy kill of the round (map start or
+  restart); warmup kills never count.
+- **Revenge:** you kill the enemy who killed you last (once, until he
+  gets you again).
+- **Spree ended:** a spree of at least `_ended_min` kills ends with any
+  death; the line names the enemy who ended it, or just "is over" for
+  suicides, falls and team kills.
+- **Revive spree:** every `_revive_step` revives of a medic in one life.
+- Only kills of **enemies** count; team kills and suicides never feed a
+  spree, a multikill or first blood. Every line is translated (EN/DE)
+  on the client. Each line is also written to `games.log`:
+  `VG_Spree: spree client=3 count=10 text=...` (stats tools, the smoke
+  test).
+- **Sounds:** text first, because VanguardMod ships no sounds from
+  other mods. Each family can play any sound file the clients have,
+  e.g. stock `sound/misc/referee.wav` or `sound/osp/fight.wav`, or an
+  own voice line in a server pk3. Paths are checked once per change
+  (must be `sound/...wav|ogg` and exist), a bad one gets one console
+  line and is ignored.
+
+### Killer info
+
+The victim's "Killed by X" centre print becomes "Killed by X (37 HP,
+24 m)" (bits 1 and 2). Bit 4 tells the killer "You killed Y from 24 m"
+as a popup (not for bots). The health is the killer's at the moment of
+the kill (0 when both died). Information a cup player would not have,
+so it is a fun feature (and off in cup mode).
+
+### Fear
+
+A player who is about to lose a fight and types `/kill` denies the
+enemy his kill. With `vg_fun_fear 2000`, a `/kill` within 2 s of
+damage from an **enemy** player is a kill for that enemy, with the
+weapon of the last hit (obituary, stats, XP, sprees). Self damage,
+falls and team damage do not count. After the window `/kill` is a
+normal suicide. Log line: `VG_Fear: victim=5 killer=2 mod=8 ago=640`.
+
+### Instant spawn, infinite ammo, no charge cost
+
+- **Instant spawn** uses the stock instant-respawn path
+  (`g_forcerespawn -1`) for players in limbo: a wounded player can
+  still be revived; after tapping out (or being gibbed) he respawns
+  after `_delay` ms instead of with the next wave. Max lives, LMS and
+  the spawn shield still apply. The client's reinforcement timer still
+  shows the wave (cosmetic).
+- **Infinite ammo**: bit 1 keeps the reserve full (server), bit 2 skips
+  the ammo use in pmove, so the clip never empties and cgame predicts
+  it (`vg_fun_infiniteammo`, `_explosives` in `CS_VG_FUN`). Covered:
+  firearms and launchers (panzer, mortar, flamethrower); grenades only
+  with `_explosives 1`. Never the class tools (syringe, pliers,
+  dynamite, mines, satchel, smoke, packs): their limit is the charge
+  bar.
+- **No charge cost** keeps the charge bar full by resetting it every
+  frame, exactly like the stock cheat `nostamina` does. The stock team
+  limits (`team_maxMines`, `team_maxAirstrikes`, `team_maxArtillery`,
+  ...) stay in force.
+- **Anti-crash:** ET has 1024 entities and the server stops with
+  "G_Spawn: no free entities" when they run out. While fewer than
+  `vg_fun_nocharge_reserve` slots are free, no-charge and infinite
+  grenades pause until packs and grenades have disappeared again.
+
+### Crazy gravity
+
+Every `_interval` seconds the player gravity jumps to a random value in
+`[_min, _max]` (rounded to 10, at least `_mindelta` away from the last
+one), with a countdown in the last `_warn` seconds and a centre print
+"Crazy gravity: 450". The value replaces the base like
+`vg_fun_gravity`; `vg_fun_lowgrav` still scales it. Only players
+(`ps.gravity`, networked, so cgame predicts it); grenades, items and
+bodies keep `g_gravity`. Paused matches pause the timer. Switching it
+off returns to normal at once. Tip: high values plus normal fall damage
+hurt; combine with the fall-damage profile. Log line:
+`VG_CrazyGravity: value=450 next=30`.
+
+### XP tweaks
+
+- `vg_fun_damagexp 2` = 2 XP per 100 damage to living enemies, in the
+  skill of the weapon (on top of the kill XP). Only the health actually
+  removed counts (no XP for gibbing bodies). Paid in whole points (one
+  `xpgain` message per point, not per bullet).
+- `vg_fun_classmod_carry` lifts the class check of three skill rewards
+  (the skill level is still needed): 1 flak jacket (Explosives level 4,
+  half damage from explosives), 2 enemy recognition with binoculars
+  (Signals level), 4 faster MG cooldown (Heavy Weapons level). XP is
+  per map in VanguardMod (no XP save), so this is per map too.
+
+### Test tool `vg_funtest` (rcon, `sv_cheats 1` only)
+
+`vg_funtest hurt <victim> <attacker> <damage> [mod]` simulates a hit,
+`vg_funtest kill <slot>` a `/kill`, `vg_funtest show <slot|all>` prints
+health, limbo, gravity, charge bar, clip/reserve and some XP. Made for
+`tests/fun_c/smoke.sh` (bots cannot aim on command); refused without
+`sv_cheats 1`, every use logged (`VG_FunTest:`).
 
 ## Fun mode: explosives & projectiles (v0.13.0)
 
@@ -943,7 +1113,9 @@ operators can also drop their own sidecar into a pk3 (or into
 
 Only the fun-mode gameplay settings: every `vg_fun_*` cvar in the
 tables of this document (falldamage, double jump, fast reload, throwing
-knives and the whole feature pack including `vg_fun_gravity`). Values
+knives, the whole feature pack including `vg_fun_gravity`, and the
+v0.13.0 group-C features except the `vg_fun_sprees_sound_*` paths:
+which sound files play is the operator's choice). Values
 must be 1..31 characters of `A-Z a-z 0-9 . + -`; numeric values are
 clamped to the same ranges as the cvars. To switch a weapon war off
 for your map, write `vg_fun_weaponwar off` (empty values are refused).

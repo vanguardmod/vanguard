@@ -33,6 +33,7 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"  /* VanguardMod: fun-mode skill carry-over (vg_FunC_CarrySpot) */
 
 /**
  * @brief G_PushMapEntityToBuffer
@@ -1364,7 +1365,9 @@ void G_UpdateTeamMapData(void)
 			continue;
 		}
 
-		if (ent->client->sess.playerType == PC_FIELDOPS && (ent->client->ps.eFlags & EF_ZOOMING) && BG_IsSkillAvailable(ent->client->sess.skill, SK_SIGNALS, SK_FIELDOPS_ENEMY_RECOGNITION))
+		/* VanguardMod fun mode (vg_fun_classmod_carry 2): every class
+		 * with binoculars and the Signals level spots enemies. */
+		if ((ent->client->sess.playerType == PC_FIELDOPS || vg_FunC_CarrySpot()) && (ent->client->ps.eFlags & EF_ZOOMING) && BG_IsSkillAvailable(ent->client->sess.skill, SK_SIGNALS, SK_FIELDOPS_ENEMY_RECOGNITION))
 		{
 			vec3_t pos[3];
 

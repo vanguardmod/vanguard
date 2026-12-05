@@ -1053,8 +1053,10 @@ static void vg_admin_cmdSeen(vg_admin_ctx_t *ctx)
 
 /* Send a chat line to every connected human whose level holds the
  * adminchat permission. Returns how many received it. The text is
- * sanitised by the caller. */
-static int vg_admin_toAdmins(const char *text)
+ * sanitised by the caller. kind ("ac" or "report") tags the extra
+ * vgadm_chat copy for the admin panel (v0.12.0); the chat line itself
+ * is unchanged. */
+static int vg_admin_toAdmins(const char *kind, const char *text)
 {
 	int i;
 	int n = 0;
@@ -1070,6 +1072,12 @@ static int vg_admin_toAdmins(const char *text)
 			continue;
 		}
 		trap_SendServerCommand(i, va("chat \"%s\"", text));
+		/* The panel's ADMIN CHAT view: the same (still vg_Tr-encoded,
+		 * quote-free) text; cgame translates and cleans it. */
+		if (vg_Admin_PanelClient(i))
+		{
+			trap_SendServerCommand(i, va("vgadm_chat %s \"%s\"", kind, text));
+		}
 		n++;
 	}
 	/* The server console always reads along (and so does rcon's log);
@@ -1091,7 +1099,7 @@ static void vg_admin_cmdAc(vg_admin_ctx_t *ctx)
 	/* "(admins)" tag in cyan so it never looks like public chat. The
 	 * issuer holds adminchat (that is why he got here) and so sees his
 	 * own line like everybody else; the console only via G_Printf. */
-	vg_admin_toAdmins(vg_Tr("^5(admins) ^7%s^7: ^5%s", ctx->name, msg));  /* i18n: the tag is translated */
+	vg_admin_toAdmins("ac", vg_Tr("^5(admins) ^7%s^7: ^5%s", ctx->name, msg));  /* i18n: the tag is translated */
 	vg_Admin_Log(ctx, "ok", -1, msg);
 }
 
@@ -1123,7 +1131,7 @@ static void vg_admin_cmdReport(vg_admin_ctx_t *ctx)
 	vg_admin_reason(ctx, 2, "", reason, sizeof(reason));
 	vg_Admin_SlotName(t, nm, sizeof(nm));
 	vg_Admin_ShortId(vg_Admin_SlotId(t), sid);
-	n = vg_admin_toAdmins(vg_Tr("^1(report) ^7%s^7 reports ^7%s^7 (slot %d, %s): ^3%s", ctx->name, nm, t, sid, reason));  /* i18n */
+	n = vg_admin_toAdmins("report", vg_Tr("^1(report) ^7%s^7 reports ^7%s^7 (slot %d, %s): ^3%s", ctx->name, nm, t, sid, reason));  /* i18n */
 	vg_Admin_Log(ctx, "ok", t, reason);
 	if (n > 0)
 	{

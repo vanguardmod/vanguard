@@ -649,7 +649,13 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 
 	if (attackerClient && attacker != self)
 	{
-		trap_SendServerCommand(self - g_entities, va("cp \"Killed by %s\" 1", attacker->client->pers.netname));
+		/* VanguardMod fun mode (vg_fun_killerhp): "Killed by X (37 HP,
+		 * 24 m)" instead of the stock line; qfalse when off (always in
+		 * cup mode), then the stock line below is sent unchanged. */
+		if (!vg_FunC_KillerInfo(self, attacker))
+		{
+			trap_SendServerCommand(self - g_entities, va("cp \"Killed by %s\" 1", attacker->client->pers.netname));
+		}
 	}
 
 	if (g_gamestate.integer == GS_PLAYING)
@@ -661,6 +667,13 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 #endif
 
 		G_LogPrintf("Kill: %i %i %i: ^7%s^7 killed %s^7 by %s mode=%s\n", killer, self->s.number, meansOfDeath, killerName, self->client->pers.netname, GetMODTableData(meansOfDeath)->modName, vg_Fun_ModeString());
+
+		/* VanguardMod fun mode (vg_fun_sprees): sprees, multikills,
+		 * first blood, revenge, spree ended. Here, after the PM_DEAD
+		 * early return and only while GS_PLAYING, so every real death
+		 * counts exactly once and warmup kills never do. No-op when
+		 * off (always in cup mode). */
+		vg_FunC_SpreesPlayerDie(self, attacker, meansOfDeath);
 	}
 
 #ifdef FEATURE_LUA
@@ -1719,7 +1732,8 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 	}
 
 	// save some from flak jacket
-	if (targ->client && BG_IsSkillAvailable(targ->client->sess.skill, SK_EXPLOSIVES_AND_CONSTRUCTION, SK_ENGINEER_FLAK_JACKET) && targ->client->sess.playerType == PC_ENGINEER)
+	if (targ->client && BG_IsSkillAvailable(targ->client->sess.skill, SK_EXPLOSIVES_AND_CONSTRUCTION, SK_ENGINEER_FLAK_JACKET)
+	    && (targ->client->sess.playerType == PC_ENGINEER || vg_FunC_CarryFlak()))   /* VanguardMod fun: vg_fun_classmod_carry 1 */
 	{
 		if (GetMODTableData(mod)->isExplosive)
 		{
@@ -2487,6 +2501,13 @@ vg_skip_legacy_hit_chain: /* VANGUARDMOD: target for multi-box success-skip (Pha
 		targ->client->lasthurt_client = attacker->s.number;
 		targ->client->lasthurt_mod    = mod;
 		targ->client->lasthurt_time   = level.time;
+		/* VanguardMod fun mode (vg_fun_damagexp): XP for the damage
+		 * dealt to a living enemy, before the health is taken so only
+		 * the health actually removed counts. No-op when off. */
+		if (take > 0 && wasAlive)
+		{
+			vg_FunC_Damage(targ, attacker, mod, take);
+		}
 		if (onSameTeam && wasAlive && attacker != targ)
 		{
 			targ->client->pers.lastteambleed_client = attacker->s.number;
