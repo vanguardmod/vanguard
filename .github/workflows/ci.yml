@@ -149,6 +149,19 @@ jobs:
           set -euo pipefail
           tests/vg_link/run_tests.sh
 
+      - name: Admin system core tests (permissions, durations, targeting, file format)
+        run: |
+          # The admin system's decisions (who may do what to whom,
+          # duration and flag parsing, sanitising against console and
+          # log injection, name targeting, the database text format)
+          # live in the SDK-free src/game/g_vg_admin_core.c and are
+          # pinned by tests/admin/test_vg_admin.c (C90, -pedantic
+          # -Werror). Design: docs/ADMIN.md. The game smoke test
+          # (tests/admin/smoke.sh) needs a server build and the WET
+          # assets and is run by hand.
+          set -euo pipefail
+          tests/admin/run_tests.sh
+
       - name: WolfGuard global ban list tests (Ed25519, VGBANLIST 1 parser)
         run: |
           # The signed global ban list (src/game/wolfguard/wg_banlist.c)
