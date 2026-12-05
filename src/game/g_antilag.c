@@ -507,7 +507,21 @@ qboolean G_ReAdjustSingleClientPosition(gentity_t *ent)
 		// Head, Legs stuff
 		VectorCopy(ent->client->backupMarker.viewangles, ent->client->ps.viewangles);
 
-		ent->client->ps.eFlags     = ent->client->backupMarker.eFlags;
+		/* VanguardMod: keep EF_HEADSHOT if it was set WHILE the client
+		 * was time-shifted. G_Damage runs between the shift and this
+		 * restore, and VanguardMod's multi-box hitbox path
+		 * (g_combat.c, vanguard_hitbox_mode >= 1, the default) sets
+		 * EF_HEADSHOT there; plain restoring the backup wiped it again.
+		 * Visible as: the helmet stays on the model and the HUD head,
+		 * EV_LOSE_HAT pops a helmet on EVERY head hit, and the 0.8x
+		 * helmet absorb applied to every head hit instead of only the
+		 * first. Upstream's IsHeadShot avoids this by re-adjusting the
+		 * target itself before it sets the flag; the multi-box path must
+		 * not do that, because WG_Host_Damage still needs the rewound
+		 * position afterwards. EF_HEADSHOT only ever gets set during a
+		 * life (cleared on respawn, when the markers are reset too), so
+		 * OR-ing it back in cannot resurrect a stale flag. */
+		ent->client->ps.eFlags     = ent->client->backupMarker.eFlags | (ent->client->ps.eFlags & EF_HEADSHOT);
 		ent->client->ps.pm_flags   = ent->client->backupMarker.pm_flags;
 		ent->client->ps.viewheight = ent->client->backupMarker.viewheight;
 
