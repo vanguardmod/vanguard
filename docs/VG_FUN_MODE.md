@@ -99,6 +99,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.7.3 | Falldamage Tier 2 (`vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*`) | shipped |
 | v0.7.4 | Fast-reload (`vg_fun_fastreload_multiplier`) | shipped |
 | v0.9.0 | Throwing knives (`vg_fun_throwknives_*`) | shipped |
+| unreleased | Feature pack: shove, goomba, weapon wars, headshot-only, instagib, infinite sprint, low gravity, regeneration, knockback, body dragging (see below) | merged |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`) | backlog |
 
@@ -511,3 +512,187 @@ On the test rig with `vanguard_dev 1` (client hitbox wireframes) the
 first-person weapon and the HUD head were not drawn while a thrown
 knife existed. Not reproducible with `vanguard_dev 0` (the production
 setting); not investigated further.
+
+## Fun-mode feature pack (unreleased)
+
+Eleven more fun features, all in `src/game/g_vg_funmods.c` (server)
+plus small hooks in `bg_pmove.c`, `g_active.c`, `g_cmds.c`,
+`g_client.c` and `g_combat.c`. Every feature has its own cvar, is
+**off by default** and, like every `vg_fun_*` cvar, is **ignored on cup
+servers** (`vg_fun 0`): the `vg_Fun_Get*` helpers then return the cup
+default, which is "off" / the stock value for all of them. No new
+model, sound or texture; no new `MOD_*` value.
+
+The pack reads its cvars once per server frame into a cache
+(`vg_FunMods_Refresh()` from `G_RunFrame`), so a change made with
+`rcon` takes effect on the next server frame. Out-of-range values are
+clamped where they are read.
+
+| Cvar | Cup default | Range | Description |
+|---|---|---|---|
+| `vg_fun_shove` | 0 | 0/1 | Shove with `+activate` (works even with `g_shove 0`) |
+| `vg_fun_shove_strength` | 300 | 50..2000 | Push speed in units/s (stock: `g_shove` × 5 = 300) |
+| `vg_fun_shove_cooldown` | 500 | 100..5000 | ms between two shoves of the same player |
+| `vg_fun_goomba` | 0 | 0/1 | Goomba stomp: landing on an enemy's head hurts him |
+| `vg_fun_goomba_damage` | 1.0 | 0.1..10 | Damage multiplier (base = fall speed / 10) |
+| `vg_fun_weaponwar` | "" | "", `panzer`, `sniper`, `rifle`, `knife` | Everyone spawns with only that weapon (+ knife + class tools) |
+| `vg_fun_weaponwar_ammo_regen` | 0 | 0..300 | Seconds between free clips of the war weapon (0 = off) |
+| `vg_fun_weaponwar_damage` | 1.0 | 0.1..10 | Damage multiplier for the war weapon |
+| `vg_fun_weaponwar_reload` | 1.0 | 0.1..3.0 | Reload time multiplier for the war weapon (< 1 = faster) |
+| `vg_fun_headshotonly` | 0 | 0/1 | Only headshots hurt players |
+| `vg_fun_instagib` | 0 | 0/1 | Every damaging hit on an enemy kills |
+| `vg_fun_infinitesprint` | 0 | 0/1 | Sprint never drains stamina |
+| `vg_fun_lowgrav` | 1.0 | 0.1..1.0 | Gravity multiplier for players (0.5 = half gravity) |
+| `vg_fun_regen_health` | 0 | 0..100 | HP per second regenerated (0 = off) |
+| `vg_fun_regen_health_delay` | 5 | 0..60 | Seconds after the last damage before regeneration starts |
+| `vg_fun_regen_ammo` | 0 | 0..300 | Seconds between one free clip for every firearm (0 = off) |
+| `vg_fun_knockback` | 1.0 | 0..10 | Knockback multiplier on damage (0 = none) |
+| `vg_fun_dragbodies` | 0 | 0/1 | Medics drag wounded teammates with `+activate` |
+
+### Activation
+
+```
+\rcon vg_fun 1
+\rcon map_restart
+\rcon vg_fun_weaponwar panzer
+\rcon vg_fun_regen_ammo 10
+\rcon vg_fun_goomba 1
+```
+
+### Shove
+
+- ETLegacy already has a shove (`g_shove`, default 60 = 300 u/s push,
+  500 ms cooldown, refused on players with the spawn shield, fall
+  deaths after a shove credit the shover with `MOD_SHOVE`). The fun
+  toggle builds on that code (`G_PushPlayer`): with
+  `vg_fun_shove 1` the speed and cooldown come from the two sub-cvars
+  and the shove works even when `g_shove` is 0. With the toggle off the
+  stock code path is byte-identical.
+- No damage; the victim must be alive, not mounted, not lagged out.
+- **Spawn protection:** a player who still has his spawn shield can
+  not shove **enemies** (no free pushing out of the spawn); he can
+  still shove teammates. A shielded victim is never pushed (stock).
+- Omni-bots shove only if `g_OmniBotFlags` allows it (stock rule).
+
+### Goomba stomp
+
+- Falling onto the head of a living enemy with at least 300 u/s
+  downward speed (a drop of ~56 units at `g_gravity 800`) deals
+  `speed / 10 × vg_fun_goomba_damage`: ~40 for a 100-unit drop, ~80
+  for a 400-unit drop. The stomper bounces off (270 u/s, a normal
+  jump); the bounce itself is slower than the 300 u/s gate, so standing
+  on a head never turns into a damage chain.
+- Teammates are just stood on, as in the stock game.
+- **Means of death:** `MOD_CRUSH` ("was crushed"), the stock MOD for
+  being squashed by something from above, so obituaries, stats, Lua and
+  Omni-bot need no change. Spawn shield, friendly fire and warmup
+  damage rules apply as for any damage (`G_Damage`).
+
+### Weapon wars
+
+- `vg_fun_weaponwar panzer|sniper|rifle|knife` — every player spawns
+  with only that weapon plus the knife. Unknown values switch the war
+  off (one warning in the server console). Upper/lower case does not
+  matter.
+- Weapons: `panzer` = Panzerfaust (Allies: Bazooka), `sniper` = K43
+  (Allies: Garand), both scoped, `rifle` = Kar98 (Allies: M1 Carbine)
+  without the rifle-grenade launcher, `knife` = knife only. Ammo is the
+  class-table amount for that weapon (panzer 4 rockets).
+- **Classes stay selectable.** The class still decides health, skills,
+  charge bars and the tools that keep a map playable: pliers and
+  dynamite (engineer), syringe, adrenaline and med packs (medic), ammo
+  packs (field ops). Everything that kills on its own (grenades,
+  pistols, mines, satchel, smoke/airstrike, binoculars) is removed.
+- **Panzer for every class:** the panzer's charge-bar check keys off
+  the weapon, not the class, so it works for medics etc.; it shares the
+  class charge bar, so a medic who fires a rocket waits before the next
+  med pack. In a panzer war the player keeps the panzer after a shot
+  (stock switches away when the clip is empty); ammo regeneration
+  refills it.
+- `_ammo_regen` gives one clip of the war weapon every N seconds
+  (overrides `vg_fun_regen_ammo` while a war runs), `_damage` scales
+  only the war weapon's damage (knife war: knife and backstab),
+  `_reload` scales its reload time (client-predicted through
+  `CS_VG_FUN`).
+- **Bots:** Omni-bot gets the normal "weapon added" event and fights
+  with what it holds: panzer, sniper and rifle wars work with bots
+  (observed: bot kills with Panzerfaust/Bazooka, K43/Garand,
+  Kar98/Carbine and knife).
+- Combinable with headshot-only and instagib (e.g. `sniper` + both =
+  one-shot headshot war).
+
+### Headshot-only and instagib
+
+- **Headshot-only:** player-versus-player damage whose hit region is not
+  the head does nothing (no damage, no knockback, no hit sound). Goomba
+  stomps are exempt. Because explosions have no head region,
+  **explosives do not hurt players** in this mode; world damage
+  (falling, drowning, `/kill`) is unchanged.
+- **Instagib:** any hit that would damage an **enemy** is raised to his
+  current health, so it kills (including a 1-HP splash or a goomba
+  stomp). Teammates and self damage are unchanged. Together with
+  headshot-only: body shots 0, headshots lethal.
+
+### Movement: infinite sprint and low gravity
+
+- **Infinite sprint:** sprinting does not drain stamina (same path as
+  the adrenaline powerup in `PM_Sprint`). Mirrored to cgame through
+  `CS_VG_FUN`, so the client predicts it.
+- **Low gravity:** multiplies each player's `ps.gravity` every frame
+  (`g_gravity × vg_fun_lowgrav`). `g_gravity` itself is never changed,
+  so there is nothing to restore when the feature or fun mode is turned
+  off, and projectiles/items keep stock gravity. `ps.gravity` is part of
+  the networked player state, so the client predicts it without a
+  configstring entry.
+
+### Regeneration
+
+- `vg_fun_regen_health N`: N HP per second up to the player's max
+  health, starting `vg_fun_regen_health_delay` seconds after the last
+  damage taken.
+- `vg_fun_regen_ammo N`: every N seconds one clip for every firearm the
+  player carries (each ammo type once; grenades and rifle grenades are
+  not firearms here), capped at the normal maximum.
+
+### Knockback
+
+`vg_fun_knockback` multiplies the knockback of every damage event; with
+values above 1 the stock clamp for explosive knockback is widened by
+the same factor. Server-side only: knockback reaches the client as a
+velocity change like stock knockback.
+
+### Body dragging
+
+- A medic aims at a wounded (not yet tapped-out) teammate within the
+  normal use range and **holds** `+activate`: the body follows him,
+  kept ~48 units in front, max. 400 u/s. Releasing the key drops it;
+  the drag also ends when the body is revived, taps out, gibs or ends
+  up more than 160 units away.
+- While dragging, `+activate` does nothing else (no shove).
+- Omni-bot medics do not drag (would need bot scripting); wounded bots
+  can be dragged.
+
+### Information for players and admins
+
+- On join, players on a fun server get one line listing the active
+  features, e.g. `Fun mode: weapon war: panzer, low gravity x0.50,
+  health regen 5/s (details: /vg_funinfo)`.
+- `/vg_funinfo` (client command, any time) prints the same list, or
+  `Fun mode is off on this server (cup rules, vg_fun 0).`
+- `vg_status` (server console / rcon) ends with
+  `Active features: ...` (`(none)` on cup servers).
+- `CS_VG_FUN` additionally carries `vg_fun_infinitesprint`,
+  `vg_fun_weaponwar` and `vg_fun_weaponwar_reload` (pmove needs them);
+  the other pack cvars are server-only.
+
+### Diagnostic
+
+With `developer 1` the server log gets:
+
+```
+VG_Goomba: stomper=0 victim=3 speed=614 damage=61
+VG_Drag: grab medic=0 body=2
+VG_Drag: release medic=0 body=2 pos=(696 2380 -493)
+VG_Regen: ammo client=1 weapon=3 reserve=90
+VG_Knockback: client=2 scale=3.00 knockback=10 kvel=150
+```

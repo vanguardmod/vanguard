@@ -264,7 +264,10 @@ const char *vg_Netcode_ProfileName(void);
 /*                                                                    */
 /* Master-switch + helper API for cup-orthodox vs fun-public modes.   */
 /* Features gated by it: falldamage (v0.7.1, Tier 2 v0.7.3),          */
-/* double-jump (v0.7.2), fast-reload (v0.7.4). Full list and          */
+/* double-jump (v0.7.2), fast-reload (v0.7.4), throwing knives        */
+/* (v0.9.0) and the feature pack in g_vg_funmods.c (shove, goomba,    */
+/* weapon wars, headshot-only, instagib, infinite sprint, low         */
+/* gravity, regeneration, knockback, body dragging). Full list and    */
 /* defaults: docs/VG_FUN_MODE.md.                                     */
 /*                                                                    */
 /* The master cvar `vg_fun` is registered through gameCvarTable in    */
@@ -329,6 +332,13 @@ int   vg_Fun_GetInt(const char *cvar_name, int cup_default);
 float vg_Fun_GetFloat(const char *cvar_name, float cup_default);
 
 /**
+ * @brief String variant of the helper API (first user:
+ *        vg_fun_weaponwar, whose value is a mode name). Copies the cup
+ *        default into buf when vg_fun=0, the cvar string otherwise.
+ */
+void vg_Fun_GetString(const char *cvar_name, const char *cup_default, char *buf, int bufsize);
+
+/**
  * @brief Pattern γ — feature self-registration. Subsystems call this
  *        at their own Init time to register a sub-cvar with the
  *        introspection registry. Pre-registers the cvar with the
@@ -373,5 +383,114 @@ void vg_ThrowKnife_Init(void);
  *        everything server-side and throws the held knife.
  */
 void vg_ThrowKnife_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+
+/* ------------------------------------------------------------------ */
+/* Fun-mode feature pack (g_vg_funmods.c): shove, goomba stomp,       */
+/* weapon wars, headshot-only, instagib, infinite sprint, low         */
+/* gravity, health/ammo regeneration, knockback, body dragging.       */
+/* All gated by vg_fun 1 + the feature's own vg_fun_* cvar; see       */
+/* docs/VG_FUN_MODE.md. Every entry point is a no-op (or returns the  */
+/* stock value) while the feature is off, so the call sites in        */
+/* upstream code stay byte-identical in behaviour on cup servers.     */
+/* ------------------------------------------------------------------ */
+
+struct gclient_s;   /* g_local.h's gclient_t */
+
+/** Weapon-war modes, the parsed form of vg_fun_weaponwar. */
+typedef enum
+{
+	VG_WW_NONE = 0,
+	VG_WW_PANZER,
+	VG_WW_SNIPER,
+	VG_WW_RIFLE,
+	VG_WW_KNIFE
+} vg_weaponwar_t;
+
+/** Result of vg_FunShove_Mode, see G_PushPlayer (g_cmds.c). */
+#define VG_SHOVE_STOCK 0   /* feature off: stock g_shove rules        */
+#define VG_SHOVE_FUN   1   /* feature on: use the returned parameters */
+#define VG_SHOVE_BLOCK 2   /* feature on, but this shove is refused   */
+
+/**
+ * @brief Re-read all pack cvars (through the vg_Fun_Get* helpers) into
+ *        a module cache. Called once per server frame from G_RunFrame
+ *        and from vg_Fun_Init, so the per-client hot paths below never
+ *        touch the cvar system themselves.
+ */
+void vg_FunMods_Refresh(void);
+
+/** @brief Parsed vg_fun_weaponwar (VG_WW_NONE in cup mode). */
+vg_weaponwar_t vg_FunWeaponWar_Mode(void);
+
+/**
+ * @brief Weapon wars: give the spawn loadout. Called by
+ *        SetWolfSpawnWeapons right after the knife; returns qtrue when it
+ *        handled the rest of the loadout (the caller then returns), qfalse
+ *        when no weapon war is on (stock loadout continues).
+ */
+qboolean vg_FunWeaponWar_SpawnWeapons(struct gclient_s *client);
+
+/**
+ * @brief Shove: decide how G_PushPlayer behaves. Fills *velocity (push
+ *        speed in units/s) and *cooldownMs for VG_SHOVE_FUN.
+ */
+int vg_FunShove_Mode(struct gentity_s *shover, struct gentity_s *victim, int *velocity, int *cooldownMs);
+
+/**
+ * @brief Goomba stomp: call after the client's Pmove with the ground
+ *        entity and vertical velocity from before it.
+ */
+void vg_FunGoomba_Check(struct gentity_s *ent, int preGroundEntityNum, float preVelocityZ);
+
+/**
+ * @brief Damage scaling before hit-region handling (weapon-war damage
+ *        multiplier). Returns the new damage.
+ */
+int vg_FunDamage_Scale(struct gentity_s *targ, struct gentity_s *attacker, int mod, int take);
+
+/**
+ * @brief Damage rules after hit-region classification (headshot-only,
+ *        instagib). hr is the hitRegion_t G_Damage determined
+ *        (HR_HEAD for a headshot). May zero *knockback. Returns the new
+ *        damage.
+ */
+int vg_FunDamage_Final(struct gentity_s *targ, struct gentity_s *attacker, int mod, int take, int hr, int *knockback);
+
+/** @brief Knockback multiplier, 1.0 when off. */
+float vg_FunKnockback_Scale(void);
+
+/** @brief Player gravity scale, 1.0 when off. */
+float vg_FunLowGrav_Scale(void);
+
+/**
+ * @brief Per-client fun-mode work once per ClientThink: health and
+ *        ammo regeneration.
+ */
+void vg_FunMods_ClientThink(struct gentity_s *ent);
+
+/**
+ * @brief Body dragging: called every frame while +activate is held
+ *        (Cmd_Activate2_f). Returns qtrue when the player is dragging,
+ *        so the stock activate handling is skipped for that frame.
+ */
+qboolean vg_FunDrag_Activate(struct gentity_s *ent);
+
+/** @brief Body dragging: +activate released, let go of the body. */
+void vg_FunDrag_Release(struct gentity_s *ent);
+
+/**
+ * @brief Print the list of active pack features. ent NULL = server
+ *        console (vg_status), otherwise to that client's console.
+ */
+void vg_FunMods_PrintActive(struct gentity_s *ent);
+
+/** @brief Client command `vg_funinfo` (command table in g_cmds_ext.c). */
+void vg_FunInfo_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+
+/**
+ * @brief ClientBegin hook: tell a joining human which fun features are
+ *        on (one console line, only when at least one is active).
+ */
+void vg_FunMods_ClientBegin(struct gentity_s *ent);
 
 #endif /* VANGUARD_G_VANGUARD_H */

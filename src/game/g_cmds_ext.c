@@ -196,6 +196,9 @@ static const cmd_reference_t aCommandInfo[] =
 	 * Not flood-protected through this table: it has its own 500 ms
 	 * cooldown, and counting it as a reliable command would make fast
 	 * throws trip the chat flood limit. */
+	/* VanguardMod fun mode: list the active fun features
+	 * (g_vg_funmods.c). Read-only, so it may be used any time. */
+	{ "vg_funinfo",     CMD_USAGE_ANY_TIME,          qtrue,       qfalse, vg_FunInfo_Cmd,                      ":^7 Lists the fun-mode features active on this server"                                     },
 	{ "vg_throwknife",  CMD_USAGE_NO_INTERMISSION,   qtrue,       qfalse, vg_ThrowKnife_Cmd,                   ":^7 Throws your knife (fun mode: vg_fun_throwknives)"                                      },
 	{ "vote",           CMD_USAGE_ANY_TIME,          qtrue,       qfalse, Cmd_Vote_f,                          " <n|0|y|1>:^7 Cast the vote (n|0 = no, y|1 = yes)"                                          },
 	{ "weaponstats",    CMD_USAGE_ANY_TIME,          qfalse,      qfalse, G_weaponStats_cmd,                   " [player_ID]:^7 Shows weapon accuracy stats for a player"                                   },

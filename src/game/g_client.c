@@ -1297,6 +1297,15 @@ void SetWolfSpawnWeapons(gclient_t *client)
 	weaponClassInfo = &classInfo->classKnifeWeapon;
 	AddWeaponToPlayer(client, weaponClassInfo->weapon, weaponClassInfo->startingAmmo, weaponClassInfo->startingClip, qtrue);
 
+	/* VanguardMod fun mode: weapon wars (vg_fun_weaponwar). When a war
+	 * is on, the knife above plus the war weapon and the class tools
+	 * (g_vg_funmods.c) are the whole loadout. Returns qfalse when no war
+	 * is on (always in cup mode) and the stock loadout continues. */
+	if (vg_FunWeaponWar_SpawnWeapons(client))
+	{
+		return;
+	}
+
 	//
 	// grenade
 	//
@@ -2985,6 +2994,10 @@ void ClientBegin(int clientNum)
 	/* VanguardMod WolfGuard: player is in the game now (also after a
 	 * team change or map change, which re-enter ClientBegin). */
 	WG_Host_ClientBegin(clientNum);
+
+	/* VanguardMod fun mode: one console line listing the active fun
+	 * features (humans only, and only when at least one is on). */
+	vg_FunMods_ClientBegin(ent);
 }
 
 #if 0 // not used

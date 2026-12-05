@@ -4728,6 +4728,11 @@ void G_RunFrame(int levelTime)
 	 * cvars so cgame predicts the double-jump. Sends only on change. */
 	vg_Fun_UpdateConfigstring();
 
+	/* VanguardMod fun mode: re-read the feature-pack cvars once per
+	 * frame into their cache (g_vg_funmods.c), so the per-client hooks
+	 * never query the cvar system themselves. */
+	vg_FunMods_Refresh();
+
 	level.axisAirstrikeCounter   -= level.frameTime;
 	level.alliedAirstrikeCounter -= level.frameTime;
 	level.axisArtilleryCounter   -= level.frameTime;

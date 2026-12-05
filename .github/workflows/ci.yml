@@ -298,6 +298,38 @@ jobs:
             fi
           done
 
+      - name: Verify fun-mode feature pack cvars in qagame and cgame Linux SO
+        run: |
+          # Fun-mode feature pack (g_vg_funmods.c). qagame registers all
+          # 18 pack cvars in vg_Fun_Init; a missing name means the feature
+          # can never be switched on. cgame must contain the three that
+          # bg_pmove.c reads through CS_VG_FUN (infinite sprint, weapon
+          # war + its reload multiplier), otherwise client prediction
+          # disagrees with the server (stamina bar / reload time jumps).
+          set -euo pipefail
+          QA=$(find build -name "qagame.mp.*.so" -print -quit)
+          CG=$(find build -name "cgame.mp.*.so" -print -quit)
+          test -n "${QA}" && test -n "${CG}"
+          for CV in vg_fun_shove vg_fun_shove_strength vg_fun_shove_cooldown \
+                    vg_fun_goomba vg_fun_goomba_damage vg_fun_weaponwar \
+                    vg_fun_weaponwar_ammo_regen vg_fun_weaponwar_damage \
+                    vg_fun_weaponwar_reload vg_fun_headshotonly vg_fun_instagib \
+                    vg_fun_infinitesprint vg_fun_lowgrav vg_fun_regen_health \
+                    vg_fun_regen_health_delay vg_fun_regen_ammo vg_fun_knockback \
+                    vg_fun_dragbodies vg_funinfo; do
+            if ! strings -a "${QA}" | grep -qx "${CV}"; then
+              echo "::error::${CV} missing from qagame"
+              exit 1
+            fi
+          done
+          for CV in vg_fun_infinitesprint vg_fun_weaponwar vg_fun_weaponwar_reload; do
+            if ! strings -a "${CG}" | grep -qx "${CV}"; then
+              echo "::error::${CV} missing from cgame (CS_VG_FUN prediction)"
+              exit 1
+            fi
+          done
+          echo "fun-mode pack cvars present in ${QA} and ${CG}"
+
       - name: Verify Phase 10 perf-cache symbols in qagame Linux SO
         run: |
           # v0.7.1.1 Phase 10 perf hotfix sanity gate. The qagame
