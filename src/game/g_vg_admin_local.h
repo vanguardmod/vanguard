@@ -67,6 +67,10 @@ typedef struct
  * the dispatcher's own table. */
 extern const vg_admin_cmd_t vg_admin_modCmds[];
 extern const int            vg_admin_numModCmds;
+/* v0.13.0 fun-mode commands (g_vg_fun_admin.c), third table of the
+ * dispatcher. */
+extern const vg_admin_cmd_t vg_admin_funCmds[];
+extern const int            vg_admin_numFunCmds;
 
 /* -------- shared helpers, implemented in g_vg_admin.c -------- */
 

@@ -141,6 +141,19 @@ typedef enum
 	VG_PERM_ADMINCHAT,   /* !ac / /ac, and receiving admin chat and
 	                      * player reports                           */
 	VG_PERM_REPORT,      /* !report (meant for everybody, level 0)   */
+	/* v0.13.0, fun mode "tyranny" (g_vg_fun_admin.c): one permission
+	 * per command, so an operator can allow the harmless ones (pip,
+	 * pop) and keep the painful ones (burn, lol) for higher levels.
+	 * None is in the default levels below "*"; the commands also need
+	 * vg_fun 1 and vg_fun_tyranny 1. */
+	VG_PERM_SLAP,        /* !slap                                    */
+	VG_PERM_FLING,       /* !fling                                   */
+	VG_PERM_LAUNCH,      /* !launch                                  */
+	VG_PERM_THROW,       /* !throw                                   */
+	VG_PERM_PIP,         /* !pip                                     */
+	VG_PERM_POP,         /* !pop                                     */
+	VG_PERM_BURN,        /* !burn                                    */
+	VG_PERM_LOL,         /* !lol                                     */
 	VG_PERM_IMMUNE,
 	VG_PERM_COUNT
 } vg_admin_perm_t;

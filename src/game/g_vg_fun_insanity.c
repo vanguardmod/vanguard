@@ -319,6 +319,12 @@ void vg_FunC_AddInfo(char *buf, int size)
 	{
 		VG_IN_ADD(vg_Tr("class skills for all"));
 	}
+	/* The admin fun commands (g_vg_fun_admin.c): players should know
+	 * that admins may slap them here, so it is part of the list. */
+	if (vg_FunAdmin_On())
+	{
+		VG_IN_ADD(vg_Tr("admin fun commands"));
+	}
 #undef VG_IN_ADD
 }
 

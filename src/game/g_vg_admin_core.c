@@ -231,6 +231,17 @@ static const struct
 	{ "seen",        'E' },
 	{ "adminchat",   'A' },
 	{ "report",      'T' },
+	/* v0.13.0 fun commands: letters that were still free, mnemonic
+	 * where possible (L launch, o thrOw, j "jolt" for pip, O pOp,
+	 * U "burn", D "drop" grenades for lol, x/y slap/fling). */
+	{ "slap",        'x' },
+	{ "fling",       'y' },
+	{ "launch",      'L' },
+	{ "throw",       'o' },
+	{ "pip",         'j' },
+	{ "pop",         'O' },
+	{ "burn",        'U' },
+	{ "lol",         'D' },
 	{ "immune",      '!' }
 };
 

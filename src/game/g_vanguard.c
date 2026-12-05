@@ -877,6 +877,9 @@ void vg_Fun_Init(void)
 	 * the cvars live with their code (g_vg_fun_insanity.c), the per-map
 	 * state is reset here because this runs on every map start. */
 	vg_FunC_RegisterCvars();
+	/* Group C admin fun commands (!slap ...): their switch and tunables,
+	 * g_vg_fun_admin.c. */
+	vg_FunAdmin_RegisterCvars();
 	vg_FunC_Init();
 	/* Fun: items & classes (agent A) — drop/give items, pick up any
 	 * weapon, pack throwing, adrenaline sharing, class stealing, live

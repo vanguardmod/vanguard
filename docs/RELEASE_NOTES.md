@@ -68,6 +68,19 @@ crazy gravity, fear, XP"). Text in English and German.
 - Test tool for server admins and CI-like checks: `vg_funtest`
   (rcon, `sv_cheats 1` only).
 
+### Fun mode: admin fun commands
+
+- **`!slap`, `!fling`, `!throw`, `!launch`, `!pip`, `!pop`, `!burn`,
+  `!lol`** for fun servers: slap with a little damage, fling/throw/launch
+  a player through the air, sparks at his feet, knock his helmet off,
+  set him on fire, or let him drop a ring of live grenades. Only with
+  `vg_fun 1` **and** the new switch `vg_fun_tyranny 1` (never on cup
+  servers), one admin permission per command (only `*` levels have them
+  by default), per-admin cooldown, `all` as target only with
+  `vg_fun_tyranny_all 1`, protection rule respected. Every use is
+  announced in the chat and written to the admin log; English and
+  German. Details and tunables in `docs/ADMIN.md` ("Fun commands").
+
 ### Fun mode: play dead, poison syringes, dog tags, wounded are slower
 
 Four new fun-mode features, each off by default and ignored on cup
