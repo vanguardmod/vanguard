@@ -147,6 +147,7 @@ build looks like this (colour codes removed):
   Info:         https://vanguardmod.com
   Mode:         cup-orthodox
   Build mode:   community
+  Ban list:     serial 1042 (311 entries)
 ========================================================
 ```
 
@@ -165,7 +166,7 @@ means for enforcement:
 
 | Provider line | Meaning |
 |---|---|
-| `bridge off (no enforcement)` | no agent configured; nothing is ever kicked or banned by WolfGuard |
+| `bridge off (no enforcement)` | no agent configured, so no agent verdicts; the signed global ban list (`Ban list` line, see [Global ban list](#global-ban-list)) is still enforced |
 | `agent not connected (deny cache only)` | bridge configured, agent absent or restarting: play goes on (fail-open), known bans from the persisted deny cache are still refused at connect |
 | `agent connected (enforcing)` | the agent's verdicts (KICK, TEMP_BAN, GLOBAL_BAN) are carried out |
 
@@ -181,6 +182,13 @@ a backend-verified provider (none is shipped; the bridge does not set
 the backend — that is the agent's address proof, `wg_proof`) prints
 `WolfGuard: phase 1 + active provider`, `Provider: active v<version>`,
 `Backend: api.vanguardmod.com` and `Build mode: protected` instead.
+
+The last line, `Ban list`, is the state of the signed global ban list
+(enforced by the host in every build, independent of the Provider
+line): `serial N (M entries)` (green) when a valid list is enforced,
+otherwise `not loaded`, `expired (serial N)` or `off (wg_banlist 0)`.
+It shows the list stored on disk, which the banner loads before the
+map starts.
 
 ### Config integrity (`wg_integrity` serverinfo key)
 
@@ -530,6 +538,127 @@ refuses every other key and any value that is not a short token
 `wg_status` prints both (`Serverinfo: wg_agent=... wg_proof=...`) next
 to `Enforcement: enforcing|deny cache only|no enforcement; wg_announce
 <n>; appeal <URL>`.
+
+## Global ban list
+
+Every VanguardMod server downloads the **signed global WolfGuard ban
+list** from vanguardmod.com and refuses the players on it — with no
+agent, no bridge and no operator setup (it is part of the mod). Code:
+`wg_banlist.{c,h}` (parser and verifier, SDK-free, unit-tested),
+`wg_banlist_io.{c,h}` (worker thread, HTTP, files),
+`wg_banlist_game.{c,h}` (cvars, schedule, enforcement, status),
+`wg_rootkeys.h` (trusted root public keys). The format is the contract
+`VGBANLIST 1`, documented field by field at the top of `wg_banlist.h`
+and shared with the website.
+
+**Trust model.** Two Ed25519 key levels. The **root key** is generated
+offline (`tools/wg_keytool genroot`) and never touches the website; only
+its public half is compiled into the mod (`wg_rootkeys.h`, an array so
+a successor key can ship before a rotation). The website signs lists
+with a **banlist key** whose public half travels in every list together
+with a root-signed certificate (`keycert`) and an end date
+(`keynotafter`). A compromised website key is replaced by certifying a
+new one, without a mod release. Ed25519 is RFC 8032 (SHA-512); the mod
+uses Monocypher 4.0.2 (`vendor/monocypher/`, CC0-1.0 / BSD-2-Clause,
+qagame only), the website libsodium — the unit test pins the RFC 8032
+vector so both are known to agree.
+
+**Checks, in order** (any failure keeps the last good list and logs one
+line): strict parse (at most 4 MiB and 200000 entries, exact field
+order, nothing unknown, sorted entries without duplicates); `keycert`
+against the compiled root keys; `keynotafter` in the future; `keyid` =
+first 8 bytes of SHA-256(`keypub`); the list signature; `issued` at most
+300 s in the future; `expires` in the future; `serial` higher than the
+highest serial ever accepted (persisted, so an older list — a replay —
+is refused; the same serial again means "unchanged" and is silent);
+`count` equals the entry lines.
+
+**Transport.** Plain HTTP/1.1 `GET` (`Host`, `User-Agent:
+VanguardMod/<version>`, `Connection: close`, `If-None-Match` with the
+last ETag; 304 = unchanged), 15 s timeout, 4 MiB body cap, chunked
+transfer encoding supported. **https is not supported and redirects are
+not followed**: the mod has no TLS stack, and the signature — not the
+transport — guarantees the content; an attacker on the path can only
+withhold updates (bounded by the 7-day expiry) or replay an older list
+(refused by the serial). A `30x` answer is logged with its `Location`
+so the operator (or the website admin) can fix the URL.
+
+**No frame is ever blocked.** DNS lookup, connect, transfer, signature
+check and the file write run in a short-lived worker thread (pthreads
+on Linux/macOS, Win32 threads on Windows; Winsock is resolved at run
+time, so the Windows module imports no new DLL). The game thread only
+polls a flag once per frame. Because qagame is unloaded on every map
+change, shutdown waits for a running download (socket I/O notices the
+abort within 200 ms; a running DNS lookup is waited out).
+
+**Files** (next to the deny cache, `fs_homepath/<fs_game>/wolfguard/`):
+`banlist.txt` (the last list that passed every check, byte for byte,
+written atomically) and `banlist.serial` (the highest accepted serial).
+At every map start the stored list is **re-verified in full**; an
+expired list is not enforced (one warning) until a fresh one arrives.
+
+**Enforcement.** `WG_Host_ClientConnect` is the single connect-time
+gate with two ban sources: first the global list (host-side), then the
+provider's deny cache (bridge). Both refuse through the same host
+action, so the player sees the same message as for any WolfGuard ban
+(`Banned from all VanguardMod servers by WolfGuard. Ban ID WG-XXXX-XXXX.
+Appeal: <wg_appeal_url>WG-XXXX-XXXX`; a `T` entry uses the temporary
+ban text with its end time), and the log line reads `src=banlist`. When
+a new list arrives, connected players that are now listed are removed
+with the same message (and the `wg_announce` chat line). Bots are never
+checked. `G` = global ban (end `0` = permanent, or an end time); `T` =
+temporary (enforced until `until`). The website currently publishes `G`
+entries only (temporary bans are server-local by design); `T` is parsed
+and enforced for format compatibility.
+
+**Privacy.** The list holds only SHA-256 hashes of `cl_guid` (the same
+key as the deny cache and the website) and public ban ids — no names,
+no IP addresses, no reasons. The download request carries no player
+data at all.
+
+| Cvar / key | Default | Meaning |
+|---|---|---|
+| `wg_banlist` | `1` | `0` = do not download and do not enforce the global list (archived; takes effect within a second; re-enabling removes listed players already on the server) |
+| `wg_banlist_url` | `http://vanguardmod.com/api/v1/wolfguard/banlist` | download URL, `http://` only. Command line only (`CVAR_INIT`), like `wg_bridge` |
+| `wg_banlist_interval` | `300` | seconds between checks, minimum `60` |
+| `wg_bl` | read-only | serverinfo: serial of the enforced list, `none` (no valid list yet / expired) or `off` |
+
+| Command (rcon / console) | What it does |
+|---|---|
+| `wg_banlist_status` | serial, entries, last update, expiry, source URL, next check, last error |
+| `wg_banlist_refresh` | download now (the result is logged) |
+| `wg_banlist refresh` | the same: the engine resolves the cvar `wg_banlist` before game commands, so a command of that name cannot exist; the mod recognises the value `refresh`, restores the cvar to `1` and refreshes |
+
+`wg_status` prints the same state as `Global ban list: serial N, M
+entries, updated X min ago` (or `not loaded` / `expired` / `off`), and
+`/wg_status` (client) a `ban list:` line.
+
+Log lines (`games.log`): `global ban list serial N installed (M
+entries, key <keyid>, expires <UTC>)`, `removed N listed player(s)`,
+and warnings for a rejected list (`downloaded list rejected: <reason>`),
+a rollback (`refused serial N - older than the accepted serial M`), a
+network problem (`download failed: <reason>` — DNS, timeout, HTTP
+status, `HTTP 301 redirect not followed ... -> <Location>`) and an
+expired list. Each failure is logged once until it changes.
+
+**Keys and tools.** `tools/wg_keytool/` (`-DBUILD_WG_KEYTOOL=ON`,
+POSIX, never installed or shipped): `genroot`, `genkey`, `certify
+<root.key> <banlist.pub> <notafter>` (prints the `keyid` / `keypub` /
+`keynotafter` / `keycert` lines), `sign` (reference signer) and
+`verify <list> <root.pub>` (the mod's own verifier). Private key files
+are text (`role`, `seed` = base64 RFC 8032 seed, `pub`) and are never
+committed.
+
+**Tests.** `tests/wg_banlist/run_tests.sh` (CI): RFC 8032 vector,
+valid list and lookups, bad keycert, bad signature, expired key and
+list, keyid mismatch, future `issued`, serial ordering, oversized
+input, malformed files, and the committed fixture
+`tests/wg_banlist/fixture/` (TEST keys only, reproducible). For a
+headless server test, configure with `-DWG_BANLIST_TEST_ROOT=ON`: that
+qagame (and only that one) also trusts the root key given as 64 hex
+characters in `wg_banlist_testroot` and logs an `[ALERT]` every map.
+Release builds never set the option; a production qagame trusts only
+`wg_rootkeys.h`.
 
 ## Trust boundary
 

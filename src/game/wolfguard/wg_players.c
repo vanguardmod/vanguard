@@ -32,6 +32,7 @@
 #include "wg_cvarrules.h"     /* WG_Cvr_Summary */
 #include "wg_host.h"          /* WG_Host_ProviderActive */
 #include "wg_players.h"
+#include "wg_banlist_game.h"  /* WG_BlG_ShortText (ban list line of /wg_status) */
 
 /* Counter columns in display order. The first five are the usercmd
  * checks in wg_chk_id_t order (wg_checks.c), the last the cvar
@@ -615,6 +616,15 @@ void WG_Pl_ClientCmdStatus(gentity_t *ent)
 	wg_PlOut(&o, line);
 	Com_sprintf(line, sizeof(line), "  cvar rules: %s (%d rules, %d bytes)", set, rules, bytes);
 	wg_PlOut(&o, line);
+	{
+		/* Global ban list state (server level, public: the serial is
+		 * in serverinfo as wg_bl anyway). */
+		char bl[64];
+
+		WG_BlG_ShortText(bl, sizeof(bl));
+		Com_sprintf(line, sizeof(line), "  ban list:   %s", bl);
+		wg_PlOut(&o, line);
+	}
 	Com_sprintf(line, sizeof(line), "  actions this map: %d", wg_PlEnforcedCount());
 	wg_PlOut(&o, line);
 	wg_PlFlush(&o);

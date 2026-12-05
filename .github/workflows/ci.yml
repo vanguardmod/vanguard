@@ -149,6 +149,17 @@ jobs:
           set -euo pipefail
           tests/vg_link/run_tests.sh
 
+      - name: WolfGuard global ban list tests (Ed25519, VGBANLIST 1 parser)
+        run: |
+          # The signed global ban list (src/game/wolfguard/wg_banlist.c)
+          # is checked against the RFC 8032 Ed25519 vector, a valid list,
+          # bad keycert / signature / keyid, expired key and list, the
+          # serial (rollback) rule, oversized input, malformed files and
+          # the committed fixture (TEST keys only). The I/O half
+          # (wg_banlist_io.c) is compile-checked as C90.
+          set -euo pipefail
+          tests/wg_banlist/run_tests.sh
+
       - name: Verify community WolfGuard banner string in qagame Linux SO
         run: |
           # v0.6.0 sanity gate. The community build must include

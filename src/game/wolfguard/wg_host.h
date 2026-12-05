@@ -112,6 +112,15 @@ void WG_Host_RoundEnd(void);
  * the fixed-format startup banner). */
 void WG_Host_PrintStatus(void);
 
+/* Carry out a ban that does not come from the provider (the signed
+ * global ban list, wg_banlist_game.c): tier WG_TIER_TEMP_BAN or
+ * WG_TIER_GLOBAL_BAN, public ban id, end time (0 = none), source tag
+ * for the log line. Drops the client with the standard ban message
+ * (wg_messages.c). Returns 0 when carried out, 1 when refused (bot,
+ * slot empty, bad id/time — logged by the host). */
+int WG_Host_EnforceBan(int clientNum, int tier, const char *banId, unsigned long untilUnix,
+                       const char *source);
+
 /* Line of sight between two clients (see wg_host_t.trace_visible):
  * 1 visible, 0 blocked, -1 invalid. For the host-side collectors. */
 int WG_Host_TraceVisible(int viewer, int target);

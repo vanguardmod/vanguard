@@ -108,6 +108,19 @@ if(FEATURE_WOLFGUARD)
 		"Drop -DFEATURE_WOLFGUARD from the configure command.")
 endif()
 
+# VanguardMod: signed global WolfGuard ban list (src/game/wolfguard/
+# wg_banlist*.c). Two developer-only switches, both OFF by default and
+# never set by the release workflows:
+#  - BUILD_WG_KEYTOOL: the offline key tool tools/wg_keytool (genroot,
+#    genkey, certify, sign, verify). Not installed, not in any release
+#    ZIP; POSIX only (reads /dev/urandom).
+#  - WG_BANLIST_TEST_ROOT: adds the cvar wg_banlist_testroot to qagame
+#    so a headless test can serve lists signed by a throw-away TEST root
+#    key. A production build has no such cvar and trusts only the keys
+#    compiled into src/game/wolfguard/wg_rootkeys.h.
+option(BUILD_WG_KEYTOOL			"Build the offline WolfGuard ban-list key tool (developer only)"	OFF)
+option(WG_BANLIST_TEST_ROOT		"qagame: allow a TEST root key via wg_banlist_testroot (tests only, never release)"	OFF)
+
 cmake_dependent_option(FEATURE_WINDOWS_CONSOLE	"Build win32 executables with Windows console"	ON "WIN32" OFF)
 
 cmake_dependent_option(FEATURE_LUA		"Enable Lua support (mod)"						ON "BUILD_SERVER_MOD" OFF)
@@ -222,6 +235,35 @@ endif(BUILD_SERVER)
 if(BUILD_MOD)
 	include(cmake/ETLBuildMod.cmake)
 endif(BUILD_MOD)
+
+# VanguardMod: offline ban-list key tool (see BUILD_WG_KEYTOOL above).
+# Built from the same sources the mod uses for verification
+# (wg_banlist.c, wg_sha256.c, wg_messages.c) plus the vendored
+# Monocypher, so tool and mod cannot disagree about the format.
+if(BUILD_WG_KEYTOOL)
+	if(WIN32)
+		message(FATAL_ERROR "BUILD_WG_KEYTOOL: the key tool is POSIX only (it reads /dev/urandom)")
+	endif()
+	add_executable(wg_keytool
+		"${CMAKE_SOURCE_DIR}/tools/wg_keytool/wg_keytool.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_banlist.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_sha256.c"
+		"${CMAKE_SOURCE_DIR}/src/game/wolfguard/wg_messages.c"
+		"${CMAKE_SOURCE_DIR}/vendor/monocypher/monocypher.c"
+		"${CMAKE_SOURCE_DIR}/vendor/monocypher/optional/monocypher-ed25519.c"
+	)
+	target_include_directories(wg_keytool PRIVATE
+		"${CMAKE_SOURCE_DIR}/src/game"
+		"${CMAKE_SOURCE_DIR}/vendor/monocypher")
+	set_target_properties(wg_keytool PROPERTIES C_STANDARD 99 RUNTIME_OUTPUT_DIRECTORY "tools")
+	set_source_files_properties(
+		"${CMAKE_SOURCE_DIR}/vendor/monocypher/monocypher.c"
+		"${CMAKE_SOURCE_DIR}/vendor/monocypher/optional/monocypher-ed25519.c"
+		PROPERTIES COMPILE_FLAGS "-std=gnu99 -Wno-declaration-after-statement")
+	target_compile_definitions(wg_keytool PRIVATE _POSIX_C_SOURCE=200809L)
+	# Deliberately no install() rule: the tool must never end up in a
+	# release package.
+endif()
 
 #-----------------------------------------------------------------
 # Post build

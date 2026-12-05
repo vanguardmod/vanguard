@@ -32,6 +32,39 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   info is nearly full (it is limited to 1024 characters), a request is
   refused with a message instead of pushing other keys out.
 
+### WolfGuard: global ban list
+
+- **Every server now enforces the signed global WolfGuard ban list**
+  out of the box, with no agent and no setup: the server downloads it
+  from vanguardmod.com every 5 minutes (in a background thread, the
+  game never waits), checks its Ed25519 signature against the root key
+  compiled into the mod, and refuses listed players at connect with the
+  usual WolfGuard ban message (ban id + appeal link). Players already
+  on the server are removed when a new list lists them. Works with or
+  without `wg_bridge`; the agent's deny cache is unchanged.
+- **Integrity without https:** the list is fetched over plain HTTP on
+  purpose (the mod has no TLS stack); the signature, an expiry of 7 days
+  and a strictly increasing serial (older lists are refused) protect it.
+  Redirects are not followed and are logged with their target.
+- **New cvars:** `wg_banlist` (default `1`; `0` = off), `wg_banlist_url`
+  (command line only), `wg_banlist_interval` (default `300`, minimum
+  `60`). New serverinfo key `wg_bl` (serial of the enforced list,
+  `none` or `off`). `wg_status` and the banner show a "Ban list" line;
+  `wg_banlist_status` prints the details and `wg_banlist_refresh` (or
+  `wg_banlist refresh`) downloads at once.
+- The last good list is kept in `<homepath>/vanguard/wolfguard/banlist.txt`
+  (re-verified at every map start; an expired list is not enforced).
+- **Privacy:** the list contains only SHA-256 hashes of player GUIDs and
+  public ban ids — no names, no IP addresses, no reasons. The download
+  sends nothing about the server's players.
+- The website currently lists global bans (`G`) only; temporary entries
+  (`T`) are understood and enforced until their end time if they ever
+  appear.
+- For developers: Monocypher 4.0.2 (CC0 / BSD-2-Clause) is vendored in
+  `vendor/monocypher/` for the signature check (qagame only);
+  `tools/wg_keytool/` is the offline key tool (`-DBUILD_WG_KEYTOOL=ON`,
+  never shipped); `tests/wg_banlist/run_tests.sh` runs in CI.
+
 ### In-game changelog
 
 - **The CHANGELOG menu now shows VanguardMod's own release notes**, one

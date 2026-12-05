@@ -135,6 +135,27 @@ SHA-1 implementation by Paul E. Jones
 
 ------------------------------------------------------------------
 
+Monocypher 4.0.2 — https://monocypher.org
+  Copyright (c) 2017-2023, Loup Vaillant; (c) 2017-2019, Michael Savage;
+  (c) 2017-2023, Fabio Scotoni (see vendor/monocypher/AUTHORS.md)
+  Dual-licensed: CC0-1.0 OR BSD-2-Clause (licensee's choice)
+  In the repo:   vendor/monocypher/ (licence: vendor/monocypher/LICENCE.md)
+  In releases:   compiled into qagame only (monocypher.c and
+                 optional/monocypher-ed25519.c)
+  Full text:     Part C.4 (the BSD-2-Clause option; the CC0 option is
+                 in vendor/monocypher/LICENCE.md)
+
+  Vendored by VanguardMod for the Ed25519 signature check of the signed
+  global WolfGuard ban list (src/game/wolfguard/wg_banlist.c). The four
+  source files, LICENCE.md and AUTHORS.md are byte-identical to the
+  upstream release tarball monocypher-4.0.2.tar.gz (SHA-512
+  bf275d4c53ff94af6cdc723a4e002e9f080f4d1436c86c76bb37870b34807f1d
+  7b32331d8ff8a1aeb369e946f3769021e03e63efac25b82efc5abf54dc084714,
+  as published on monocypher.org). Also built into the developer-only
+  key tool tools/wg_keytool (not shipped).
+
+------------------------------------------------------------------
+
 Bone-tracked hitbox math (mdx_calculate_bone, mdx_load, etc.)
   Copyright (C) 2003-2005 Christopher Lais (aka "Zinx Verituse")
   Licensed under a custom permissive license (zlib-like, with an
@@ -331,6 +352,45 @@ C.3  Bone-tracked hitbox math (header of src/game/g_mdx.c)
 
     5. This software has been altered by NQ & ET: Legacy team and must not be
     misrepresented as being the original software.
+
+------------------------------------------------------------------
+
+C.4  Monocypher (vendor/monocypher/LICENCE.md, BSD-2-Clause option)
+------------------------------------------------------------------
+Monocypher as a whole is dual-licensed (BSD-2-Clause or CC0-1.0, at
+the licensee's choice); the BSD-2-Clause text is reproduced here:
+
+Licence 1 (2-clause BSD)
+------------------------
+
+Copyright (c) 2017-2023, Loup Vaillant
+Copyright (c) 2017-2019, Michael Savage
+Copyright (c) 2017-2023, Fabio Scotoni
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the
+   distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------
 The SIL Open Font License 1.1 text ships inside the pk3 (see Part A,
