@@ -296,26 +296,54 @@ it prints "You have no admin level on this server". The menu
   with REFRESH. Names and teams come from the public player
   configstrings; level and marks from `vgadm_list`, which the server
   answers only for `listplayers`.
-- **Inputs:** reason (kick, ban, mute, warn), duration (10 minutes,
-  30 minutes, 1 hour, 1 day, 1 week, permanent), new name (rename).
-- **Player buttons:** FINGER, KICK, BAN, MUTE, UNMUTE, WARN, PUT AXIS /
-  ALLIES / SPEC, RENAME, LIST PLAYERS, SHOW BANS.
-- **Match buttons:** RESTART MAP, NEXT MAP, LOCK / UNLOCK TEAMS,
-  SHUFFLE TEAMS, SWAP TEAMS, CANCEL VOTE, PASS VOTE, SPEC 999, and a
-  list of the installed maps with CHANGE MAP.
+- **Inputs:** framed boxes for reason (kick, ban, mute, warn, report)
+  and new name (rename), and a duration selector (10 minutes, 30 minutes,
+  1 hour, 1 day, 1 week, permanent; click = next value, right-click =
+  previous).
+- **Player buttons:** FINGER, KICK, BAN, MUTE CHAT, UNMUTE CHAT, WARN,
+  PUT AXIS / ALLIES / SPEC, RENAME, REPORT, REFRESH, LIST PLAYERS,
+  SHOW BANS.
+- **Match buttons:** RESTART THIS MAP, LOAD NEXT MAP, LOCK / UNLOCK
+  BOTH TEAMS, SHUFFLE TEAMS, SWAP SIDES, CANCEL VOTE, PASS VOTE,
+  SPEC 999, and the MAP LIST of installed maps with CHANGE MAP.
+- **Permission state (v0.11.1):** a button whose command is not in the
+  admin's own `vgadm_perms` list is greyed out; hovering it shows "Not
+  allowed at your admin level", clicking it only prints that line.
+  Without `map` the map list is replaced by a one-line note. The UI
+  keeps one non-archived cvar per button command
+  (`ui_vg_admp_<command>` = 1/0, set from the list cgame passes on);
+  forging one only re-enables a button the server still refuses.
+  REFRESH is always active (`vgadm_list` answers every admin). When the
+  admin's level changes while the menu is open, the list is refreshed
+  at once.
 
 Every button sends the **same client command** an admin could type,
 always with the **slot number** (`!kick 3 reason`, `!ban 3 1d reason`,
 `!put 3 r`, `!map oasis`), so permissions, the protection rule, the
-rate limit and the log stay in one place on the server; a button for a
-command the admin may not use answers "no permission". The menu never
+rate limit and the log stay in one place on the server; the greying is
+only a convenience, the server still answers "no permission" to a
+command the level lacks. The menu never
 puts a player name into a command (names are chosen by players). Text
 typed into the menu is cleaned before it goes into the client's command
 buffer (`;`, line breaks, `"`, `\`, `//`), and again on the server.
 
 Labels are English in the menu file; the UI translates every menu text
 at load time through the mod's language catalog (`cl_lang`), so the
-German menu needs only the catalog entries.
+German menu needs only the catalog entries. A label whose English text
+is already an upstream ETLegacy msgid gets upstream's German (our
+`assets/locale/de.po` must not repeat it); where that German does not
+match the community wording ("KARTEN NEUSTART", "SPERRE TEAMS",
+"Stufe", "STUMM"), the label uses its own English ("RESTART THIS MAP",
+"LOCK BOTH TEAMS", "Lvl", "MUTE CHAT") so the catalog can say "MAP NEU
+STARTEN", "TEAMS SPERREN", "Level", "STUMMSCHALTEN".
+
+Opening: `vg_adminmenu` does what `UI_SetActiveMenu` does for the stock
+in-game menus - take the keys (`KEYCATCH_UI`), close open menus, open
+`vg_admin` on the modal stack - and, since v0.11.1, also sets the
+cursor visible and clears `cl_bypassMouseInput`. Before, the menu kept
+the cursor state of the last menu (after a quick-chat, team or class
+menu, or on a client that connected directly, no cursor was drawn), so
+the mouse looked dead.
 
 ## Admin menu protocol
 
@@ -324,7 +352,7 @@ into qagame and cgame, and into the unit tests).
 
 | Direction | Command | Content |
 |-----------|---------|---------|
-| server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0` |
+| server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0`. cgame passes level and validated names on to the UI as `vgadm_ui_perms` (tab completion, button state) |
 | client → server | `vgadm_list` | request the player list (permission `listplayers`, one answer per second) |
 | server → client | `vgadm_list <first> <slot>:<level>:<shortid>:<marks> ...` | one entry per connected player, 16 per command, `first` = 1 on the first chunk; `-` for no short id / no marks |
 

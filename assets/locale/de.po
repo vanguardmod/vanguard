@@ -738,8 +738,8 @@ msgstr "Status"
 msgid "Reason:"
 msgstr "Grund:"
 
-msgid "Reason for kick, ban, mute and warn (optional for kick, ban and mute)"
-msgstr "Grund für Kick, Bann, Mute und Verwarnung (bei Kick, Bann und Mute optional)"
+msgid "Reason for kick, ban, mute, warn and report (optional for kick, ban and mute)"
+msgstr "Grund für Kick, Bann, Mute, Verwarnung und Meldung (bei Kick, Bann und Mute optional)"
 
 msgid "Duration:"
 msgstr "Dauer:"
@@ -762,8 +762,8 @@ msgstr "1 Woche"
 msgid "Permanent"
 msgstr "Dauerhaft"
 
-msgid "Duration for ban and mute (permanent bans need the permban permission)"
-msgstr "Dauer für Bann und Mute (dauerhafte Banns brauchen das Recht permban)"
+msgid "Duration for ban and mute - click for the next value, right-click for the previous (permanent bans need the permban permission)"
+msgstr "Dauer für Bann und Mute - Klick: nächster Wert, Rechtsklick: vorheriger (dauerhafte Banns brauchen das Recht permban)"
 
 msgid "New name:"
 msgstr "Neuer Name:"
@@ -820,7 +820,7 @@ msgid "Reload levels and marks from the server"
 msgstr "Level und Markierungen neu vom Server holen"
 
 msgid "LIST PLAYERS"
-msgstr "SPIELERLISTE"
+msgstr "SPIELER AUFLISTEN"
 
 msgid "Print !listplayers in the console (short ids)"
 msgstr "!listplayers in der Konsole ausgeben (Kurz-IDs)"
@@ -853,15 +853,15 @@ msgid "Swap the teams"
 msgstr "Die Teams tauschen"
 
 msgid "CANCEL VOTE"
-msgstr "ABSTIMMUNG ABBRECHEN"
+msgstr "VOTE ABBRECHEN"
 
 msgid "Cancel the running vote"
 msgstr "Die laufende Abstimmung abbrechen"
 
 msgid "PASS VOTE"
-msgstr "ABSTIMMUNG ANNEHMEN"
+msgstr "VOTE ANNEHMEN"
 
-msgid "UNMUTE"
+msgid "UNMUTE CHAT"
 msgstr "STUMM AUFHEBEN"
 
 msgid "Pass the running vote"
@@ -878,6 +878,48 @@ msgstr "MAP WECHSELN"
 
 msgid "Change to the selected map"
 msgstr "Zur ausgewählten Map wechseln"
+
+msgid "MUTE CHAT"
+msgstr "STUMMSCHALTEN"
+
+msgid "REPORT"
+msgstr "MELDEN"
+
+msgid "Report the selected player to the online admins (uses the reason)"
+msgstr "Den ausgewählten Spieler den Online-Admins melden (nutzt den Grund)"
+
+msgid "RESTART THIS MAP"
+msgstr "MAP NEU STARTEN"
+
+msgid "LOAD NEXT MAP"
+msgstr "NÄCHSTE MAP"
+
+msgid "LOCK BOTH TEAMS"
+msgstr "TEAMS SPERREN"
+
+msgid "UNLOCK BOTH TEAMS"
+msgstr "TEAMS ENTSPERREN"
+
+msgid "SWAP SIDES"
+msgstr "TEAMS TAUSCHEN"
+
+msgid "MAP LIST"
+msgstr "MAPS"
+
+msgid "Lvl"
+msgstr "Level"
+
+msgid "Not allowed at your admin level"
+msgstr "Für dein Admin-Level nicht erlaubt"
+
+msgid "Not allowed at your admin level."
+msgstr "Für dein Admin-Level nicht erlaubt."
+
+msgid "Greyed-out buttons are not allowed at your admin level."
+msgstr "Ausgegraute Buttons sind für dein Admin-Level nicht erlaubt."
+
+msgid "Changing the map is not allowed at your admin level."
+msgstr "Map wechseln ist für dein Admin-Level nicht erlaubt."
 
 msgid "CLOSE"
 msgstr "SCHLIESSEN"

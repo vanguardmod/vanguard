@@ -5,45 +5,51 @@ Bundles everything merged since v0.7.2.3 (the planned v0.7.2.4, v0.7.2.5 and
 v0.7.3 were never tagged separately). Cup mode (^8vg_fun 0^9, the default) behaves
 exactly as before - every new knob below only takes effect with ^8vg_fun 1^9.
 
-^dGameplay (Fun Mode only)
+^3Gameplay (Fun Mode only)
 
 * ^7Double-jump works mid-air.^9 The second jump is now reachable while airborne (it
   was effectively unreachable before), and the client predicts it: qagame
   publishes the prediction-relevant ^8vg_fun_*^9 values in the dedicated
   configstring ^8CS_VG_FUN^9 instead of serverinfo, so cgame and server agree and
   there is no snap-back.
+
 * ^7Tunable fall-damage thresholds (Tier 2).^9 Ten new server cvars
   ^8vg_fun_falldmg_delta_short|10|15|25|50|die^9 and ^8vg_fun_falldmg_kb_10|15|25|50^9
   replace the hard-coded landing thresholds and knockback. Defaults equal the
   classic values.
+
 * ^7Fast reload.^9 ^8vg_fun_fastreload_multiplier^9 (default ^81.0^9, values below 1 shorten
   reloads, clamped at ^80.1^9) - predicted on the client, so the reload animation
   matches the server.
 
-^dFixes and polish
+^3Fixes and polish
 
 * Profile-creation dialogs show VanguardMod branding (logo and texts) instead of
   ETLegacy's.
+
 * ^8scripts/testserver/run.sh^9 works out of the box (exec bit, mod symlink); stale
   pak files are no longer copied into the build.
+
 * ^8VANGUARD_VERSION^9 fallback kept in sync with the tag.
 
-^dWolfGuard
+^3WolfGuard
 
 * ^8wolfguard/wolfguard.h^9 uses the canonical five-tier ban model (OBSERVED,
   FLAGGED, KICK, TEMP_BAN, GLOBAL_BAN) shared with the website and the manual.
   No runtime change yet.
 
-^dDocs
+^3Docs
 
 * ^8docs/BUILDING.md^9 describes the real build (native modules, MinGW cross builds,
   multi-arch pk3); ^8docs/VG_FUN_MODE.md^9 covers all fun-mode features and the
   ^8CS_VG_FUN^9 sync; code comments brought up to date.
+
 * Full reference in the manual:
   https://github.com/vanguardmod/docs/releases/latest
 
-^dUpgrade notes
+^3Upgrade notes
 
 * Clients must download the new pk3 (pure server). Server configs need no
   change; the new cvars default to classic behaviour.
+
 * The ^8VG_DJ^9 diagnostic log lines only appear with ^8vanguard_dev 1^9.

@@ -44,7 +44,8 @@ ETLegacy files this replaces):
       at text scale .2, so we wrap at WIDTH visible characters (the
       upstream files wrap at 80-85);
     * ET colour codes ``^X``: the listbox forecolor is grey (.6), the
-      upstream files use ``^d`` for top headings, ``^f`` for sub
+      upstream files use ``^d`` for top headings (we use ``^3``, see
+      COL_H3), ``^f`` for sub
       headings, ``^8`` (orange) for cvars/commands and ``^9`` (grey) to
       return to body text, ``^7`` (white) for emphasis - we keep that
       convention so our files look like the ones players know;
@@ -92,7 +93,12 @@ MAX_LISTING = 8192      # trap_FS_GetFileList buffer, NUL-separated names
 COL_BODY = "^9"    # back to grey body text
 COL_CODE = "^8"    # `inline code`: cvars, commands, file names
 COL_BOLD = "^7"    # **bold** and the title line
-COL_H3 = "^d"      # ### section heading
+# ### section heading. Upstream uses ^d (= ^D, blue 0/.5/1); on the
+# popup's black background that blue was the dimmest colour on the page,
+# so section headings did not stand out from the grey body text
+# (v0.11.1 menu review). Yellow is the brightest code that is not
+# already taken by a role here (white = bold, orange = code).
+COL_H3 = "^3"
 COL_H4 = "^f"      # #### sub heading
 
 # The ETLegacy release VanguardMod is built on (see README.md / NOTICE).
@@ -534,6 +540,14 @@ def convert_section(version, heading_rest, body_lines):
             if not list_stack or list_stack[-1] < lead:
                 list_stack.append(lead)
             indent = "  " * (len(list_stack) - 1)
+            if not indent:
+                # One empty row between top-level bullets (v0.11.1): the
+                # notes' bullets are long multi-line paragraphs and the
+                # popup draws them in a fixed 10-11 px row grid, so
+                # without a gap the page read as one wall of text.
+                # blank() never doubles an empty row; nested bullets stay
+                # tight under their parent.
+                blank()
             marker = "*" if m.group(2) in "-*+" else m.group(2)
             first = indent + marker + " "
             item_cont = " " * len(first)

@@ -18,14 +18,17 @@ servers play exactly as before.
   ^8vanguard_cup_cvarrules^9 (default ^81^9, archived): ^80^9 keeps the cup profile without
   the rules. Public and custom profiles are unchanged. Table with reasons:
   ^8docs/CVAR_RULES.md^9.
+
 * ^8sv_cvar^7 byte budget:^9 the rule set must fit one 1024-byte configstring. The
   server now warns at 960 bytes and drops a rule that does not fit, naming it,
   instead of silently breaking the whole set (upstream behaviour). Applies to
   every ^8sv_cvar^9 use, e.g. large ^8.config^9 files.
+
 * ^7Startup banner / ^8wg_status^7:^9 the WolfGuard lines now say what runs in every
   build: ^8WolfGuard: phase 1 (log-only signal collection)^9 and ^8Provider: null (no
   ^8enforcement)^9. v0.8.0 printed ^8WolfGuard: [ NOT INCLUDED ]^9 / ^8Protection:
   ^8disabled^9, which read as "no WolfGuard in this build". Nothing else changed.
+
 * ^7Releases:^9 macOS is now an optional platform in the release pipeline. If the
   macOS build is late, the release is published with the other six platforms and
   says so; macOS is added afterwards as an extra

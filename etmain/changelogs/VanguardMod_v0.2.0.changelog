@@ -9,6 +9,7 @@
   preserved. All stance-derived boxes (crouch, prone, dead) inherit the narrower
   XY since they only override the top-Z. Antilag inherits automatically through
   the spawn-time copy of ^8playerMins/Maxs^9 into ^8client->r.mins/maxs^9.
+
 * ^7Head hitbox unchanged.^9 It already uses MDX bone-tracking (^8mdx_head_position^9,
   gated on ^8FEATURE_SERVERMDX=ON^9 plus the ^8g_realHead & REALHEAD_HEAD^9 default),
   which follows the helmet through every animation frame. Some users reported
@@ -17,6 +18,7 @@
   cgame can't trivially query bones for other players); the server's actual
   damage trace lands on the helmet. ^8docs/DEV_MODE.md^9 now spells this out under
   "Known limitations".
+
 * ^7Minor bump rationale.^9 First version that meaningfully changes gameplay feel
   rather than tooling/infra. Player aim that was tuned for the wider boxes will
   have to re-calibrate; expected and intended.

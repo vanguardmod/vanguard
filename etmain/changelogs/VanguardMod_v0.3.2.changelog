@@ -25,6 +25,7 @@ release cycle.
   output - you can see exactly which ETLegacy build the host is running. Result
   on screen: ^8VanguardMod v0.3.2^9 over ^8Built on ETLegacy 2.83-dirty^9 (or whatever
   the host engine reports).
+
 * ^7Menu titles centred.^9 All four title-bar itemDefs in ^8etmain/ui/menumacros.h^9
   (WINDOW_FUI, WINDOW_INGAME, SUBWINDOW, SUBWINDOWBLACK) defaulted to
   ITEM_ALIGN_LEFT, leaving every menu's heading stuck against the left edge. Now
@@ -32,12 +33,14 @@ release cycle.
   ^8$evalfloat(.5*(WIDTH-4))^9 per macro's width parameter. Affects the main menu,
   pause menu, credits and every options sub-menu - single-point change, ~30
   menus benefit.
+
 * ^7Pause-menu logo without banner-text.^9 New asset
   ^8etmain/ui/assets/vanguardmod/logo_pause.tga^9 - generated from the master by
   cropping the bottom "VANGUARDMOD" banner strip off (top 80%) and pad-centring
   back to a square so the eagle/shield/V/bayonet glyph renders unstretched at
   64x64. ^8etmain/ui/assets/vanguardmod/logo_small.tga^9 is left in place; future
   placements that want the wordmark can use that.
+
 * ^7Build-pipeline fix: Windows DLLs now get the bumped version too.^9
   ^8cmake/ETLVersion.cmake^9 only read ^8CI_ETL_TAG^9/^8CI_ETL_DESCRIBE^9 from environment
   variables, so a manual single-platform rebuild in a fresh shell that forgot to

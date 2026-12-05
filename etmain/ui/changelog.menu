@@ -22,6 +22,13 @@ menuDef {
 	fadeClamp   0.5
 	fadeAmount  0.075
 
+	// VANGUARD (v0.11.1): colour of disabled items (NEWER on the newest
+	// page, OLDER on the last). Without it ETL paints a disabled item's
+	// text in an all-zero colour, i.e. invisibly: the NEWER button looked
+	// like an empty frame, and whatever the HUD draws behind it (e.g.
+	// the centred "SPECTATOR" line) showed through like a ghost label.
+	disablecolor .35 .35 .35 1
+
 	onOpen {
 		// Refresh file list every time the popup opens so VFS changes are reflected.
 		setitemcolor background backcolor 0 0 0 0 ;
@@ -52,6 +59,20 @@ menuDef {
 #define SUBWINDOW_X         .5*(WINDOW_WIDTH-SUBWINDOW_WIDTH)
 #define SUBWINDOW_Y         .5*(WINDOW_HEIGHT-SUBWINDOW_HEIGHT)
 
+	// VANGUARD (v0.11.1): opaque backing under the (85 % black) sub
+	// window. In game the popup sits over the HUD; spectator hints, the
+	// "SPECTATOR" line and chat used to bleed through the text and the
+	// button row. The fadebox above stays as it is (it dims the menu
+	// behind the popup, not the popup itself).
+	itemDef {
+		name        "vgChangelogBacking"
+		rect        $evalfloat(SUBWINDOW_X) $evalfloat(SUBWINDOW_Y) $evalfloat(SUBWINDOW_WIDTH) $evalfloat(SUBWINDOW_HEIGHT)
+		style       WINDOW_STYLE_FILLED
+		backcolor   0 0 0 1
+		visible     1
+		decoration
+	}
+
 	SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, _("") )
 
 	// Dynamic popup title (CHANGELOG - filename) populated by UI_ChangelogInit/Load.
@@ -70,7 +91,11 @@ menuDef {
 		feeder          FEEDER_CHANGELOG
 		elementtype     LISTBOX_TEXT
 		elementwidth    540
-		elementheight   10
+		// VANGUARD (v0.11.1): 11 instead of 10 - one more pixel of
+		// leading per row makes the dense release notes easier to read
+		// (gen_changelogs.py also puts an empty row between bullets).
+		// textaligny -3 still centres the .2 text in the taller row.
+		elementheight   11
 		columns         1 0 540 0
 		visible         1
 		notselectable

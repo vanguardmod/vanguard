@@ -14,6 +14,7 @@ VanguardMod main-menu theming pass - three layers, one release.
   Welcome-panel header text reads "VANGUARDMOD" instead of the generic
   "WELCOME". The quit-credits screen swaps the upstream logo for ours too, with
   rect re-squared.
+
 * ^7Credits (Schicht 2).^9 New ^8etmain/ui/credits_vanguardmod.menu^9, patterned after
   ^8credits_etlegacy.menu^9. Header carries the VanguardMod logo (square 100x100
   from ^8logo_main^9), title and a one-line tagline; sections list LEAD DEVELOPER
@@ -26,6 +27,7 @@ VanguardMod main-menu theming pass - three layers, one release.
   upstream chain is reachable in one extra click. No upstream credits file is
   modified or removed - VanguardMod sits on top, the rest of the hierarchy is
   preserved verbatim.
+
 * ^7Brand colour palette (Schicht 3).^9 Central ^8etmain/ui/menumacros.h^9 macro
   defaults swapped from upstream's neutral grey + ETLegacy green-grey title
   accent to VanguardMod's black + dark-red palette: button rest ^8.05 .05 .05 .4^9,
@@ -35,5 +37,6 @@ VanguardMod main-menu theming pass - three layers, one release.
   are NOT touched in this pass - visible inconsistencies will be addressed in a
   Phase 5.7 polish pass. A revert table is documented at the top of ^8menumacros.h^9
   in case the palette needs rolling back.
+
 * ^7Minor (not patch) bump.^9 First version that ships a coherent brand identity
   rather than just a single asset swap; user-visible feel changes meaningfully.

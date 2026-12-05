@@ -6,62 +6,74 @@ rebuild the same ^8ui_mp_*.so/.dll^9, both low-risk. ^7No gameplay changes, no
 ^7vg_Hitbox.^9 Falldamage Redesign (Phase 8.0b) stays as separate v0.7.1 - different
 testing window.
 
-^dBranding-2 - Mod-list color-codes
+^3Branding-2 - Mod-list color-codes
 
 * feat(ui): add hardcoded mod-name lookup table for the Mods menu. All known ET
   mods (Jaymod, ETLegacy, NoQuarter, silEnT, ETPub, ETPro, CompET, Nitmod, xmod,
   etmain base game) now display in their respective brand colors. VanguardMod
   itself shows as ^8^^88^8Vanguard^^77^8Mod^9.
+
 * New: ^8src/ui/ui_vg_branding.{c,h}^9 - lookup table + helper API.
+
 * New: ^8vanguard_diag_branding^9 cvar (CVAR_TEMP, default 0) for per-mod resolution
   debugging.
+
 * Hook point: ^8src/ui/ui_main.c::UI_FeederItemText case FEEDER_MODS^9 - TIER 1
   (lookup table) -> TIER 2 (^8description.txt^9) -> TIER 3 (raw dir name) cascade.
+
 * Default behaviour for unknown mods unchanged (description.txt -> raw dir
   name).
+
 * New: ^8docs/VG_BRANDING.md^9 - full spec, currently branded mods, contribution
   instructions, license attribution (Nitmod acknowledged for pattern
   inspiration; clean-room re-implementation).
 
-^dDiscord-link update
+^3Discord-link update
 
 * chore(ui): update VanguardMod Discord invite from ^8umnM8wVrth^9 to ^8GNSy7JTHV9^9
   across both UI menu files that reference our community server:
   * ^8etmain/ui/main.menu:147^9 (main-menu Discord button URL)
   * ^8etmain/ui/credits_vanguardmod.menu:137^9 (credits-page Discord label)
+
 * ETLegacy attribution Discord (^8UBAZFys^9) in ^8etmain/ui/etlegacy_discord.menu^9 is
   ^7untouched^9 - that's the upstream ETLegacy team's Discord, linked from their
   credits page as proper attribution.
 
-^dCI
+^3CI
 
 * New gate in ^8.github/workflows/ci.yml^9 build-linux job: ^8strings
   ^8build/vanguard/ui.mp.x86_64.so | grep -c "vg_mod_brands\|VG_Branding"^9 must
   return >=2. Catches missing lookup-table linkage.
 
-^dVerification (local)
+^3Verification (local)
 
 * [OK] Build green: Linux x86_64 (CI builds Win64 + Linux; Win32 ships at
   release time)
+
 * [OK] Symbol presence in ^8ui.mp.x86_64.so^9: ^8VG_Branding_GetModDisplay^9,
   ^8VG_Branding_PrintTable^9, ^8vg_mod_brands^9, ^8vanguard_diag_branding^9
   * 7 string hits for the CI gate (>=2 required, PASS)
+
 * [OK] Color-coded display strings present in binary (^8^^88^8Vanguard^^77^8Mod^9,
   ^8^^33^8Jay^^77^8mod^9, ^8^^77^8silEnT^9, ^8^^77^8Comp^^11^8ET^9)
+
 * [OK] All 3 TIER log lines present (^8VG_Brand: ... (table)^9, ^8...
   ^8(description.txt)^9, ^8... (raw dir name)^9)
+
 * [OK] Discord URL ^8GNSy7JTHV9^9 present in pk3-staged ^8ui/main.menu^9; old ^8umnM8wVrth^9
   no longer in any Vanguard reference (one mention remains in the v0.5.x-v0.7.0
   history comment at main.menu:147 - intentional for context)
+
 * [OK] Regression: existing UI cvars still alive (^8ui_brassTime^9,
   ^8ui_drawCrosshair^9, ^8UI_LoadMods^9 etc.); WolfGuard banner, vg_fun mode-line,
   vg_Hitbox, Phase 8.0a NULL-guard all untouched (UI module doesn't link against
   qagame).
 
-^dReference
+^3Reference
 
 * Audit: ^8docs/notes/PHASE_BRANDING_2_AUDIT.md^9 (also committed as part of this
   PR)
+
 * Earlier branding work: ^8docs/notes/PHASE_BRANDING_AUDIT.md^9 (the v0.5.2.4
   description.txt deployment fix - superseded for multi-mod consistency by
   Branding 2)

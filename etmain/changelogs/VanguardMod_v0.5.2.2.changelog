@@ -13,18 +13,19 @@ a non-self-damage ^8mod^9. Either of the first two would prevent the crash; the 
 blacklist documents intent and catches edge cases. Self-damage falls through to
 the legacy chain (vanilla-correct, never crashed).
 
-^dWhat changed
+^3What changed
 
 * ^8src/game/g_combat.c^9: multi-region branch entry gate extended from
   ^8vg_Hitbox_IsActive() && targ->client && targ->health > 0^9 to add ^8attacker &&
   ^8attacker->client && point && !vg_Hitbox_IsSelfDamageMod(mod)^9. Comment block
   updated with the Phase 8.0 rationale.
+
 * ^8src/game/g_vanguard.c^9 + ^8g_vanguard.h^9: new ^8vg_Hitbox_IsSelfDamageMod(mod)^9
   predicate. Returns qtrue for ^8MOD_WATER^9, ^8MOD_SLIME^9, ^8MOD_LAVA^9, ^8MOD_CRUSH^9,
   ^8MOD_TELEFRAG^9, ^8MOD_FALLING^9, ^8MOD_SUICIDE^9, ^8MOD_TRIGGER_HURT^9,
   ^8MOD_CRUSH_CONSTRUCTION{,DEATH,_NOATTACKER}^9.
 
-^dWhy both NULL-checks AND MOD blacklist?
+^3Why both NULL-checks AND MOD blacklist?
 
 The NULL-pointer checks are the actual crash prevention - the branch can't fire
 without them. The MOD blacklist is correctness: even if a future call site
@@ -34,38 +35,47 @@ endpoint?") have no meaning for a fall. Falling damage just deducts HP; there's
 no trace, no aim, no shooter. The blacklist documents this and prevents
 accidental future regressions.
 
-^dVerification
+^3Verification
 
 Local validation on a dedicated Linux test server:
 
 * Used the existing ^8die <name>^9 rcon command, which calls ^8G_Damage(victim, NULL,
   ^8NULL, NULL, NULL, health, 0, MOD_UNKNOWN)^9 - exact same NULL-point pattern as
   the ^8MOD_FALLING^9 crash.
+
 * Issued ^8die BotA1^9, ^8die BotX1^9, then ^8die -1^9 (kills all players in one frame).
+
 * Result: ^8<world> killed BotA1 by MOD_UNKNOWN^9 Kill: events in the log; ^7server
   ^7stayed alive throughout^9; zero SIGSEGV.
+
 * Plus a separate 180s combat-only run with 8 bots showed bullet damage still
   going through the multi-region branch correctly (multiple ^8MOD_MP40^9 /
   ^8MOD_THOMPSON^9 / ^8MOD_KAR98^9 / ^8MOD_STEN^9 Kill: events).
 
-^dLive-test plan (4 tests)
+^3Live-test plan (4 tests)
 
 1. Falldamage minor (32-64 unit fall) -> player takes damage, no crash.
+
 2. Falldamage lethal (>200 unit fall) -> player dies, body gibs (gibs is fine,
    separate concern), server stays alive.
+
 3. Multi-player simultaneous falldamage (2-3 players jump off a cliff together)
    -> no crash.
+
 4. Regression - repeat the v0.5.2.1 6-test path. Multi-region hit-detection
    unchanged for normal bullets.
 
 If 4 of 4 green, tag v0.5.2.2.
 
-^dWhat stays unchanged
+^3What stays unchanged
 
 * Stage 3 cgame ^8MatrixWeight^9 torso-axis fix (v0.5.2) preserved - independently
   correct.
+
 * HEAD offset 6.5 (v0.5.2.1 revert) preserved - was always correct, only the
   visualisation was wrong.
+
 * VG_DIAG_DUMP block + manual ^8vanguard_diag_dump^9 cvar + bone-axis world-frame
   output (v0.5.2.1) preserved - off by default, no production cost.
+
 * Strict-hitbox semantics from v0.5.1 unchanged for bullet damage.

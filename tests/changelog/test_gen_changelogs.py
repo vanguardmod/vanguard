@@ -98,13 +98,24 @@ class ConvertTests(unittest.TestCase):
     def test_title_heading_and_markup(self):
         self.assertTrue(self.lines[0].startswith("^7VanguardMod v0.10.0^9 - Big one"))
         self.assertIn("Summary line one and two.", self.text)      # quote joined
-        self.assertIn("^dFor players", self.lines)                  # ### heading
+        self.assertIn("^3For players", self.lines)                  # ### heading (yellow since v0.11.1)
         self.assertIn("^8vg_foo^9", self.text)                      # inline code
         self.assertIn("->", self.text)                              # arrow transliterated
         self.assertIn("  * nested item", self.lines)                # nesting kept
         self.assertIn("* link text and italic.", self.lines)        # markers dropped
         # bold with code inside: code returns to bold white, not body grey
         self.assertIn("^7bold ^8code^7 inside^9", self.text)
+
+    def test_blank_row_between_top_level_bullets(self):
+        # v0.11.1: one empty row between top-level bullets (readability),
+        # none between a bullet and its nested item.
+        i = self.lines.index("* link text and italic.")
+        self.assertEqual(self.lines[i - 1], "")
+        j = self.lines.index("  * nested item")
+        self.assertNotEqual(self.lines[j - 1], "")
+        # never two empty rows in a row
+        for a, b in zip(self.lines, self.lines[1:]):
+            self.assertFalse(a == "" and b == "", "double empty row")
 
     def test_table_becomes_bullet(self):
         self.assertIn("* ^8vg_a^9 - Default: ^81^9; What it does: turns A on", self.lines)

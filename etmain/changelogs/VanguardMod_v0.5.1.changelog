@@ -1,6 +1,6 @@
 ^7VanguardMod v0.5.1^9 - 2026-04-30 - Strict-hitbox actually rejects AABB-only hits
 
-^dWhat this fixes
+^3What this fixes
 
 v0.4.3 introduced ^8vanguard_hitbox_strict^9 (default 1) with the intent that shots
 landing in the engine's broad-phase player AABB but missing every multi-region
@@ -24,10 +24,12 @@ The fix is structural and small:
   ^8&& vg_Hitbox_StrictMode())^9 at the top of the hit-resolved block. Catches the
   AABB-but- no-capsule case correctly. ^8VG_DIAG: strict-hitbox reject (AABB hit
   ^8but no capsule)^9 log line if ^8vanguard_hitbox_debug 1^9.
+
 * ^7Dead reject block removed.^9 The unreachable ^8if (vg_Hitbox_StrictMode()) return^9
   after the ^8if (mdx_hit_test...)^9 is gone. A short comment in its place explains
   the qfalse-only-in-startup-error rationale so future readers don't add it
   back.
+
 * ^8isHeadshot^7 gate dropped.^9 Mounted / mobile MGs (^8MOD_MACHINEGUN^9, ^8MOD_BROWNING^9,
   ^8MOD_MG42^9, ^8MOD_MOBILE_MG42^9, ^8MOD_MOBILE_BROWNING^9) now also go through the
   multi-region narrow-phase. v0.4.x bypassed the gate via ^8isHeadshot=qfalse^9 and
@@ -37,7 +39,7 @@ The fix is structural and small:
   grenades, panzers, mortars still apply on radius regardless of capsule, which
   is correct.
 
-^dBehaviour change for cup admins
+^3Behaviour change for cup admins
 
 Cup servers running with default ^8vanguard_hitbox_strict 1^9 will see fewer
 "phantom kills" - players hit beside the visible mesh no longer take damage.
@@ -52,22 +54,24 @@ permanent for v0.5.1+; if you specifically need old mounted-MG semantics, set
 ^8dmg_default 0.0^9 to make AABB-only hits from any weapon do zero damage even
 without strict mode (alternative way to express the same intent).
 
-^dBullet-trace AABB tightening (Phase 7.0)
+^3Bullet-trace AABB tightening (Phase 7.0)
 
 The fix above IS the AABB tightening for practical purposes. The original Phase
 7.0 plan envisioned a custom bullet-trace layer that operated only against the
 multi-region capsules. The recon (docs/notes/PHASE_7_0_AUDIT.md) found that
 approach would be ~10x more expensive on the hot path AND functionally
 equivalent to AABB-broad-phase + capsule-narrow-phase rejection
+
 * if the rejection was wired up correctly. v0.5.1 wires up the rejection. No
   custom trace layer needed.
 
-^dWhat's NOT in this release
+^3What's NOT in this release
 
 * Capsule-gap tuning (Phase 7.0.1 candidate). With strict-mode actually
   rejecting now, the live-test may surface "I clearly hit the model but no
   damage" cases where the trace endpoint falls in a gap between two adjacent
   capsules (e.g. between Bip01 L Thigh and Bip01 Pelvis). If that happens, Phase
   7.0.1 = ^8human_base.hit^9 capsule overlap tuning, separate v0.5.2.
+
 * Phase 7.3 (movement physics), Phase 7.4 (UI), Phase 7.1 (sounds) - still
   scheduled for subsequent v0.5.x releases.

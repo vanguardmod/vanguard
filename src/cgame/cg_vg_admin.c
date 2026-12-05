@@ -61,6 +61,7 @@ static void CG_VgAdmin_ClearCmds(void)
 /* vgadm_perms <level> [command ...] */
 static void CG_VgAdmin_Perms(void)
 {
+	char out[MAX_STRING_CHARS];
 	int  level = Q_atoi(CG_Argv(1));
 	int  argc  = trap_Argc();
 	int  i;
@@ -74,6 +75,12 @@ static void CG_VgAdmin_Perms(void)
 	 * engine already knows under that name (cannot happen for "!x",
 	 * but stay safe) would only print a harmless warning. */
 	CG_VgAdmin_ClearCmds();
+	/* The UI gets the level and (since v0.11.1) the command names too,
+	 * so the admin menu can grey out what this level cannot use. The
+	 * line is rebuilt from validated values only: an integer and names
+	 * that passed vg_AdmProto_ValidCmdName ([a-z0-9], no blank, no ';'
+	 * or quote) - nothing else from the server reaches the console. */
+	Com_sprintf(out, sizeof(out), "vgadm_ui_perms %d", level);
 	for (i = 2; i < argc && cg_vgadm_numCmds < CG_VGADM_MAX_CMDS; i++)
 	{
 		const char *name = CG_Argv(i);
@@ -85,11 +92,16 @@ static void CG_VgAdmin_Perms(void)
 		Com_sprintf(cg_vgadm_cmds[cg_vgadm_numCmds], sizeof(cg_vgadm_cmds[0]), "!%s", name);
 		trap_AddCommand(cg_vgadm_cmds[cg_vgadm_numCmds]);
 		cg_vgadm_numCmds++;
+		/* 64 names of <= 23 characters fit easily in 1024; the check
+		 * keeps the line whole (never a cut-off name) regardless. */
+		if (strlen(out) + strlen(name) + 3 < sizeof(out))
+		{
+			Q_strcat(out, sizeof(out), " ");
+			Q_strcat(out, sizeof(out), name);
+		}
 	}
-
-	/* The UI only needs the level (the menu opens for level > 0). An
-	 * integer cannot carry anything but digits into the console. */
-	trap_SendConsoleCommand(va("vgadm_ui_perms %d\n", level));
+	Q_strcat(out, sizeof(out), "\n");
+	trap_SendConsoleCommand(out);
 }
 
 /* vgadm_list <first> [<slot>:<level>:<shortid>:<marks> ...] */

@@ -5,6 +5,43 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Admin menu
+
+- **Mouse works in the admin menu:** `/vg_adminmenu` now shows the
+  mouse cursor. Before, it kept the cursor state of the last menu: after
+  a quick-chat (V), team or class menu, or on a client that connected
+  directly, no cursor was drawn and the mouse seemed dead.
+- **Buttons follow your level:** buttons for commands your admin level
+  does not have are greyed out; hovering one shows "Not allowed at your
+  admin level". Without the map permission the map list is replaced by
+  a short note. The server still checks every command as before.
+- **REPORT button** for the selected player (uses the reason field);
+  the one player action a Regular (level 1) has by default.
+- **Visible input boxes** for reason and new name, and the duration is
+  now a framed selector (click = next value, right-click = previous)
+  lined up with the other labels.
+- **Readability:** team tags in brighter colours (the dark blue
+  "AL" was hard to read), the selected player row stays readable, a
+  darker menu background keeps map, centre prints and name tags from
+  showing through, and the list refreshes itself when your level
+  changes while the menu is open.
+- **German labels** in the community wording: MAP NEU STARTEN, NÄCHSTE
+  MAP, TEAMS SPERREN / ENTSPERREN / TAUSCHEN, STUMMSCHALTEN, MAPS,
+  "Level" instead of "Stufe". Some English labels changed slightly to
+  make that possible (RESTART THIS MAP, LOAD NEXT MAP, LOCK / UNLOCK
+  BOTH TEAMS, SWAP SIDES, MUTE CHAT, UNMUTE CHAT, MAP LIST, "Lvl").
+
+### Menus
+
+- **No spectator hints behind menus:** "Press ... to open Limbo Menu",
+  the follow hints and the centred "SPECTATOR" are hidden while a menu
+  (ESC menu, admin menu, changelog ...) is open; they showed through the
+  buttons.
+- **Changelog window:** opaque background (the HUD no longer shows
+  through), the inactive NEWER/OLDER button is drawn greyed instead of
+  invisible, a little more line spacing, an empty line between bullets
+  and yellow section headings.
+
 ## v0.11.0 — Admin menu, German language, map-defined fun settings (2026-12-05)
 
 > Admins get an **in-game admin menu** (`/vg_adminmenu`), a name

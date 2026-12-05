@@ -10,6 +10,7 @@ Polish pass on the v0.3.0 main-menu theme.
   engine's menu parser interprets that as RGB plus alpha=0, so the hover text
   rendered transparent. All 30 sites are fixed with a uniform ^8s/forecolor +1 1 1
   ^8;/forecolor 1 1 1 1 ;/^9.
+
 * ^7Discord block on the welcome panel - brand-aligned.^9 The ^8discordTitle^9
   background was still ETLegacy green-grey (^8.16 .2 .17 .8^9) and the
   ^8discord_button^9 background, border and hover state were still the upstream
@@ -18,6 +19,7 @@ Polish pass on the v0.3.0 main-menu theme.
   values swapped to the brand palette in ^8main.menu^9. The ^8discord_logo^9 icon-tint
   manipulations (dim grey -> white on hover) are deliberately left intact -
   those are icon brightness, not panel chrome.
+
 * ^7Pause-menu logo and version centred.^9 Upstream had the logo at ^8x=15..79^9 (centre
   47) but the version label starting at ^8x=60^9 with ^8ITEM_ALIGN_LEFT^9, so the two
   looked offset rather than a vertical pair. The version label is now centred
@@ -25,7 +27,7 @@ Polish pass on the v0.3.0 main-menu theme.
   * ^8ITEM_ALIGN_CENTER^9 with ^8textalignx=32^9. Both ^8OLD_CLIENT^9 and the active branch
     are updated for symmetry.
 
-^dKnown limitations / planned for next release
+^3Known limitations / planned for next release
 
 * ^7Spectator HUD overlap with pause menu.^9 When ESC is pressed while spectating,
   the spectator hint overlay ("Press L to open Limbo Menu", "Press MOUSE2 to
@@ -34,10 +36,12 @@ Polish pass on the v0.3.0 main-menu theme.
   ^8CG_DrawCompMultilineText^9, so the fix involves either suppressing the spectator
   HUD while the menu is open or repositioning the HUD component - both invasive.
   Tracked for a Phase 5.8 sweep.
+
 * ^7Tooltip overlap.^9 Pause-menu button tooltips (e.g. the "Disconnect your
   connection from current server" bubble) render relative to the cursor and
   overlap neighbouring buttons. Tooltip positioning is engine-controlled in
   ^8src/ui/ui_shared.c^9, not driven by the menu file. Tracked for the same sweep.
+
 * ^7Limbo / connect screen version string mixes mod and engine versions.^9 The
   lower-right of the limbo briefing reads "vanguard 2.83-dirty" - combining
   ^8MODNAME^9 ("vanguard") with the upstream ETLegacy engine version ("2.83-dirty"

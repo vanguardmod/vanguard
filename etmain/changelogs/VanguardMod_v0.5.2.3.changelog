@@ -9,7 +9,7 @@ Acknowledged risk: if cup feedback in 1-2 weeks says "HEAD too easy" or flags a
 coverage gap between the new arm cylinders and the existing shoulder cylinder, a
 v0.5.2.4 / v0.5.3 tuning release will follow.
 
-^dWhat changed
+^3What changed
 
 * ^7Branding (Item A)^9 - ^8misc/description.txt^9 now reads ^8^^88^8Vanguard^^77^8Mod^9 (16 bytes
   incl. LF, well under the 48-byte engine cap). Color codes: ^8^^88^9 =
@@ -21,17 +21,20 @@ v0.5.2.4 / v0.5.3 tuning release will follow.
   pk3s for it). ^8scripts/testserver/run.sh^9 also copies it into
   ^8$HOMEPATH/vanguard/^9 as a safety net for local tests (fs_homepath wins the
   search order).
+
 * ^7NECK gap fix (Item B, audit Sec. G.4b)^9 - ^8etmain/animations/human_base.hit^9 adds
   ^8HIT body _vg_neck radius 4 impactpoint chest^9. Closes the ~4-5 unit no-damage
   band at the throat between the HEAD sphere bottom (post-G.1: ~+3.85 above
   neck-bone) and the CHEST box top (anchored AT the neck bone). Tagged as ^8chest^9
   impactpoint - neck shots take chest damage, no headshot multiplier for a
   throat hit.
+
 * ^7HEAD radius 6 -> 7 (Item C, audit Sec. G.1)^9 - ^8human_base.hit^9 HEAD line bumped
   from ^8radius 6^9 to ^8radius 7^9. A cup tester reported headshots "almost impossible"
   on v0.5.2.1; the visible helmet half-width on the soldier mesh is ~7-8 units,
   so r=6 left a ~1-2 unit lateral gap on each side. r=7 covers the typical
   helmet width while staying anatomically inside the visible head model.
+
 * ^7ARM cylinders (Item D, audit Sec. G.5)^9 - four new HIT blocks in
   ^8human_base.hit^9: cylinders for L+R Upper Arm (UpperArm -> Forearm) and L+R
   Forearm + Hand (Forearm -> Hand). Each radius 4, matching the visible bicep /
@@ -41,61 +44,75 @@ v0.5.2.4 / v0.5.3 tuning release will follow.
   these, upper-arm / forearm shots fell through to the AABB broadphase and
   rejected under strict-hitbox mode (v0.5.1+). Adds 4 new ^8TAG _vg_{u,f}arm_{l,r}^9
   and ^8TAG _vg_hand_{l,r}^9 bridges to satisfy the parser's tag->bone lookup path.
+
 * ^7cgame mirror (^8src/cgame/cg_vanguard_dev.c^7)^9 - the ^8vg_hit_areas[]^9 table mirrors
   all three geometry changes (HEAD radius 6 -> 7, new NECK sphere, four new ARM
   cylinders) so the ^8g_debugHitboxes 1^9 wireframe overlay matches the server's hit
   volumes. Hit-area count grew from 10 to 15.
 
-^dVerification (local)
+^3Verification (local)
 
 * ^7Build^9 - green on all three platforms; multi-platform ^8.pk3^9 bundles all 7 native
   modules (Linux x64 .so x3 + Win64 .dll x4 + Win32 .dll x4 = 11 binaries) plus
   the updated ^8animations/human_base.hit^9 asset (10363 bytes).
+
 * ^7Symbol gates^9 - all Phase 8.0 + multi-region symbols present on Linux x64 /
   Win64 / Win32: ^8vg_Hitbox_IsActive^9, ^8vg_Hitbox_IsSelfDamageMod^9 (qagame),
   ^8CG_VanguardDev_DrawHitboxes^9, ^8vg_DrawPlayerMultibox^9, ^8vg_hit_areas^9, plus the
   three ^8cg_vanguardDev*^9 cvars (cgame). Omni-bot symbol count = 12 in qagame -
   same as v0.5.2.2 (no regression from the FEATURE_OMNIBOT build flag fix in
   v0.5.2-rc2).
+
 * ^7Branding staging^9 - ^8build/vanguard/description.txt^9 contains ^8^^88^8Vanguard^^77^8Mod^9,
   sits next to ^8vanguard_v0.5.2.3.pk3^9, and is correctly NOT inside the .pk3
   (verified via ^8unzip -l^9 - ^8FS_GetModList^9 reads it loose).
+
 * ^7Phase 8.0 regression check (static)^9 - the multi-region branch entry gate at
   ^8g_combat.c:1784^9 still requires ^8attacker && attacker->client && point &&
   ^8!vg_Hitbox_IsSelfDamageMod(mod)^9. None of the v0.5.2.3 changes touched the
   entry gate, so the SIGSEGV-on-fall fix from v0.5.2.2 is preserved.
 
-^dLive-test plan (wahke runs after deploy)
+^3Live-test plan (wahke runs after deploy)
 
 1. ^7Headshot direct on helmet centre^9 -> impactpoint=1 (head), hit registers (was
    reliable on v0.5.2.x; verifies no regression from the radius bump).
+
 2. ^7Shot at neck/collar^9 -> impactpoint=2 (chest), hit registers. Was an
    AABB-broadphase reject under strict mode in v0.5.2.x.
+
 3. ^7Shot at upper arm (bicep)^9 -> impactpoint=8 (shoulder_left/right), hit
    registers. Same - was rejecting before.
+
 4. ^7Shot at forearm / hand^9 -> impactpoint=8, hit registers.
+
 5. ^7Regression - chest, shoulder, gut, knees, calves^9 -> all previously-working
    hits unchanged.
+
 6. ^7Falldamage / suicide / drowning^9 -> no crash, server stays alive (Phase 8.0
    NULL-guard regression).
 
-^dKnown risks (acknowledged)
+^3Known risks (acknowledged)
 
 * ^7Cup-balance^9 - the HEAD radius bump (6->7) makes headshots ~17% more likely by
   lateral cross-section (pi-72 / pi-62 ~ 1.36, but only the lateral edge gap
   closes - the actual hit-rate increase is closer to the ~1-2 unit gap on each
   side, ~5-15% in practice). If cup feedback says "too easy", a v0.5.2.4 /
   v0.5.3 will tune back toward 6.5.
+
 * ^7ARM coverage seam^9 - the new UpperArm cylinder starts at the UpperArm bone
   (where the existing Shoulder cylinder ends). If the visible mesh has a small
   gap between bone-anchored cylinders at the shoulder/upper-arm joint, shots at
   that exact seam may still reject. Cup feedback will tell.
 
-^dWhat's NOT in this release (deferred)
+^3What's NOT in this release (deferred)
 
 * 18-region empirical hit-rate test - needs cup-tester session; likely v0.5.3.
+
 * Cross-mod hitbox comparison (NoQuarter / Silent / ETPro)
   * WebSearch blocker; deferred.
+
 * Falldamage redesign - Phase 7.3 movement work.
+
 * Phase 7.1 hit-region sounds (groinhit.wav etc.) - separate phase.
+
 * ^8VG_DIAG_DUMP^9 label update - cosmetic backlog.

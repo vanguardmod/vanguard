@@ -8,12 +8,21 @@
 //
 // Every button sends a normal "!command <slot> ..." to the server, so
 // the server checks permission, protection, rate limit and logs it
-// like a typed command. A button for a command the admin may not use
-// simply answers "no permission" in the console.
+// like a typed command. The menu additionally greys out the buttons
+// whose command is not in the admin's own list (vgadm_perms, see
+// VGBTN below) - purely cosmetic: a forged cvar only re-enables a
+// button that the server still refuses.
 //
 // Texts are English; the UI translates every menu text at load time
 // through the mod catalog (cl_lang), German comes from the .po file.
-
+// A label whose English text is already an upstream ETLegacy msgid
+// gets the UPSTREAM German translation (our de.po must not repeat an
+// upstream msgid, tools/vg_i18n_extract.py --check). Where upstream's
+// German does not fit our style ("KARTEN NEUSTART", "SPERRE TEAMS",
+// "Stufe", "STUMM") the label uses its own English wording instead
+// ("RESTART THIS MAP", "LOCK BOTH TEAMS", "Lvl", "MUTE CHAT"), so
+// assets/locale/de.po can give it the German the ET community uses
+// ("MAP NEU STARTEN", "TEAMS SPERREN", "Level", "STUMMSCHALTEN").
 #include "ui/menudef.h"
 #include "ui/menumacros.h"
 
@@ -34,6 +43,86 @@
 #define BTN_H			14
 #define BTN_STEP		17
 
+// Admin buttons with permission state (v0.11.1).
+// UI_VgAdmin_Perms_f (src/ui/ui_vg_admin.c) sets one cvar per button
+// command, "ui_vg_admp_<command>" = 1 if the server listed that command
+// in vgadm_perms for this admin's level, else 0. Each VGBTN therefore
+// expands to TWO items on the same rect:
+//   * the live button (BUTTONEXT), shown only while the cvar is "1";
+//   * a greyed twin, shown while it is anything else: dim text and
+//     border, the tooltip "Not allowed at your admin level" and an
+//     action that only prints that hint (uiScript vgAdmin denied), so
+//     a click (or Enter while keyboard-focused) explains itself
+//     instead of sending a command the server would refuse.
+// Twins instead of "disableCvar": a disabled ETL item gets no mouse
+// focus at all (Item_Paint / Menu_HandleMouseMove skip it), so it
+// could not show a tooltip, and it is drawn in the menu's
+// disablecolor only - no visible frame.
+#define VGBTN(VGBTN_X, VGBTN_Y, VGBTN_W, VGBTN_TEXT, VGBTN_ACTION, VGBTN_CVAR, VGBTN_TIP) \
+	BUTTONEXT( VGBTN_X, VGBTN_Y, VGBTN_W, BTN_H, VGBTN_TEXT, .24, 11, VGBTN_ACTION, tooltip VGBTN_TIP cvarTest VGBTN_CVAR showCvar { "1" } ) \
+	itemDef { \
+		name		"vgoff" ## VGBTN_TEXT \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBTN_X) $evalfloat(VGBTN_Y) $evalfloat(VGBTN_W) BTN_H \
+		type		ITEM_TYPE_BUTTON \
+		text		VGBTN_TEXT \
+		textfont	UI_FONT_COURBD_30 \
+		textscale	.24 \
+		textalign	ITEM_ALIGN_CENTER \
+		textalignx	$evalfloat(0.5 * (VGBTN_W)) \
+		textaligny	11 \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.03 .03 .03 .3 \
+		forecolor	.32 .32 .32 1 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.15 .15 .15 .5 \
+		visible		1 \
+		cvarTest	VGBTN_CVAR \
+		hideCvar	{ "1" } \
+		tooltip		_("Not allowed at your admin level") \
+		action		{ uiScript vgAdmin denied } \
+	}
+
+// Text input with a visible box: label on the left (same x as every
+// other label of the column), framed field on the right. The stock
+// EDITFIELDLEFT draws only the label and the typed text - with an
+// empty cvar there was nothing that showed where to type. The box is
+// a decoration under the field, styled like ETL's own EDITFIELD
+// background ("efback"), plus a frame so it stands out on any map.
+#define VGINPUT(VGINPUT_Y, VGINPUT_TEXT, VGINPUT_CVAR, VGINPUT_MAX, VGINPUT_TIP) \
+	LABEL( LIST_X, VGINPUT_Y, INPUT_LBL_W, INPUT_H, VGINPUT_TEXT, .2, ITEM_ALIGN_LEFT, 0, 10 ) \
+	itemDef { \
+		name		"vginbox" ## VGINPUT_CVAR \
+		group		GROUP_NAME \
+		rect		$evalfloat(INPUT_BOX_X) $evalfloat(VGINPUT_Y) $evalfloat(INPUT_BOX_W) INPUT_H \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.5 .5 .5 .2 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.5 .5 .5 .5 \
+		visible		1 \
+		decoration \
+	} \
+	itemDef { \
+		name		"vgin" ## VGINPUT_CVAR \
+		group		GROUP_NAME \
+		rect		$evalfloat(INPUT_BOX_X) $evalfloat(VGINPUT_Y) $evalfloat(INPUT_BOX_W) INPUT_H \
+		type		ITEM_TYPE_EDITFIELD \
+		text		"" \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.2 \
+		textalignx	3 \
+		textaligny	10 \
+		forecolor	.9 .9 .9 1 \
+		cvar		VGINPUT_CVAR \
+		maxChars	VGINPUT_MAX \
+		maxPaintChars	50 \
+		visible		1 \
+		tooltip		VGINPUT_TIP \
+		mouseEnter	{ setitemcolor "vginbox" ## VGINPUT_CVAR bordercolor .9 .9 .9 .8 } \
+		mouseExit	{ setitemcolor "vginbox" ## VGINPUT_CVAR bordercolor .5 .5 .5 .5 } \
+	}
+
 menuDef {
 	name		"vg_admin"
 	visible		0
@@ -49,6 +138,21 @@ menuDef {
 		uiScript closeingame
 	}
 
+// Backing //
+// VANGUARD (v0.11.1): a dark backing under the stock in-game window,
+// which is only a light, mostly transparent gradient. Over a bright
+// map, centre prints ("WARMUP ..."), chat and player name tags showed
+// through the player list and the input boxes. 85 % black still lets
+// the game show faintly, like the other in-game menus.
+	itemDef {
+		name		"vgAdminBacking"
+		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 .85
+		visible		1
+		decoration
+	}
+
 // Window //
 	WINDOW( _("ADMIN"), 94)
 
@@ -56,14 +160,21 @@ menuDef {
 	LABEL( LIST_X, 30, 120, 12, _("Your admin level:"), .2, ITEM_ALIGN_LEFT, 0, 9 )
 	CVARLABEL( LIST_X+122, 30, 40, 12, "ui_vg_adminlevel", .2, ITEM_ALIGN_LEFT, 0, 9 )
 
-// Column headers //
+// Column headers (x = list column pos + 4, the listbox's text inset) //
 	LABEL( LIST_X+2, 44, 20, 10, _("#"), .18, ITEM_ALIGN_LEFT, 0, 8 )
 	LABEL( LIST_X+24, 44, 150, 10, _("Name"), .18, ITEM_ALIGN_LEFT, 0, 8 )
 	LABEL( LIST_X+196, 44, 26, 10, _("Team"), .18, ITEM_ALIGN_LEFT, 0, 8 )
-	LABEL( LIST_X+226, 44, 30, 10, _("Level"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	// "Lvl", not "Level": "Level" is an upstream msgid whose German is
+	// "Stufe", while the line above says "Admin-Level" (see top).
+	LABEL( LIST_X+226, 44, 30, 10, _("Lvl"), .18, ITEM_ALIGN_LEFT, 0, 8 )
 	LABEL( LIST_X+258, 44, 40, 10, _("Marks"), .18, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Player list: slot, name, team, admin level, marks (M muted, W<n> warnings, B bot) //
+// outlinecolor = the selected row's highlight. ETL paints it AFTER the
+// row's text (Item_ListBox_Paint), so it is a tint over the text, not
+// a fill under it: v0.11.0's grey .5 .5 .5 .4 washed the selected
+// player out to the dimmest row of the list. Now a light red tint at
+// low alpha: the row is clearly marked and its text stays readable.
 	itemDef {
 		name			"vgAdminPlayers"
 		group			GROUP_NAME
@@ -72,8 +183,8 @@ menuDef {
 		textfont		UI_FONT_COURBD_21
 		textscale		.2
 		textaligny		-3
-		forecolor		.6 .6 .6 1
-		outlinecolor	.5 .5 .5 .4
+		forecolor		.75 .75 .75 1
+		outlinecolor	.8 .15 .15 .3
 		border			WINDOW_BORDER_FULL
 		bordercolor		.1 .1 .1 .5
 		feeder			FEEDER_VG_ADMINPLAYERS
@@ -84,50 +195,107 @@ menuDef {
 		visible			1
 	}
 
-// Inputs used by the player actions //
-// The duration names are wrapped in _() so the i18n extractor finds them;
-// the UI translates every cvarStrList display entry at parse time
-// (ui_parse.c), while the values (10m, 1d, perm) stay untranslated
-// because they are sent to the server as the !ban/!mute duration.
-	EDITFIELDLEFT( LIST_X, 312, LIST_W, 12, _("Reason:"), .2, 9, "ui_vg_adm_reason", 100, 36, _("Reason for kick, ban, mute and warn (optional for kick, ban and mute)") )
-	MULTI( LIST_X, 328, LIST_W, 12, _("Duration:"), .2, 9, "ui_vg_adm_duration", cvarStrList { _("10 minutes"); "10m"; _("30 minutes"); "30m"; _("1 hour"); "1h"; _("1 day"); "1d"; _("1 week"); "1w"; _("Permanent"); "perm" }, _("Duration for ban and mute (permanent bans need the permban permission)") )
-	EDITFIELDLEFT( LIST_X, 344, LIST_W, 12, _("New name:"), .2, 9, "ui_vg_adm_newname", 35, 36, _("New name for RENAME") )
+// Inputs used by the player actions: labels in one column (INPUT_LBL_W
+// wide: "Neuer Name:", the longest label, needs ~52 units at .2 plus a
+// gap before the box), boxes from INPUT_BOX_X to the list's right
+// edge. //
+#define INPUT_H			14
+#define INPUT_LBL_W		70
+#define INPUT_BOX_X		(LIST_X+72)
+#define INPUT_BOX_W		(LIST_W-72)
+	VGINPUT( 312, _("Reason:"), "ui_vg_adm_reason", 100, _("Reason for kick, ban, mute, warn and report (optional for kick, ban and mute)") )
 
-	LABEL( LIST_X, 364, LIST_W, 40, _("Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+// Duration: a cycling selector (ITEM_TYPE_MULTI) in the same kind of
+// box. Before, the stock MULTI macro centred its label at half the
+// width, so "Duration:" stood indented under "Reason:" and nothing
+// showed that it can be clicked. Now: label in the label column, the
+// value left in a framed box, "< >" at the right as the "cycles" hint
+// (click = next, right-click = previous, ETL's MULTI keys).
+// The duration names are wrapped in _() so the i18n extractor finds
+// them; the UI translates every cvarStrList display entry at parse
+// time (ui_parse.c), while the values (10m, 1d, perm) stay
+// untranslated because they are sent to the server as the !ban/!mute
+// duration.
+	LABEL( LIST_X, 330, INPUT_LBL_W, INPUT_H, _("Duration:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	itemDef {
+		name		"vgdurbox"
+		group		GROUP_NAME
+		rect		$evalfloat(INPUT_BOX_X) 330 $evalfloat(INPUT_BOX_W) INPUT_H
+		style		WINDOW_STYLE_FILLED
+		backcolor	.5 .5 .5 .2
+		border		WINDOW_BORDER_FULL
+		bordercolor	.5 .5 .5 .5
+		visible		1
+		decoration
+	}
+	LABEL( (INPUT_BOX_X)+(INPUT_BOX_W)-26, 330, 24, INPUT_H, "< >", .2, ITEM_ALIGN_LEFT, 0, 10 )
+	itemDef {
+		name		"vgdur"
+		group		GROUP_NAME
+		rect		$evalfloat(INPUT_BOX_X) 330 $evalfloat(INPUT_BOX_W) INPUT_H
+		type		ITEM_TYPE_MULTI
+		text		""
+		textfont	UI_FONT_COURBD_21
+		textstyle	ITEM_TEXTSTYLE_SHADOWED
+		textscale	.2
+		textalignx	3
+		textaligny	10
+		forecolor	.9 .9 .9 1
+		cvar		"ui_vg_adm_duration"
+		cvarStrList { _("10 minutes"); "10m"; _("30 minutes"); "30m"; _("1 hour"); "1h"; _("1 day"); "1d"; _("1 week"); "1w"; _("Permanent"); "perm" }
+		visible		1
+		tooltip		_("Duration for ban and mute - click for the next value, right-click for the previous (permanent bans need the permban permission)")
+		mouseEnter	{ setitemcolor "vgdurbox" bordercolor .9 .9 .9 .8 }
+		mouseExit	{ setitemcolor "vgdurbox" bordercolor .5 .5 .5 .5 }
+		action		{ play "sound/menu/filter.wav" }
+	}
+	VGINPUT( 348, _("New name:"), "ui_vg_adm_newname", 35, _("New name for RENAME") )
+
+	// Two hint lines; the first wraps to three lines in German, so the
+	// second starts 34 units lower.
+	LABEL( LIST_X, 368, LIST_W, 30, _("Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( LIST_X, 402, LIST_W, 12, _("Greyed-out buttons are not allowed at your admin level."), .16, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Player actions //
 	LABEL( COL2_X, 30, COL2_W, 12, _("PLAYER"), .2, ITEM_ALIGN_LEFT, 0, 9 )
-	BUTTONEXT( COL2_X, 46+0*BTN_STEP, COL2_W, BTN_H, _("FINGER"), .24, 11, uiScript vgAdmin finger, tooltip _("Level, id, last seen, aliases, warnings (in the console)") )
-	BUTTONEXT( COL2_X, 46+1*BTN_STEP, COL2_W, BTN_H, _("KICK"), .24, 11, uiScript vgAdmin kick, tooltip _("Kick the selected player (reason optional)") )
-	BUTTONEXT( COL2_X, 46+2*BTN_STEP, COL2_W, BTN_H, _("BAN"), .24, 11, uiScript vgAdmin ban, tooltip _("Ban the selected player for the chosen duration") )
-	BUTTONEXT( COL2_X, 46+3*BTN_STEP, COL2_W, BTN_H, _("MUTE"), .24, 11, uiScript vgAdmin mute, tooltip _("Mute the selected player for the chosen duration") )
-	// "UNMUTE", not "UN-MUTE": the latter is an upstream ETLegacy msgid
-	// whose German text ("STUMMSCHALTUNG AUFHEBEN") is too wide for this
-	// button; our own msgid gets a shorter translation in assets/locale.
-	BUTTONEXT( COL2_X, 46+4*BTN_STEP, COL2_W, BTN_H, _("UNMUTE"), .24, 11, uiScript vgAdmin unmute, tooltip _("Lift the mute of the selected player") )
-	BUTTONEXT( COL2_X, 46+5*BTN_STEP, COL2_W, BTN_H, _("WARN"), .24, 11, uiScript vgAdmin warn, tooltip _("Warn the selected player (uses the reason)") )
-	BUTTONEXT( COL2_X, 46+6*BTN_STEP, COL2_W, BTN_H, _("PUT AXIS"), .24, 11, uiScript vgAdmin put r, tooltip _("Move the selected player to the Axis team") )
-	BUTTONEXT( COL2_X, 46+7*BTN_STEP, COL2_W, BTN_H, _("PUT ALLIES"), .24, 11, uiScript vgAdmin put b, tooltip _("Move the selected player to the Allied team") )
-	BUTTONEXT( COL2_X, 46+8*BTN_STEP, COL2_W, BTN_H, _("PUT SPEC"), .24, 11, uiScript vgAdmin put s, tooltip _("Move the selected player to the spectators") )
-	BUTTONEXT( COL2_X, 46+9*BTN_STEP, COL2_W, BTN_H, _("RENAME"), .24, 11, uiScript vgAdmin rename, tooltip _("Give the selected player the new name") )
-	BUTTONEXT( COL2_X, 46+11*BTN_STEP, COL2_W, BTN_H, _("REFRESH"), .24, 11, uiScript vgAdmin refresh, tooltip _("Reload levels and marks from the server") )
-	BUTTONEXT( COL2_X, 46+12*BTN_STEP, COL2_W, BTN_H, _("LIST PLAYERS"), .24, 11, uiScript vgAdmin listplayers, tooltip _("Print !listplayers in the console (short ids)") )
-	BUTTONEXT( COL2_X, 46+13*BTN_STEP, COL2_W, BTN_H, _("SHOW BANS"), .24, 11, uiScript vgAdmin showbans, tooltip _("Print the local bans in the console") )
+	VGBTN( COL2_X, 46+0*BTN_STEP, COL2_W, _("FINGER"), uiScript vgAdmin finger, "ui_vg_admp_finger", _("Level, id, last seen, aliases, warnings (in the console)") )
+	VGBTN( COL2_X, 46+1*BTN_STEP, COL2_W, _("KICK"), uiScript vgAdmin kick, "ui_vg_admp_kick", _("Kick the selected player (reason optional)") )
+	VGBTN( COL2_X, 46+2*BTN_STEP, COL2_W, _("BAN"), uiScript vgAdmin ban, "ui_vg_admp_ban", _("Ban the selected player for the chosen duration") )
+	// "MUTE CHAT"/"UNMUTE CHAT", not "MUTE"/"UN-MUTE": both of those
+	// are upstream ETLegacy msgids whose German ("STUMM",
+	// "STUMMSCHALTUNG AUFHEBEN") is no verb or too wide for the button.
+	VGBTN( COL2_X, 46+3*BTN_STEP, COL2_W, _("MUTE CHAT"), uiScript vgAdmin mute, "ui_vg_admp_mute", _("Mute the selected player for the chosen duration") )
+	VGBTN( COL2_X, 46+4*BTN_STEP, COL2_W, _("UNMUTE CHAT"), uiScript vgAdmin unmute, "ui_vg_admp_unmute", _("Lift the mute of the selected player") )
+	VGBTN( COL2_X, 46+5*BTN_STEP, COL2_W, _("WARN"), uiScript vgAdmin warn, "ui_vg_admp_warn", _("Warn the selected player (uses the reason)") )
+	VGBTN( COL2_X, 46+6*BTN_STEP, COL2_W, _("PUT AXIS"), uiScript vgAdmin put r, "ui_vg_admp_put", _("Move the selected player to the Axis team") )
+	VGBTN( COL2_X, 46+7*BTN_STEP, COL2_W, _("PUT ALLIES"), uiScript vgAdmin put b, "ui_vg_admp_put", _("Move the selected player to the Allied team") )
+	VGBTN( COL2_X, 46+8*BTN_STEP, COL2_W, _("PUT SPEC"), uiScript vgAdmin put s, "ui_vg_admp_put", _("Move the selected player to the spectators") )
+	VGBTN( COL2_X, 46+9*BTN_STEP, COL2_W, _("RENAME"), uiScript vgAdmin rename, "ui_vg_admp_rename", _("Give the selected player the new name") )
+	// REPORT: the one player action a Regular (level 1) has by
+	// default; it was handled by "uiScript vgAdmin report" since
+	// v0.11.0 but had no button.
+	VGBTN( COL2_X, 46+10*BTN_STEP, COL2_W, _("REPORT"), uiScript vgAdmin report, "ui_vg_admp_report", _("Report the selected player to the online admins (uses the reason)") )
+	// REFRESH needs no permission: vgadm_list answers every admin.
+	BUTTONEXT( COL2_X, 46+12*BTN_STEP, COL2_W, BTN_H, _("REFRESH"), .24, 11, uiScript vgAdmin refresh, tooltip _("Reload levels and marks from the server") )
+	VGBTN( COL2_X, 46+13*BTN_STEP, COL2_W, _("LIST PLAYERS"), uiScript vgAdmin listplayers, "ui_vg_admp_listplayers", _("Print !listplayers in the console (short ids)") )
+	VGBTN( COL2_X, 46+14*BTN_STEP, COL2_W, _("SHOW BANS"), uiScript vgAdmin showbans, "ui_vg_admp_showbans", _("Print the local bans in the console") )
 
 // Match controls //
 	LABEL( COL3_X, 30, COL3_W, 12, _("MATCH"), .2, ITEM_ALIGN_LEFT, 0, 9 )
-	BUTTONEXT( COL3_X, 46+0*BTN_STEP, COL3_W, BTN_H, _("RESTART MAP"), .24, 11, uiScript vgAdmin restart, tooltip _("Restart the current map") )
-	BUTTONEXT( COL3_X, 46+1*BTN_STEP, COL3_W, BTN_H, _("NEXT MAP"), .24, 11, uiScript vgAdmin nextmap, tooltip _("Go to the next map of the rotation") )
-	BUTTONEXT( COL3_X, 46+2*BTN_STEP, COL3_W, BTN_H, _("LOCK TEAMS"), .24, 11, uiScript vgAdmin lock, tooltip _("Lock both teams") )
-	BUTTONEXT( COL3_X, 46+3*BTN_STEP, COL3_W, BTN_H, _("UNLOCK TEAMS"), .24, 11, uiScript vgAdmin unlock, tooltip _("Unlock both teams") )
-	BUTTONEXT( COL3_X, 46+4*BTN_STEP, COL3_W, BTN_H, _("SHUFFLE TEAMS"), .24, 11, uiScript vgAdmin shuffle, tooltip _("Shuffle the teams by XP (restarts the map)") )
-	BUTTONEXT( COL3_X, 46+5*BTN_STEP, COL3_W, BTN_H, _("SWAP TEAMS"), .24, 11, uiScript vgAdmin swap, tooltip _("Swap the teams") )
-	BUTTONEXT( COL3_X, 46+6*BTN_STEP, COL3_W, BTN_H, _("CANCEL VOTE"), .24, 11, uiScript vgAdmin cancelvote, tooltip _("Cancel the running vote") )
-	BUTTONEXT( COL3_X, 46+7*BTN_STEP, COL3_W, BTN_H, _("PASS VOTE"), .24, 11, uiScript vgAdmin passvote, tooltip _("Pass the running vote") )
-	BUTTONEXT( COL3_X, 46+8*BTN_STEP, COL3_W, BTN_H, _("SPEC 999"), .24, 11, uiScript vgAdmin spec999, tooltip _("Move players with ping 999 to the spectators") )
+	VGBTN( COL3_X, 46+0*BTN_STEP, COL3_W, _("RESTART THIS MAP"), uiScript vgAdmin restart, "ui_vg_admp_restart", _("Restart the current map") )
+	VGBTN( COL3_X, 46+1*BTN_STEP, COL3_W, _("LOAD NEXT MAP"), uiScript vgAdmin nextmap, "ui_vg_admp_nextmap", _("Go to the next map of the rotation") )
+	VGBTN( COL3_X, 46+2*BTN_STEP, COL3_W, _("LOCK BOTH TEAMS"), uiScript vgAdmin lock, "ui_vg_admp_lock", _("Lock both teams") )
+	VGBTN( COL3_X, 46+3*BTN_STEP, COL3_W, _("UNLOCK BOTH TEAMS"), uiScript vgAdmin unlock, "ui_vg_admp_unlock", _("Unlock both teams") )
+	VGBTN( COL3_X, 46+4*BTN_STEP, COL3_W, _("SHUFFLE TEAMS"), uiScript vgAdmin shuffle, "ui_vg_admp_shuffle", _("Shuffle the teams by XP (restarts the map)") )
+	VGBTN( COL3_X, 46+5*BTN_STEP, COL3_W, _("SWAP SIDES"), uiScript vgAdmin swap, "ui_vg_admp_swap", _("Swap the teams") )
+	VGBTN( COL3_X, 46+6*BTN_STEP, COL3_W, _("CANCEL VOTE"), uiScript vgAdmin cancelvote, "ui_vg_admp_cancelvote", _("Cancel the running vote") )
+	VGBTN( COL3_X, 46+7*BTN_STEP, COL3_W, _("PASS VOTE"), uiScript vgAdmin passvote, "ui_vg_admp_passvote", _("Pass the running vote") )
+	VGBTN( COL3_X, 46+8*BTN_STEP, COL3_W, _("SPEC 999"), uiScript vgAdmin spec999, "ui_vg_admp_spec999", _("Move players with ping 999 to the spectators") )
 
 // Map list (installed maps) + change //
-	LABEL( COL3_X, 46+9*BTN_STEP+2, COL3_W, 12, _("MAPS"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+// Shown only with the map permission; otherwise one line in its
+// place says why (a list you cannot use would only invite clicks).
+	LABEL( COL3_X, 46+9*BTN_STEP+2, COL3_W, 12, _("MAP LIST"), .2, ITEM_ALIGN_LEFT, 0, 9 )
 	itemDef {
 		name			"vgAdminMaps"
 		group			GROUP_NAME
@@ -136,8 +304,8 @@ menuDef {
 		textfont		UI_FONT_COURBD_21
 		textscale		.2
 		textaligny		-3
-		forecolor		.6 .6 .6 1
-		outlinecolor	.5 .5 .5 .4
+		forecolor		.75 .75 .75 1
+		outlinecolor	.8 .15 .15 .3
 		border			WINDOW_BORDER_FULL
 		bordercolor		.1 .1 .1 .5
 		feeder			FEEDER_VG_ADMINMAPS
@@ -146,12 +314,32 @@ menuDef {
 		elementheight	12
 		columns			1 2 140 24
 		visible			1
+		cvarTest		"ui_vg_admp_map"
+		showCvar		{ "1" }
+	}
+	itemDef {
+		name			"vgAdminMapsDenied"
+		group			GROUP_NAME
+		rect			COL3_X $evalint(46+10*BTN_STEP) COL3_W 40
+		type			ITEM_TYPE_TEXT
+		text			_("Changing the map is not allowed at your admin level.")
+		textfont		UI_FONT_COURBD_21
+		textstyle		ITEM_TEXTSTYLE_SHADOWED
+		textscale		.16
+		textalignx		2
+		textaligny		10
+		forecolor		.45 .45 .45 1
+		visible			1
+		decoration
+		autowrapped
+		cvarTest		"ui_vg_admp_map"
+		hideCvar		{ "1" }
 	}
 	// Plain expression, like the other buttons: BUTTONEXT already wraps
 	// its y in $evalfloat(); a nested $evalint() inside a macro argument
 	// fails to parse ("can't evaluate evalint, not defined") and the
 	// whole itemDef - the CHANGE MAP button - was dropped.
-	BUTTONEXT( COL3_X, 46+10*BTN_STEP+164, COL3_W, BTN_H, _("CHANGE MAP"), .24, 11, uiScript vgAdmin map, tooltip _("Change to the selected map") )
+	VGBTN( COL3_X, 46+10*BTN_STEP+164, COL3_W, _("CHANGE MAP"), uiScript vgAdmin map, "ui_vg_admp_map", _("Change to the selected map") )
 
 // Close //
 	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("CLOSE"), .3, 14, uiScript closeingame )

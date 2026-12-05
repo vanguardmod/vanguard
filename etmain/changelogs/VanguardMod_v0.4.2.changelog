@@ -18,9 +18,11 @@ Recon (^8docs/notes/CGAME_BONE_CALC_RECON.md^9 follow-up):
   is the bone direction (parent -> child), not local +Z. Confirmed in
   ^8mdx_calculate_bone^9 (^8g_mdx.c:1402^9) where ^8parent_dist^9 is placed on ^8tmp[0]^9 (X)
   before the per-frame rotation.
+
 * For ^8Bip01 Head^9 whose parent is ^8Bip01 Neck^9 and whose child direction is "up the
   skull" in the bind pose, the bone-local +X corresponds to world-up for an
   upright player.
+
 * v0.4.1's ^80 0 6.5^9 rotated through the bone-local axis landed on bone-local +Z,
   which for ^8Bip01 Head^9 is the skull-back direction - hence the "sphere on the
   medic pack" symptom.
@@ -30,8 +32,10 @@ Fix:
 * ^8etmain/animations/human_base.hit^9 - ^8TAG _vg_head^9 offset switched from ^80 0 6.5^9
   to ^86.5 0 0^9. Comment block updated to document the correction and contrast with
   the legacy ^8mdx_head_position^9 axis convention.
+
 * ^8src/cgame/cg_vanguard_dev.c^7 ^8vg_hit_areas[]^9 - HEAD entry's ^8offset1^9 switched
   from ^8(0, 0, 6.5)^9 to ^8(6.5, 0, 0)^9 to mirror the .hit-side anchor.
+
 * ^8src/cgame/cg_vanguard_mdx.c^9 - temporary one-shot ^8VG_DIAG: Bip01 Head bone-axis
   ^8...^9 print added inside ^8vg_mdx_compute_bone_world_with_offset^9. Fires once per
   cgame session for the ^8Bip01 Head^9 lookup. Logs the bone- local axis matrix rows
@@ -49,6 +53,7 @@ Expected impact:
 * HEAD-sphere visualisation centers on the skull from all viewing angles
   (top-down: above the helmet, NOT on the backpack). Animation tracking via
   bone-local rotation - sphere follows head tilt and rotation.
+
 * HEAD impactpoint hit-rate climbs as the trace position finally lands on the
   visible skull. Carry-over expectation from v0.4.1: ~10-15% of total body
   shots, varying with match style.
