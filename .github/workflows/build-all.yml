@@ -267,10 +267,10 @@ jobs:
   #   vanguard-<version>-server.zip  qagame+tvgame for every platform,
   #                                  the pk3, description.txt, Omni-bot
   #   vanguard-<version>-client.zip  the pk3 + description.txt
-  # both with manual/ (PDF + single-file HTML of the manual release
-  # pinned in docs/MANUAL_VERSION, see "Fetch the pinned manual"), and
-  # artifact "manual" with the same two files for release.yml to attach
-  # as separate assets (only when the manual was fetched; output
+  # both with manual/ (the PDF of the manual release pinned in
+  # docs/MANUAL_VERSION, see "Fetch the pinned manual"; PDF only, no
+  # HTML), and artifact "manual" with the same PDF for release.yml to
+  # attach as a separate asset (only when the manual was fetched; output
   # `manual` says which tag, empty = packaged without manual).
   # and fails if any REQUIRED platform is missing from either
   # (verify-release-layout.sh). macOS is bundled when the optional
@@ -570,13 +570,13 @@ jobs:
           cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_SERVER.md "${STAGING}/INSTALL.md"
 
-          # The manual (PDF + single-file HTML), original asset names,
+          # The manual PDF (PDF only, owner decision), original asset name,
           # top-level manual/ so it is not mistaken for game data and
           # never lands inside fs_game. Absent only when the fetch step
           # allowed it (rc/CI), see "Fetch the pinned manual".
           if [ -n "${MANUAL}" ]; then
             mkdir -p "${STAGING}/manual"
-            cp manual-dl/vanguardmod-manual-"${MANUAL}".{pdf,html} "${STAGING}/manual/"
+            cp "manual-dl/vanguardmod-manual-${MANUAL}.pdf" "${STAGING}/manual/"
           fi
 
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-server.zip" .)
@@ -600,10 +600,10 @@ jobs:
           # licence text and the third-party notices, not just LICENSE.
           cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_CLIENT.md "${STAGING}/INSTALL.md"
-          # Same manual as in the server ZIP (see there).
+          # Same manual PDF as in the server ZIP (see there).
           if [ -n "${MANUAL}" ]; then
             mkdir -p "${STAGING}/manual"
-            cp manual-dl/vanguardmod-manual-"${MANUAL}".{pdf,html} "${STAGING}/manual/"
+            cp "manual-dl/vanguardmod-manual-${MANUAL}.pdf" "${STAGING}/manual/"
           fi
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-client.zip" .)
           ls -lh "vanguard-${VERSION}-client.zip"
@@ -662,7 +662,7 @@ jobs:
           retention-days: 7
 
       # Separate artifact (not part of release-zips) so release.yml can
-      # attach the PDF + HTML as their own release assets: only uploaded
+      # attach the PDF as its own release asset: only uploaded
       # when the manual was fetched, and release.yml only downloads it
       # when the `manual` output is set, so a run without manual never
       # fails on a missing artifact.
@@ -671,9 +671,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: manual
-          path: |
-            manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}.pdf
-            manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}.html
+          path: manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}.pdf
           if-no-files-found: error
           retention-days: 7
 

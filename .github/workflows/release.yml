@@ -10,9 +10,9 @@
 #     platform, the multi-platform vanguard_vX.Y.Z.pk3, description.txt,
 #     the Omni-bot runtime
 #   * vanguard-vX.Y.Z-client.zip — the pk3 + description.txt
-# Both ZIPs carry manual/ (PDF + single-file HTML of the manual release
-# pinned in docs/MANUAL_VERSION), and the same two files are attached as
-# separate assets (vanguardmod-manual-<manual tag>.pdf/.html). A final
+# Both ZIPs carry manual/ (the PDF of the manual release pinned in
+# docs/MANUAL_VERSION; PDF only, no HTML), and the same PDF is attached
+# as a separate asset (vanguardmod-manual-<manual tag>.pdf). A final
 # tag fails in packaging if that manual release is not published; an rc
 # tag is released without manual (warning), see scripts/ci/fetch-manual.sh.
 #
@@ -196,7 +196,7 @@ jobs:
           name: release-zips
           path: .
 
-      # The manual PDF + HTML, also attached as separate release assets
+      # The manual PDF, also attached as a separate release asset
       # (so the manual can be read/linked without unzipping a mod ZIP).
       # Only when the package job fetched it: build output `manual` is
       # empty for an rc tag packaged without manual, and then the
@@ -224,7 +224,6 @@ jobs:
             echo "vanguard-${TAG}-client.zip"
             if [ -n "${MANUAL}" ]; then
               echo "manual-assets/vanguardmod-manual-${MANUAL}.pdf"
-              echo "manual-assets/vanguardmod-manual-${MANUAL}.html"
             fi
             echo "VG_ASSETS_EOF"
           } >> "$GITHUB_OUTPUT"
@@ -279,7 +278,7 @@ jobs:
             printf -- '- `vanguard-%s-client.zip` — client pk3 only\n' "${TAG}"
             # Manual line only when it was bundled (rc tags may lack it).
             if [ -n "${MANUAL}" ]; then
-              printf -- '- `vanguardmod-manual-%s.pdf` / `.html` — the VanguardMod manual %s (also inside both ZIPs under `manual/`)\n' "${MANUAL}" "${MANUAL}"
+              printf -- '- `vanguardmod-manual-%s.pdf` — the VanguardMod manual %s (also inside both ZIPs under `manual/`)\n' "${MANUAL}" "${MANUAL}"
             fi
             printf '\n'
             printf 'Platforms: Linux x86_64 / i386 / aarch64 / armv7, Windows x64 / x86, macOS universal (Intel + Apple Silicon).\n\n'
@@ -312,7 +311,7 @@ jobs:
           tag_name: ${{ needs.plan.outputs.tag }}
           name: VanguardMod ${{ needs.plan.outputs.tag }}
           body_path: release_body.md
-          # ZIPs + (if bundled) manual PDF/HTML, see "List release assets".
+          # ZIPs + (if bundled) manual PDF, see "List release assets".
           files: ${{ steps.assets.outputs.files }}
           fail_on_unmatched_files: true
 

@@ -38,7 +38,7 @@
 # Bundled manual: set
 #   VG_EXPECT_MANUAL="v0.5.0"
 # (the tag scripts/ci/fetch-manual.sh fetched) to require
-# manual/vanguardmod-manual-<tag>.pdf and .html in the server and client
+# manual/vanguardmod-manual-<tag>.pdf (PDF only) in the server and client
 # ZIP. build-all.yml sets it whenever the manual was fetched, so a
 # packaging step that forgot to copy it fails here. Unset/empty = no
 # manual check (rc/CI runs packaged without manual, and
@@ -91,11 +91,8 @@ done
 VG_EXPECT_MANUAL="${VG_EXPECT_MANUAL:-}"
 check_manual() {
 	[ -n "${VG_EXPECT_MANUAL}" ] || return 0
-	local f
-	for f in pdf html; do
-		has_entry "manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.${f}" ||
-			fail "no manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.${f} (VG_EXPECT_MANUAL)"
-	done
+	has_entry "manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf" ||
+		fail "no manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf (VG_EXPECT_MANUAL)"
 }
 
 # is_skipped <platform> — exit 0 if the platform may be absent.

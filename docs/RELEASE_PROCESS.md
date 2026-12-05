@@ -105,7 +105,7 @@ The `::error::` line names the platform, e.g.
 The run also **fails** for a final tag (no `-`) if the manual release
 pinned in `docs/MANUAL_VERSION` is not published in
 [vanguardmod/docs](https://github.com/vanguardmod/docs/releases), or its
-PDF/HTML asset is missing, empty or broken (PDF without `%PDF`):
+PDF asset is missing, empty or broken (PDF without `%PDF`):
 `::error::manual v0.5.0 for final release vX.Y.Z: ... — publish manual
 v0.5.0 (vanguardmod/docs) first or bump docs/MANUAL_VERSION`. See
 "Bundled manual" below.
@@ -211,9 +211,9 @@ git push origin v0.8.0-rc1
   for all 7 platforms in the pk3 and qagame/tvgame for all 7 in the
   server ZIP. If it says "macOS not included", see "macOS backfill".
 - **`manual/` present in both ZIPs** (`unzip -l` shows
-  `manual/vanguardmod-manual-<tag>.pdf` and `.html`, the tag from
-  `docs/MANUAL_VERSION`), and the release lists the PDF + HTML as
-  separate assets. An rc may lack them (warning in the `package` job)
+  `manual/vanguardmod-manual-<tag>.pdf`, the tag from
+  `docs/MANUAL_VERSION`; PDF only, no HTML), and the release lists the
+  PDF as a separate asset. An rc may lack them (warning in the `package` job)
   if the manual was not published yet; a final release never does.
 - Download the draft's ZIPs and spot-check (`unzip -l`, `file`; the
   Linux modules must say "not stripped" but **not** "with debug_info" —
@@ -241,12 +241,15 @@ player's core dump needs exactly those files.
 ### Bundled manual
 
 Since the release after v0.9.0 both ZIPs carry the manual in
-`manual/` (`vanguardmod-manual-<manual tag>.pdf` and the single-file
-`.html`, original asset names), and the release gets the same two files
-as separate assets. The manual is not built here: the package job
+`manual/` (`vanguardmod-manual-<manual tag>.pdf`, original asset name;
+PDF only — the docs release's HTML and web ZIP are for hosting the
+manual online and are not bundled), and the release gets the same PDF
+as a separate asset. The manual is not built here: the package job
 (`build-all.yml`, step "Fetch the pinned manual",
 `scripts/ci/fetch-manual.sh`) downloads them with `gh release download`
-from the vanguardmod/docs release named in **`docs/MANUAL_VERSION`**.
+from the vanguardmod/docs release named in **`docs/MANUAL_VERSION`**
+(the PDF only; the download is checked for being non-empty and
+starting with `%PDF`).
 
 - **Why pinned, not "latest":** reproducible builds. Re-running a tag
   packs the same manual, and a manual published later for a newer mod
@@ -255,7 +258,7 @@ from the vanguardmod/docs release named in **`docs/MANUAL_VERSION`**.
   drafts are invisible to this repo's token) **before** tagging the mod,
   and commit its tag to `docs/MANUAL_VERSION` in the release-prep commit.
 - **Final tags** (`vX.Y.Z`) fail in packaging if that manual release or
-  its PDF/HTML is missing or broken — nothing is published.
+  its PDF is missing or broken — nothing is published.
 - **rc tags** (`vX.Y.Z-rcN`) and PR/main CI only warn and package
   without `manual/`: a release candidate is usually cut while the
   matching manual is still being written. The run summary and the

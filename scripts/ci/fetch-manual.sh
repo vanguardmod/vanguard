@@ -2,17 +2,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
 #
-# fetch-manual.sh — download the pinned VanguardMod manual (PDF +
-# single-file HTML) from a published release of vanguardmod/docs, so the
-# packaging job can put it into the release ZIPs under manual/.
+# fetch-manual.sh — download the pinned VanguardMod manual PDF from a
+# published release of vanguardmod/docs, so the packaging job can put it
+# into the release ZIPs under manual/.
+#
+# Only the PDF (owner decision): one file that opens everywhere and
+# prints well. The docs release also has a single-file HTML and a -web.zip;
+# those are for hosting the manual online and are not bundled.
 #
 # Usage:
 #   TAG=<mod tag or empty> scripts/ci/fetch-manual.sh <out-dir>
 #
 #   <out-dir>   created if missing; receives exactly
-#               vanguardmod-manual-<mv>.pdf and vanguardmod-manual-<mv>.html
-#               (original asset names, <mv> = the pinned manual tag)
-#               or nothing at all (never half a manual).
+#               vanguardmod-manual-<mv>.pdf (original asset name,
+#               <mv> = the pinned manual tag) or nothing at all.
 #
 # Environment:
 #   TAG                  the mod release tag being built (vX.Y.Z,
@@ -100,7 +103,6 @@ problem() {
 }
 
 PDF="vanguardmod-manual-${MV}.pdf"
-HTML="vanguardmod-manual-${MV}.html"
 
 # `gh release view` only sees PUBLISHED releases of another repository
 # (drafts are invisible to a foreign token), which is exactly the rule:
@@ -111,24 +113,17 @@ fi
 
 rm -rf "${OUT}"
 mkdir -p "${OUT}"
-# Explicit -p patterns: only the two files we ship (the -web.zip is for
-# hosting the manual, not for the mod download). --clobber makes local
-# re-runs idempotent.
-if ! gh release download "${MV}" -R "${REPO}" -D "${OUT}" -p "${PDF}" -p "${HTML}" --clobber; then
-	problem "download of ${PDF} / ${HTML} failed"
+# Explicit -p pattern: only the PDF we ship (see header). --clobber
+# makes local re-runs idempotent.
+if ! gh release download "${MV}" -R "${REPO}" -D "${OUT}" -p "${PDF}" --clobber; then
+	problem "download of ${PDF} failed"
 fi
 
-# Content checks: both present and non-empty, the PDF really a PDF
-# (magic bytes "%PDF"), the HTML really HTML. Cheap guard against an
-# HTML error page or a truncated upload being shipped as the manual.
-for f in "${PDF}" "${HTML}"; do
-	[ -s "${OUT}/${f}" ] || problem "${f} missing or empty in release ${MV}"
-done
+# Content checks: present and non-empty, and really a PDF (magic bytes
+# "%PDF"). Cheap guard against an HTML error page or a truncated upload
+# being shipped as the manual.
+[ -s "${OUT}/${PDF}" ] || problem "${PDF} missing or empty in release ${MV}"
 [ "$(head -c 4 "${OUT}/${PDF}")" = "%PDF" ] || problem "${PDF} does not start with %PDF"
-# (Captured first: `head | grep -q` under pipefail can fail when grep
-# exits early and head gets SIGPIPE.)
-HTML_HEAD="$(head -c 4096 "${OUT}/${HTML}")"
-grep -qi '<html' <<<"${HTML_HEAD}" || problem "${HTML} does not look like HTML"
 
 ls -l "${OUT}"
 emit "${MV}"

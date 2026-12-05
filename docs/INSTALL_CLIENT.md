@@ -30,13 +30,11 @@ warming up.
    ├── vanguard_vX.Y.Z.pk3
    └── description.txt
    manual/
-   ├── vanguardmod-manual-vA.B.C.pdf
-   └── vanguardmod-manual-vA.B.C.html
+   └── vanguardmod-manual-vA.B.C.pdf
    ```
 
-   Only `vanguard/` goes into the game folder. `manual/` is the full
-   VanguardMod manual (PDF, and the same content as one self-contained
-   HTML file for any browser, offline). It has its own version number
+   Only `vanguard/` goes into the game folder. `manual/` holds the full
+   VanguardMod manual as PDF. It has its own version number
    (`vA.B.C`, <https://github.com/vanguardmod/docs/releases>); the
    archive carries the manual release that matches this mod version.
    Release-candidate archives may come without `manual/`.
