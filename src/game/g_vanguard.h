@@ -374,4 +374,35 @@ void vg_ThrowKnife_Init(void);
  */
 void vg_ThrowKnife_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
 
+/* ------------------------------------------------------------------ */
+/* Account linking — /vg_link CODE (g_vg_link.c, g_vg_link_core.c).   */
+/* Publishes hashed link requests in the serverinfo key vg_link for   */
+/* the vanguardmod.com getstatus poller; contract in                  */
+/* g_vg_link_core.h. Switch: vg_link_enable (g_cvars.c).              */
+/* ------------------------------------------------------------------ */
+
+/* Registered through gameCvarTable in g_cvars.c (default 1, archive). */
+extern vmCvar_t vg_link_enable;
+
+/**
+ * @brief Register the serverinfo key vg_link and re-adopt the requests
+ *        that were pending when the previous map ended (the cvar keeps
+ *        its value across the module reload; the lifetimes restart).
+ *        Call once per map from G_InitGame, after G_RegisterCvars.
+ */
+void vg_Link_Init(int levelTime);
+
+/**
+ * @brief Expire old requests (120 s) and clear everything when
+ *        vg_link_enable was switched off. Cheap when nothing is
+ *        pending. Call every server frame from G_RunFrame.
+ */
+void vg_Link_Frame(int levelTime);
+
+/**
+ * @brief Handler of the client command `vg_link CODE` (aCommandInfo
+ *        table in g_cmds_ext.c, hence the table's signature).
+ */
+void vg_Link_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+
 #endif /* VANGUARD_G_VANGUARD_H */

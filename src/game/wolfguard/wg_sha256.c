@@ -21,7 +21,7 @@
  * correct even if wg_u32_t were wider than 32 bits.
  */
 
-#include <string.h>   /* memcpy, memset */
+#include <string.h>   /* memcpy, memset, strlen */
 
 #include "wg_sha256.h"
 
@@ -279,6 +279,21 @@ void WG_HexEncode(const unsigned char *in, size_t len, char *out)
 		out[i * 2 + 1] = digits[in[i] & 0x0f];
 	}
 	out[len * 2] = '\0';
+}
+
+int WG_GuidSha256Hex(const char *guid, char out[65])
+{
+	unsigned char d[WG_SHA256_DIGEST];
+	size_t        n = guid ? strlen(guid) : 0;
+
+	out[0] = '\0';
+	if (n == 0)
+	{
+		return -1;
+	}
+	WG_Sha256(guid, n, d);
+	WG_HexEncode(d, sizeof(d), out);
+	return 0;
 }
 
 /* Value of one hex digit, -1 for anything else. */

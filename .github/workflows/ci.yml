@@ -124,6 +124,16 @@ jobs:
           set -euo pipefail
           tests/wolfguard/run_tests.sh
 
+      - name: vg_link contract tests (code normalisation, hashes, table)
+        run: |
+          # /vg_link publishes hashed link requests in the serverinfo
+          # key vg_link for the vanguardmod.com poller. The SDK-free
+          # core (src/game/g_vg_link_core.c) is checked against fixed
+          # SHA-256 vectors that the website's tests use too, so a
+          # change that breaks the contract on either side fails here.
+          set -euo pipefail
+          tests/vg_link/run_tests.sh
+
       - name: Verify community WolfGuard banner string in qagame Linux SO
         run: |
           # v0.6.0 sanity gate. The community build must include
