@@ -5,7 +5,13 @@
  * "UPSTREAM CREDITS" button leads into the unmodified
  * credits_etlegacy.menu, which in turn keeps its full set of
  * Splash Damage / id Software / Activision / contributor links.
- * See docs/RELEASE_NOTES.md v0.3.0 for the integration. */
+ * See docs/RELEASE_NOTES.md v0.3.0 for the integration.
+ *
+ * i18n: every translatable label is wrapped in _() (menumacros.h:
+ * identity macro). The ui translates each label anyway when it parses
+ * the menu; _() only marks it for tools/vg_i18n_extract.py, which puts
+ * it into assets/locale/vanguard.pot (docs/I18N.md). Names, URLs and
+ * the logo title stay unmarked. */
 
 #include "ui/menudef.h"
 #include "ui/menumacros.h"
@@ -75,14 +81,14 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 6, 142, WINDOW_WIDTH-12, 10, "Competitive Wolfenstein: Enemy Territory mod for ETLegacy", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 142, WINDOW_WIDTH-12, 10, _("Competitive Wolfenstein: Enemy Territory mod for ETLegacy"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // LEAD DEVELOPER //
 	itemDef {
 		name		"headerLead"
 		group		GROUP_NAME
 		rect		6 174 $evalfloat(WINDOW_WIDTH-12) 12
-		text		"^1LEAD DEVELOPER"
+		text		_("^1LEAD DEVELOPER")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.19
@@ -101,7 +107,7 @@ menuDef {
 		name		"headerCommunity"
 		group		GROUP_NAME
 		rect		6 212 $evalfloat(WINDOW_WIDTH-12) 12
-		text		"^1COMMUNITY"
+		text		_("^1COMMUNITY")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.19
@@ -120,7 +126,7 @@ menuDef {
 		name		"headerProject"
 		group		GROUP_NAME
 		rect		6 250 $evalfloat(WINDOW_WIDTH-12) 12
-		text		"^1PROJECT"
+		text		_("^1PROJECT")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.19
@@ -132,7 +138,7 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 6, 264, WINDOW_WIDTH-12, 10, "vanguardmod.com (coming soon)", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 264, WINDOW_WIDTH-12, 10, _("vanguardmod.com (coming soon)"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 	LABELWHITE( 6, 274, WINDOW_WIDTH-12, 10, "github.com/vanguardmod/vanguard", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 	LABELWHITE( 6, 284, WINDOW_WIDTH-12, 10, "Discord: discord.gg/GNSy7JTHV9", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
@@ -141,7 +147,7 @@ menuDef {
 		name		"headerBuiltOn"
 		group		GROUP_NAME
 		rect		6 308 $evalfloat(WINDOW_WIDTH-12) 12
-		text		"^1BUILT ON"
+		text		_("^1BUILT ON")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.19
@@ -158,8 +164,8 @@ menuDef {
 	LABELWHITE( 6, 342, WINDOW_WIDTH-12, 10, "id Tech 3 Engine", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // Upstream credits hint //
-	LABELWHITE( 6, 372, WINDOW_WIDTH-12, 10, "For ETLegacy, Splash Damage, id Software, and Activision credits", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 384, WINDOW_WIDTH-12, 10, "see ^3UPSTREAM CREDITS^7 below.", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 372, WINDOW_WIDTH-12, 10, _("For ETLegacy, Splash Damage, id Software, and Activision credits"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 384, WINDOW_WIDTH-12, 10, _("see ^3UPSTREAM CREDITS^7 below."), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // Buttons //
 #ifdef FUI
@@ -167,6 +173,6 @@ menuDef {
 #else
 	BUTTON( 6, WINDOW_HEIGHT - 24, .33 * (WINDOW_WIDTH - 24), 18, _("MSGID_MENU_BACK"), .3, 14, close credits_vanguardmod ; open ingame_main )
 #endif
-	BUTTON( 6 + .33 * (WINDOW_WIDTH - 24) + 6, WINDOW_HEIGHT - 24, .34 * (WINDOW_WIDTH - 24), 18, "UPSTREAM CREDITS", .3, 14, close credits_vanguardmod ; open credits_etlegacy )
+	BUTTON( 6 + .33 * (WINDOW_WIDTH - 24) + 6, WINDOW_HEIGHT - 24, .34 * (WINDOW_WIDTH - 24), 18, _("UPSTREAM CREDITS"), .3, 14, close credits_vanguardmod ; open credits_etlegacy )
 	BUTTON( 6 + .33 * (WINDOW_WIDTH - 24) + 6 + .34 * (WINDOW_WIDTH - 24) + 6, WINDOW_HEIGHT - 24, .33 * (WINDOW_WIDTH - 24), 18, "GITHUB", .3, 14, clearFocus ; uiScript validate_openURL "https://github.com/vanguardmod/vanguard" )
 }

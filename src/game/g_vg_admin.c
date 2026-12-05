@@ -81,16 +81,18 @@ static void vg_admin_cmdLevlist(vg_admin_ctx_t *ctx);
 static void vg_admin_cmdLevinfo(vg_admin_ctx_t *ctx);
 static void vg_admin_cmdReadconfig(vg_admin_ctx_t *ctx);
 
+/* Help texts: VG_N_-marked for the .pot, sent with vg_TrStr by !help
+ * (docs/I18N.md). */
 static const vg_admin_cmd_t vg_admin_baseCmds[] =
 {
-	{ "help",        VG_PERM_HELP,        vg_admin_cmdHelp,        "[command]",         "list the commands you may use, or show one" },
-	{ "admintest",   VG_PERM_ADMINTEST,   vg_admin_cmdAdmintest,   "",                  "show everybody your admin level" },
-	{ "time",        VG_PERM_TIME,        vg_admin_cmdTime,        "",                  "show the server time" },
-	{ "listplayers", VG_PERM_LISTPLAYERS, vg_admin_cmdListplayers, "",                  "slot, level, short id, team and name of every player" },
-	{ "setlevel",    VG_PERM_SETLEVEL,    vg_admin_cmdSetlevel,    "<player> <level>",  "set the admin level of a connected player" },
-	{ "levlist",     VG_PERM_LEVLIST,     vg_admin_cmdLevlist,     "",                  "list the admin levels" },
-	{ "levinfo",     VG_PERM_LEVLIST,     vg_admin_cmdLevinfo,     "<level>",           "permissions of one level" },
-	{ "readconfig",  VG_PERM_READCONFIG,  vg_admin_cmdReadconfig,  "",                  "reload the levels file and the admin database" }
+	{ "help",        VG_PERM_HELP,        vg_admin_cmdHelp,        "[command]",         VG_N_("list the commands you may use, or show one") },
+	{ "admintest",   VG_PERM_ADMINTEST,   vg_admin_cmdAdmintest,   "",                  VG_N_("show everybody your admin level") },
+	{ "time",        VG_PERM_TIME,        vg_admin_cmdTime,        "",                  VG_N_("show the server time") },
+	{ "listplayers", VG_PERM_LISTPLAYERS, vg_admin_cmdListplayers, "",                  VG_N_("slot, level, short id, team and name of every player") },
+	{ "setlevel",    VG_PERM_SETLEVEL,    vg_admin_cmdSetlevel,    "<player> <level>",  VG_N_("set the admin level of a connected player") },
+	{ "levlist",     VG_PERM_LEVLIST,     vg_admin_cmdLevlist,     "",                  VG_N_("list the admin levels") },
+	{ "levinfo",     VG_PERM_LEVLIST,     vg_admin_cmdLevinfo,     "<level>",           VG_N_("permissions of one level") },
+	{ "readconfig",  VG_PERM_READCONFIG,  vg_admin_cmdReadconfig,  "",                  VG_N_("reload the levels file and the admin database") }
 };
 
 #define VG_ADMIN_NUM_BASE ((int)(sizeof(vg_admin_baseCmds) / sizeof(vg_admin_baseCmds[0])))
@@ -251,8 +253,13 @@ void vg_Admin_Flush(vg_admin_ctx_t *ctx)
 		 * the rcon client. One call per line: the engine's rcon
 		 * redirect buffer is only 240 bytes (SV_OUTPUTBUF_LENGTH in
 		 * sv_main.c) and silently cuts a longer single print, but it
-		 * flushes between prints. */
+		 * flushes between prints.
+		 * i18n: the buffer holds vg_Tr segments; the console has no
+		 * cgame to decode them, so render plain English first (never
+		 * longer than the encoded text, so it fits ctx->out). */
 		char *line = ctx->out;
+
+		Q_strncpyz(ctx->out, vg_TrEnglish(ctx->out), sizeof(ctx->out));
 
 		while (*line)
 		{
@@ -285,8 +292,11 @@ void QDECL vg_Admin_Reply(vg_admin_ctx_t *ctx, const char *fmt, ...)
 	int     i;
 	int     len;
 
+	/* i18n: the format is the msgid. A sentence becomes a vg_Tr
+	 * segment that the player's cgame translates; table rows without
+	 * words stay plain text (bg_vg_i18n.h). Callers need no change. */
 	va_start(argptr, fmt);
-	Q_vsnprintf(line, sizeof(line), fmt, argptr);
+	vg_TrEncodeV(line, sizeof(line), fmt, argptr);
 	va_end(argptr);
 
 	/* The reply ends up inside print "...": a '"' would end the string
@@ -316,8 +326,10 @@ void QDECL vg_Admin_Announce(const char *fmt, ...)
 	char    msg[512];
 	int     i;
 
+	/* i18n: encoded like vg_Admin_Reply; every client translates the
+	 * chat line into its own language. */
 	va_start(argptr, fmt);
-	Q_vsnprintf(msg, sizeof(msg), fmt, argptr);
+	vg_TrEncodeV(msg, sizeof(msg), fmt, argptr);
 	va_end(argptr);
 
 	for (i = 0; msg[i]; i++)
@@ -330,7 +342,7 @@ void QDECL vg_Admin_Announce(const char *fmt, ...)
 	/* "chat" so it lands in the chat area where players look; the
 	 * console copy keeps it in the server log. */
 	trap_SendServerCommand(-1, va("chat \"%s\"", msg));
-	G_Printf("vg_admin: %s\n", msg);
+	G_Printf("vg_admin: %s\n", vg_TrEnglish(msg));  /* console: English */
 }
 
 /* ------------------------------------------------------------------ */
@@ -705,7 +717,7 @@ void vg_Admin_Frame(int levelTime)
 				    && level.clients[c].sess.muted)
 				{
 					level.clients[c].sess.muted = qfalse;
-					trap_SendServerCommand(c, "cpm \"^2Your mute has expired\"");
+					trap_SendServerCommand(c, va("cpm \"%s\"", vg_Tr("^2Your mute has expired")));  /* i18n */
 					ClientUserinfoChanged(c);
 				}
 			}
@@ -923,8 +935,17 @@ int vg_Admin_Target(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf)
 		char nm[VG_ADMIN_NAME_MAX];
 
 		vg_Admin_SlotName(t, nm, sizeof(nm));
-		vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d%s)", ctx->args.argv[0], nm,
-		               vg_admin_slots[t].level, immune ? ", immune" : "");
+		/* i18n: whole sentences instead of a glued ", immune". */
+		if (immune)
+		{
+			vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d, immune)", ctx->args.argv[0], nm,
+			               vg_admin_slots[t].level);
+		}
+		else
+		{
+			vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d)", ctx->args.argv[0], nm,
+			               vg_admin_slots[t].level);
+		}
 		vg_Admin_Log(ctx, "protected", t, NULL);
 		return -1;
 	}
@@ -1057,13 +1078,13 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 	}
 	if (!vg_admin.integer)
 	{
-		trap_SendServerCommand((int)(ent - g_entities), "print \"The admin system is disabled on this server.\n\"");
+		trap_SendServerCommand((int)(ent - g_entities), va("print \"%s\n\"", vg_Tr("The admin system is disabled on this server.")));  /* i18n */
 		return qtrue;
 	}
 	vg_admin_joinArgv(0, line, sizeof(line));
 	if (!vg_admin_run(ent, line))
 	{
-		trap_SendServerCommand((int)(ent - g_entities), "print \"Unknown admin command. Type !help for the list.\n\"");
+		trap_SendServerCommand((int)(ent - g_entities), va("print \"%s\n\"", vg_Tr("Unknown admin command. Type !help for the list.")));  /* i18n */
 	}
 	return qtrue;
 }
@@ -1149,7 +1170,7 @@ static void vg_admin_cmdHelp(vg_admin_ctx_t *ctx)
 			return;
 		}
 		vg_Admin_Reply(ctx, "^3!%s^7 %s", c->name, c->syntax);
-		vg_Admin_Reply(ctx, "  %s", c->help);
+		vg_Admin_Reply(ctx, "  %s", vg_TrStr(c->help));  /* i18n: VG_N_-marked table text */
 		vg_Admin_Reply(ctx, "  permission: %s (letter %c)", vg_Admin_PermName(c->perm), vg_Admin_PermLetter(c->perm));
 		return;
 	}
@@ -1269,7 +1290,15 @@ static void vg_admin_cmdListplayers(vg_admin_ctx_t *ctx)
 		vg_Admin_Reply(ctx, "  %4d %3d %-8s %-4s %-5s %s^7", i, vg_admin_slots[i].level, sid, team, marks, nm);
 		n++;
 	}
-	vg_Admin_Reply(ctx, "  %d player%s. Target players by slot number to be exact.", n, n == 1 ? "" : "s");
+	/* i18n: singular and plural are separate sentences. */
+	if (n == 1)
+	{
+		vg_Admin_Reply(ctx, "  1 player. Target players by slot number to be exact.");
+	}
+	else
+	{
+		vg_Admin_Reply(ctx, "  %d players. Target players by slot number to be exact.", n);
+	}
 }
 
 static void vg_admin_cmdSetlevel(vg_admin_ctx_t *ctx)

@@ -1,0 +1,594 @@
+# VanguardMod - German translation of the mod's own strings.
+# Fallback for every missing entry is English (the msgid).
+# Keep {1}..{9} / {pct} (server texts) and %s/%d (client texts); check
+# with: python3 tools/vg_i18n_extract.py --check (docs/I18N.md).
+# The build appends this file to ETLegacy's locale/mod/de.po in the
+# mod pk3 (cmake/VanguardLocale.cmake).
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: VanguardMod\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "list the commands you may use, or show one"
+msgstr "die Befehle auflisten, die du benutzen darfst, oder einen davon zeigen"
+
+msgid "show everybody your admin level"
+msgstr "allen dein Admin-Level zeigen"
+
+msgid "show the server time"
+msgstr "die Serverzeit zeigen"
+
+msgid "slot, level, short id, team and name of every player"
+msgstr "Slot, Level, Kurz-ID, Team und Name jedes Spielers"
+
+msgid "set the admin level of a connected player"
+msgstr "das Admin-Level eines verbundenen Spielers setzen"
+
+msgid "list the admin levels"
+msgstr "die Admin-Level auflisten"
+
+msgid "permissions of one level"
+msgstr "Rechte eines Levels"
+
+msgid "reload the levels file and the admin database"
+msgstr "Level-Datei und Admin-Datenbank neu laden"
+
+msgid "^2Your mute has expired"
+msgstr "^2Deine Stummschaltung ist abgelaufen"
+
+msgid "^3!{1}:^7 no player given"
+msgstr "^3!{1}:^7 kein Spieler angegeben"
+
+msgid "^3!{1}:^7 no player matches '{2}' (use the slot number from !listplayers)"
+msgstr "^3!{1}:^7 kein Spieler passt zu '{2}' (nimm die Slot-Nummer aus !listplayers)"
+
+msgid "^3!{1}:^7 {2} players match, use the slot number:"
+msgstr "^3!{1}:^7 {2} Spieler passen, nimm die Slot-Nummer:"
+
+msgid "^3!{1}:^7 not on yourself"
+msgstr "^3!{1}:^7 nicht auf dich selbst"
+
+msgid "^3!{1}:^7 {2}^7 is protected (level {3}, immune)"
+msgstr "^3!{1}:^7 {2}^7 ist geschützt (Level {3}, immun)"
+
+msgid "^3!{1}:^7 {2}^7 is protected (level {3})"
+msgstr "^3!{1}:^7 {2}^7 ist geschützt (Level {3})"
+
+msgid "^3admin:^7 too many commands, wait a few seconds"
+msgstr "^3admin:^7 zu viele Befehle, warte ein paar Sekunden"
+
+msgid "^3!{1}:^7 you do not have permission for this command (see !help)"
+msgstr "^3!{1}:^7 du hast keine Berechtigung für diesen Befehl (siehe !help)"
+
+msgid "The admin system is disabled on this server."
+msgstr "Das Admin-System ist auf diesem Server deaktiviert."
+
+msgid "Unknown admin command. Type !help for the list."
+msgstr "Unbekannter Admin-Befehl. Gib !help für die Liste ein."
+
+msgid "^3!help:^7 no command you can use is called '{1}'"
+msgstr "^3!help:^7 du hast keinen Befehl namens '{1}'"
+
+msgid "  permission: {1} (letter {2})"
+msgstr "  Berechtigung: {1} (Buchstabe {2})"
+
+msgid "^3!help:^7 commands you can use (!help <command> for details):"
+msgstr "^3!help:^7 Befehle, die du benutzen darfst (!help <Befehl> für Details):"
+
+msgid "  (none)"
+msgstr "  (keine)"
+
+msgid "^3!admintest:^7 the console has every permission"
+msgstr "^3!admintest:^7 die Konsole hat alle Berechtigungen"
+
+msgid "^3admintest:^7 {1}^7 is a level {2} user ({3}^7)"
+msgstr "^3admintest:^7 {1}^7 ist ein Level-{2}-Benutzer ({3}^7)"
+
+msgid "^3!time:^7 server time {1}-{2}-{3} {4}:{5}:{6} (local), {7} UTC"
+msgstr "^3!time:^7 Serverzeit {1}-{2}-{3} {4}:{5}:{6} (lokal), {7} UTC"
+
+msgid "^3!listplayers:^7 slot lvl id       team marks name"
+msgstr "^3!listplayers:^7 Slot Lvl ID       Team Marken Name"
+
+msgid "  1 player. Target players by slot number to be exact."
+msgstr "  1 Spieler. Ziele für Eindeutigkeit per Slot-Nummer auf Spieler."
+
+msgid "  {1} players. Target players by slot number to be exact."
+msgstr "  {1} Spieler. Ziele für Eindeutigkeit per Slot-Nummer auf Spieler."
+
+msgid "^3usage:^7 !setlevel <player> <level>"
+msgstr "^3Aufruf:^7 !setlevel <Spieler> <Level>"
+
+msgid "^3!setlevel:^7 the level must be a number >= 0"
+msgstr "^3!setlevel:^7 das Level muss eine Zahl >= 0 sein"
+
+msgid "^3!setlevel:^7 level {1} is not defined (see !levlist)"
+msgstr "^3!setlevel:^7 Level {1} ist nicht definiert (siehe !levlist)"
+
+msgid "^3!setlevel:^7 {1}^7 has no valid cl_guid (bot or old client), levels cannot be stored"
+msgstr "^3!setlevel:^7 {1}^7 hat keine gültige cl_guid (Bot oder alter Client), Level können nicht gespeichert werden"
+
+msgid "^3!setlevel:^7 you can only change players below your level, to a level below yours"
+msgstr "^3!setlevel:^7 du kannst nur Spieler unter deinem Level ändern, auf ein Level unter deinem"
+
+msgid "^3!setlevel:^7 failed: the admin table is full"
+msgstr "^3!setlevel:^7 fehlgeschlagen: die Admin-Tabelle ist voll"
+
+msgid "^3setlevel:^7 {1}^7 is now a level {2} user ({3}^7)"
+msgstr "^3setlevel:^7 {1}^7 ist jetzt ein Level-{2}-Benutzer ({3}^7)"
+
+msgid "^3!levlist:^7 level admins name"
+msgstr "^3!levlist:^7 Level Admins Name"
+
+msgid "^3usage:^7 !levinfo <level>"
+msgstr "^3Aufruf:^7 !levinfo <Level>"
+
+msgid "^3!levinfo:^7 level {1} is not defined"
+msgstr "^3!levinfo:^7 Level {1} ist nicht definiert"
+
+msgid "^3!levinfo:^7 level {1}: {2}^7"
+msgstr "^3!levinfo:^7 Level {1}: {2}^7"
+
+msgid "  greeting: {1}^7"
+msgstr "  Begrüßung: {1}^7"
+
+msgid "  letters:  {1}"
+msgstr "  Buchstaben: {1}"
+
+msgid "  permissions: {1}"
+msgstr "  Berechtigungen: {1}"
+
+msgid "^3!readconfig:^7 {1} levels, {2} admins, {3} bans, {4} mutes, {5} warnings loaded"
+msgstr "^3!readconfig:^7 {1} Level, {2} Admins, {3} Banns, {4} Stummschaltungen, {5} Verwarnungen geladen"
+
+msgid "permanent"
+msgstr "dauerhaft"
+
+msgid "^3usage:^7 !kick <player> [reason]"
+msgstr "^3Aufruf:^7 !kick <Spieler> [Grund]"
+
+msgid "^3kick:^7 {1}^7 was kicked by {2}^7: {3}"
+msgstr "^3kick:^7 {1}^7 wurde von {2}^7 gekickt: {3}"
+
+msgid "^3usage:^7 !ban <player> [duration] [reason]   duration: 30m 2h 7d 1w ... or perm"
+msgstr "^3Aufruf:^7 !ban <Spieler> [Dauer] [Grund]   Dauer: 30m 2h 7d 1w ... oder perm"
+
+msgid "^3!{1}:^7 '{2}' is not a duration; use a unit: 30m, 2h, 7d, 1w (or perm)"
+msgstr "^3!{1}:^7 '{2}' ist keine Dauer; nimm eine Einheit: 30m, 2h, 7d, 1w (oder perm)"
+
+msgid "^3!{1}:^7 you may only ban for a limited time: !ban <player> <duration> [reason]"
+msgstr "^3!{1}:^7 du darfst nur befristet bannen: !ban <Spieler> <Dauer> [Grund]"
+
+msgid "^3!{1}:^7 {2}^7 has no valid cl_guid (bot or old client) and cannot be banned; use !kick"
+msgstr "^3!{1}:^7 {2}^7 hat keine gültige cl_guid (Bot oder alter Client) und kann nicht gebannt werden; nimm !kick"
+
+msgid "^3!{1}:^7 failed: the ban table is full ({2}); remove old bans with !unban"
+msgstr "^3!{1}:^7 fehlgeschlagen: die Bann-Tabelle ist voll ({2}); entferne alte Banns mit !unban"
+
+msgid "^3ban:^7 {1}^7 was banned ({2}) by {3}^7: {4}"
+msgstr "^3ban:^7 {1}^7 wurde von {3}^7 gebannt ({2}): {4}"
+
+msgid "^3usage:^7 !unban <ban number>   (numbers: !showbans)"
+msgstr "^3Aufruf:^7 !unban <Bann-Nummer>   (Nummern: !showbans)"
+
+msgid "^3!{1}:^7 there is no local ban #{2}"
+msgstr "^3!{1}:^7 es gibt keinen lokalen Bann #{2}"
+
+msgid "^3!{1}:^7 local ban #{2} of {3}^7 ({4}) removed"
+msgstr "^3!{1}:^7 lokaler Bann #{2} von {3}^7 ({4}) entfernt"
+
+msgid "^3usage:^7 !showbans [page]"
+msgstr "^3Aufruf:^7 !showbans [Seite]"
+
+msgid "^3!{1}:^7 no local bans"
+msgstr "^3!{1}:^7 keine lokalen Banns"
+
+msgid "^3!{1}:^7 local bans, page {2}/{3} (newest last)"
+msgstr "^3!{1}:^7 lokale Banns, Seite {2}/{3} (neueste zuletzt)"
+
+msgid "  #{1} {2} {3} {4}^7 by {5}^7: {6}"
+msgstr "  #{1} {2} {3} {4}^7 von {5}^7: {6}"
+
+msgid "  more: !showbans {1}"
+msgstr "  mehr: !showbans {1}"
+
+msgid "^3usage:^7 !mute <player> [duration] [reason]"
+msgstr "^3Aufruf:^7 !mute <Spieler> [Dauer] [Grund]"
+
+msgid "^3!{1}:^7 not a duration; use a unit: 30s, 10m, 1h (or perm)"
+msgstr "^3!{1}:^7 keine Dauer; nimm eine Einheit: 30s, 10m, 1h (oder perm)"
+
+msgid "^3!{1}:^7 the mute table is full; muted for this session only"
+msgstr "^3!{1}:^7 die Stummschalt-Tabelle ist voll; nur für diese Sitzung stummgeschaltet"
+
+msgid "^3!{1}:^7 {2}^7 has no identity: muted until !unmute or disconnect (no timer)"
+msgstr "^3!{1}:^7 {2}^7 hat keine Identität: stumm bis !unmute oder Verbindungsende (ohne Timer)"
+
+msgid "until unmuted"
+msgstr "bis zur Aufhebung"
+
+msgid "^3You have been muted ({1}): {2}"
+msgstr "^3Du wurdest stummgeschaltet ({1}): {2}"
+
+msgid "^3mute:^7 {1}^7 was muted ({2}) by {3}^7: {4}"
+msgstr "^3mute:^7 {1}^7 wurde von {3}^7 stummgeschaltet ({2}): {4}"
+
+msgid "^3You have been muted ({1})"
+msgstr "^3Du wurdest stummgeschaltet ({1})"
+
+msgid "^3mute:^7 {1}^7 was muted ({2}) by {3}^7"
+msgstr "^3mute:^7 {1}^7 wurde von {3}^7 stummgeschaltet ({2})"
+
+msgid "^3usage:^7 !unmute <player>"
+msgstr "^3Aufruf:^7 !unmute <Spieler>"
+
+msgid "^3!{1}:^7 {2}^7 is not muted"
+msgstr "^3!{1}:^7 {2}^7 ist nicht stummgeschaltet"
+
+msgid "^2You have been unmuted"
+msgstr "^2Deine Stummschaltung wurde aufgehoben"
+
+msgid "^3unmute:^7 {1}^7 was unmuted by {2}^7"
+msgstr "^3unmute:^7 {2}^7 hat die Stummschaltung von {1}^7 aufgehoben"
+
+msgid "^3usage:^7 !warn <player> <reason>"
+msgstr "^3Aufruf:^7 !warn <Spieler> <Grund>"
+
+msgid "^1WARNING ^7({1})^1: ^7{2}"
+msgstr "^1VERWARNUNG ^7({1})^1: ^7{2}"
+
+msgid "^3warn:^7 {1}^7 was warned by {2}^7 ({3}): {4}"
+msgstr "^3warn:^7 {1}^7 wurde von {2}^7 verwarnt ({3}): {4}"
+
+msgid "^3warn:^7 {1}^7 reached {2} warnings and is kicked"
+msgstr "^3warn:^7 {1}^7 hat {2} Verwarnungen erreicht und wird gekickt"
+
+msgid "^3usage:^7 !put <player> <r|b|s>   (axis, allies, spectators)"
+msgstr "^3Aufruf:^7 !put <Spieler> <r|b|s>   (Achse, Alliierte, Zuschauer)"
+
+msgid "^3!{1}:^7 that player is still connecting"
+msgstr "^3!{1}:^7 dieser Spieler verbindet sich noch"
+
+msgid "^3put:^7 {1}^7 was moved to {2} by {3}^7"
+msgstr "^3put:^7 {1}^7 wurde von {3}^7 verschoben zu: {2}"
+
+msgid "^1Axis^7"
+msgstr "^1Achse^7"
+
+msgid "^4Allies^7"
+msgstr "^4Alliierte^7"
+
+msgid "the spectators"
+msgstr "den Zuschauern"
+
+msgid "^3spec999:^7 1 player with ping 999 moved to the spectators by {1}^7"
+msgstr "^3spec999:^7 {1}^7 hat 1 Spieler mit Ping 999 zu den Zuschauern verschoben"
+
+msgid "^3spec999:^7 {1} players with ping 999 moved to the spectators by {2}^7"
+msgstr "^3spec999:^7 {2}^7 hat {1} Spieler mit Ping 999 zu den Zuschauern verschoben"
+
+msgid "^3!{1}:^7 nobody has ping 999"
+msgstr "^3!{1}:^7 niemand hat Ping 999"
+
+msgid "^3lock:^7 teams were locked by {1}^7"
+msgstr "^3lock:^7 die Teams wurden von {1}^7 gesperrt"
+
+msgid "^3unlock:^7 teams were unlocked by {1}^7"
+msgstr "^3unlock:^7 die Teams wurden von {1}^7 entsperrt"
+
+msgid "^3{1}:^7 {2} by {3}^7"
+msgstr "^3{1}:^7 {2} durch {3}^7"
+
+msgid "teams shuffled"
+msgstr "Teams gemischt"
+
+msgid "teams swapped"
+msgstr "Teams getauscht"
+
+msgid "map restarted"
+msgstr "Karte neu gestartet"
+
+msgid "next map"
+msgstr "nächste Karte"
+
+msgid "^3usage:^7 !map <mapname>"
+msgstr "^3Aufruf:^7 !map <Kartenname>"
+
+msgid "^3!{1}:^7 invalid map name (letters, digits, _ and - only)"
+msgstr "^3!{1}:^7 ungültiger Kartenname (nur Buchstaben, Ziffern, _ und -)"
+
+msgid "^3!{1}:^7 map '{2}' is not installed on this server"
+msgstr "^3!{1}:^7 Karte '{2}' ist auf diesem Server nicht installiert"
+
+msgid "^3map:^7 changing to {1} by {2}^7"
+msgstr "^3map:^7 {2}^7 wechselt zu {1}"
+
+msgid "^3!{1}:^7 no vote is running"
+msgstr "^3!{1}:^7 es läuft keine Abstimmung"
+
+msgid "^3{1}:^7 the vote was passed by {2}^7"
+msgstr "^3{1}:^7 die Abstimmung wurde von {2}^7 angenommen"
+
+msgid "^3{1}:^7 the vote was cancelled by {2}^7"
+msgstr "^3{1}:^7 die Abstimmung wurde von {2}^7 abgebrochen"
+
+msgid "^3usage:^7 !rename <player> <new name>"
+msgstr "^3Aufruf:^7 !rename <Spieler> <neuer Name>"
+
+msgid "^3!{1}:^7 the new name is empty"
+msgstr "^3!{1}:^7 der neue Name ist leer"
+
+msgid "^3rename:^7 {1}^7 was renamed to {2}^7 by {3}^7"
+msgstr "^3rename:^7 {1}^7 wurde von {3}^7 in {2}^7 umbenannt"
+
+msgid "remove a player from the server (no ban)"
+msgstr "einen Spieler vom Server entfernen (kein Bann)"
+
+msgid "local ban; without duration permanent (needs permban)"
+msgstr "lokaler Bann; ohne Dauer dauerhaft (braucht permban)"
+
+msgid "remove a local ban (numbers: !showbans)"
+msgstr "einen lokalen Bann entfernen (Nummern: !showbans)"
+
+msgid "list the local bans"
+msgstr "die lokalen Banns auflisten"
+
+msgid "mute chat and voice chat, also after reconnect"
+msgstr "Chat und Voice-Chat stummschalten, auch nach erneutem Verbinden"
+
+msgid "lift a mute"
+msgstr "eine Stummschaltung aufheben"
+
+msgid "warn a player (counted, see vg_admin_warnlimit)"
+msgstr "einen Spieler verwarnen (gezählt, siehe vg_admin_warnlimit)"
+
+msgid "move a player to axis, allies or spectators"
+msgstr "einen Spieler zu Achse, Alliierten oder Zuschauern verschieben"
+
+msgid "move players with ping 999 to the spectators"
+msgstr "Spieler mit Ping 999 zu den Zuschauern verschieben"
+
+msgid "lock both teams"
+msgstr "beide Teams sperren"
+
+msgid "unlock both teams"
+msgstr "beide Teams entsperren"
+
+msgid "shuffle the teams by XP (restarts the map)"
+msgstr "die Teams nach XP mischen (startet die Karte neu)"
+
+msgid "swap the teams"
+msgstr "die Teams tauschen"
+
+msgid "restart the map"
+msgstr "die Karte neu starten"
+
+msgid "change the map"
+msgstr "die Karte wechseln"
+
+msgid "go to the next map of the rotation"
+msgstr "zur nächsten Karte der Rotation wechseln"
+
+msgid "cancel the running vote"
+msgstr "die laufende Abstimmung abbrechen"
+
+msgid "pass the running vote"
+msgstr "die laufende Abstimmung annehmen"
+
+msgid "change a player's name"
+msgstr "den Namen eines Spielers ändern"
+
+msgid "^7Dragging {1}^7 - hold +activate"
+msgstr "^7Du ziehst {1}^7 - halte +activate"
+
+msgid "panzer"
+msgstr "Panzerfaust"
+
+msgid "sniper"
+msgstr "Scharfschütze"
+
+msgid "rifle"
+msgstr "Gewehr"
+
+msgid "knife"
+msgstr "Messer"
+
+msgid "off"
+msgstr "aus"
+
+msgid "double jump"
+msgstr "Doppelsprung"
+
+msgid "fast reload x{1}"
+msgstr "schnelles Nachladen x{1}"
+
+msgid "throwing knives"
+msgstr "Wurfmesser"
+
+msgid "shove ({1})"
+msgstr "Schubsen ({1})"
+
+msgid "goomba stomp x{1}"
+msgstr "Goomba-Stampfer x{1}"
+
+msgid "weapon war: {1}"
+msgstr "Waffenkrieg: {1}"
+
+# Map settings ("for mappers", g_vg_funmap.c): short form in the
+# "(map: ...)" list, value = the map's weapon-war word.
+msgid "weapon war {1}"
+msgstr "Waffenkrieg {1}"
+
+msgid "headshots only"
+msgstr "nur Kopfschüsse"
+
+msgid "instagib"
+msgstr "Instagib"
+
+msgid "infinite sprint"
+msgstr "unendlicher Sprint"
+
+msgid "low gravity x{1}"
+msgstr "niedrige Schwerkraft x{1}"
+
+# vg_fun_gravity: absolute player gravity in units/s^2.
+msgid "gravity {1}"
+msgstr "Schwerkraft {1}"
+
+msgid "health regen {1}/s"
+msgstr "Gesundheits-Regeneration {1}/s"
+
+msgid "ammo regen"
+msgstr "Munitions-Regeneration"
+
+msgid "knockback x{1}"
+msgstr "Rückstoß x{1}"
+
+msgid "medics drag bodies"
+msgstr "Sanitäter ziehen Körper"
+
+msgid "^7Fun mode is off on this server (cup rules, vg_fun 0)."
+msgstr "^7Der Spaßmodus ist auf diesem Server aus (Cup-Regeln, vg_fun 0)."
+
+msgid "^7Fun mode is on. Active features: ^3{1}"
+msgstr "^7Der Spaßmodus ist an. Aktive Funktionen: ^3{1}"
+
+msgid "^7Fun mode: ^3{1}^7 (details: /vg_funinfo)"
+msgstr "^7Spaßmodus: ^3{1}^7 (Details: /vg_funinfo)"
+
+# Map settings: {1} = map name, {2} = list of settings the map chose.
+msgid "^7Set by this map ({1}): ^3{2}"
+msgstr "^7Von dieser Map gesetzt ({1}): ^3{2}"
+
+msgid "^7This map suggests fun settings, but the server ignores them (vg_fun_mapsettings 0)."
+msgstr "^7Diese Map schlägt Spaßmodus-Einstellungen vor, aber der Server ignoriert sie (vg_fun_mapsettings 0)."
+
+# Join line when the map chose settings: {1} = all active features,
+# {2} = the ones the map chose.
+msgid "^7Fun mode: ^3{1}^7 (map: ^3{2}^7; details: /vg_funinfo)"
+msgstr "^7Spaßmodus: ^3{1}^7 (Map: ^3{2}^7; Details: /vg_funinfo)"
+
+msgid "Account linking is disabled on this server."
+msgstr "Die Kontoverknüpfung ist auf diesem Server deaktiviert."
+
+msgid "Your game client has no valid cl_guid (etkey), so it cannot be linked to an account. Use the ET: Legacy client."
+msgstr "Dein Spiel-Client hat keine gültige cl_guid (etkey) und kann deshalb nicht mit einem Konto verknüpft werden. Benutze den ET: Legacy-Client."
+
+msgid "Usage: /vg_link CODE  (the 8-character code shown on your account page on vanguardmod.com)"
+msgstr "Aufruf: /vg_link CODE  (der 8-stellige Code auf deiner Kontoseite auf vanguardmod.com)"
+
+msgid "Please wait 1 second before using /vg_link again."
+msgstr "Bitte warte 1 Sekunde, bevor du /vg_link erneut benutzt."
+
+msgid "Please wait {1} seconds before using /vg_link again."
+msgstr "Bitte warte {1} Sekunden, bevor du /vg_link erneut benutzt."
+
+msgid "That is not a valid link code. Copy the 8-character code from your account page on vanguardmod.com, for example: /vg_link ABCD-1234"
+msgstr "Das ist kein gültiger Verknüpfungscode. Kopiere den 8-stelligen Code von deiner Kontoseite auf vanguardmod.com, zum Beispiel: /vg_link ABCD-1234"
+
+msgid "This server cannot take a link request right now (server info is full). Please try again later or on another server."
+msgstr "Dieser Server kann gerade keine Verknüpfungsanfrage annehmen (Serverinfo ist voll). Bitte versuche es später oder auf einem anderen Server erneut."
+
+msgid "Link request sent. Reload your account page on vanguardmod.com in about a minute."
+msgstr "Verknüpfungsanfrage gesendet. Lade deine Kontoseite auf vanguardmod.com in etwa einer Minute neu."
+
+msgid "^7Throwing knives: ^3{1}^7/{2}"
+msgstr "^7Wurfmesser: ^3{1}^7/{2}"
+
+msgid "Throwing knives are disabled on this server (fun mode feature: vg_fun 1 + vg_fun_throwknives 1)."
+msgstr "Wurfmesser sind auf diesem Server deaktiviert (Spaßmodus-Funktion: vg_fun 1 + vg_fun_throwknives 1)."
+
+msgid "^7Select your knife to throw it."
+msgstr "^7Wähle dein Messer, um es zu werfen."
+
+msgid "^7Your class cannot throw knives on this server."
+msgstr "^7Deine Klasse kann auf diesem Server keine Messer werfen."
+
+msgid "^7No throwing knives left - pick one up."
+msgstr "^7Keine Wurfmesser mehr - heb eins auf."
+
+msgid "WolfGuard players (agent: {1}, judge: {2}, cvarrules: {3} {4}/{5}B)"
+msgstr "WolfGuard-Spieler (Agent: {1}, Judge: {2}, Cvar-Regeln: {3} {4}/{5}B)"
+
+msgid "(no players connected)"
+msgstr "(keine Spieler verbunden)"
+
+msgid "recent actions this map: none"
+msgstr "letzte Maßnahmen auf dieser Karte: keine"
+
+msgid "recent actions this map:"
+msgstr "letzte Maßnahmen auf dieser Karte:"
+
+msgid "wg_players: not allowed (referees only) - try /wg_status"
+msgstr "wg_players: nicht erlaubt (nur Schiedsrichter) - versuche /wg_status"
+
+msgid "WolfGuard status (server)"
+msgstr "WolfGuard-Status (Server)"
+
+msgid "  provider:   {1} ({2})"
+msgstr "  Provider:   {1} ({2})"
+
+msgid "  agent:      {1} (judge: {2})"
+msgstr "  Agent:      {1} (Judge: {2})"
+
+msgid "  integrity:  {1}"
+msgstr "  Integrität: {1}"
+
+msgid "  cvar rules: {1} ({2} rules, {3} bytes)"
+msgstr "  Cvar-Regeln: {1} ({2} Regeln, {3} Bytes)"
+
+msgid "  ban list:   {1}"
+msgstr "  Bannliste:  {1}"
+
+msgid "  actions this map: {1}"
+msgstr "  Maßnahmen auf dieser Karte: {1}"
+
+msgid "Competitive Wolfenstein: Enemy Territory mod for ETLegacy"
+msgstr "Kompetitive Wolfenstein: Enemy Territory-Mod für ETLegacy"
+
+msgid "^1LEAD DEVELOPER"
+msgstr "^1LEITENDER ENTWICKLER"
+
+msgid "^1COMMUNITY"
+msgstr "^1COMMUNITY"
+
+msgid "^1PROJECT"
+msgstr "^1PROJEKT"
+
+msgid "vanguardmod.com (coming soon)"
+msgstr "vanguardmod.com (bald verfügbar)"
+
+msgid "^1BUILT ON"
+msgstr "^1BASIERT AUF"
+
+msgid "For ETLegacy, Splash Damage, id Software, and Activision credits"
+msgstr "Für die Credits von ETLegacy, Splash Damage, id Software und Activision"
+
+msgid "see ^3UPSTREAM CREDITS^7 below."
+msgstr "siehe ^3UPSTREAM-CREDITS^7 unten."
+
+msgid "UPSTREAM CREDITS"
+msgstr "UPSTREAM-CREDITS"
+
+msgid "VANGUARDMOD"
+msgstr "VANGUARDMOD"
+
+msgid "Please choose your initial settings below. You can change these at any time and access more advanced options by visiting the Options Menu. Should more than one person wish to play VanguardMod, you can create additional profiles by visiting the Profiles Menu."
+msgstr "Bitte wähle unten deine Grundeinstellungen. Du kannst sie jederzeit ändern und im Optionsmenü weitere Einstellungen vornehmen. Wenn mehr als eine Person VanguardMod spielen möchte, kannst du im Profilmenü weitere Profile anlegen."
+
+msgid "Thank you for playing VanguardMod"
+msgstr "Danke, dass du VanguardMod spielst"
+
+msgid "^0Built on ETLegacy %s"
+msgstr "^0Basiert auf ETLegacy %s"
+
+msgid "No files found in etmain:/changelogs/"
+msgstr "Keine Dateien in etmain:/changelogs/ gefunden"
+
+msgid "Unable to load selected changelog file."
+msgstr "Die gewählte Changelog-Datei konnte nicht geladen werden."

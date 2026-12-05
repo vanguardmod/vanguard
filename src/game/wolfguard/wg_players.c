@@ -33,6 +33,7 @@
 #include "wg_host.h"          /* WG_Host_ProviderActive */
 #include "wg_players.h"
 #include "wg_banlist_game.h"  /* WG_BlG_ShortText (ban list line of /wg_status) */
+#include "../bg_vg_i18n.h"    /* vg_Tr: translatable lines (docs/I18N.md) */
 
 /* Counter columns in display order. The first five are the usercmd
  * checks in wg_chk_id_t order (wg_checks.c), the last the cvar
@@ -120,7 +121,9 @@ static void wg_PlOut(wg_pl_out_t *o, const char *line)
 
 	if (o->clientNum < 0)
 	{
-		G_Printf("%s\n", line);
+		/* i18n: lines may be vg_Tr segments; the console gets the
+		 * plain English text, a client decodes them in its cgame. */
+		G_Printf("%s\n", vg_TrEnglish(line));
 		return;
 	}
 	Q_strncpyz(tmp, line, sizeof(tmp) - 1);
@@ -449,8 +452,10 @@ static void wg_PlTable(wg_pl_out_t *o, qboolean anon)
 	char       line[256];
 
 	WG_Cvr_Summary(&set, &rules, &bytes);
-	Com_sprintf(line, sizeof(line), "WolfGuard players (agent: %s, judge: %s, cvarrules: %s %d/%dB)",
-	            s_wg_pl.agent, s_wg_pl.judge, set, rules, bytes);
+	/* i18n: prose lines are vg_Tr sentences; the column header and
+	 * the rows are technical (column keys, values) and stay plain. */
+	Q_strncpyz(line, vg_Tr("WolfGuard players (agent: %s, judge: %s, cvarrules: %s %d/%dB)",
+	                       s_wg_pl.agent, s_wg_pl.judge, set, rules, bytes), sizeof(line));
 	wg_PlOut(o, line);
 	wg_PlOut(o, anon ? "slot guid_hash        tier     src            ca cd ms tr fp cv"
 	                 : "slot guid_hash        tier     src            ca cd ms tr fp cv  name");
@@ -498,15 +503,15 @@ static void wg_PlTable(wg_pl_out_t *o, qboolean anon)
 	}
 	if (!shown)
 	{
-		wg_PlOut(o, "(no players connected)");
+		wg_PlOut(o, vg_Tr("(no players connected)"));
 	}
 
 	if (!s_wg_pl.nAct)
 	{
-		wg_PlOut(o, "recent actions this map: none");
+		wg_PlOut(o, vg_Tr("recent actions this map: none"));
 		return;
 	}
-	wg_PlOut(o, "recent actions this map:");
+	wg_PlOut(o, vg_Tr("recent actions this map:"));
 	i = s_wg_pl.nAct > WG_PL_ACTIONS ? s_wg_pl.nAct - WG_PL_ACTIONS : 0;
 	for (; i < s_wg_pl.nAct; i++)
 	{
@@ -568,7 +573,7 @@ void WG_Pl_ClientCmdPlayers(gentity_t *ent)
 	 * referees). Everyone else gets the public, server-level view. */
 	if (ent->client->sess.referee == RL_NONE)
 	{
-		wg_PlOut(&o, "wg_players: not allowed (referees only) - try /wg_status");
+		wg_PlOut(&o, vg_Tr("wg_players: not allowed (referees only) - try /wg_status"));  /* i18n */
 		wg_PlFlush(&o);
 		return;
 	}
@@ -604,17 +609,19 @@ void WG_Pl_ClientCmdStatus(gentity_t *ent)
 	trap_Cvar_VariableStringBuffer("wg_integrity", integ, sizeof(integ));
 
 	/* Server-level state only — nothing about any player (D26). */
-	wg_PlOut(&o, "WolfGuard status (server)");
+	/* i18n: labels are vg_Tr sentences; the state values (agent,
+	 * provider, ban list words) are technical and stay English. */
+	wg_PlOut(&o, vg_Tr("WolfGuard status (server)"));
 	/* v0.9.0: bridge/agent state plus what it means for enforcement
 	 * (same words as the startup banner). Server level only. */
-	Com_sprintf(line, sizeof(line), "  provider:   %s (%s)", WG_Host_ProviderState(),
-	            WG_Host_EnforcementText());
+	Q_strncpyz(line, vg_Tr("  provider:   %s (%s)", WG_Host_ProviderState(),
+	                       WG_Host_EnforcementText()), sizeof(line));
 	wg_PlOut(&o, line);
-	Com_sprintf(line, sizeof(line), "  agent:      %s (judge: %s)", s_wg_pl.agent, s_wg_pl.judge);
+	Q_strncpyz(line, vg_Tr("  agent:      %s (judge: %s)", s_wg_pl.agent, s_wg_pl.judge), sizeof(line));
 	wg_PlOut(&o, line);
-	Com_sprintf(line, sizeof(line), "  integrity:  %s", integ[0] ? integ : "-");
+	Q_strncpyz(line, vg_Tr("  integrity:  %s", integ[0] ? integ : "-"), sizeof(line));
 	wg_PlOut(&o, line);
-	Com_sprintf(line, sizeof(line), "  cvar rules: %s (%d rules, %d bytes)", set, rules, bytes);
+	Q_strncpyz(line, vg_Tr("  cvar rules: %s (%d rules, %d bytes)", set, rules, bytes), sizeof(line));
 	wg_PlOut(&o, line);
 	{
 		/* Global ban list state (server level, public: the serial is
@@ -622,10 +629,10 @@ void WG_Pl_ClientCmdStatus(gentity_t *ent)
 		char bl[64];
 
 		WG_BlG_ShortText(bl, sizeof(bl));
-		Com_sprintf(line, sizeof(line), "  ban list:   %s", bl);
+		Q_strncpyz(line, vg_Tr("  ban list:   %s", bl), sizeof(line));
 		wg_PlOut(&o, line);
 	}
-	Com_sprintf(line, sizeof(line), "  actions this map: %d", wg_PlEnforcedCount());
+	Q_strncpyz(line, vg_Tr("  actions this map: %d", wg_PlEnforcedCount()), sizeof(line));
 	wg_PlOut(&o, line);
 	wg_PlFlush(&o);
 }

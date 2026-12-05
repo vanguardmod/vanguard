@@ -106,6 +106,9 @@ removed):
     <mod-dir> <etmain>` (sidecar in a pk3, worldspawn keys via the
     stock `maps/<map>.ent` override, cup lock, `vg_fun_mapsettings`,
     operator override, map change; run by hand).
+    The translated texts (`vg_Tr`, German catalogue) have game-free
+    tests too: `tests/i18n/run_tests.sh` (also run by CI,
+    `docs/I18N.md`).
 
 If the banner does not appear, the layer is not actually being called
 from qagame; double-check that `build/vanguard/qagame.mp.x86_64.so`

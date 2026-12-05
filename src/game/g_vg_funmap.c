@@ -73,6 +73,7 @@
 #include "g_local.h"
 #include "g_vanguard.h"
 #include "g_vg_funmap_core.h"
+#include "bg_vg_i18n.h"   /* vg_Tr: the map-settings list is a player text (docs/I18N.md) */
 
 /* The settings of the current map, rebuilt on every G_InitGame. */
 static vg_funmap_table_t s_map;
@@ -333,14 +334,20 @@ void vg_FunMap_Describe(char *buf, int bufsize)
 			continue;
 		}
 		/* Readable names for the two settings mappers use most, the
-		 * rest as "<name without vg_fun_, '_' as blanks> <value>". */
+		 * rest as "<name without vg_fun_, '_' as blanks> <value>".
+		 * i18n: the two readable ones are vg_Tr segments (the war name
+		 * as a nested vg_TrStr: "panzer"/"sniper"/... are already in the
+		 * catalogue via VG_N_ in g_vg_funmods.c; any other value simply
+		 * stays English). The generic form is a technical cvar name and
+		 * stays plain English on purpose (docs/I18N.md "Limits"). The
+		 * server console renders segments with vg_TrEnglish. */
 		if (!Q_stricmp(e->key, "vg_fun_weaponwar"))
 		{
-			Com_sprintf(text, sizeof(text), "weapon war %s", value);
+			Q_strncpyz(text, vg_Tr("weapon war %s", vg_TrStr(value)), sizeof(text));
 		}
 		else if (!Q_stricmp(e->key, "vg_fun_gravity"))
 		{
-			Com_sprintf(text, sizeof(text), "gravity %s", value);
+			Q_strncpyz(text, vg_Tr("gravity %s", value), sizeof(text));
 		}
 		else
 		{

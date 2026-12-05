@@ -38,7 +38,8 @@ echo "== check: ${1:-}"
 # The rig's OWN server (pidfile, rig-env.sh): a name match would also
 # pass on any other etlded.x86_64 running on the machine.
 if vg_server_pid >/dev/null; then ok "server process"; else bad "server process"; fi
-if pgrep -x etl.x86_64 >/dev/null; then ok "client process"; else bad "client process"; fi
+# This rig's client only (vg_client_pids, rig-env.sh), not other rigs'.
+if [ -n "$(vg_client_pids)" ]; then ok "client process"; else bad "client process"; fi
 
 st="$(vg_rcon status)"
 if [ -n "$st" ]; then ok "rcon responds"; else bad "rcon responds"; fi

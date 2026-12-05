@@ -69,12 +69,33 @@ export VG_RIG_DIR VG_REPO VG_ENGINE_DIR VG_DISPLAY VG_SERVER_HOME VG_CLIENT_HOME
 # vg_rcon <command...> — rcon via rcon.py, prints the reply.
 vg_rcon() { python3 "${VG_RIG_DIR}/rcon.py" "$@"; }
 
-# vg_kill_client — stop the test client. The ET: Legacy client ignores
-# SIGTERM, so it is SIGKILLed. Matched by exact process name (-x), never
-# with `pkill -f <pattern>`, which can match (and kill) the calling shell.
+# vg_client_pids — print the PIDs of THIS rig's client(s): etl.x86_64
+# processes whose command line has `fs_homepath <VG_CLIENT_HOME>` (as
+# start-client.sh passes it). Why not every etl.x86_64: a second rig on
+# another display (own homepath) may run its own client on the same box,
+# and a name-based kill would take it down too. Arguments in
+# /proc/<pid>/cmdline are NUL-separated, so the homepath is compared as a
+# whole argument (no prefix matches of another homepath).
+vg_client_pids() {
+	local pid
+	for pid in $(pgrep -x etl.x86_64 || true); do
+		if tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qxF -- "$VG_CLIENT_HOME"; then
+			echo "$pid"
+		fi
+	done
+}
+
+# vg_kill_client — stop this rig's test client (see vg_client_pids). The
+# ET: Legacy client ignores SIGTERM, so it is SIGKILLed, and we wait until
+# it is gone. Never `pkill -f <pattern>` (can match the calling shell) and
+# never `pkill -x etl.x86_64` (would also kill other rigs' clients).
 vg_kill_client() {
-	pkill -9 -x etl.x86_64 || true
-	while pgrep -x etl.x86_64 >/dev/null; do sleep 0.5; done
+	local pids
+	pids="$(vg_client_pids)"
+	[ -n "$pids" ] || return 0
+	# shellcheck disable=SC2086 # word splitting of the PID list is intended
+	kill -9 $pids 2>/dev/null || true
+	while [ -n "$(vg_client_pids)" ]; do sleep 0.5; done
 }
 
 # vg_server_pid — print the PID of the rig's own server and return 0, or

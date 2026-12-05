@@ -75,6 +75,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"
+#include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"   /* Bot_Event_RemoveWeapon (weapon wars) */
 #endif
@@ -920,7 +921,7 @@ qboolean vg_FunDrag_Activate(gentity_t *ent)
 			body                 = &g_entities[tr.entityNum];
 			client->vgDragTarget = tr.entityNum + 1;
 			trap_SendServerCommand(ent - g_entities,
-			                       va("cpm \"^7Dragging %s^7 - hold +activate\n\"", body->client->pers.netname));
+			                       va("cpm \"%s\n\"", vg_Tr("^7Dragging %s^7 - hold +activate", body->client->pers.netname)));  /* i18n */
 			if (g_developer.integer)
 			{
 				G_Printf("VG_Drag: grab medic=%d body=%d\n", (int)(ent - g_entities), tr.entityNum);
@@ -986,13 +987,15 @@ void vg_FunDrag_Release(gentity_t *ent)
  */
 static const char *vg_FM_WarName(vg_weaponwar_t mode)
 {
+	/* VG_N_ marks the names for the .pot; the caller sends them with
+	 * vg_TrStr so they are translated as well (docs/I18N.md). */
 	switch (mode)
 	{
-	case VG_WW_PANZER: return "panzer";
-	case VG_WW_SNIPER: return "sniper";
-	case VG_WW_RIFLE:  return "rifle";
-	case VG_WW_KNIFE:  return "knife";
-	default:           return "off";
+	case VG_WW_PANZER: return VG_N_("panzer");
+	case VG_WW_SNIPER: return VG_N_("sniper");
+	case VG_WW_RIFLE:  return VG_N_("rifle");
+	case VG_WW_KNIFE:  return VG_N_("knife");
+	default:           return VG_N_("off");
 	}
 }
 
@@ -1000,6 +1003,9 @@ static const char *vg_FM_WarName(vg_weaponwar_t mode)
  * @brief Build the list of active fun features (all of them: the older
  *        double-jump, fast-reload and throwing knives too, so players see
  *        one complete list) into buf, ", "-separated; empty when none.
+ *        i18n: every entry is a vg_Tr segment, so the whole list is
+ *        translated by the client; vg_TrEnglish renders it for the
+ *        server console (docs/I18N.md).
  */
 static void vg_FM_BuildActiveList(char *buf, int size)
 {
@@ -1012,64 +1018,64 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 
 	if (vg_Fun_GetInt("vg_fun_doublejump", 0))
 	{
-		VG_FM_ADD("double jump");
+		VG_FM_ADD(vg_Tr("double jump"));
 	}
 	fr = vg_Fun_GetFloat("vg_fun_fastreload_multiplier", 1.0f);
 	if (fr < 1.0f)
 	{
-		VG_FM_ADD(va("fast reload x%.2f", (double)Com_Clamp(0.1f, 1.0f, fr)));
+		VG_FM_ADD(vg_Tr("fast reload x%.2f", (double)Com_Clamp(0.1f, 1.0f, fr)));
 	}
 	if (vg_Fun_GetInt("vg_fun_throwknives", 0))
 	{
-		VG_FM_ADD("throwing knives");
+		VG_FM_ADD(vg_Tr("throwing knives"));
 	}
 	if (s_fm.shove)
 	{
-		VG_FM_ADD(va("shove (%d)", s_fm.shoveStrength));
+		VG_FM_ADD(vg_Tr("shove (%d)", s_fm.shoveStrength));
 	}
 	if (s_fm.goomba)
 	{
-		VG_FM_ADD(va("goomba stomp x%.1f", (double)s_fm.goombaDamage));
+		VG_FM_ADD(vg_Tr("goomba stomp x%.1f", (double)s_fm.goombaDamage));
 	}
 	if (s_fm.weaponWar != VG_WW_NONE)
 	{
-		VG_FM_ADD(va("weapon war: %s", vg_FM_WarName(s_fm.weaponWar)));
+		VG_FM_ADD(vg_Tr("weapon war: %s", vg_TrStr(vg_FM_WarName(s_fm.weaponWar))));
 	}
 	if (s_fm.headshotOnly)
 	{
-		VG_FM_ADD("headshots only");
+		VG_FM_ADD(vg_Tr("headshots only"));
 	}
 	if (s_fm.instagib)
 	{
-		VG_FM_ADD("instagib");
+		VG_FM_ADD(vg_Tr("instagib"));
 	}
 	if (s_fm.infiniteSprint)
 	{
-		VG_FM_ADD("infinite sprint");
+		VG_FM_ADD(vg_Tr("infinite sprint"));
 	}
 	if (s_fm.gravity > 0)
 	{
-		VG_FM_ADD(va("gravity %d", s_fm.gravity));
+		VG_FM_ADD(vg_Tr("gravity %d", s_fm.gravity));
 	}
 	if (s_fm.lowGrav < 1.0f)
 	{
-		VG_FM_ADD(va("low gravity x%.2f", (double)s_fm.lowGrav));
+		VG_FM_ADD(vg_Tr("low gravity x%.2f", (double)s_fm.lowGrav));
 	}
 	if (s_fm.regenHealth > 0)
 	{
-		VG_FM_ADD(va("health regen %d/s", s_fm.regenHealth));
+		VG_FM_ADD(vg_Tr("health regen %d/s", s_fm.regenHealth));
 	}
 	if (s_fm.regenAmmo > 0 || (s_fm.weaponWar != VG_WW_NONE && s_fm.warAmmoRegen > 0))
 	{
-		VG_FM_ADD("ammo regen");
+		VG_FM_ADD(vg_Tr("ammo regen"));
 	}
 	if (s_fm.knockback != 1.0f)
 	{
-		VG_FM_ADD(va("knockback x%.1f", (double)s_fm.knockback));
+		VG_FM_ADD(vg_Tr("knockback x%.1f", (double)s_fm.knockback));
 	}
 	if (s_fm.dragBodies)
 	{
-		VG_FM_ADD("medics drag bodies");
+		VG_FM_ADD(vg_Tr("medics drag bodies"));
 	}
 
 #undef VG_FM_ADD
@@ -1088,10 +1094,12 @@ void vg_FunMods_PrintActive(gentity_t *ent)
 
 	if (!ent)
 	{
-		G_Printf("^7  Active features:  %s\n", list[0] ? list : "(none)");
+		/* Server console: plain English, segments rendered. */
+		G_Printf("^7  Active features:  %s\n", list[0] ? vg_TrEnglish(list) : "(none)");
 		if (mapList[0])
 		{
-			G_Printf("^7  Map settings:     %s (%s)\n", mapList, level.rawmapname);
+			/* mapList holds vg_Tr segments too (vg_FunMap_Describe). */
+			G_Printf("^7  Map settings:     %s (%s)\n", vg_TrEnglish(mapList), level.rawmapname);
 		}
 		else if (vg_FunMap_IgnoredByOperator())
 		{
@@ -1102,17 +1110,21 @@ void vg_FunMods_PrintActive(gentity_t *ent)
 
 	if (!vg_Fun_IsActive())
 	{
-		CP("print \"^7Fun mode is off on this server (cup rules, vg_fun 0).\n\"");
+		CP(va("print \"%s\n\"", vg_Tr("^7Fun mode is off on this server (cup rules, vg_fun 0).")));
 		return;
 	}
-	CP(va("print \"^7Fun mode is on. Active features: ^3%s\n\"", list[0] ? list : "none"));
+	/* i18n: the list holds vg_Tr segments; as a %s argument they are
+	 * nested segments, which the cgame translates too. */
+	CP(va("print \"%s\n\"", vg_Tr("^7Fun mode is on. Active features: ^3%s", list[0] ? list : vg_TrStr("none"))));
+	/* Map settings line(s), translated the same way: the map name is a
+	 * plain value, mapList consists of nested segments. */
 	if (mapList[0])
 	{
-		CP(va("print \"^7Set by this map (%s): ^3%s\n\"", level.rawmapname, mapList));
+		CP(va("print \"%s\n\"", vg_Tr("^7Set by this map (%s): ^3%s", level.rawmapname, mapList)));
 	}
 	else if (vg_FunMap_IgnoredByOperator())
 	{
-		CP("print \"^7This map suggests fun settings, but the server ignores them (vg_fun_mapsettings 0).\n\"");
+		CP(va("print \"%s\n\"", vg_Tr("^7This map suggests fun settings, but the server ignores them (vg_fun_mapsettings 0).")));
 	}
 }
 
@@ -1141,9 +1153,11 @@ void vg_FunMods_ClientBegin(gentity_t *ent)
 	if (mapList[0])
 	{
 		/* e.g. "Fun mode: weapon war: sniper (map: weapon war sniper)" -
-		 * tells the joining player the map, not the server, chose it. */
-		CP(va("print \"^7Fun mode: ^3%s^7 (map: ^3%s^7; details: /vg_funinfo)\n\"", list, mapList));
+		 * tells the joining player the map, not the server, chose it.
+		 * Translated like /vg_funinfo above (both lists are segments). */
+		CP(va("print \"%s\n\"", vg_Tr("^7Fun mode: ^3%s^7 (map: ^3%s^7; details: /vg_funinfo)", list, mapList)));
 		return;
 	}
-	CP(va("print \"^7Fun mode: ^3%s^7 (details: /vg_funinfo)\n\"", list));
+	/* The fun-mode join line; translated like /vg_funinfo above. */
+	CP(va("print \"%s\n\"", vg_Tr("^7Fun mode: ^3%s^7 (details: /vg_funinfo)", list)));
 }
