@@ -3,6 +3,30 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
+## Unreleased
+
+### Languages: English and German
+
+- **VanguardMod's own texts are now also available in German.** Pick
+  the language in the ET: Legacy client (Options → System → Language,
+  or `/cl_lang de` in the console; `/cl_lang en` for English). Server
+  messages switch at once, menus after `/vid_restart`. Anything without
+  a translation stays English.
+- Translated: `/vg_link` and `/vg_funinfo` replies, the fun-mode join
+  line and feature list, throwing-knife notices, medic body drag,
+  admin replies, `!help` texts, admin announcements in the chat, mute /
+  warn notices, `/wg_status` and `/wg_players` labels, the VanguardMod
+  credits screen, load screen and changelog menu messages.
+- Stay English: kick/ban reasons in the "Server Disconnected" dialog
+  (shown by the engine, not the mod), WolfGuard enforcement messages,
+  texts a server admin configures (greetings, reasons).
+- For developers and translators: server texts are sent as translatable
+  sentences with their values (`vg_Tr`, `src/game/bg_vg_i18n.h`) and
+  translated by each player's cgame; the catalogue is
+  `assets/locale/vanguard.pot` + `assets/locale/de.po`, appended to
+  ETLegacy's `locale/mod/de.po` in the pk3. CI fails when a string has
+  no German translation. Details: `docs/I18N.md`.
+
 ## v0.10.0 — Fun-mode feature pack, admin system, global ban list (2026-12-05)
 
 > Fun servers get eleven new optional features (shove, goomba stomp,
@@ -177,28 +201,6 @@ every cvar: `docs/VG_FUN_MODE.md`.
   the v0.1.0 in-game changelog entry) now name the maintainer by the
   handle "wahke" with https://vanguardmod.com as contact; the personal
   e-mail address is no longer published.
-
-### Languages: English and German
-
-- **VanguardMod's own texts are now also available in German.** Pick
-  the language in the ET: Legacy client (Options → System → Language,
-  or `/cl_lang de` in the console; `/cl_lang en` for English). Server
-  messages switch at once, menus after `/vid_restart`. Anything without
-  a translation stays English.
-- Translated: `/vg_link` and `/vg_funinfo` replies, the fun-mode join
-  line and feature list, throwing-knife notices, medic body drag,
-  admin replies, `!help` texts, admin announcements in the chat, mute /
-  warn notices, `/wg_status` and `/wg_players` labels, the VanguardMod
-  credits screen, load screen and changelog menu messages.
-- Stay English: kick/ban reasons in the "Server Disconnected" dialog
-  (shown by the engine, not the mod), WolfGuard enforcement messages,
-  texts a server admin configures (greetings, reasons).
-- For developers and translators: server texts are sent as translatable
-  sentences with their values (`vg_Tr`, `src/game/bg_vg_i18n.h`) and
-  translated by each player's cgame; the catalogue is
-  `assets/locale/vanguard.pot` + `assets/locale/de.po`, appended to
-  ETLegacy's `locale/mod/de.po` in the pk3. CI fails when a string has
-  no German translation. Details: `docs/I18N.md`.
 
 ## v0.9.0 — WolfGuard bridge and enforcement, throwing knives (2026-12-04)
 
