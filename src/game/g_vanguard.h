@@ -673,4 +673,57 @@ qboolean vg_Admin_ClientCommand(struct gentity_s *ent, const char *cmd);
  */
 qboolean vg_Admin_ConsoleCommand(const char *cmd);
 
+/* ------------------------------------------------------------------ */
+/* Fun group D (agent D): play dead, poison syringes, dog tags, hurt  */
+/* speed. Code in g_vg_fun_d.c (glue), g_vg_fun_playdead.c,           */
+/* g_vg_fun_poison.c, g_vg_fun_dogtags.c, g_vg_fun_hurtspeed.c, rules */
+/* in g_vg_fun_d_core.c. Every hook is a no-op in cup mode (vg_fun 0).*/
+/* ------------------------------------------------------------------ */
+
+/** @brief Register the group's vg_fun_* cvars (from vg_Fun_Init). */
+void vg_FunD_RegisterCvars(void);
+
+/** @brief Re-read the group's cvars into its cache (from G_RunFrame). */
+void vg_FunD_Refresh(void);
+
+/** @brief Append the group's active features to the fun info list
+ *         (from vg_FM_BuildActiveList, g_vg_funmods.c). */
+void vg_FunD_AddInfo(char *buf, int size);
+
+/**
+ * @brief ClientThink_real hook, after ps.speed is set and before Pmove:
+ *        play-dead get-up, poison tick, hurt-speed / poison slowdown.
+ */
+void vg_FunD_PreMove(struct gentity_s *ent, usercmd_t *ucmd);
+
+/** @brief player_die hook: ends play dead and poison, drops a dog tag. */
+void vg_FunD_PlayerDie(struct gentity_s *self, struct gentity_s *attacker, int meansOfDeath);
+
+/**
+ * @brief Weapon_Syringe hook (g_weapon.c): poisons a living enemy in
+ *        front of the medic. qtrue = the shot was handled (stock code
+ *        must not run), qfalse = stock revive / heal.
+ */
+qboolean vg_FunD_Syringe(struct gentity_s *medic);
+
+/**
+ * @brief Cure hook: source is VG_POISON_CURE_* (1 health pack from
+ *        Pickup_Health, 2 health cabinet from heal_touch, 4 adrenaline
+ *        from Weapon_AdrenalineSyringe).
+ */
+void vg_FunD_PoisonCure(struct gentity_s *ent, int source);
+
+/** @brief ReviveEntity hook: removes the revived player's dog tag. */
+void vg_FunD_DogTagRevived(struct gentity_s *ent);
+
+/** @brief Omni-bot hook: qtrue if bots should see ent as dead (play dead). */
+qboolean vg_FunD_LooksDead(struct gentity_s *ent);
+
+/** @brief Client commands `vg_playdead` and `vg_dogtags` (g_cmds_ext.c). */
+void vg_PlayDead_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+void vg_DogTags_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);
+
+/** @brief Server command `vg_fund_test` (developer 1 only, g_svcmds.c). */
+void vg_FunD_TestCmd(void);
+
 #endif /* VANGUARD_G_VANGUARD_H */

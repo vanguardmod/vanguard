@@ -1793,6 +1793,13 @@ void CG_DrawCrosshair(hudComponent_t *comp)
 		return;
 	}
 
+	/* VanguardMod fun mode: no crosshair while playing dead (the player
+	 * can not fire; EF_VG_PLAYDEAD is never set in cup mode). */
+	if (cg.predictedPlayerState.eFlags & EF_VG_PLAYDEAD)
+	{
+		return;
+	}
+
 	if (cg.renderingThirdPerson)
 	{
 		return;

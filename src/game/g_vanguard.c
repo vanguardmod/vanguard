@@ -857,6 +857,10 @@ void vg_Fun_Init(void)
 	vg_Fun_RegisterCvar("vg_fun_regen_ammo",           "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_knockback",            "1.0", CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_dragbodies",           "0",   CVAR_ARCHIVE);
+
+	/* Fun: play dead, poison syringes, dog tags, hurt speed (agent D).
+	 * All in g_vg_fun_d.c; every toggle defaults to off. */
+	vg_FunD_RegisterCvars();
 	/* Map settings ("for mappers", g_vg_funmap.c): SP_worldspawn already
 	 * collected the worldspawn keys; now that every vg_fun_* cvar is
 	 * registered, add the sidecar maps/<mapname>.vgfun, take the
