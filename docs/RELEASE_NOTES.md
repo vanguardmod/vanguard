@@ -3,6 +3,17 @@
 User-visible changes per published version. For build / release
 mechanics, see `docs/RELEASE_PROCESS.md`.
 
+## Unreleased
+
+### Downloads
+
+- **The manual is now in the download.** Both release ZIPs carry
+  `manual/` with the VanguardMod manual as PDF and as one
+  self-contained HTML file (offline, any browser), and both files are
+  also attached to the release on their own. The bundled manual release
+  is pinned in `docs/MANUAL_VERSION` (manual v0.5.0, which documents
+  v0.9.0).
+
 ## v0.9.0 — WolfGuard bridge and enforcement, throwing knives (2026-12-04)
 
 > The mod can now carry out anti-cheat verdicts from a **WolfGuard

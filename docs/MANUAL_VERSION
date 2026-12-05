@@ -1,0 +1,15 @@
+# Manual release bundled into the mod release ZIPs (manual/).
+#
+# The first line that is not a comment or blank is the tag of a
+# PUBLISHED release of https://github.com/vanguardmod/docs. The packaging
+# job (.github/workflows/build-all.yml, scripts/ci/fetch-manual.sh)
+# downloads vanguardmod-manual-<tag>.pdf and vanguardmod-manual-<tag>.html
+# from exactly that release and puts them into both ZIPs.
+#
+# Why pinned instead of "latest manual": reproducible builds. A re-run of
+# the same tag must pack the same manual, and a manual published later
+# for a newer mod version must never end up in an older mod download.
+# Bump it in the release-prep commit, after the matching manual release
+# is published (docs/RELEASE_PROCESS.md). Final mod tags fail if this
+# release does not exist; rc tags and PR/main CI only warn.
+v0.5.0

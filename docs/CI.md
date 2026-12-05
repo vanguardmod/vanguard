@@ -52,6 +52,12 @@ appear at
   Omni-bot runtime.
 - `vanguard-v0.4.4-client.zip` — client `.pk3` only.
 
+Since the release after v0.9.0 both ZIPs also carry `manual/` (PDF +
+single-file HTML of the manual release pinned in `docs/MANUAL_VERSION`),
+and those two files are attached as separate assets
+(`vanguardmod-manual-<manual tag>.pdf` / `.html`). See
+`docs/RELEASE_PROCESS.md` "Bundled manual".
+
 Tags with a `-` suffix (`v0.8.0-rc1`) are marked as GitHub
 pre-releases; see `docs/RELEASE_PROCESS.md` "Testing the pipeline with
 a release candidate".
@@ -100,8 +106,12 @@ the env var to `"false"` to publish straight away.
      build linux-x86_64 + pk3
      strip-mod-libs.sh linux-x86_64, regenerate pk3 → verify-mod-libs.sh linux-x86_64
      verify-release-layout.sh pk3
-     assemble server + client ZIP → verify-release-layout.sh server-zip/client-zip
+     fetch-manual.sh: gh release download of docs/MANUAL_VERSION from vanguardmod/docs
+       (final tag: missing/broken → fail; rc tag / CI: warn, no manual/)
+     assemble server + client ZIP (+ manual/) → verify-release-layout.sh server-zip/client-zip
+       (VG_EXPECT_MANUAL=<manual tag> when fetched)
      artifact release-zips (+ layout listing on the run summary page)
+     artifact manual (PDF + HTML, only when fetched; release.yml attaches them)
      download debug-* → artifact debug-symbols (7 days; 90 for tags)
 ```
 

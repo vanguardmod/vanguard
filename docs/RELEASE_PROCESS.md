@@ -77,8 +77,10 @@ Since v0.4.4 the version flows from a single source of truth:
 **`git describe --tags`**. To cut a release:
 
 ```bash
+# 0. Publish the matching manual release in vanguardmod/docs FIRST
+#    (not a draft), then set its tag in docs/MANUAL_VERSION.
 # 1. Push the version-bump commit to main (RELEASE_NOTES section,
-#    optionally bump VANGUARD_VERSION to match).
+#    docs/MANUAL_VERSION, optionally bump VANGUARD_VERSION to match).
 git push origin main
 
 # 2. Tag the commit and push the tag.
@@ -99,6 +101,14 @@ architecture or lacks the `dllEntry`/`vmMain` exports
 (`scripts/ci/verify-mod-libs.sh`, `scripts/ci/verify-release-layout.sh`).
 The `::error::` line names the platform, e.g.
 `pk3 vanguard_v0.8.1.pk3: missing cgame.mp.arm.so (linux-armv7)`.
+
+The run also **fails** for a final tag (no `-`) if the manual release
+pinned in `docs/MANUAL_VERSION` is not published in
+[vanguardmod/docs](https://github.com/vanguardmod/docs/releases), or its
+PDF/HTML asset is missing, empty or broken (PDF without `%PDF`):
+`::error::manual v0.5.0 for final release vX.Y.Z: ... — publish manual
+v0.5.0 (vanguardmod/docs) first or bump docs/MANUAL_VERSION`. See
+"Bundled manual" below.
 
 **macOS is optional** (since the release after v0.8.0): it is built by
 the separate `build-macos.yml` job, and packaging waits for it at most
@@ -200,6 +210,11 @@ git push origin v0.8.0-rc1
   (optional)` green, the `package` job's summary page lists cgame/ui
   for all 7 platforms in the pk3 and qagame/tvgame for all 7 in the
   server ZIP. If it says "macOS not included", see "macOS backfill".
+- **`manual/` present in both ZIPs** (`unzip -l` shows
+  `manual/vanguardmod-manual-<tag>.pdf` and `.html`, the tag from
+  `docs/MANUAL_VERSION`), and the release lists the PDF + HTML as
+  separate assets. An rc may lack them (warning in the `package` job)
+  if the manual was not published yet; a final release never does.
 - Download the draft's ZIPs and spot-check (`unzip -l`, `file`; the
   Linux modules must say "not stripped" but **not** "with debug_info" —
   debug info is stripped in CI since v0.8.0, see below), and
@@ -223,8 +238,37 @@ the artifact after the run and keep it with the release records — it
 cannot be rebuilt bit-for-bit later, and a crash backtrace from a
 player's core dump needs exactly those files.
 
+### Bundled manual
+
+Since the release after v0.9.0 both ZIPs carry the manual in
+`manual/` (`vanguardmod-manual-<manual tag>.pdf` and the single-file
+`.html`, original asset names), and the release gets the same two files
+as separate assets. The manual is not built here: the package job
+(`build-all.yml`, step "Fetch the pinned manual",
+`scripts/ci/fetch-manual.sh`) downloads them with `gh release download`
+from the vanguardmod/docs release named in **`docs/MANUAL_VERSION`**.
+
+- **Why pinned, not "latest":** reproducible builds. Re-running a tag
+  packs the same manual, and a manual published later for a newer mod
+  can never end up in an older mod's download.
+- **Order:** publish the manual release (vanguardmod/docs, not a draft —
+  drafts are invisible to this repo's token) **before** tagging the mod,
+  and commit its tag to `docs/MANUAL_VERSION` in the release-prep commit.
+- **Final tags** (`vX.Y.Z`) fail in packaging if that manual release or
+  its PDF/HTML is missing or broken — nothing is published.
+- **rc tags** (`vX.Y.Z-rcN`) and PR/main CI only warn and package
+  without `manual/`: a release candidate is usually cut while the
+  matching manual is still being written. The run summary and the
+  release body say whether the manual is included.
+- `verify-release-layout.sh` (env `VG_EXPECT_MANUAL`) fails the run if
+  the manual was fetched but is missing from either ZIP.
+
 ### What still needs editing per release
 
+  - **`docs/MANUAL_VERSION`** — the tag of the matching, already
+    **published** manual release (vanguardmod/docs). Bump it only when
+    a new manual release exists; leaving the old one is fine if the
+    manual did not change. See "Bundled manual".
   - **`docs/RELEASE_NOTES.md`** — prepend a `## vX.Y.Z — DATE — TITLE`
     section. The release workflow extracts this section verbatim as
     the GitHub Release body, so the format matters.

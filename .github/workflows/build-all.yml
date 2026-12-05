@@ -94,6 +94,13 @@ on:
           they were packaged without them (macOS job failed, was
           cancelled or did not finish within macos_wait_minutes).
         value: ${{ jobs.package.outputs.macos }}
+      manual:
+        description: >-
+          Tag of the bundled manual release (docs/MANUAL_VERSION, e.g.
+          "v0.5.0") if the ZIPs carry manual/ and artifact "manual"
+          exists; empty if they were packaged without it (only allowed
+          for rc tags and CI runs, see scripts/ci/fetch-manual.sh).
+        value: ${{ jobs.package.outputs.manual }}
 
 defaults:
   run:
@@ -260,6 +267,11 @@ jobs:
   #   vanguard-<version>-server.zip  qagame+tvgame for every platform,
   #                                  the pk3, description.txt, Omni-bot
   #   vanguard-<version>-client.zip  the pk3 + description.txt
+  # both with manual/ (PDF + single-file HTML of the manual release
+  # pinned in docs/MANUAL_VERSION, see "Fetch the pinned manual"), and
+  # artifact "manual" with the same two files for release.yml to attach
+  # as separate assets (only when the manual was fetched; output
+  # `manual` says which tag, empty = packaged without manual).
   # and fails if any REQUIRED platform is missing from either
   # (verify-release-layout.sh). macOS is bundled when the optional
   # build-macos.yml job delivered in time, see "Wait for the optional
@@ -283,6 +295,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       macos: ${{ steps.macos.outputs.macos }}
+      manual: ${{ steps.manual.outputs.manual }}
     steps:
       - name: Checkout (full history for git describe)
         uses: actions/checkout@v4
@@ -482,11 +495,32 @@ jobs:
           VG_SKIP_PLATFORMS: ${{ steps.macos.outputs.macos == 'missing' && 'macos' || '' }}
         run: scripts/ci/verify-release-layout.sh pk3 "${{ steps.version.outputs.pk3 }}"
 
+      # The release ZIPs used to carry only a pointer to the manual;
+      # players and admins asked for it in the download itself. The
+      # manual lives in its own repo (vanguardmod/docs, AsciiDoc ->
+      # PDF/HTML) with its own releases, so it is not built here but
+      # downloaded from the release pinned in docs/MANUAL_VERSION
+      # (pinned, not "latest": a re-run of a tag packs the same manual).
+      # Only the official `gh` CLI (preinstalled on the runner) with this
+      # run's token is used; the docs repo is public, so contents:read
+      # is enough and no third-party action is involved.
+      # Policy (details in the script header): final tag -> a missing or
+      # broken manual FAILS the job ("publish manual vX first or bump
+      # docs/MANUAL_VERSION"); rc tags and PR/main CI -> warning, ZIPs
+      # without manual/. Runs before both ZIPs so they get the same copy.
+      - name: Fetch the pinned manual
+        id: manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: scripts/ci/fetch-manual.sh manual-dl
+
       - name: Assemble server ZIP
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PK3: ${{ steps.version.outputs.pk3 }}
           MACOS: ${{ steps.macos.outputs.macos }}
+          MANUAL: ${{ steps.manual.outputs.manual }}
         run: |
           set -euo pipefail
           . scripts/ci/mod-platforms.sh
@@ -536,6 +570,15 @@ jobs:
           cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_SERVER.md "${STAGING}/INSTALL.md"
 
+          # The manual (PDF + single-file HTML), original asset names,
+          # top-level manual/ so it is not mistaken for game data and
+          # never lands inside fs_game. Absent only when the fetch step
+          # allowed it (rc/CI), see "Fetch the pinned manual".
+          if [ -n "${MANUAL}" ]; then
+            mkdir -p "${STAGING}/manual"
+            cp manual-dl/vanguardmod-manual-"${MANUAL}".{pdf,html} "${STAGING}/manual/"
+          fi
+
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-server.zip" .)
           ls -lh "vanguard-${VERSION}-server.zip"
 
@@ -543,6 +586,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PK3: ${{ steps.version.outputs.pk3 }}
+          MANUAL: ${{ steps.manual.outputs.manual }}
         run: |
           set -euo pipefail
           STAGING="staging-client"
@@ -556,6 +600,11 @@ jobs:
           # licence text and the third-party notices, not just LICENSE.
           cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_CLIENT.md "${STAGING}/INSTALL.md"
+          # Same manual as in the server ZIP (see there).
+          if [ -n "${MANUAL}" ]; then
+            mkdir -p "${STAGING}/manual"
+            cp manual-dl/vanguardmod-manual-"${MANUAL}".{pdf,html} "${STAGING}/manual/"
+          fi
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-client.zip" .)
           ls -lh "vanguard-${VERSION}-client.zip"
 
@@ -563,6 +612,9 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           VG_SKIP_PLATFORMS: ${{ steps.macos.outputs.macos == 'missing' && 'macos' || '' }}
+          # Require manual/ in both ZIPs whenever it was fetched, so an
+          # assemble step that lost the copy fails here, not in a review.
+          VG_EXPECT_MANUAL: ${{ steps.manual.outputs.manual }}
         run: |
           set -euo pipefail
           scripts/ci/verify-release-layout.sh server-zip "vanguard-${VERSION}-server.zip"
@@ -583,6 +635,12 @@ jobs:
               echo '> Releases: complete it with scripts/ci/backfill-macos.sh, see docs/RELEASE_PROCESS.md.'
               echo
             fi
+            if [ -n "${{ steps.manual.outputs.manual }}" ]; then
+              echo "**Manual:** ${{ steps.manual.outputs.manual }} bundled in both ZIPs (manual/)."
+            else
+              echo '> **Manual not included** (pinned release in docs/MANUAL_VERSION not published yet; allowed for rc/CI only).'
+            fi
+            echo
             echo '### pk3 modules (client: cgame + ui)'
             echo '```'
             unzip -l "${PK3}" | grep -E '\.(so|dll)$|_mac$'
@@ -600,6 +658,22 @@ jobs:
           path: |
             vanguard-${{ steps.version.outputs.version }}-server.zip
             vanguard-${{ steps.version.outputs.version }}-client.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      # Separate artifact (not part of release-zips) so release.yml can
+      # attach the PDF + HTML as their own release assets: only uploaded
+      # when the manual was fetched, and release.yml only downloads it
+      # when the `manual` output is set, so a run without manual never
+      # fails on a missing artifact.
+      - name: Upload manual
+        if: steps.manual.outputs.manual != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual
+          path: |
+            manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}.pdf
+            manual-dl/vanguardmod-manual-${{ steps.manual.outputs.manual }}.html
           if-no-files-found: error
           retention-days: 7
 
