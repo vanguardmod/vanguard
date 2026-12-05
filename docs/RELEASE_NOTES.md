@@ -136,6 +136,10 @@ every cvar: `docs/VG_FUN_MODE.md`.
 - For maintainers: `tools/gen_changelogs.py` generates the entries from
   this file; CI fails if they are out of date (see
   `docs/RELEASE_PROCESS.md`, "In-game changelog").
+- The copyright notices (COPYRIGHT, LICENSE, file headers, docs and
+  the v0.1.0 in-game changelog entry) now name the maintainer by the
+  handle "wahke" with https://vanguardmod.com as contact; the personal
+  e-mail address is no longer published.
 
 ## v0.9.0 — WolfGuard bridge and enforcement, throwing knives (2026-12-04)
 
@@ -3064,7 +3068,7 @@ VanguardMod main-menu theming pass — three layers, one release.
 
 **Copyright Notice**
 
-Copyright (c) 2026 wahke <info@wahke.lu> (https://wahke.lu)
+Copyright (c) 2026 wahke (https://vanguardmod.com)
 Copyright (c) 2026 VanguardMod Project Contributors
 
 Licensed under GPL-3.0-or-later. Part of VanguardMod project.

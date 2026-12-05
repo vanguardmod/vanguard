@@ -1,7 +1,7 @@
 VanguardMod — Copyright Holders
 SPDX-License-Identifier: GPL-3.0-or-later
 
-Copyright (c) 2026 wahke <info@wahke.lu> (https://wahke.lu)
+Copyright (c) 2026 wahke (https://vanguardmod.com)
 Copyright (c) 2026 VanguardMod Project Contributors
 
 VanguardMod is licensed under GPL-3.0-or-later. See LICENSE for the
@@ -20,8 +20,8 @@ ETLegacy attribution in NOTICE.
 
 PRIMARY MAINTAINER
 
-  wahke <info@wahke.lu>
-  https://wahke.lu
+  wahke
+  https://vanguardmod.com
 
   Project lead, primary author of the VanguardMod-specific code,
   responsible for the Phase 6 multi-region damage pipeline and
