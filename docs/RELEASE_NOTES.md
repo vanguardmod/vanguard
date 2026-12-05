@@ -5,6 +5,28 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Admin panel
+
+- **Admin work without the console:** a new admin panel (INFO PANEL in
+  the admin menu, or `/vg_adminpanel`) with three tabs. RESULTS shows
+  the server's answer to every admin command you give, from the menu or
+  typed: finger, seen, help, level info, kick and ban confirmations,
+  refusals. BANS lists the local bans page by page with UNBAN per row.
+  ADMIN CHAT shows admin chat (`/ac`) and player reports with the time
+  and has a field to answer; a "new" counter shows unread lines.
+- **Search and info buttons:** a search field (name, part of a name,
+  slot or #id) with FINGER and SEEN, and PLAYER LIST, LEVELS, LEVEL
+  INFO, HELP, ADMIN TEST and TIME. Like the admin menu, every button
+  follows your level (greyed out if your level lacks the command).
+- **Last results in the admin menu:** the admin menu shows the latest
+  answers under its inputs, so a button's result is visible at once.
+- **ADMIN in the ESC menu:** players with an admin level see an ADMIN
+  entry under EXIT that opens the admin menu.
+- Console and chat output are unchanged. The panel data is sent only to
+  v0.12.0+ clients, checked field by field and transported so that no
+  player name or reason can run a command on the admin's client. German
+  labels with `cl_lang de`.
+
 ### Fun mode: room for more settings
 
 - The internal list of fun-mode settings (`vg_fun_*`) holds up to 512

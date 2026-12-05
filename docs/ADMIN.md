@@ -29,6 +29,7 @@ VanguardMod's own and do **not** match any other mod one to one.
 - [Commands (phase 1)](#commands-phase-1)
 - [Commands (phase 2)](#commands-phase-2)
 - [In-game admin menu](#in-game-admin-menu)
+- [Admin panel](#admin-panel)
 - [Admin menu protocol](#admin-menu-protocol)
 - [Storage](#storage)
 - [Name history](#name-history)
@@ -301,8 +302,12 @@ it prints "You have no admin level on this server". The menu
   1 hour, 1 day, 1 week, permanent; click = next value, right-click =
   previous).
 - **Player buttons:** FINGER, KICK, BAN, MUTE CHAT, UNMUTE CHAT, WARN,
-  PUT AXIS / ALLIES / SPEC, RENAME, REPORT, REFRESH, LIST PLAYERS,
-  SHOW BANS.
+  PUT AXIS / ALLIES / SPEC, RENAME, REPORT, INFO PANEL (v0.12.0, opens
+  the [admin panel](#admin-panel)), REFRESH, LIST PLAYERS, SHOW BANS.
+- **Last results (v0.12.0):** four rows under the inputs with the
+  server's answers to this admin's commands (the same rows as the
+  panel's RESULTS tab), so the result of a button is visible without
+  the console.
 - **Match buttons:** RESTART THIS MAP, LOAD NEXT MAP, LOCK / UNLOCK
   BOTH TEAMS, SHUFFLE TEAMS, SWAP SIDES, CANCEL VOTE, PASS VOTE,
   SPEC 999, and the MAP LIST of installed maps with CHANGE MAP.
@@ -345,6 +350,47 @@ the cursor state of the last menu (after a quick-chat, team or class
 menu, or on a client that connected directly, no cursor was drawn), so
 the mouse looked dead.
 
+Since v0.12.0 the ESC menu has an **ADMIN** entry under EXIT for
+players whose `ui_vg_adminlevel` is not 0 (the window grows by one row
+and the logo moves down; everybody else sees the stock menu). It runs
+`vg_adminmenu`.
+
+## Admin panel
+
+Since v0.12.0. Nothing an admin needs should require the console. The
+panel (`etmain/ui/vg_adminpanel.menu`, code in `src/ui/ui_vg_admin.c`)
+opens with INFO PANEL in the admin menu or `/vg_adminpanel` (bindable)
+and has three tabs:
+
+- **RESULTS:** the answers to every admin command of this admin - menu
+  buttons and typed ones - newest at the bottom, each answer under a
+  `> !command` header, long lines wrapped. Up to 256 rows; CLEAR empties
+  it.
+- **BANS:** one page (10) of local bans as a table (number, short id,
+  time left, name, banned by, reason) with PREVIOUS PAGE, NEXT PAGE,
+  RELOAD and UNBAN for the selected row (`!unban <number>`, then the
+  page is reloaded). Needs `showbans` (UNBAN: `unban`); without it the
+  table says so. WolfGuard bans are not listed (they are not this
+  server's to lift).
+- **ADMIN CHAT:** incoming admin chat (`/ac`) and player reports
+  (`!report`) with the local time, and a field + SEND TO ADMINS to answer with
+  `/ac`. A "new: N" marker next to the tabs counts lines that arrived
+  while the tab was not open.
+
+Above the tabs, on every tab: a search field (name, part of a name,
+slot or `#id`) with FINGER and SEEN (FINGER without a text uses the
+player selected in the admin menu), and PLAYER LIST, LEVELS
+(`!levlist`), LEVEL INFO (`!levinfo` of the level typed in the search
+field, else the admin's own), HELP, ADMIN TEST, TIME. Their answers go
+to RESULTS. All buttons follow the level like the admin menu's.
+
+**Console and chat stay unchanged:** the server sends the panel data in
+addition to the normal `print`/`chat` output, and only to a client that
+announced it understands it (userinfo `cg_vgadmpanel`, a USERINFO cvar
+cgame registers); older clients never see an unknown command. Each tab
+is its own menuDef, because a permission-aware button already uses its
+one `cvarTest`; the shared top part is the `PANELTOP` macro.
+
 ## Admin menu protocol
 
 Defined in `src/game/bg_vg_admin_proto.{c,h}` (a `bg_` file: compiled
@@ -355,6 +401,10 @@ into qagame and cgame, and into the unit tests).
 | server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0`. cgame passes level and validated names on to the UI as `vgadm_ui_perms` (tab completion, button state) |
 | client → server | `vgadm_list` | request the player list (permission `listplayers`, one answer per second) |
 | server → client | `vgadm_list <first> <slot>:<level>:<shortid>:<marks> ...` | one entry per connected player, 16 per command, `first` = 1 on the first chunk; `-` for no short id / no marks |
+| server → client | `vgadm_out <command> "<text>"` | v0.12.0, only to panel clients: the reply to a command THIS client issued, the same chunk (with `vg_Tr` segments, lines split by `\n`) as the `print` it also gets; `<command>` = `[a-z0-9]` name or `-` |
+| server → client | `vgadm_chat <kind> "<text>"` | v0.12.0: an admin chat line (`ac`) or report (`report`), with the normal `chat` line, to every admin holding `adminchat` |
+| client → server | `vgadm_bans <page>` | v0.12.0: one page of local bans (permission `showbans`, one answer per second, not logged) |
+| server → client | `vgadm_bans <page> <pages> <total>` then `vgadm_ban <num> <shortid> <secsleft> "<name>" "<by>" "<reason>"` | header + one command per ban (10 per page); `secsleft` -1 permanent, 0 expired |
 
 Trust model: the client is never trusted — `vgadm_perms` only decides
 whether the menu opens and what tab-completes; the server checks every
@@ -364,6 +414,23 @@ field is validated strictly (slot 0..63, level digits, short id exactly
 8 lower-case hex digits, marks `[A-Z0-9]`, command names `[a-z0-9]`) and
 the console text is rebuilt from the validated values: a broken or
 hostile server cannot inject a command through it.
+
+The panel texts (v0.12.0) cannot be "rebuilt" - they are free text with
+player names and reasons - so they take a different road: cgame checks
+every number by range and every name by character class
+(`vg_AdmProto_ParseInt`, `vg_AdmProto_ValidSid`,
+`vg_AdmProto_ValidCmdName`, `vg_AdmProto_ValidChatKind`), translates
+the text into the player's language (`vg_TrDecode`), removes control
+bytes and quotes (`vg_AdmProto_CleanText`) and passes it to the UI
+**hex-encoded** (`vgadm_ui_out <cmd> <hex>`, `vgadm_ui_chat`,
+`vgadm_ui_bans`, `vgadm_ui_ban`). A hex string has no `;`, quote or
+line break, so no text can end the console command or start another,
+and it arrives byte for byte (colour codes included). The UI decodes
+(`vg_AdmProto_HexDecode` refuses odd length, non-hex, NUL and
+overlength) and cleans again: anybody can type `vgadm_ui_out x 41` into
+his own console, and the worst it does is put a line into his own
+panel. All helpers are SDK-free, compiled into qagame, cgame and the
+UI, and pinned by `tests/admin` (one block per message type).
 
 ## Storage
 
@@ -592,7 +659,7 @@ Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 | `src/game/g_vg_admin_cmds.c` | moderation and match commands; phase 2: `!finger`, `!seen`, `!ac`, `!report`, offline `!ban` |
 | `src/game/bg_vg_admin_proto.{c,h}` | phase 2: admin menu wire protocol (format + validators), shared by qagame and cgame |
 | `src/cgame/cg_vg_admin.{c,h}` | phase 2: receives `vgadm_perms`/`vgadm_list`, registers `!commands` for tab completion, completes player names, hands validated data to the UI |
-| `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`) |
+| `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu`, `etmain/ui/vg_adminpanel.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`); v0.12.0: the admin panel (`/vg_adminpanel`, feeders `FEEDER_VG_ADMINOUT`/`FEEDER_VG_ADMINCHAT`/`FEEDER_VG_ADMINBANS`), the ESC-menu ADMIN entry (`etmain/ui/ingame_main.menu`) |
 | `tests/admin/` | unit tests of the core and the protocol (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27993 with a throw-away homepath, Omni-bots, a seeded name history, every phase 1 and phase 2 command over rcon; run by hand) |
 
 What the smoke test cannot cover headless: commands issued by a real
@@ -636,5 +703,7 @@ and `/!` tab completion. Still open:
 - website remote admin (manage admins and bans per linked account)
 - optional salted IP hash for evasion checks (privacy review first)
 - `!rename` lock, `!nextmap` preview, per-user permission overrides
-- offline `!setlevel`/`!mute` by id; per-permission buttons in the menu
-  (today every button is shown and the server refuses)
+- offline `!setlevel`/`!mute` by id
+
+(Per-permission buttons came in v0.11.1, the console-free admin panel
+and the ESC-menu entry in v0.12.0.)

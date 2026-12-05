@@ -131,6 +131,11 @@ FILE(GLOB UI_SRC
 	"src/qcommon/q_unicode.c"
 	"src/game/bg_classes.c"
 	"src/game/bg_misc.c"
+	# VanguardMod v0.12.0: the admin panel decodes and checks the texts
+	# cgame hands over with the same SDK-free helpers (hex transport,
+	# text cleaning) that cgame and qagame use - one implementation,
+	# pinned by tests/admin.
+	"src/game/bg_vg_admin_proto.c"
 )
 
 FILE(GLOB CLIENT_FILES
