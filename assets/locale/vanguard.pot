@@ -846,6 +846,171 @@ msgid "report a player to the online admins"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "instant spawn"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "infinite ammo"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "no charge cost"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "crazy gravity {1}-{2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "XP for damage"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "class skills for all"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "^3Crazy gravity is over^7, gravity is back to normal"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "^3Crazy gravity:^7 {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_insanity.c
+msgid "^3Gravity changes in {1}..."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is on a killing spree! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is on a rampage! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is dominating! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^3 is unstoppable! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1{1}^1 is godlike! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1{1}^1 is legendary! ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Double kill!^7 {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Triple kill!^7 {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Multi kill!^7 {1}^7 ({2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1Mega kill!^7 {1}^7 ({2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1Monster kill!^7 {1}^7 ({2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^7{1}^7 ended ^3{2}^7's killing spree ^7({3} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3{1}^7's killing spree is over ^7({2} kills)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^1First blood:^7 {1}^7 killed {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^3Revenge!^7 {1}^7 got even with {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^2{1}^2 is on a revive spree! ^7({2} revives)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "Killed by {1}^7 (^1{2} HP^7, {3} m)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "Killed by {1}^7 (^1{2} HP^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "Killed by {1}^7 ({2} m)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "You killed {1}^7 from {2} m"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "^7{1}^7 was scared to death by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "kill announcements"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "killer health on death"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_sprees.c
+msgid "fear kills ({1} ms)"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_funmap.c
 msgid "weapon war {1}"
 msgstr ""

@@ -100,7 +100,40 @@ static const char *const s_whitelist[] =
 	"vg_fun_regen_health_delay",
 	"vg_fun_regen_ammo",
 	"vg_fun_knockback",
-	"vg_fun_dragbodies"
+	"vg_fun_dragbodies",
+	/* Group C, v0.13.0 (g_vg_fun_sprees.c, g_vg_fun_insanity.c). The
+	 * vg_fun_sprees_sound_* paths are NOT here: a map value may not
+	 * contain '/', and which sound files play on a server is the
+	 * operator's choice, not a map's. */
+	"vg_fun_sprees",
+	"vg_fun_sprees_step",
+	"vg_fun_sprees_ended_min",
+	"vg_fun_sprees_multikill_ms",
+	"vg_fun_sprees_revive_step",
+	"vg_fun_sprees_print",
+	"vg_fun_sprees_maxpersec",
+	"vg_fun_killerhp",
+	"vg_fun_killerhp_unitspermetre",
+	"vg_fun_fear",
+	"vg_fun_fear_announce",
+	"vg_fun_fear_xp",
+	"vg_fun_instantspawn",
+	"vg_fun_instantspawn_delay",
+	"vg_fun_instantspawn_teams",
+	"vg_fun_infiniteammo",
+	"vg_fun_infiniteammo_explosives",
+	"vg_fun_nocharge",
+	"vg_fun_nocharge_classes",
+	"vg_fun_nocharge_reserve",
+	"vg_fun_crazygravity",
+	"vg_fun_crazygravity_min",
+	"vg_fun_crazygravity_max",
+	"vg_fun_crazygravity_interval",
+	"vg_fun_crazygravity_warn",
+	"vg_fun_crazygravity_announce",
+	"vg_fun_crazygravity_mindelta",
+	"vg_fun_damagexp",
+	"vg_fun_classmod_carry"
 };
 
 #define VG_FUNMAP_WL_COUNT ((int)(sizeof(s_whitelist) / sizeof(s_whitelist[0])))

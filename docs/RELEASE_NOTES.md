@@ -5,6 +5,38 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Fun mode: sprees, insanity, crazy gravity, fear, XP
+
+All off by default and ignored on cup servers (`vg_fun 0`); details,
+every cvar and its range in `docs/VG_FUN_MODE.md` ("Sprees, insanity,
+crazy gravity, fear, XP"). Text in English and German.
+
+- **Kill announcements** (`vg_fun_sprees`, bitmask): killing sprees
+  every N kills (killing spree, rampage, dominating, unstoppable,
+  godlike, legendary), double/triple/multi/mega/monster kills within a
+  time window, first blood, revenge, "spree ended by", medic revive
+  sprees. Popup, centre print or chat; server-wide cap per second;
+  optional sound per family (any sound file the clients have, e.g.
+  stock WET/ETL sounds). Each announcement is also logged
+  (`VG_Spree:`).
+- **Killer info** (`vg_fun_killerhp`): "Killed by X (37 HP, 24 m)";
+  optionally the killer reads the distance too.
+- **Fear** (`vg_fun_fear`): a `/kill` within N ms of enemy damage counts
+  as a kill for that enemy (obituary, stats, XP, sprees).
+- **Insanity switches:** instant spawn from limbo
+  (`vg_fun_instantspawn`, optional delay and team), infinite ammo
+  (`vg_fun_infiniteammo`: full reserve and/or a clip that never empties,
+  predicted by the client; grenades optional), no charge cost
+  (`vg_fun_nocharge`, per class). Both flooding switches pause while the
+  server runs low on entity slots, so they cannot crash it.
+- **Crazy gravity** (`vg_fun_crazygravity`): a random player gravity in
+  a range every N seconds, with countdown and announcement.
+- **XP tweaks:** XP for damage dealt (`vg_fun_damagexp`), and flak
+  jacket, enemy recognition and MG cooldown for every class with the
+  skill level (`vg_fun_classmod_carry`).
+- Test tool for server admins and CI-like checks: `vg_funtest`
+  (rcon, `sv_cheats 1` only).
+
 ### Fun mode: room for more settings
 
 - The internal list of fun-mode settings (`vg_fun_*`) holds up to 512
