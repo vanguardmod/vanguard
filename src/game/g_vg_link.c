@@ -48,6 +48,9 @@
 #include "g_local.h"
 #include "g_vanguard.h"
 #include "g_vg_link_core.h"
+/* vg_Tr: player texts are sent as translatable segments, so the
+ * client shows them in its cl_lang (docs/I18N.md). */
+#include "bg_vg_i18n.h"
 
 /* Minimum time between two /vg_link of the same client slot: one poll
  * cycle cannot use more anyway, and it keeps serverinfo (sent to every
@@ -171,9 +174,11 @@ void vg_Link_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 		return;
 	}
 
+	/* i18n: every reply of this command is a vg_Tr sentence, so the
+	 * player reads it in the language of the game client. */
 	if (!vg_link_enable.integer)
 	{
-		CP("print \"Account linking is disabled on this server.\n\"");
+		CP(va("print \"%s\n\"", vg_Tr("Account linking is disabled on this server.")));
 		return;
 	}
 
@@ -184,13 +189,13 @@ void vg_Link_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 	 * unique per player. */
 	if ((ent->r.svFlags & SVF_BOT) || !vg_Link_GuidValid(client->pers.cl_guid))
 	{
-		CP("print \"Your game client has no valid cl_guid (etkey), so it cannot be linked to an account. Use the ET: Legacy client.\n\"");
+		CP(va("print \"%s\n\"", vg_Tr("Your game client has no valid cl_guid (etkey), so it cannot be linked to an account. Use the ET: Legacy client.")));
 		return;
 	}
 
 	if (trap_Argc() < 2)
 	{
-		CP("print \"Usage: /vg_link CODE  (the 8-character code shown on your account page on vanguardmod.com)\n\"");
+		CP(va("print \"%s\n\"", vg_Tr("Usage: /vg_link CODE  (the 8-character code shown on your account page on vanguardmod.com)")));
 		return;
 	}
 
@@ -198,7 +203,16 @@ void vg_Link_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 	{
 		int wait = (vg_link_nextAllowed[clientNum] - level.time + 999) / 1000;
 
-		CP(va("print \"Please wait %d second%s before using /vg_link again.\n\"", wait, wait == 1 ? "" : "s"));
+		/* Two sentences instead of "second%s": German (and most
+		 * languages) cannot form the plural by appending one letter. */
+		if (wait == 1)
+		{
+			CP(va("print \"%s\n\"", vg_Tr("Please wait 1 second before using /vg_link again.")));
+		}
+		else
+		{
+			CP(va("print \"%s\n\"", vg_Tr("Please wait %d seconds before using /vg_link again.", wait)));
+		}
 		return;
 	}
 	/* Counted for every attempt from here on, valid or not: the cooldown
@@ -209,7 +223,7 @@ void vg_Link_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 	 * the engine splits into two arguments) works as well. */
 	if (vg_Link_NormalizeCode(ConcatArgs(1), norm) != 0)
 	{
-		CP("print \"That is not a valid link code. Copy the 8-character code from your account page on vanguardmod.com, for example: /vg_link ABCD-1234\n\"");
+		CP(va("print \"%s\n\"", vg_Tr("That is not a valid link code. Copy the 8-character code from your account page on vanguardmod.com, for example: /vg_link ABCD-1234")));
 		return;
 	}
 
@@ -228,7 +242,7 @@ void vg_Link_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 	vg_Link_TableAdd(&next, c, g, level.time, VG_LINK_LIFETIME_MS);
 	if (vg_Link_TableFormat(&next, out, sizeof(out)) < 0 || !vg_link_fits(out))
 	{
-		CP("print \"This server cannot take a link request right now (server info is full). Please try again later or on another server.\n\"");
+		CP(va("print \"%s\n\"", vg_Tr("This server cannot take a link request right now (server info is full). Please try again later or on another server.")));
 		G_LogPrintf("vg_link: client %d refused, serverinfo full\n", clientNum);
 		return;
 	}
@@ -238,5 +252,5 @@ void vg_Link_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 
 	/* Only the code hash, never the code: see the file header. */
 	G_LogPrintf("vg_link: client %d requested a link (c=%s)\n", clientNum, c);
-	CP("print \"Link request sent. Reload your account page on vanguardmod.com in about a minute.\n\"");
+	CP(va("print \"%s\n\"", vg_Tr("Link request sent. Reload your account page on vanguardmod.com in about a minute.")));
 }

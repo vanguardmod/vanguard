@@ -29,8 +29,23 @@
 #include "g_vg_admin_local.h"
 #include "../../etmain/ui/menudef.h"   /* CV_SVS_LOCKTEAMS, like g_referee.c */
 
-/* The usual reply prefix: "^3!kick:^7 ". */
+/* The usual reply prefix: "^3!kick:^7 ". The extractor
+ * (tools/vg_i18n_extract.py) expands this macro, so replies written as
+ * VG_ADMIN_PFX "..." still get their full msgid in the .pot. */
 #define VG_ADMIN_PFX "^3!%s:^7 "
+
+/* i18n (docs/I18N.md): vg_Admin_Reply / vg_Admin_Announce translate
+ * their format themselves. Values that are words (durations, team
+ * names) are passed as nested vg_TrStr segments, and sentences are
+ * never assembled from English fragments ("un" + "locked", "player" +
+ * "s"): a translation needs the whole sentence. */
+
+/* "permanent" from vg_Admin_FormatDuration is a word, not a number:
+ * send it translatable; "30m"/"2h" stay as they are. */
+static const char *vg_admin_trDur(const char *dur)
+{
+	return !strcmp(dur, "permanent") ? vg_TrStr(VG_N_("permanent")) : dur;
+}
 
 /* Sanitised "rest of the line" from argument i, or def if empty. */
 static void vg_admin_reason(const vg_admin_ctx_t *ctx, int i, const char *def, char *out, int size)
@@ -172,7 +187,7 @@ static void vg_admin_cmdBan(vg_admin_ctx_t *ctx)
 	vg_Admin_FormatDuration(kind == 1 ? 0 : secs, dur, sizeof(dur));
 
 	vg_Admin_Log(ctx, "ok", t, va("#%d %s %s", num, dur, reason));
-	vg_Admin_Announce("^3ban:^7 %s^7 was banned (%s) by %s^7: %s", nm, dur, ctx->name, reason);
+	vg_Admin_Announce("^3ban:^7 %s^7 was banned (%s) by %s^7: %s", nm, vg_admin_trDur(dur), ctx->name, reason);
 	trap_DropClient(t, va("banned from this server (local ban #%d, %s): %s", num, dur, reason), 0);
 }
 
@@ -323,10 +338,22 @@ static void vg_admin_cmdMute(vg_admin_ctx_t *ctx)
 	level.clients[t].sess.muted = qtrue;
 	ClientUserinfoChanged(t);
 	vg_Admin_FormatDuration(kind == 1 ? 0 : secs, dur, sizeof(dur));
-	trap_SendServerCommand(t, va("cpm \"^3You have been muted (%s)%s%s\"", kind == 1 ? "until unmuted" : dur,
-	                             reason[0] ? ": " : "", reason));
-	vg_Admin_Announce("^3mute:^7 %s^7 was muted (%s) by %s^7%s%s", nm, kind == 1 ? "until unmuted" : dur, ctx->name,
-	                  reason[0] ? ": " : "", reason);
+	/* i18n: with and without reason are two sentences (no ": " glued
+	 * in), the duration is a nested segment. */
+	{
+		const char *d = kind == 1 ? vg_TrStr(VG_N_("until unmuted")) : vg_admin_trDur(dur);
+
+		if (reason[0])
+		{
+			trap_SendServerCommand(t, va("cpm \"%s\"", vg_Tr("^3You have been muted (%s): %s", d, reason)));
+			vg_Admin_Announce("^3mute:^7 %s^7 was muted (%s) by %s^7: %s", nm, d, ctx->name, reason);
+		}
+		else
+		{
+			trap_SendServerCommand(t, va("cpm \"%s\"", vg_Tr("^3You have been muted (%s)", d)));
+			vg_Admin_Announce("^3mute:^7 %s^7 was muted (%s) by %s^7", nm, d, ctx->name);
+		}
+	}
 	vg_Admin_Log(ctx, "ok", t, va("%s %s", dur, reason));
 }
 
@@ -364,7 +391,7 @@ static void vg_admin_cmdUnmute(vg_admin_ctx_t *ctx)
 	}
 	level.clients[t].sess.muted = qfalse;
 	ClientUserinfoChanged(t);
-	trap_SendServerCommand(t, "cpm \"^2You have been unmuted\"");
+	trap_SendServerCommand(t, va("cpm \"%s\"", vg_Tr("^2You have been unmuted")));  /* i18n */
 	vg_Admin_Announce("^3unmute:^7 %s^7 was unmuted by %s^7", nm, ctx->name);
 	vg_Admin_Log(ctx, "ok", t, NULL);
 }
@@ -404,7 +431,7 @@ static void vg_admin_cmdWarn(vg_admin_ctx_t *ctx)
 	}
 
 	/* Center print: a warning must be seen, not lost in the chat. */
-	trap_SendServerCommand(t, va("cp \"^1WARNING ^7(%d)^1: ^7%s\"", count, reason));
+	trap_SendServerCommand(t, va("cp \"%s\"", vg_Tr("^1WARNING ^7(%d)^1: ^7%s", count, reason)));  /* i18n */
 	vg_Admin_Announce("^3warn:^7 %s^7 was warned by %s^7 (%d): %s", nm, ctx->name, count, reason);
 	vg_Admin_Log(ctx, "ok", t, va("(%d) %s", count, reason));
 
@@ -464,8 +491,11 @@ static void vg_admin_cmdPut(vg_admin_ctx_t *ctx)
 	 * in one place). Only a slot number and a fixed letter go into the
 	 * console text. */
 	trap_SendConsoleCommand(EXEC_APPEND, va("forceteam %d %s\n", t, team));
+	/* i18n: team names are nested segments (German: Achsenmaechte,
+	 * Alliierte, die Zuschauer). */
 	vg_Admin_Announce("^3put:^7 %s^7 was moved to %s by %s^7", nm,
-	                  team[0] == 'r' ? "^1Axis^7" : team[0] == 'b' ? "^4Allies^7" : "the spectators", ctx->name);
+	                  vg_TrStr(team[0] == 'r' ? VG_N_("^1Axis^7") : team[0] == 'b' ? VG_N_("^4Allies^7") : VG_N_("the spectators")),
+	                  ctx->name);
 	vg_Admin_Log(ctx, "ok", t, team);
 }
 
@@ -497,7 +527,15 @@ static void vg_admin_cmdSpec999(vg_admin_ctx_t *ctx)
 	}
 	if (moved)
 	{
-		vg_Admin_Announce("^3spec999:^7 %d player%s with ping 999 moved to the spectators by %s^7", moved, moved == 1 ? "" : "s", ctx->name);
+		/* i18n: singular and plural are separate sentences. */
+		if (moved == 1)
+		{
+			vg_Admin_Announce("^3spec999:^7 1 player with ping 999 moved to the spectators by %s^7", ctx->name);
+		}
+		else
+		{
+			vg_Admin_Announce("^3spec999:^7 %d players with ping 999 moved to the spectators by %s^7", moved, ctx->name);
+		}
 	}
 	else
 	{
@@ -527,7 +565,15 @@ static void vg_admin_lockTeams(vg_admin_ctx_t *ctx, qboolean fLock)
 		level.server_settings &= ~CV_SVS_LOCKTEAMS;
 	}
 	trap_SetConfigstring(CS_SERVERTOGGLES, va("%d", level.server_settings));
-	vg_Admin_Announce("^3%s:^7 teams were %slocked by %s^7", fLock ? "lock" : "unlock", fLock ? "" : "un", ctx->name);
+	/* i18n: two whole sentences instead of "%slocked" + "un". */
+	if (fLock)
+	{
+		vg_Admin_Announce("^3lock:^7 teams were locked by %s^7", ctx->name);
+	}
+	else
+	{
+		vg_Admin_Announce("^3unlock:^7 teams were unlocked by %s^7", ctx->name);
+	}
 	vg_Admin_Log(ctx, "ok", -1, NULL);
 }
 
@@ -541,33 +587,34 @@ static void vg_admin_cmdUnlock(vg_admin_ctx_t *ctx)
 	vg_admin_lockTeams(ctx, qfalse);
 }
 
-/* Commands that only run a fixed console command. */
+/* Commands that only run a fixed console command. `what` is a
+ * VG_N_-marked phrase, sent as a nested translatable segment. */
 static void vg_admin_fixedConsole(vg_admin_ctx_t *ctx, const char *text, const char *what)
 {
 	trap_SendConsoleCommand(EXEC_APPEND, text);
-	vg_Admin_Announce("^3%s:^7 %s by %s^7", ctx->args.argv[0], what, ctx->name);
+	vg_Admin_Announce("^3%s:^7 %s by %s^7", ctx->args.argv[0], vg_TrStr(what), ctx->name);
 	vg_Admin_Log(ctx, "ok", -1, NULL);
 }
 
 static void vg_admin_cmdShuffle(vg_admin_ctx_t *ctx)
 {
 	/* shuffle_teams = by XP, with a map restart (the stock command). */
-	vg_admin_fixedConsole(ctx, "shuffle_teams\n", "teams shuffled");
+	vg_admin_fixedConsole(ctx, "shuffle_teams\n", VG_N_("teams shuffled"));
 }
 
 static void vg_admin_cmdSwap(vg_admin_ctx_t *ctx)
 {
-	vg_admin_fixedConsole(ctx, "swap_teams\n", "teams swapped");
+	vg_admin_fixedConsole(ctx, "swap_teams\n", VG_N_("teams swapped"));
 }
 
 static void vg_admin_cmdRestart(vg_admin_ctx_t *ctx)
 {
-	vg_admin_fixedConsole(ctx, "map_restart 0\n", "map restarted");
+	vg_admin_fixedConsole(ctx, "map_restart 0\n", VG_N_("map restarted"));
 }
 
 static void vg_admin_cmdNextmap(vg_admin_ctx_t *ctx)
 {
-	vg_admin_fixedConsole(ctx, "vstr nextmap\n", "next map");
+	vg_admin_fixedConsole(ctx, "vstr nextmap\n", VG_N_("next map"));
 }
 
 static void vg_admin_cmdMap(vg_admin_ctx_t *ctx)
@@ -619,7 +666,15 @@ static void vg_admin_vote(vg_admin_ctx_t *ctx, qboolean pass)
 	{
 		level.voteInfo.voteCanceled = 1;
 	}
-	vg_Admin_Announce("^3%s:^7 the vote was %s by %s^7", ctx->args.argv[0], pass ? "passed" : "cancelled", ctx->name);
+	/* i18n: whole sentences instead of a "passed"/"cancelled" word. */
+	if (pass)
+	{
+		vg_Admin_Announce("^3%s:^7 the vote was passed by %s^7", ctx->args.argv[0], ctx->name);
+	}
+	else
+	{
+		vg_Admin_Announce("^3%s:^7 the vote was cancelled by %s^7", ctx->args.argv[0], ctx->name);
+	}
 	vg_Admin_Log(ctx, "ok", -1, NULL);
 }
 
@@ -680,27 +735,30 @@ static void vg_admin_cmdRename(vg_admin_ctx_t *ctx)
 /* Table                                                               */
 /* ------------------------------------------------------------------ */
 
+/* Help texts are VG_N_-marked: !help sends them with vg_TrStr, so
+ * they appear in the .pot and are shown in the player's language. The
+ * syntax column stays English (it is what the player types). */
 const vg_admin_cmd_t vg_admin_modCmds[] =
 {
-	{ "kick",       VG_PERM_KICK,       vg_admin_cmdKick,       "<player> [reason]",            "remove a player from the server (no ban)" },
-	{ "ban",        VG_PERM_BAN,        vg_admin_cmdBan,        "<player> [duration] [reason]", "local ban; without duration permanent (needs permban)" },
-	{ "unban",      VG_PERM_UNBAN,      vg_admin_cmdUnban,      "<ban number>",                 "remove a local ban (numbers: !showbans)" },
-	{ "showbans",   VG_PERM_SHOWBANS,   vg_admin_cmdShowbans,   "[page]",                       "list the local bans" },
-	{ "mute",       VG_PERM_MUTE,       vg_admin_cmdMute,       "<player> [duration] [reason]", "mute chat and voice chat, also after reconnect" },
-	{ "unmute",     VG_PERM_MUTE,       vg_admin_cmdUnmute,     "<player>",                     "lift a mute" },
-	{ "warn",       VG_PERM_WARN,       vg_admin_cmdWarn,       "<player> <reason>",            "warn a player (counted, see vg_admin_warnlimit)" },
-	{ "put",        VG_PERM_PUT,        vg_admin_cmdPut,        "<player> <r|b|s>",             "move a player to axis, allies or spectators" },
-	{ "spec999",    VG_PERM_SPEC999,    vg_admin_cmdSpec999,    "",                             "move players with ping 999 to the spectators" },
-	{ "lock",       VG_PERM_LOCK,       vg_admin_cmdLock,       "",                             "lock both teams" },
-	{ "unlock",     VG_PERM_LOCK,       vg_admin_cmdUnlock,     "",                             "unlock both teams" },
-	{ "shuffle",    VG_PERM_SHUFFLE,    vg_admin_cmdShuffle,    "",                             "shuffle the teams by XP (restarts the map)" },
-	{ "swap",       VG_PERM_SWAP,       vg_admin_cmdSwap,       "",                             "swap the teams" },
-	{ "restart",    VG_PERM_RESTART,    vg_admin_cmdRestart,    "",                             "restart the map" },
-	{ "map",        VG_PERM_MAP,        vg_admin_cmdMap,        "<mapname>",                    "change the map" },
-	{ "nextmap",    VG_PERM_NEXTMAP,    vg_admin_cmdNextmap,    "",                             "go to the next map of the rotation" },
-	{ "cancelvote", VG_PERM_CANCELVOTE, vg_admin_cmdCancelvote, "",                             "cancel the running vote" },
-	{ "passvote",   VG_PERM_PASSVOTE,   vg_admin_cmdPassvote,   "",                             "pass the running vote" },
-	{ "rename",     VG_PERM_RENAME,     vg_admin_cmdRename,     "<player> <new name>",          "change a player's name" }
+	{ "kick",       VG_PERM_KICK,       vg_admin_cmdKick,       "<player> [reason]",            VG_N_("remove a player from the server (no ban)") },
+	{ "ban",        VG_PERM_BAN,        vg_admin_cmdBan,        "<player> [duration] [reason]", VG_N_("local ban; without duration permanent (needs permban)") },
+	{ "unban",      VG_PERM_UNBAN,      vg_admin_cmdUnban,      "<ban number>",                 VG_N_("remove a local ban (numbers: !showbans)") },
+	{ "showbans",   VG_PERM_SHOWBANS,   vg_admin_cmdShowbans,   "[page]",                       VG_N_("list the local bans") },
+	{ "mute",       VG_PERM_MUTE,       vg_admin_cmdMute,       "<player> [duration] [reason]", VG_N_("mute chat and voice chat, also after reconnect") },
+	{ "unmute",     VG_PERM_MUTE,       vg_admin_cmdUnmute,     "<player>",                     VG_N_("lift a mute") },
+	{ "warn",       VG_PERM_WARN,       vg_admin_cmdWarn,       "<player> <reason>",            VG_N_("warn a player (counted, see vg_admin_warnlimit)") },
+	{ "put",        VG_PERM_PUT,        vg_admin_cmdPut,        "<player> <r|b|s>",             VG_N_("move a player to axis, allies or spectators") },
+	{ "spec999",    VG_PERM_SPEC999,    vg_admin_cmdSpec999,    "",                             VG_N_("move players with ping 999 to the spectators") },
+	{ "lock",       VG_PERM_LOCK,       vg_admin_cmdLock,       "",                             VG_N_("lock both teams") },
+	{ "unlock",     VG_PERM_LOCK,       vg_admin_cmdUnlock,     "",                             VG_N_("unlock both teams") },
+	{ "shuffle",    VG_PERM_SHUFFLE,    vg_admin_cmdShuffle,    "",                             VG_N_("shuffle the teams by XP (restarts the map)") },
+	{ "swap",       VG_PERM_SWAP,       vg_admin_cmdSwap,       "",                             VG_N_("swap the teams") },
+	{ "restart",    VG_PERM_RESTART,    vg_admin_cmdRestart,    "",                             VG_N_("restart the map") },
+	{ "map",        VG_PERM_MAP,        vg_admin_cmdMap,        "<mapname>",                    VG_N_("change the map") },
+	{ "nextmap",    VG_PERM_NEXTMAP,    vg_admin_cmdNextmap,    "",                             VG_N_("go to the next map of the rotation") },
+	{ "cancelvote", VG_PERM_CANCELVOTE, vg_admin_cmdCancelvote, "",                             VG_N_("cancel the running vote") },
+	{ "passvote",   VG_PERM_PASSVOTE,   vg_admin_cmdPassvote,   "",                             VG_N_("pass the running vote") },
+	{ "rename",     VG_PERM_RENAME,     vg_admin_cmdRename,     "<player> <new name>",          VG_N_("change a player's name") }
 };
 
 const int vg_admin_numModCmds = (int)(sizeof(vg_admin_modCmds) / sizeof(vg_admin_modCmds[0]));

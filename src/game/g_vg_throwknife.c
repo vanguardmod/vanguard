@@ -107,6 +107,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"
+#include "bg_vg_i18n.h"          /* vg_Tr: translatable player texts (docs/I18N.md) */
 #include "wolfguard/wg_host.h"  /* WG_Host_WeaponFire: the throw is a shot */
 
 /* The ray start for g_combat.c's multi-region capsule test (defined in
@@ -254,14 +255,16 @@ static int vg_TK_Remaining(const gclient_t *client)
  *        "Throwing knives: 2/3". This is the knife count display: the
  *        count is server-side state only, so instead of a new HUD
  *        element (which would need a playerState field or a new
- *        server command in cgame) the stock popup message is used. It
- *        works with any cgame.
+ *        server command in cgame) the stock popup message is used.
+ *        The text is a vg_Tr sentence (i18n), which VanguardMod's own
+ *        cgame — always shipped in the mod pk3 — shows translated.
  */
 static void vg_TK_NotifyCount(gentity_t *ent)
 {
 	trap_SendServerCommand(ent - g_entities,
-	                       va("cpm \"^7Throwing knives: ^3%d^7/%d\n\"",
-	                          vg_TK_Remaining(ent->client), vg_TK_MaxKnives()));
+	                       va("cpm \"%s\n\"",
+	                          vg_Tr("^7Throwing knives: ^3%d^7/%d",
+	                                vg_TK_Remaining(ent->client), vg_TK_MaxKnives())));
 }
 
 /**
@@ -675,8 +678,9 @@ void vg_ThrowKnife_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 
 	if (!vg_TK_Enabled())
 	{
-		/* Tell the player once per press; cup servers always end here. */
-		CP("print \"Throwing knives are disabled on this server (fun mode feature: vg_fun 1 + vg_fun_throwknives 1).\n\"");
+		/* Tell the player once per press; cup servers always end here.
+		 * vg_Tr: translated in the player's cl_lang (docs/I18N.md). */
+		CP(va("print \"%s\n\"", vg_Tr("Throwing knives are disabled on this server (fun mode feature: vg_fun 1 + vg_fun_throwknives 1).")));
 		return;
 	}
 
@@ -695,7 +699,7 @@ void vg_ThrowKnife_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 	weapon = client->ps.weapon;
 	if (weapon != WP_KNIFE && weapon != WP_KNIFE_KABAR)
 	{
-		CP("cpm \"^7Select your knife to throw it.\n\"");
+		CP(va("cpm \"%s\n\"", vg_Tr("^7Select your knife to throw it.")));  /* i18n: vg_Tr */
 		return;
 	}
 
@@ -708,7 +712,7 @@ void vg_ThrowKnife_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 
 	if (!vg_TK_ClassAllowed(client))
 	{
-		CP("cpm \"^7Your class cannot throw knives on this server.\n\"");
+		CP(va("cpm \"%s\n\"", vg_Tr("^7Your class cannot throw knives on this server.")));  /* i18n: vg_Tr */
 		return;
 	}
 
@@ -719,7 +723,7 @@ void vg_ThrowKnife_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 
 	if (vg_TK_Remaining(client) <= 0)
 	{
-		CP("cpm \"^7No throwing knives left - pick one up.\n\"");
+		CP(va("cpm \"%s\n\"", vg_Tr("^7No throwing knives left - pick one up.")));  /* i18n: vg_Tr */
 		return;
 	}
 
