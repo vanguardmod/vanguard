@@ -41,6 +41,7 @@
 #include "ui_local.h"
 #include "ui_cvars.h"           /* vanguard_diag_branding (v0.7.0.1) */
 #include "ui_vg_branding.h"     /* Phase Branding 2 (v0.7.0.1) */
+#include "ui_vg_admin.h"        /* admin menu (admin phase 2) */
 #include "../qcommon/q_oss.h"
 #include "ui_cvars.h"
 
@@ -5275,6 +5276,11 @@ void UI_RunMenuScript(char **args)
 				UI_ServersSort(sortColumn, qtrue);
 			}
 		}
+		/* VanguardMod admin menu: "uiScript vgAdmin <action> [arg]". */
+		else if (Q_stricmp(name, "vgAdmin") == 0)
+		{
+			UI_VgAdmin_Script(args);
+		}
 		else if (Q_stricmp(name, "closeingame") == 0)
 		{
 			trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_UI);
@@ -7557,6 +7563,10 @@ static int UI_FeederCount(int feederID)
 		return uiInfo.modCount;
 	case FEEDER_DEMOS:
 		return uiInfo.demos.count;
+	/* VanguardMod: admin menu feeders (ui_vg_admin.c). */
+	case FEEDER_VG_ADMINPLAYERS:
+	case FEEDER_VG_ADMINMAPS:
+		return UI_VgAdmin_FeederCount(feederID);
 	default:
 		return 0;
 	}
@@ -8171,6 +8181,10 @@ const char *UI_FeederItemText(int feederID, int index, int column, qhandle_t *ha
 		}
 		break;
 	}
+	/* VanguardMod: admin menu feeders (ui_vg_admin.c). */
+	case FEEDER_VG_ADMINPLAYERS:
+	case FEEDER_VG_ADMINMAPS:
+		return UI_VgAdmin_FeederItemText(feederID, index, column);
 	default:
 		break;
 	}
@@ -8419,6 +8433,11 @@ static void UI_FeederSelection(int feederID, int index)
 		break;
 	case FEEDER_DEMOS:
 		uiInfo.demos.index = index;
+		break;
+	/* VanguardMod: admin menu feeders (ui_vg_admin.c). */
+	case FEEDER_VG_ADMINPLAYERS:
+	case FEEDER_VG_ADMINMAPS:
+		UI_VgAdmin_FeederSelection(feederID, index);
 		break;
 	case FEEDER_PROFILES:
 		uiInfo.profileIndex = index;

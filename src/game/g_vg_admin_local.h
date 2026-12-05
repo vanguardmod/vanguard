@@ -23,6 +23,7 @@
 #include "g_local.h"
 #include "g_vanguard.h"
 #include "g_vg_admin_core.h"
+#include "bg_vg_admin_proto.h"
 
 /* Size of the buffered reply. Replies to a client are sent as "print"
  * server commands; one command must stay below MAX_STRING_CHARS
@@ -134,5 +135,76 @@ void vg_Admin_Log(const vg_admin_ctx_t *ctx, const char *result, int target, con
 
 /** @brief Per-slot warning counter for players without an id (bots). */
 int vg_Admin_BumpLocalWarn(int slot);
+
+/* -------- phase 2 helpers, implemented in g_vg_admin.c -------- */
+
+/**
+ * @brief Like vg_Admin_Target, but WITHOUT the protection rule: for
+ *        read-only or player-side commands (!finger, !report) where a
+ *        higher level of the target must not hide him. Prints the
+ *        reason and returns -1 on no/ambiguous match or a refused self
+ *        target.
+ */
+int vg_Admin_Resolve(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf);
+
+/* Results of vg_Admin_TargetAny. */
+#define VG_ADMIN_TGT_NONE    0   /* nothing usable (message printed)  */
+#define VG_ADMIN_TGT_ONLINE  1   /* *slot is a connected player        */
+#define VG_ADMIN_TGT_OFFLINE 2   /* id is a stored identity, not here  */
+
+/**
+ * @brief Target resolution that also reaches players who are not
+ *        connected: a "#id" argument (VG_ADMIN_OFFLINE_ID_MIN+ hex
+ *        digits, or the full 64) that matches no connected player is
+ *        looked up in the stored tables (vg_AdminDB_FindIdPrefix).
+ *        Every other argument resolves exactly like vg_Admin_Target /
+ *        vg_Admin_Resolve.
+ *
+ * @param protect apply the protection rule (the offline target's level
+ *                comes from the admin table) — qtrue for !ban
+ * @param slot    receives the slot for VG_ADMIN_TGT_ONLINE, else -1
+ * @param id      receives the guid_sha256 ("" for an online player
+ *                without identity)
+ * @return VG_ADMIN_TGT_*
+ */
+int vg_Admin_TargetAny(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf, qboolean protect, int *slot, char id[VG_ADMIN_ID_LEN + 1]);
+
+/**
+ * @brief vg_Admin_Log for a target that is not connected: the target
+ *        is given by id (logged as its short id, never in full) and
+ *        name.
+ */
+void vg_Admin_LogId(const vg_admin_ctx_t *ctx, const char *result, const char *id, const char *name, const char *detail);
+
+/**
+ * @brief Send "vgadm_perms <level> <commands...>" to a connected human
+ *        player (see bg_vg_admin_proto.h): drives the admin menu and
+ *        the /! tab completion on the client. Call whenever the
+ *        player's level or the levels may have changed.
+ */
+void vg_Admin_SendPerms(int slot);
+
+/** @brief Slot of the connected player with this id, or -1. */
+int vg_Admin_SlotOfId(const char *id);
+
+/** @brief Warning lifetime in seconds from vg_admin_warnexpire (0 = forever). */
+int vg_Admin_WarnSecs(void);
+
+/**
+ * @brief Whether the name history is switched on
+ *        (vg_admin_historyexpire is not "off").
+ */
+qboolean vg_Admin_HistoryOn(void);
+
+/**
+ * @brief Report cooldown of a slot: qtrue (and the cooldown restarted)
+ *        if the slot may send a report now. The console always may.
+ */
+qboolean vg_Admin_ReportAllowed(int slot);
+
+/**
+ * @brief "2026-12-05 14:03" (UTC) for a Unix time, "?" on error.
+ */
+void vg_Admin_FormatDate(int t, char *out, int size);
 
 #endif /* VANGUARD_GAME_G_VG_ADMIN_LOCAL_H */

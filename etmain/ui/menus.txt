@@ -92,6 +92,9 @@
 	loadMenu { "ui/ingame_vote_players.menu" }
 	loadMenu { "ui/ingame_vote_players_warn.menu" }
 	loadMenu { "ui/ingame_serverinfo.menu" }
+	// VANGUARD: in-game admin menu (admin phase 2), opened with
+	// /vg_adminmenu; see src/ui/ui_vg_admin.c and docs/ADMIN.md.
+	loadMenu { "ui/vg_admin.menu" }
 	loadMenu { "ui/ingame_disconnect.menu" }
 	loadMenu { "ui/ingame_messagemode.menu" }
 	loadMenu { "ui/ingame_tapout.menu" }

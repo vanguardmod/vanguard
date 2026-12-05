@@ -1,0 +1,38 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ *
+ * This file is part of VanguardMod.
+ *
+ * VanguardMod is built on ETLegacy (https://www.etlegacy.com),
+ * which is licensed under GPL-3.0-or-later.
+ */
+
+/*
+ * ui_vg_admin.h — the in-game admin menu (admin system phase 2):
+ * menu file etmain/ui/vg_admin.menu, data from cgame
+ * (src/cgame/cg_vg_admin.c), design in docs/ADMIN.md
+ * "In-game admin menu".
+ */
+
+#ifndef VANGUARD_UI_UI_VG_ADMIN_H
+#define VANGUARD_UI_UI_VG_ADMIN_H
+
+/* Console commands of the UI module (registered in ui_atoms.c). */
+void UI_VgAdmin_OpenMenu_f(void);   /* vg_adminmenu: open the menu       */
+void UI_VgAdmin_Perms_f(void);      /* vgadm_ui_perms <level> (from cgame) */
+void UI_VgAdmin_List_f(void);       /* vgadm_ui_list ... (from cgame)    */
+
+/* Feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS (menudef.h). */
+int UI_VgAdmin_FeederCount(int feederID);
+const char *UI_VgAdmin_FeederItemText(int feederID, int index, int column);
+void UI_VgAdmin_FeederSelection(int feederID, int index);
+
+/**
+ * @brief "uiScript vgAdmin <action> [arg]" from the menu: builds the
+ *        "!command <slot> ..." client command and sends it. args points
+ *        behind "vgAdmin".
+ */
+void UI_VgAdmin_Script(char **args);
+
+#endif /* VANGUARD_UI_UI_VG_ADMIN_H */

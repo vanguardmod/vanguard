@@ -118,6 +118,10 @@
 #define FEEDER_PROFILES             0x1c    // profiles
 #define FEEDER_GLINFO               0x1d    // glinfo
 #define FEEDER_CHANGELOG            0x1e    // changelog file content lines
+// VanguardMod admin menu (src/ui/ui_vg_admin.c). Kept in a range of
+// their own (0x60+) so a future upstream feeder id cannot collide.
+#define FEEDER_VG_ADMINPLAYERS      0x60    // players: slot, name, team, admin level, marks
+#define FEEDER_VG_ADMINMAPS         0x61    // installed maps for !map
 
 // display flags
 #define CG_SHOW_BLUE_TEAM_HAS_REDFLAG       0x00000001

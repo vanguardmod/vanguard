@@ -5390,8 +5390,12 @@ void ClientCommand(int clientNum)
 	}
 #endif
 
-	/* VanguardMod: "/!command" from the client console. */
-	if (cmd[0] == '!' && vg_Admin_ClientCommand(ent, cmd))
+	/* VanguardMod: "/!command" from the client console; since admin
+	 * phase 2 also "/ac <text>" (admin chat) and "vgadm_list" (the
+	 * admin menu's player list request). vg_Admin_ClientCommand
+	 * decides; the cheap first-character test keeps every other
+	 * command off this path. */
+	if ((cmd[0] == '!' || cmd[0] == 'a' || cmd[0] == 'A' || cmd[0] == 'v' || cmd[0] == 'V') && vg_Admin_ClientCommand(ent, cmd))
 	{
 		return;
 	}

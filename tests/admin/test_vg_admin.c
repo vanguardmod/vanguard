@@ -12,7 +12,10 @@
  * !setlevel rules, durations, text sanitising (the injection guard),
  * name cleaning and targeting (the anti-impersonation rule), file and
  * map name checks, the tokenizer, the rate limiter, and the database
- * text format (parse, repair, round trip, prune).
+ * text format (parse, repair, round trip, prune); phase 2: the name
+ * history (aliases, first/last seen, eviction, retention), offline
+ * "#id" lookup, name search, the new permissions/default levels and
+ * the admin menu wire protocol (bg_vg_admin_proto.c).
  *
  * Output: one "ok"/"FAIL" line per check, exit code = failures.
  */
@@ -21,6 +24,7 @@
 #include <string.h>
 
 #include "g_vg_admin_core.h"
+#include "bg_vg_admin_proto.h"
 
 static int fails  = 0;
 static int checks = 0;
@@ -61,6 +65,7 @@ static const char *ID_C = "1a2bfffffffffffffffffffffffffffffffffffffffffffffffff
 /* The database is large (fixed tables); keep it out of the stack. */
 static vg_admin_db_t db;
 static vg_admin_db_t db2;
+static char          text4k[4096];
 
 static void test_perms(void)
 {
@@ -513,6 +518,175 @@ static void test_parse_robust(void)
 	check(e == 3, "levels: unknown flag, missing number, duplicate reported");
 }
 
+/* Phase 2: new permissions in the default levels. */
+static void test_phase2_levels(void)
+{
+	vg_AdminDB_Clear(&db);
+	vg_AdminDB_DefaultLevels(&db);
+	check(vg_AdminDB_LevelHasPerm(&db, 0, VG_PERM_REPORT) && !vg_AdminDB_LevelHasPerm(&db, 0, VG_PERM_SEEN),
+	      "phase2 defaults: level 0 may report, not seen");
+	check(vg_AdminDB_LevelHasPerm(&db, 1, VG_PERM_SEEN) && !vg_AdminDB_LevelHasPerm(&db, 1, VG_PERM_FINGER),
+	      "phase2 defaults: level 1 seen, no finger");
+	check(vg_AdminDB_LevelHasPerm(&db, 2, VG_PERM_FINGER) && vg_AdminDB_LevelHasPerm(&db, 2, VG_PERM_ADMINCHAT),
+	      "phase2 defaults: level 2 finger + adminchat");
+	check(vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_ADMINCHAT) && vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_REPORT),
+	      "phase2 defaults: * includes the new permissions");
+	check(vg_Admin_PermByName("finger") == VG_PERM_FINGER && vg_Admin_PermByLetter('F') == VG_PERM_FINGER
+	      && vg_Admin_PermByLetter('E') == VG_PERM_SEEN && vg_Admin_PermByLetter('A') == VG_PERM_ADMINCHAT
+	      && vg_Admin_PermByLetter('T') == VG_PERM_REPORT, "phase2 permission names and letters");
+	check(VG_PERM_IMMUNE == VG_PERM_COUNT - 1, "immune stays the last permission");
+}
+
+/* Phase 2: name history. */
+static void test_history(void)
+{
+	vg_admin_parser_t p;
+	char              id[VG_ADMIN_ID_LEN + 1];
+	int               m[4];
+	int               i, n, e;
+
+	vg_AdminDB_Clear(&db);
+	check(vg_AdminDB_TouchPlayer(&db, ID_A, "Alpha", 100) == 2, "history: first visit = new record");
+	i = vg_AdminDB_FindPlayer(&db, ID_A);
+	check(i == 0 && db.players[0].first == 100 && db.players[0].last == 100 && db.players[0].numAliases == 1,
+	      "history: first/last/alias set");
+	check(vg_AdminDB_TouchPlayer(&db, ID_A, "Alpha", 200) == 1 && db.players[0].last == 200 && db.players[0].first == 100,
+	      "history: same name only updates last seen");
+	check(vg_AdminDB_TouchPlayer(&db, ID_A, "^1AL^7pha", 210) == 1 && !strcmp(db.players[0].aliases[0], "^1AL^7pha")
+	      && db.players[0].numAliases == 1, "history: same clean name = new spelling, no new alias");
+	check(vg_AdminDB_TouchPlayer(&db, ID_A, "Beta", 300) == 2 && !strcmp(db.players[0].aliases[0], "Beta")
+	      && !strcmp(db.players[0].aliases[1], "^1AL^7pha"), "history: new alias goes first");
+	check(vg_AdminDB_TouchPlayer(&db, ID_A, "alpha", 310) == 1 && !strcmp(db.players[0].aliases[0], "alpha")
+	      && !strcmp(db.players[0].aliases[1], "Beta") && db.players[0].numAliases == 2,
+	      "history: known alias moves to the front");
+	vg_AdminDB_TouchPlayer(&db, ID_A, "n3", 320);
+	vg_AdminDB_TouchPlayer(&db, ID_A, "n4", 330);
+	vg_AdminDB_TouchPlayer(&db, ID_A, "n5", 340);
+	vg_AdminDB_TouchPlayer(&db, ID_A, "n6", 350);
+	vg_AdminDB_TouchPlayer(&db, ID_A, "n7", 360);
+	check(db.players[0].numAliases == VG_ADMIN_MAX_ALIASES && !strcmp(db.players[0].aliases[0], "n7")
+	      && !strcmp(db.players[0].aliases[VG_ADMIN_MAX_ALIASES - 1], "alpha"), "history: oldest alias (Beta) falls off");
+	check(vg_AdminDB_TouchPlayer(&db, ID_B, "", 400) == 2 && db.players[1].numAliases == 0, "history: empty name is no alias");
+	check(vg_AdminDB_TouchPlayer(&db, "nothex", "x", 1) == 0 && db.numPlayers == 2, "history: invalid id ignored");
+	vg_AdminDB_TouchPlayer(&db, ID_B, "Bra\"vo;\n", 410);
+	checkStr(db.players[1].aliases[0], "Bra'vo,", "history: alias sanitised");
+
+	/* Round trip, together with the other tables. */
+	vg_AdminDB_AddBan(&db, ID_C, "Gamma", "r", "x", 50, 0);
+	wbuf[0] = '\0';
+	vg_AdminDB_WriteData(&db, collect, NULL);
+	vg_AdminDB_Clear(&db2);
+	e = vg_AdminDB_ParseText(&db2, wbuf, &p);
+	check(e == 0 && db2.numPlayers == 2 && db2.numBans == 1, "history: round trip counts");
+	check(!strcmp(db2.players[0].id, ID_A) && db2.players[0].first == 100 && db2.players[0].last == 360
+	      && db2.players[0].numAliases == VG_ADMIN_MAX_ALIASES && !strcmp(db2.players[0].aliases[0], "n7")
+	      && !strcmp(db2.players[0].aliases[5], "alpha"), "history: round trip fields exact, order kept");
+	check(strstr(wbuf, "1.2.3.4") == NULL && strstr(wbuf, "ip") == NULL, "history: nothing IP-like written");
+
+	/* Robust parsing of [player]. */
+	vg_AdminDB_Clear(&db2);
+	sprintf(text4k, "[player]\nid = bad\nalias = x\n[player]\nid = %s\nfirst = 50\nlast = 10\nalias = A\nalias = \nalias = B\n"
+	        "alias = C\nalias = D\nalias = E\nalias = F\nalias = G\n", ID_B);
+	e = vg_AdminDB_ParseText(&db2, text4k, &p);
+	check(e == 1 && db2.numPlayers == 1, "history parse: bad id dropped and reported");
+	check(db2.players[0].last == 50 && db2.players[0].numAliases == VG_ADMIN_MAX_ALIASES
+	      && !strcmp(db2.players[0].aliases[1], "B"), "history parse: last repaired, empty alias skipped, extra aliases ignored");
+
+	/* Retention. */
+	check(vg_AdminDB_PruneHistory(&db, 1000, 0) == 0 && db.numPlayers == 2, "history prune: 0 = keep forever");
+	check(vg_AdminDB_PruneHistory(&db, 1000, 600) == 1 && db.numPlayers == 1 && !strcmp(db.players[0].id, ID_B),
+	      "history prune: drops players not seen for expire seconds");
+
+	/* Eviction when full: the record seen longest ago goes. */
+	vg_AdminDB_Clear(&db);
+	for (i = 0; i < VG_ADMIN_MAX_PLAYERS; i++)
+	{
+		char hid[VG_ADMIN_ID_LEN + 1];
+		int  k;
+
+		for (k = 0; k < VG_ADMIN_ID_LEN; k++)
+		{
+			hid[k] = "0123456789abcdef"[(i >> ((k % 4) * 4)) & 15];
+		}
+		hid[VG_ADMIN_ID_LEN] = '\0';
+		vg_AdminDB_TouchPlayer(&db, hid, "p", i == 7 ? 5 : 1000 + i);
+	}
+	check(db.numPlayers == VG_ADMIN_MAX_PLAYERS, "history: table full");
+	vg_AdminDB_TouchPlayer(&db, ID_A, "New", 99999);
+	check(db.numPlayers == VG_ADMIN_MAX_PLAYERS && vg_AdminDB_FindPlayer(&db, ID_A) == 7, "history full: oldest record replaced");
+
+	/* Offline id lookup across tables. */
+	vg_AdminDB_Clear(&db);
+	vg_AdminDB_TouchPlayer(&db, ID_A, "Alpha", 100);
+	vg_AdminDB_SetLevel(&db, ID_A, "Alpha", 3, "c", 1);
+	vg_AdminDB_AddWarn(&db, ID_C, "Gamma", "w", "c", 1);
+	n = vg_AdminDB_FindIdPrefix(&db, "#1a2b3c4d", id);
+	check(n == 1 && !strcmp(id, ID_A), "id prefix: one identity counted once across tables");
+	n = vg_AdminDB_FindIdPrefix(&db, "1A2B3C4D", id);
+	check(n == 1, "id prefix: case-insensitive, '#' optional");
+	n = vg_AdminDB_FindIdPrefix(&db, "#1a2b", id);
+	check(n == 0, "id prefix: shorter than the short id matches nothing offline");
+	vg_AdminDB_TouchPlayer(&db, "1a2b3c4dffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "Twin", 100);
+	n = vg_AdminDB_FindIdPrefix(&db, "#1a2b3c4d", id);
+	check(n == 2, "id prefix: ambiguous prefix reports 2");
+	n = vg_AdminDB_FindIdPrefix(&db, ID_B, id);
+	check(n == 1 && !strcmp(id, ID_B), "id prefix: unknown full id is still one identity");
+	n = vg_AdminDB_FindIdPrefix(&db, "#1a2b3c4z", id);
+	check(n == 0, "id prefix: non-hex refused");
+
+	/* Name search. */
+	vg_AdminDB_Clear(&db);
+	vg_AdminDB_TouchPlayer(&db, ID_A, "^1Sniper", 100);
+	vg_AdminDB_TouchPlayer(&db, ID_A, "Other", 150);
+	vg_AdminDB_TouchPlayer(&db, ID_B, "snipe-king", 300);
+	vg_AdminDB_TouchPlayer(&db, ID_C, "Nobody", 200);
+	n = vg_AdminDB_SearchName(&db, "SNIPE", m, 4);
+	check(n == 2 && m[0] == 1 && m[1] == 0, "search: old aliases count, color/case ignored, newest first");
+	n = vg_AdminDB_SearchName(&db, "snipe", m, 1);
+	check(n == 2 && m[0] == 1, "search: count beyond max, best kept");
+	check(vg_AdminDB_SearchName(&db, "^7", m, 4) == 0, "search: empty clean needle matches nothing");
+
+	/* Known names. */
+	checkStr(vg_AdminDB_KnownName(&db, ID_A), "Other", "known name: newest alias");
+	vg_AdminDB_Clear(&db);
+	vg_AdminDB_AddBan(&db, ID_C, "Banned Guy", "r", "x", 1, 0);
+	checkStr(vg_AdminDB_KnownName(&db, ID_C), "Banned Guy", "known name: from a ban record");
+	checkStr(vg_AdminDB_KnownName(&db, ID_B), "", "known name: unknown");
+}
+
+/* Phase 2: admin menu wire protocol. */
+static void test_proto(void)
+{
+	int  slot, lvl;
+	char sid[VG_ADMPROTO_SID_LEN + 1];
+	char marks[VG_ADMPROTO_MARKS_MAX];
+	char out[64];
+
+	check(vg_AdmProto_ParseListEntry("3:5:1a2b3c4d:MW2", &slot, &lvl, sid, marks) == 0 && slot == 3 && lvl == 5
+	      && !strcmp(sid, "1a2b3c4d") && !strcmp(marks, "MW2"), "proto: valid entry");
+	check(vg_AdmProto_ParseListEntry("63:0:-:-", &slot, &lvl, sid, marks) == 0 && slot == 63 && !sid[0] && !marks[0],
+	      "proto: '-' for no id / no marks");
+	check(vg_AdmProto_ParseListEntry("64:0:-:-", &slot, &lvl, sid, marks) == -1, "proto: slot range");
+	check(vg_AdmProto_ParseListEntry("3:5:1A2B3C4D:-", &slot, &lvl, sid, marks) == -1, "proto: upper-case hex refused");
+	check(vg_AdmProto_ParseListEntry("3:5:1a2b3c4:-", &slot, &lvl, sid, marks) == -1, "proto: short id length");
+	check(vg_AdmProto_ParseListEntry("3:5:-:M;quit", &slot, &lvl, sid, marks) == -1, "proto: injection in marks refused");
+	check(vg_AdmProto_ParseListEntry("3:-1:-:-", &slot, &lvl, sid, marks) == -1, "proto: negative level refused");
+	check(vg_AdmProto_ParseListEntry("3:1000000:-:-", &slot, &lvl, sid, marks) == -1, "proto: level range");
+	check(vg_AdmProto_ParseListEntry("3:5:-", &slot, &lvl, sid, marks) == -1, "proto: missing field");
+	check(vg_AdmProto_ParseListEntry("3:5:-:-:x", &slot, &lvl, sid, marks) == -1, "proto: extra field");
+	check(vg_AdmProto_ParseListEntry(":5:-:-", &slot, &lvl, sid, marks) == -1, "proto: empty slot");
+	vg_AdmProto_FormatListEntry(7, 2, "deadbeef", "B", out, sizeof(out));
+	checkStr(out, "7:2:deadbeef:B", "proto: format");
+	vg_AdmProto_FormatListEntry(7, 0, "", "", out, sizeof(out));
+	checkStr(out, "7:0:-:-", "proto: format empty fields");
+	vg_AdmProto_FormatListEntry(7, 0, "x\";quit", "", out, sizeof(out));
+	checkStr(out, "7:0:-:-", "proto: bad short id never written");
+	check(vg_AdmProto_ParseListEntry(out, &slot, &lvl, sid, marks) == 0, "proto: format output parses");
+	check(vg_AdmProto_ValidCmdName("kick") && vg_AdmProto_ValidCmdName("spec999"), "proto: cmd names");
+	check(!vg_AdmProto_ValidCmdName("") && !vg_AdmProto_ValidCmdName("Kick") && !vg_AdmProto_ValidCmdName("a;b")
+	      && !vg_AdmProto_ValidCmdName("abcdefghijklmnopqrstuvwxyz"), "proto: bad cmd names refused");
+}
+
 int main(void)
 {
 	test_perms();
@@ -524,6 +698,9 @@ int main(void)
 	test_rate();
 	test_db();
 	test_parse_robust();
+	test_phase2_levels();
+	test_history();
+	test_proto();
 
 	printf("%d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

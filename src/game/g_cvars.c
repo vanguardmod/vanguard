@@ -354,6 +354,10 @@ vmCvar_t vg_admindb;
 vmCvar_t vg_adminlog;
 vmCvar_t vg_admin_warnexpire;
 vmCvar_t vg_admin_warnlimit;
+/* Phase 2: how long the name history of a player (guid_sha256, names,
+ * first/last visit — never an IP) is kept after his last visit;
+ * duration syntax, "perm"/"0" = forever. Read at map start. */
+vmCvar_t vg_admin_historyexpire;
 
 vmCvar_t g_debugHitboxes;
 vmCvar_t g_debugPlayerHitboxes;
@@ -711,6 +715,7 @@ cvarTable_t gameCvarTable[] =
 	{ &vg_adminlog,                       "vg_adminlog",                       "vg_admin.log",               CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	{ &vg_admin_warnexpire,               "vg_admin_warnexpire",               "1d",                         CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	{ &vg_admin_warnlimit,                "vg_admin_warnlimit",                "0",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_admin_historyexpire,            "vg_admin_historyexpire",            "90d",                        CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	// Debug
 	{ &g_debugHitboxes,                   "g_debugHitboxes",                   "0",                          CVAR_CHEAT,                                      0, qfalse, qfalse },
 	{ &g_debugPlayerHitboxes,             "g_debugPlayerHitboxes",             "0",                          0,                                               0, qfalse, qfalse },     // no need to make this CVAR_CHEAT

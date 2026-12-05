@@ -2025,6 +2025,11 @@ void G_ShutdownGame(int restart)
 
 	G_DebugCloseSkillLog();
 
+	/* VanguardMod admin system: write the name history if it changed
+	 * since the last save (it is saved lazily, see vg_Admin_Frame).
+	 * Before games.log is closed below, so a save problem is logged. */
+	vg_Admin_Shutdown();
+
 	/* VanguardMod: tear down the WolfGuard layer. Idempotent. Runs
 	 * BEFORE games.log is closed below (until v0.9.0 it ran after it):
 	 * its shutdown writes log lines — the wg_checks "checks summary"

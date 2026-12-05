@@ -224,6 +224,13 @@ static const struct
 	{ "cancelvote",  'c' },
 	{ "passvote",    'V' },
 	{ "rename",      'R' },
+	/* phase 2: letters chosen from the ones still free, with a
+	 * mnemonic where possible (F finger, sE en, A dmin chat, T ell the
+	 * admins = report) */
+	{ "finger",      'F' },
+	{ "seen",        'E' },
+	{ "adminchat",   'A' },
+	{ "report",      'T' },
 	{ "immune",      '!' }
 };
 
@@ -1042,6 +1049,7 @@ void vg_AdminDB_ClearData(vg_admin_db_t *db)
 	db->numBans    = 0;
 	db->numMutes   = 0;
 	db->numWarns   = 0;
+	db->numPlayers = 0;
 	db->nextBanNum = 1;
 }
 
@@ -1105,14 +1113,20 @@ void vg_AdminDB_DefaultLevels(vg_admin_db_t *db)
 	 * levels are independent in the file format (an admin can give a
 	 * level 1 something level 2 lacks), so the defaults show that. */
 	vg_AdminDB_ClearLevels(db);
+	/* Phase 2: "report" is for everybody (a player must be able to
+	 * call an admin), "seen" from Regular on (harmless: names and a
+	 * date), "finger" and "adminchat" from Moderator on (finger shows
+	 * warnings and aliases; adminchat also receives the reports). */
 	vg_admin_defLevel(db, 0, "Guest", "",
-	                  "help admintest time");
+	                  "help admintest time report");
 	vg_admin_defLevel(db, 1, "Regular", "",
-	                  "help admintest time listplayers");
+	                  "help admintest time report listplayers seen");
 	vg_admin_defLevel(db, 2, "Moderator", "^3Moderator ^7[n] ^3has connected",
-	                  "help admintest time listplayers kick mute warn put spec999 showbans");
+	                  "help admintest time report listplayers seen kick mute warn put spec999 showbans "
+	                  "finger adminchat");
 	vg_admin_defLevel(db, 3, "Admin", "^3Admin ^7[n] ^3has connected",
-	                  "help admintest time listplayers kick mute warn put spec999 showbans "
+	                  "help admintest time report listplayers seen kick mute warn put spec999 showbans "
+	                  "finger adminchat "
 	                  "ban unban lock shuffle swap restart map nextmap cancelvote passvote rename levlist");
 	vg_admin_defLevel(db, 4, "Senior Admin", "^3Senior Admin ^7[n] ^3has connected",
 	                  "*");
@@ -1622,6 +1636,33 @@ static void vg_admin_commit(vg_admin_db_t *db, vg_admin_parser_t *p)
 		t[(*n)++] = p->rec;
 		return;
 	}
+	case VG_ADMIN_SEC_PLAYER:
+	{
+		int i;
+
+		if (!vg_Admin_IdValid(p->pl.id))
+		{
+			vg_admin_error(p, "[player] without a valid id dropped");
+			return;
+		}
+		/* A duplicate id (hand edit) replaces the earlier record. */
+		i = vg_AdminDB_FindPlayer(db, p->pl.id);
+		if (i < 0)
+		{
+			if (db->numPlayers >= VG_ADMIN_MAX_PLAYERS)
+			{
+				vg_admin_error(p, "too many [player] records, record dropped");
+				return;
+			}
+			i = db->numPlayers++;
+		}
+		if (p->pl.last < p->pl.first)
+		{
+			p->pl.last = p->pl.first;   /* repair, not worth an error */
+		}
+		db->players[i] = p->pl;
+		return;
+	}
 	default:
 		return;
 	}
@@ -1741,6 +1782,33 @@ static void vg_admin_setKey(vg_admin_parser_t *p, const char *key, const char *v
 			}
 		}
 		return;
+	case VG_ADMIN_SEC_PLAYER:
+		if (!strcmp(key, "id"))
+		{
+			vg_admin_copy(p->pl.id, value, sizeof(p->pl.id));
+		}
+		else if (!strcmp(key, "alias"))
+		{
+			/* Repeatable key, newest first as written; extra ones
+			 * beyond VG_ADMIN_MAX_ALIASES are ignored (the oldest). */
+			if (p->pl.numAliases < VG_ADMIN_MAX_ALIASES)
+			{
+				vg_Admin_Sanitize(value, p->pl.aliases[p->pl.numAliases], sizeof(p->pl.aliases[0]));
+				if (p->pl.aliases[p->pl.numAliases][0])
+				{
+					p->pl.numAliases++;
+				}
+			}
+		}
+		else if (!strcmp(key, "first") && vg_admin_parseInt(value, &v) == 0 && v >= 0)
+		{
+			p->pl.first = v;
+		}
+		else if (!strcmp(key, "last") && vg_admin_parseInt(value, &v) == 0 && v >= 0)
+		{
+			p->pl.last = v;
+		}
+		return;
 	default:
 		return;
 	}
@@ -1794,6 +1862,10 @@ void vg_AdminDB_ParseLine(vg_admin_db_t *db, vg_admin_parser_t *p, const char *l
 		{
 			p->section = VG_ADMIN_SEC_WARN;
 		}
+		else if (!vg_admin_stricmp(s, "player"))
+		{
+			p->section = VG_ADMIN_SEC_PLAYER;
+		}
 		else
 		{
 			/* Unknown section of a newer version: skip its keys
@@ -1806,6 +1878,7 @@ void vg_AdminDB_ParseLine(vg_admin_db_t *db, vg_admin_parser_t *p, const char *l
 		memset(&p->lvl, 0, sizeof(p->lvl));
 		memset(&p->usr, 0, sizeof(p->usr));
 		memset(&p->rec, 0, sizeof(p->rec));
+		memset(&p->pl, 0, sizeof(p->pl));
 		return;
 	}
 
@@ -1931,7 +2004,8 @@ void vg_AdminDB_WriteData(const vg_admin_db_t *db, vg_admin_writefn_t fn, void *
 	int i;
 
 	fn(ctx, "# vg_admindb 1\n");
-	fn(ctx, "# VanguardMod admin database: admins, local bans, mutes, warnings.\n");
+	fn(ctx, "# VanguardMod admin database: admins, local bans, mutes, warnings,\n");
+	fn(ctx, "# name history ([player]: hashed id, names, first/last visit; no IPs).\n");
 	fn(ctx, "# Written by the server on every change (docs/ADMIN.md). Edit only\n");
 	fn(ctx, "# while the server is stopped, or run !readconfig right after.\n");
 	fn(ctx, "# Times are Unix seconds (UTC); expires = 0 means permanent.\n");
@@ -1960,6 +2034,24 @@ void vg_AdminDB_WriteData(const vg_admin_db_t *db, vg_admin_writefn_t fn, void *
 	{
 		vg_admin_writeRec(fn, ctx, "[warn]\n", &db->warns[i], 0, 0);
 	}
+	/* Name history last: it is the largest and least important part,
+	 * so the records an admin edits by hand stay at the top. Older
+	 * mod versions skip the unknown [player] section when reading. */
+	for (i = 0; i < db->numPlayers; i++)
+	{
+		const vg_admin_player_t *pl = &db->players[i];
+		int                     a;
+
+		fn(ctx, "\n");
+		fn(ctx, "[player]\n");
+		vg_admin_kv(fn, ctx, "id", pl->id);
+		vg_admin_kvInt(fn, ctx, "first", pl->first);
+		vg_admin_kvInt(fn, ctx, "last", pl->last);
+		for (a = 0; a < pl->numAliases; a++)
+		{
+			vg_admin_kv(fn, ctx, "alias", pl->aliases[a]);
+		}
+	}
 }
 
 void vg_AdminDB_WriteLevels(const vg_admin_db_t *db, vg_admin_writefn_t fn, void *ctx)
@@ -1985,4 +2077,339 @@ void vg_AdminDB_WriteLevels(const vg_admin_db_t *db, vg_admin_writefn_t fn, void
 		vg_admin_kv(fn, ctx, "letters", l->letters);
 		vg_admin_kv(fn, ctx, "flags", l->flags);
 	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Name history (phase 2)                                              */
+/* ------------------------------------------------------------------ */
+
+int vg_AdminDB_FindPlayer(const vg_admin_db_t *db, const char *id)
+{
+	int i;
+
+	if (!vg_Admin_IdValid(id))
+	{
+		return -1;
+	}
+	for (i = 0; i < db->numPlayers; i++)
+	{
+		if (!strcmp(db->players[i].id, id))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+int vg_AdminDB_TouchPlayer(vg_admin_db_t *db, const char *id, const char *name, int now)
+{
+	int               i;
+	int               a;
+	int               result = 1;
+	vg_admin_player_t *pl;
+	char              disp[VG_ADMIN_NAME_MAX];
+	char              clean[VG_ADMIN_NAME_MAX];
+
+	if (!vg_Admin_IdValid(id))
+	{
+		return 0;
+	}
+	vg_Admin_Sanitize(name ? name : "", disp, sizeof(disp));
+	vg_Admin_CleanName(disp, clean, sizeof(clean));
+
+	i = vg_AdminDB_FindPlayer(db, id);
+	if (i < 0)
+	{
+		if (db->numPlayers < VG_ADMIN_MAX_PLAYERS)
+		{
+			i = db->numPlayers++;
+		}
+		else
+		{
+			/* Full: reuse the record seen longest ago. */
+			int j;
+
+			i = 0;
+			for (j = 1; j < db->numPlayers; j++)
+			{
+				if (db->players[j].last < db->players[i].last)
+				{
+					i = j;
+				}
+			}
+		}
+		memset(&db->players[i], 0, sizeof(db->players[i]));
+		vg_admin_copy(db->players[i].id, id, sizeof(db->players[i].id));
+		db->players[i].first = now;
+		result               = 2;
+	}
+	pl       = &db->players[i];
+	pl->last = now;
+
+	if (!clean[0])
+	{
+		return result;   /* an empty/invisible name is no alias */
+	}
+
+	/* Same name (by its clean form) already known: move it to the
+	 * front and keep the newest spelling. */
+	for (a = 0; a < pl->numAliases; a++)
+	{
+		char c2[VG_ADMIN_NAME_MAX];
+
+		vg_Admin_CleanName(pl->aliases[a], c2, sizeof(c2));
+		if (!strcmp(c2, clean))
+		{
+			break;
+		}
+	}
+	if (a == 0 && pl->numAliases > 0)
+	{
+		vg_admin_copy(pl->aliases[0], disp, sizeof(pl->aliases[0]));
+		return result;
+	}
+	if (a >= pl->numAliases)
+	{
+		/* New alias: the oldest falls off when the list is full. */
+		if (pl->numAliases < VG_ADMIN_MAX_ALIASES)
+		{
+			pl->numAliases++;
+		}
+		a      = pl->numAliases - 1;
+		result = 2;
+	}
+	for (; a > 0; a--)
+	{
+		vg_admin_copy(pl->aliases[a], pl->aliases[a - 1], sizeof(pl->aliases[a]));
+	}
+	vg_admin_copy(pl->aliases[0], disp, sizeof(pl->aliases[0]));
+	return result;
+}
+
+int vg_AdminDB_PruneHistory(vg_admin_db_t *db, int now, int expireSecs)
+{
+	int i;
+	int k = 0;
+	int removed;
+
+	if (expireSecs <= 0)
+	{
+		return 0;
+	}
+	for (i = 0; i < db->numPlayers; i++)
+	{
+		if (now - db->players[i].last < expireSecs)
+		{
+			if (k != i)
+			{
+				db->players[k] = db->players[i];
+			}
+			k++;
+		}
+	}
+	removed        = db->numPlayers - k;
+	db->numPlayers = k;
+	return removed;
+}
+
+/* Collect one candidate id for vg_AdminDB_FindIdPrefix: counts it once
+ * (an identity appears in several tables) and keeps the first. */
+static void vg_admin_prefixHit(const char *id, const char *prefix, int plen, char first[VG_ADMIN_ID_LEN + 1], char second[VG_ADMIN_ID_LEN + 1], int *count)
+{
+	if (strncmp(id, prefix, (size_t)plen) != 0 || !vg_Admin_IdValid(id))
+	{
+		return;
+	}
+	if (*count >= 1 && !strcmp(first, id))
+	{
+		return;
+	}
+	if (*count >= 2 && !strcmp(second, id))
+	{
+		return;
+	}
+	if (*count == 0)
+	{
+		vg_admin_copy(first, id, VG_ADMIN_ID_LEN + 1);
+	}
+	else if (*count == 1)
+	{
+		vg_admin_copy(second, id, VG_ADMIN_ID_LEN + 1);
+	}
+	/* From the third distinct id on only "ambiguous" matters; a
+	 * third id equal to one already counted after the second can be
+	 * counted twice, which still reads as "more than one". */
+	(*count)++;
+}
+
+int vg_AdminDB_FindIdPrefix(const vg_admin_db_t *db, const char *prefix, char idOut[VG_ADMIN_ID_LEN + 1])
+{
+	char pre[VG_ADMIN_ID_LEN + 1];
+	char second[VG_ADMIN_ID_LEN + 1];
+	int  plen  = 0;
+	int  count = 0;
+	int  i;
+
+	idOut[0]  = '\0';
+	second[0] = '\0';
+	if (!prefix)
+	{
+		return 0;
+	}
+	if (*prefix == '#')
+	{
+		prefix++;
+	}
+	/* Hex only, folded to lower case (ids are stored lower-case, an
+	 * admin may type "#1A2B3C4D"). */
+	for (; prefix[plen]; plen++)
+	{
+		char c = vg_admin_lower(prefix[plen]);
+
+		if (plen >= VG_ADMIN_ID_LEN || !vg_admin_isHex(c))
+		{
+			return 0;
+		}
+		pre[plen] = c;
+	}
+	pre[plen] = '\0';
+	if (plen < VG_ADMIN_OFFLINE_ID_MIN)
+	{
+		return 0;
+	}
+
+	for (i = 0; i < db->numPlayers; i++)
+	{
+		vg_admin_prefixHit(db->players[i].id, pre, plen, idOut, second, &count);
+	}
+	for (i = 0; i < db->numAdmins; i++)
+	{
+		vg_admin_prefixHit(db->admins[i].id, pre, plen, idOut, second, &count);
+	}
+	for (i = 0; i < db->numBans; i++)
+	{
+		vg_admin_prefixHit(db->bans[i].id, pre, plen, idOut, second, &count);
+	}
+	for (i = 0; i < db->numMutes; i++)
+	{
+		vg_admin_prefixHit(db->mutes[i].id, pre, plen, idOut, second, &count);
+	}
+	for (i = 0; i < db->numWarns; i++)
+	{
+		vg_admin_prefixHit(db->warns[i].id, pre, plen, idOut, second, &count);
+	}
+	/* A full 64-digit id that is stored nowhere is still a valid
+	 * target for an offline ban (e.g. copied from the website or from
+	 * another server's log): it names exactly one identity. */
+	if (count == 0 && plen == VG_ADMIN_ID_LEN)
+	{
+		vg_admin_copy(idOut, pre, VG_ADMIN_ID_LEN + 1);
+		count = 1;
+	}
+	return count;
+}
+
+/* 1 if the clean form of hay contains the (already clean) needle. */
+static int vg_admin_cleanContains(const char *hay, const char *needle)
+{
+	char c[VG_ADMIN_NAME_MAX];
+
+	vg_Admin_CleanName(hay, c, sizeof(c));
+	return strstr(c, needle) != NULL;
+}
+
+int vg_AdminDB_SearchName(const vg_admin_db_t *db, const char *name, int *matches, int maxMatches)
+{
+	char needle[VG_ADMIN_NAME_MAX];
+	int  count = 0;
+	int  i;
+
+	vg_Admin_CleanName(name ? name : "", needle, sizeof(needle));
+	if (!needle[0])
+	{
+		return 0;
+	}
+	for (i = 0; i < db->numPlayers; i++)
+	{
+		int a;
+		int hit = 0;
+
+		for (a = 0; a < db->players[i].numAliases && !hit; a++)
+		{
+			hit = vg_admin_cleanContains(db->players[i].aliases[a], needle);
+		}
+		if (!hit)
+		{
+			continue;
+		}
+		/* Insertion into the result list, newest visit first. */
+		if (count < maxMatches)
+		{
+			int k = count;
+
+			while (k > 0 && db->players[matches[k - 1]].last < db->players[i].last)
+			{
+				matches[k] = matches[k - 1];
+				k--;
+			}
+			matches[k] = i;
+		}
+		else if (maxMatches > 0 && db->players[matches[maxMatches - 1]].last < db->players[i].last)
+		{
+			int k = maxMatches - 1;
+
+			while (k > 0 && db->players[matches[k - 1]].last < db->players[i].last)
+			{
+				matches[k] = matches[k - 1];
+				k--;
+			}
+			matches[k] = i;
+		}
+		count++;
+	}
+	return count;
+}
+
+/* Newest record of id in a record table (by created), or NULL. */
+static const vg_admin_rec_t *vg_admin_newestRec(const vg_admin_rec_t *t, int n, const char *id)
+{
+	const vg_admin_rec_t *best = NULL;
+	int                  i;
+
+	for (i = 0; i < n; i++)
+	{
+		if (!strcmp(t[i].id, id) && t[i].name[0] && (!best || t[i].created >= best->created))
+		{
+			best = &t[i];
+		}
+	}
+	return best;
+}
+
+const char *vg_AdminDB_KnownName(const vg_admin_db_t *db, const char *id)
+{
+	int                  i;
+	const vg_admin_rec_t *r;
+
+	if (!vg_Admin_IdValid(id))
+	{
+		return "";
+	}
+	i = vg_AdminDB_FindPlayer(db, id);
+	if (i >= 0 && db->players[i].numAliases > 0)
+	{
+		return db->players[i].aliases[0];
+	}
+	i = vg_AdminDB_FindAdmin(db, id);
+	if (i >= 0 && db->admins[i].name[0])
+	{
+		return db->admins[i].name;
+	}
+	if ((r = vg_admin_newestRec(db->bans, db->numBans, id)) != NULL
+	    || (r = vg_admin_newestRec(db->mutes, db->numMutes, id)) != NULL
+	    || (r = vg_admin_newestRec(db->warns, db->numWarns, id)) != NULL)
+	{
+		return r->name;
+	}
+	return "";
 }

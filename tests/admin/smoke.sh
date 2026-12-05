@@ -12,6 +12,10 @@
 # !setlevel (refused for bots), !lock/!unlock, !map (validation), the
 # prefix-less vg_adm form, vg_admin_setlevel, !readconfig — and checks
 # the replies, the server log, the admin log and the files written.
+# Phase 2: a pre-seeded name history (retention prune at load), !seen,
+# !finger (online bot and offline #id), the offline !ban #id (short and
+# full id), !ac, !report, vg_admin_historyexpire off, and the [player]
+# records written back to the database.
 #
 # Not part of CI (needs a server build and the original WET assets);
 # run by hand after changing the admin system:
@@ -23,8 +27,8 @@
 #   mod-dir    a built mod directory (build/vanguard: assets, omni-bot)
 #   etmain-dir an etmain with the WET pak0-2.pk3
 #
-# Environment: PORT (default 27992 — chosen not to collide with the
-# usual 27960 and other local test servers), KEEP_WORK=1 keeps the
+# Environment: PORT (default 27993 — chosen not to collide with the
+# usual 27960 and the other local test servers on 27990-27992), KEEP_WORK=1 keeps the
 # temp dir. Only the server started here is ever stopped (by PID).
 # Exit code 0 = all checks passed.
 
@@ -38,7 +42,7 @@ ETLDED="$(readlink -f "$1")"
 QAGAME="$(readlink -f "$2")"
 MODDIR="$(readlink -f "$3")"
 ETMAIN="$(readlink -f "$4")"
-PORT="${PORT:-27992}"
+PORT="${PORT:-27993}"
 PASS="smoke$$"
 
 # Refuse to start when the port is taken: a leftover server would
@@ -114,6 +118,28 @@ set g_warmup 5
 set vg_adminlog "vg_admin.log"
 EOF
 
+# Phase 2: seed the database with a name history — one recent player
+# with two aliases, and one whose last visit is in 1970, which the
+# 90-day retention (vg_admin_historyexpire default) must drop at load.
+NOW=$(date +%s)
+ID_ALICE="aaaaaaaa11111111222222223333333344444444555555556666666677777777"
+ID_GHOST="bbbbbbbb11111111222222223333333344444444555555556666666677777777"
+cat > "${HOME_}/vanguard/vg_admin.db" <<EOF
+# vg_admindb 1
+[player]
+id = ${ID_ALICE}
+first = $((NOW - 7200))
+last = $((NOW - 3600))
+alias = Alice
+alias = OldAlice
+
+[player]
+id = ${ID_GHOST}
+first = 1
+last = 2
+alias = Ghost
+EOF
+
 # cwd = BASE so the default omnibot_path "vanguard/omni-bot" resolves.
 ( cd "${BASE}" && exec "${ETLDED}" +set dedicated 1 +set net_port "${PORT}" \
 	+set fs_basepath "${BASE}" +set fs_homepath "${HOME_}" +set fs_game vanguard \
@@ -138,6 +164,7 @@ pass "server came up on port ${PORT}"
 LOG="$(cat "${WORK}/server.log")"
 expect "${LOG}" "vg_admin: wrote default levels to vg_adminlevels.cfg" "default levels file written"
 expect "${LOG}" "vg_admin: 6 levels, 0 admins, 0 bans" "load report"
+expect "${LOG}" "0 warnings, 1 known players" "history: seeded, the 1970 visitor pruned at load"
 [ -f "${HOME_}/vanguard/vg_adminlevels.cfg" ] && pass "levels file exists" || fail "levels file exists"
 
 # --- bots: replace Omni-bot's automatic fill by three named bots
@@ -220,7 +247,7 @@ expect "$R" "no local ban #5" "!unban unknown number"
 R="$(rcon '!levlist')"
 expect "$R" "Server Owner" "!levlist"
 R="$(rcon '!levinfo 2')"
-expect "$R" "permissions: help admintest time listplayers kick showbans mute warn put spec999" "!levinfo 2"
+expect "$R" "permissions: help admintest time listplayers kick showbans mute warn put spec999 finger seen adminchat report" "!levinfo 2 (phase 2 defaults)"
 
 # --- lock / map validation / votes
 # Console output of a command run over rcon (announcements, games.log
@@ -235,6 +262,49 @@ expect "$R" "not installed" "!map refuses a missing map"
 R="$(rcon '!cancelvote')"
 expect "$R" "no vote is running" "!cancelvote without a vote"
 
+# --- phase 2: name history, finger, offline ban, admin chat, report
+R="$(rcon '!help finger')"
+expect "$R" "permission: finger \(letter F\)" "!help finger"
+R="$(rcon '!seen alice')"
+expect "$R" "aaaaaaaa +Alice.* ago.*also: OldAlice" "!seen finds the seeded player (old aliases too)"
+R="$(rcon '!seen ghost')"
+expect "$R" "nobody with that name" "!seen: pruned player is gone"
+R="$(rcon '!finger #aaaaaaaa')"
+expect "$R" "Alice.*\(offline\)" "!finger #id: offline player"
+expect "$R" "aliases: +Alice.*OldAlice" "!finger: aliases"
+R="$(rcon "!finger ${S_AL}")"
+expect "$R" "online, slot ${S_AL}" "!finger <slot>: online"
+expect "$R" "bot or no valid cl_guid" "!finger: bot has no identity"
+R="$(rcon '!ban #aaaaaaaa 1d offline smoke')"
+expect "$R" "Alice.*\(aaaaaaaa, offline\) banned \(1d\), local ban #1" "offline !ban by short id"
+R="$(rcon '!finger #aaaaaaaa')"
+expect "$R" "banned: +local ban #1" "!finger shows the ban"
+R="$(rcon '!ban #cccccccc 1h x')"
+expect "$R" "nobody here or in the database matches" "offline !ban: unknown short id refused"
+R="$(rcon '!ban #cccc 1h x')"
+expect "$R" "at least 8 hex digits" "offline !ban: short prefix refused"
+R="$(rcon '!ban #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc 2h full id')"
+expect "$R" "offline player.*local ban #2" "offline !ban: unknown full id accepted"
+R="$(rcon '!showbans')"
+expect "$R" "#1 +aaaaaaaa" "!showbans lists the offline ban"
+rcon '!unban 2' > /dev/null
+R="$(rcon '!ac hello admins')"
+expect "$R" "\(admins\) .*console.*hello admins" "!ac reaches the console"
+R="$(rcon "!report ${S_AL} camping")"
+expect "$R" "no admin is online" "!report without admins online"
+R="$(rcon '!report')"
+expect "$R" "usage:.*!report" "!report usage"
+rcon 'set vg_admin_historyexpire off' > /dev/null
+sleep 0.3
+R="$(rcon '!seen alice')"
+expect "$R" "switched off" "vg_admin_historyexpire off disables !seen"
+rcon 'set vg_admin_historyexpire 90d' > /dev/null
+sleep 0.3
+DB="$(cat "${HOME_}/vanguard/vg_admin.db")"
+expect "$DB" "alias = OldAlice" "database keeps the history"
+expect_not "$DB" "Ghost" "database dropped the pruned player"
+expect "$DB" "reason = offline smoke" "database has the offline ban"
+
 # --- kick
 N_BEFORE=$(rcon '!listplayers' | grep -c "Smoke" || true)
 R="$(rcon "!kick ${S_3} smoke test")"
@@ -245,7 +315,7 @@ N_AFTER=$(rcon '!listplayers' | grep -c "Smoke" || true)
 
 # --- readconfig + files
 R="$(rcon '!readconfig')"
-expect "$R" "6 levels, 0 admins, 0 bans" "!readconfig"
+expect "$R" "6 levels, 0 admins, 1 bans" "!readconfig"
 ALOG="${HOME_}/vanguard/vg_admin.log"
 if [ -f "${ALOG}" ]; then
 	A="$(cat "${ALOG}")"
@@ -253,6 +323,10 @@ if [ -f "${ALOG}" ]; then
 	expect "$A" " put ok " "admin log: put line"
 	expect "$A" " mute ok " "admin log: mute line"
 	expect "$A" " ban failed .* args=\"no identity\"" "admin log: refused ban"
+	expect "$A" " ban ok .*target=\"Alice\" target_id=aaaaaaaa args=\"offline #1 1d offline smoke\"" "admin log: offline ban (short id only)"
+	expect "$A" " ac ok .*args=\"hello admins\"" "admin log: admin chat"
+	expect "$A" " report ok .*target=\"SmokeAllies\".*args=\"camping\"" "admin log: report"
+	expect_not "$A" "${ID_ALICE}" "admin log: never a full id"
 else
 	fail "admin log written"
 fi

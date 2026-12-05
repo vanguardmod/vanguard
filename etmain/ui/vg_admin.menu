@@ -1,0 +1,147 @@
+// VanguardMod in-game admin menu (admin system phase 2).
+//
+// Opened with the console command /vg_adminmenu (bind a key:
+// "bind F9 vg_adminmenu"); only for players the server reports with an
+// admin level > 0. Code: src/ui/ui_vg_admin.c (uiScript vgAdmin ...,
+// feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS), data from
+// cgame (src/cgame/cg_vg_admin.c). Design: docs/ADMIN.md.
+//
+// Every button sends a normal "!command <slot> ..." to the server, so
+// the server checks permission, protection, rate limit and logs it
+// like a typed command. A button for a command the admin may not use
+// simply answers "no permission" in the console.
+//
+// Texts are English; the UI translates every menu text at load time
+// through the mod catalog (cl_lang), German comes from the .po file.
+
+#include "ui/menudef.h"
+#include "ui/menumacros.h"
+
+// Defines //
+#define WINDOW_X		16
+#define WINDOW_Y		16
+#define WINDOW_WIDTH	608
+#define WINDOW_HEIGHT	448
+#define GROUP_NAME		"grpVgAdmin"
+
+// Columns: player list (left), player actions (middle), match (right)
+#define LIST_X			6
+#define LIST_W			300
+#define COL2_X			312
+#define COL2_W			140
+#define COL3_X			458
+#define COL3_W			144
+#define BTN_H			14
+#define BTN_STEP		17
+
+menuDef {
+	name		"vg_admin"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onOpen {
+		uiScript vgAdmin refresh
+	}
+
+	onEsc {
+		uiScript closeingame
+	}
+
+// Window //
+	WINDOW( _("ADMIN"), 94)
+
+// Own level (from the server) //
+	LABEL( LIST_X, 30, 120, 12, _("Your admin level:"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( LIST_X+122, 30, 40, 12, "ui_vg_adminlevel", .2, ITEM_ALIGN_LEFT, 0, 9 )
+
+// Column headers //
+	LABEL( LIST_X+2, 44, 20, 10, _("#"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( LIST_X+24, 44, 150, 10, _("Name"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( LIST_X+196, 44, 26, 10, _("Team"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( LIST_X+226, 44, 30, 10, _("Level"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( LIST_X+258, 44, 40, 10, _("Marks"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+
+// Player list: slot, name, team, admin level, marks (M muted, W<n> warnings, B bot) //
+	itemDef {
+		name			"vgAdminPlayers"
+		group			GROUP_NAME
+		rect			LIST_X 56 LIST_W 250
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.2
+		textaligny		-3
+		forecolor		.6 .6 .6 1
+		outlinecolor	.5 .5 .5 .4
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINPLAYERS
+		elementtype		LISTBOX_TEXT
+		elementwidth	300
+		elementheight	12
+		columns			5	2 20 3	24 170 20	196 28 3	226 30 6	258 40 6
+		visible			1
+	}
+
+// Inputs used by the player actions //
+	EDITFIELDLEFT( LIST_X, 312, LIST_W, 12, _("Reason:"), .2, 9, "ui_vg_adm_reason", 100, 36, _("Reason for kick, ban, mute and warn (optional for kick, ban and mute)") )
+	MULTI( LIST_X, 328, LIST_W, 12, _("Duration:"), .2, 9, "ui_vg_adm_duration", cvarStrList { "10 minutes"; "10m"; "30 minutes"; "30m"; "1 hour"; "1h"; "1 day"; "1d"; "1 week"; "1w"; "Permanent"; "perm" }, _("Duration for ban and mute (permanent bans need the permban permission)") )
+	EDITFIELDLEFT( LIST_X, 344, LIST_W, 12, _("New name:"), .2, 9, "ui_vg_adm_newname", 35, 36, _("New name for RENAME") )
+
+	LABEL( LIST_X, 364, LIST_W, 40, _("Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+
+// Player actions //
+	LABEL( COL2_X, 30, COL2_W, 12, _("PLAYER"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	BUTTONEXT( COL2_X, 46+0*BTN_STEP, COL2_W, BTN_H, _("FINGER"), .24, 11, uiScript vgAdmin finger, tooltip _("Level, id, last seen, aliases, warnings (in the console)") )
+	BUTTONEXT( COL2_X, 46+1*BTN_STEP, COL2_W, BTN_H, _("KICK"), .24, 11, uiScript vgAdmin kick, tooltip _("Kick the selected player (reason optional)") )
+	BUTTONEXT( COL2_X, 46+2*BTN_STEP, COL2_W, BTN_H, _("BAN"), .24, 11, uiScript vgAdmin ban, tooltip _("Ban the selected player for the chosen duration") )
+	BUTTONEXT( COL2_X, 46+3*BTN_STEP, COL2_W, BTN_H, _("MUTE"), .24, 11, uiScript vgAdmin mute, tooltip _("Mute the selected player for the chosen duration") )
+	BUTTONEXT( COL2_X, 46+4*BTN_STEP, COL2_W, BTN_H, _("UN-MUTE"), .24, 11, uiScript vgAdmin unmute, tooltip _("Lift the mute of the selected player") )
+	BUTTONEXT( COL2_X, 46+5*BTN_STEP, COL2_W, BTN_H, _("WARN"), .24, 11, uiScript vgAdmin warn, tooltip _("Warn the selected player (uses the reason)") )
+	BUTTONEXT( COL2_X, 46+6*BTN_STEP, COL2_W, BTN_H, _("PUT AXIS"), .24, 11, uiScript vgAdmin put r, tooltip _("Move the selected player to the Axis team") )
+	BUTTONEXT( COL2_X, 46+7*BTN_STEP, COL2_W, BTN_H, _("PUT ALLIES"), .24, 11, uiScript vgAdmin put b, tooltip _("Move the selected player to the Allied team") )
+	BUTTONEXT( COL2_X, 46+8*BTN_STEP, COL2_W, BTN_H, _("PUT SPEC"), .24, 11, uiScript vgAdmin put s, tooltip _("Move the selected player to the spectators") )
+	BUTTONEXT( COL2_X, 46+9*BTN_STEP, COL2_W, BTN_H, _("RENAME"), .24, 11, uiScript vgAdmin rename, tooltip _("Give the selected player the new name") )
+	BUTTONEXT( COL2_X, 46+11*BTN_STEP, COL2_W, BTN_H, _("REFRESH"), .24, 11, uiScript vgAdmin refresh, tooltip _("Reload levels and marks from the server") )
+	BUTTONEXT( COL2_X, 46+12*BTN_STEP, COL2_W, BTN_H, _("LIST PLAYERS"), .24, 11, uiScript vgAdmin listplayers, tooltip _("Print !listplayers in the console (short ids)") )
+	BUTTONEXT( COL2_X, 46+13*BTN_STEP, COL2_W, BTN_H, _("SHOW BANS"), .24, 11, uiScript vgAdmin showbans, tooltip _("Print the local bans in the console") )
+
+// Match controls //
+	LABEL( COL3_X, 30, COL3_W, 12, _("MATCH"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	BUTTONEXT( COL3_X, 46+0*BTN_STEP, COL3_W, BTN_H, _("RESTART MAP"), .24, 11, uiScript vgAdmin restart, tooltip _("Restart the current map") )
+	BUTTONEXT( COL3_X, 46+1*BTN_STEP, COL3_W, BTN_H, _("NEXT MAP"), .24, 11, uiScript vgAdmin nextmap, tooltip _("Go to the next map of the rotation") )
+	BUTTONEXT( COL3_X, 46+2*BTN_STEP, COL3_W, BTN_H, _("LOCK TEAMS"), .24, 11, uiScript vgAdmin lock, tooltip _("Lock both teams") )
+	BUTTONEXT( COL3_X, 46+3*BTN_STEP, COL3_W, BTN_H, _("UNLOCK TEAMS"), .24, 11, uiScript vgAdmin unlock, tooltip _("Unlock both teams") )
+	BUTTONEXT( COL3_X, 46+4*BTN_STEP, COL3_W, BTN_H, _("SHUFFLE TEAMS"), .24, 11, uiScript vgAdmin shuffle, tooltip _("Shuffle the teams by XP (restarts the map)") )
+	BUTTONEXT( COL3_X, 46+5*BTN_STEP, COL3_W, BTN_H, _("SWAP TEAMS"), .24, 11, uiScript vgAdmin swap, tooltip _("Swap the teams") )
+	BUTTONEXT( COL3_X, 46+6*BTN_STEP, COL3_W, BTN_H, _("CANCEL VOTE"), .24, 11, uiScript vgAdmin cancelvote, tooltip _("Cancel the running vote") )
+	BUTTONEXT( COL3_X, 46+7*BTN_STEP, COL3_W, BTN_H, _("PASS VOTE"), .24, 11, uiScript vgAdmin passvote, tooltip _("Pass the running vote") )
+	BUTTONEXT( COL3_X, 46+8*BTN_STEP, COL3_W, BTN_H, _("SPEC 999"), .24, 11, uiScript vgAdmin spec999, tooltip _("Move players with ping 999 to the spectators") )
+
+// Map list (installed maps) + change //
+	LABEL( COL3_X, 46+9*BTN_STEP+2, COL3_W, 12, _("MAPS"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name			"vgAdminMaps"
+		group			GROUP_NAME
+		rect			COL3_X $evalint(46+10*BTN_STEP) COL3_W 160
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.2
+		textaligny		-3
+		forecolor		.6 .6 .6 1
+		outlinecolor	.5 .5 .5 .4
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINMAPS
+		elementtype		LISTBOX_TEXT
+		elementwidth	144
+		elementheight	12
+		columns			1 2 140 24
+		visible			1
+	}
+	BUTTONEXT( COL3_X, $evalint(46+10*BTN_STEP+164), COL3_W, BTN_H, _("CHANGE MAP"), .24, 11, uiScript vgAdmin map, tooltip _("Change to the selected map") )
+
+// Close //
+	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("CLOSE"), .3, 14, uiScript closeingame )
+}

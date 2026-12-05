@@ -12,7 +12,8 @@
  * g_vg_admin_cmds.c — the moderation and match commands of the admin
  * system (kick, ban, unban, showbans, mute, unmute, warn, put, spec999,
  * lock, unlock, shuffle, swap, restart, map, nextmap, cancelvote,
- * passvote, rename). Dispatch, permissions, rate limit, targeting and
+ * passvote, rename; phase 2: finger, seen, ac, report and the offline
+ * form of ban). Dispatch, permissions, rate limit, targeting and
  * logging are in g_vg_admin.c; the decisions (durations, protection,
  * sanitising) in the SDK-free core g_vg_admin_core.c. Design:
  * docs/ADMIN.md.
@@ -42,16 +43,11 @@ static void vg_admin_reason(const vg_admin_ctx_t *ctx, int i, const char *def, c
 	}
 }
 
-/* Warning lifetime in seconds from vg_admin_warnexpire (0 = forever). */
+/* Warning lifetime in seconds from vg_admin_warnexpire (0 = forever).
+ * Since phase 2 shared with g_vg_admin.c (vgadm_list, !finger). */
 static int vg_admin_warnSecs(void)
 {
-	int secs;
-
-	if (vg_Admin_ParseDuration(vg_admin_warnexpire.string, &secs) != 0)
-	{
-		return 0;
-	}
-	return secs;
+	return vg_Admin_WarnSecs();
 }
 
 /* ------------------------------------------------------------------ */
@@ -90,6 +86,42 @@ static void vg_admin_cmdKick(vg_admin_ctx_t *ctx)
 /* !ban / !unban / !showbans                                           */
 /* ------------------------------------------------------------------ */
 
+/* Phase 2: ban an identity that is not connected (!ban #<id> ...).
+ * The decisions (duration, permban, protection) were made by the
+ * caller exactly as for a connected player; here only the record is
+ * written. Nobody is dropped; the ban applies at his next connect. */
+static void vg_admin_banOffline(vg_admin_ctx_t *ctx, const char *id, int kind, int secs, int reasonArg)
+{
+	char reason[VG_ADMIN_REASON_MAX];
+	char nm[VG_ADMIN_NAME_MAX];
+	char dur[32];
+	char sid[VG_ADMIN_SHORTID_LEN + 1];
+	int  now = vg_Admin_Now();
+	int  num;
+
+	Q_strncpyz(nm, vg_AdminDB_KnownName(vg_Admin_DB(), id), sizeof(nm));
+	if (!nm[0])
+	{
+		Q_strncpyz(nm, "(offline player)", sizeof(nm));
+	}
+	vg_admin_reason(ctx, reasonArg, "banned by an admin", reason, sizeof(reason));
+	num = vg_AdminDB_AddBan(vg_Admin_DB(), id, nm, reason, ctx->name, now, kind == 1 ? 0 : vg_Admin_ExpiryFrom(now, secs));
+	if (num < 0)
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "failed: the ban table is full (%d); remove old bans with !unban", "ban", VG_ADMIN_MAX_BANS);
+		vg_Admin_LogId(ctx, "failed", id, nm, "ban table full");
+		return;
+	}
+	vg_Admin_SaveDB();
+	vg_Admin_FormatDuration(kind == 1 ? 0 : secs, dur, sizeof(dur));
+	vg_Admin_ShortId(id, sid);
+	vg_Admin_LogId(ctx, "ok", id, nm, va("offline #%d %s %s", num, dur, reason));
+	/* Not announced to everybody: the player is not here, and naming
+	 * an absent player in public chat helps nobody. The issuer gets
+	 * the confirmation with ban number and short id. */
+	vg_Admin_Reply(ctx, VG_ADMIN_PFX "%s^7 (%s, offline) banned (%s), local ban #%d: %s", "ban", nm, sid, dur, num, reason);
+}
+
 static void vg_admin_cmdBan(vg_admin_ctx_t *ctx)
 {
 	int        t;
@@ -102,10 +134,12 @@ static void vg_admin_cmdBan(vg_admin_ctx_t *ctx)
 	char       nm[VG_ADMIN_NAME_MAX];
 	char       dur[32];
 	const char *id;
+	int        kindT;
+	char       offId[VG_ADMIN_ID_LEN + 1];
 
 	if (ctx->args.argc < 2)
 	{
-		vg_Admin_Reply(ctx, "^3usage:^7 !ban <player> [duration] [reason]   duration: 30m 2h 7d 1w ... or perm");
+		vg_Admin_Reply(ctx, "^3usage:^7 !ban <player|#id> [duration] [reason]   duration: 30m 2h 7d 1w ... or perm");
 		return;
 	}
 
@@ -141,9 +175,18 @@ static void vg_admin_cmdBan(vg_admin_ctx_t *ctx)
 		return;
 	}
 
-	t = vg_Admin_Target(ctx, 1, qfalse);
-	if (t < 0)
+	/* Phase 2: "#id" also reaches players who are not connected (from
+	 * !seen, !finger, the log or the website). The protection rule
+	 * applies to them as well: their level comes from the admin
+	 * table. */
+	kindT = vg_Admin_TargetAny(ctx, 1, qfalse, qtrue, &t, offId);
+	if (kindT == VG_ADMIN_TGT_NONE)
 	{
+		return;
+	}
+	if (kindT == VG_ADMIN_TGT_OFFLINE)
+	{
+		vg_admin_banOffline(ctx, offId, kind, secs, reasonArg);
 		return;
 	}
 	vg_Admin_SlotName(t, nm, sizeof(nm));
@@ -677,13 +720,325 @@ static void vg_admin_cmdRename(vg_admin_ctx_t *ctx)
 }
 
 /* ------------------------------------------------------------------ */
+/* Phase 2: !finger / !seen                                            */
+/* ------------------------------------------------------------------ */
+
+/* Ages for "last seen": "3d 4h ago", "now". */
+static void vg_admin_ago(int then, int now, char *out, int size)
+{
+	char d[32];
+
+	if (then <= 0)
+	{
+		Q_strncpyz(out, "?", size);
+		return;
+	}
+	if (now - then < 60)
+	{
+		Q_strncpyz(out, "just now", size);
+		return;
+	}
+	vg_Admin_FormatDuration(now - then, d, sizeof(d));
+	Com_sprintf(out, size, "%s ago", d);
+}
+
+/* The aliases of a history record as one line: "a, b, c". */
+static void vg_admin_aliasLine(const vg_admin_player_t *pl, int from, char *out, int size)
+{
+	int a;
+
+	out[0] = '\0';
+	for (a = from; a < pl->numAliases; a++)
+	{
+		if (out[0])
+		{
+			Q_strcat(out, size, "^7, ");
+		}
+		Q_strcat(out, size, pl->aliases[a]);
+	}
+}
+
+static void vg_admin_cmdFinger(vg_admin_ctx_t *ctx)
+{
+	vg_admin_db_t *db = vg_Admin_DB();
+	int           t;
+	int           kind;
+	int           lvl;
+	int           li;
+	int           now = vg_Admin_Now();
+	int           i;
+	char          id[VG_ADMIN_ID_LEN + 1];
+	char          nm[VG_ADMIN_NAME_MAX];
+	char          sid[VG_ADMIN_SHORTID_LEN + 1];
+	char          where[48];
+
+	if (ctx->args.argc < 2)
+	{
+		vg_Admin_Reply(ctx, "^3usage:^7 !finger <player|#id>");
+		return;
+	}
+	/* Read-only: no protection rule (a higher level must not hide
+	 * someone from a moderator's look-up), self allowed. */
+	kind = vg_Admin_TargetAny(ctx, 1, qtrue, qfalse, &t, id);
+	if (kind == VG_ADMIN_TGT_NONE)
+	{
+		return;
+	}
+	if (kind == VG_ADMIN_TGT_ONLINE)
+	{
+		vg_Admin_SlotName(t, nm, sizeof(nm));
+		lvl = vg_Admin_SlotLevel(t);
+		Com_sprintf(where, sizeof(where), "online, slot %d", t);
+	}
+	else
+	{
+		Q_strncpyz(nm, vg_AdminDB_KnownName(db, id), sizeof(nm));
+		lvl = vg_AdminDB_LevelOf(db, id);
+		Q_strncpyz(where, "offline", sizeof(where));
+	}
+	li = vg_AdminDB_FindLevel(db, lvl);
+	vg_Admin_Reply(ctx, VG_ADMIN_PFX "%s^7 (%s)", "finger", nm[0] ? nm : "(unknown name)", where);
+	vg_Admin_Reply(ctx, "  level:    %d %s^7", lvl, li >= 0 ? db->levels[li].name : "(undefined)");
+	if (!id[0])
+	{
+		/* Online without identity: only the session counter exists. */
+		vg_Admin_Reply(ctx, "  id:       - (bot or no valid cl_guid: nothing is stored)");
+		/* Session warnings of id-less players are shown by
+		 * !listplayers (W<n>); nothing else exists to show here. */
+		return;
+	}
+	vg_Admin_ShortId(id, sid);
+	vg_Admin_Reply(ctx, "  id:       %s", sid);
+
+	i = vg_AdminDB_FindPlayer(db, id);
+	if (i >= 0)
+	{
+		char d1[32];
+		char d2[32];
+		char ago[40];
+		char al[512];
+
+		vg_Admin_FormatDate(db->players[i].first, d1, sizeof(d1));
+		vg_Admin_FormatDate(db->players[i].last, d2, sizeof(d2));
+		vg_admin_ago(db->players[i].last, now, ago, sizeof(ago));
+		vg_Admin_Reply(ctx, "  seen:     first %s UTC, last %s UTC (%s)", d1, d2, ago);
+		vg_admin_aliasLine(&db->players[i], 0, al, sizeof(al));
+		vg_Admin_Reply(ctx, "  aliases:  %s^7", al[0] ? al : "(none)");
+	}
+	else
+	{
+		vg_Admin_Reply(ctx, "  seen:     no name history stored");
+	}
+
+	vg_Admin_Reply(ctx, "  warnings: %d active", vg_AdminDB_CountWarns(db, id, now, vg_admin_warnSecs()));
+
+	i = vg_AdminDB_FindMute(db, id, now);
+	if (i >= 0)
+	{
+		char left[32];
+
+		if (db->mutes[i].expires == 0)
+		{
+			Q_strncpyz(left, "until unmuted", sizeof(left));
+		}
+		else
+		{
+			vg_Admin_FormatDuration(db->mutes[i].expires - now, left, sizeof(left));
+		}
+		vg_Admin_Reply(ctx, "  muted:    %s, by %s^7: %s", left, db->mutes[i].by, db->mutes[i].reason);
+	}
+	i = vg_AdminDB_FindBan(db, id, now);
+	if (i >= 0)
+	{
+		char left[32];
+
+		if (db->bans[i].expires == 0)
+		{
+			Q_strncpyz(left, "permanent", sizeof(left));
+		}
+		else
+		{
+			vg_Admin_FormatDuration(db->bans[i].expires - now, left, sizeof(left));
+		}
+		vg_Admin_Reply(ctx, "  banned:   local ban #%d (%s), by %s^7: %s", db->bans[i].num, left, db->bans[i].by, db->bans[i].reason);
+	}
+}
+
+/* Most !seen results per answer: enough to find someone, short enough
+ * for one reply chunk. */
+#define VG_ADMIN_SEEN_MAX 5
+
+/* One !seen line for history record i. */
+static void vg_admin_seenLine(vg_admin_ctx_t *ctx, int i, int now)
+{
+	const vg_admin_player_t *pl = &vg_Admin_DB()->players[i];
+	char                    sid[VG_ADMIN_SHORTID_LEN + 1];
+	char                    when[48];
+	char                    al[256];
+	int                     slot = vg_Admin_SlotOfId(pl->id);
+
+	vg_Admin_ShortId(pl->id, sid);
+	if (slot >= 0)
+	{
+		Com_sprintf(when, sizeof(when), "online now (slot %d)", slot);
+	}
+	else
+	{
+		vg_admin_ago(pl->last, now, when, sizeof(when));
+	}
+	vg_admin_aliasLine(pl, 1, al, sizeof(al));
+	vg_Admin_Reply(ctx, "  %-8s %s^7 - %s%s%s^7", sid, pl->numAliases > 0 ? pl->aliases[0] : "?", when,
+	               al[0] ? " - also: " : "", al);
+}
+
+static void vg_admin_cmdSeen(vg_admin_ctx_t *ctx)
+{
+	vg_admin_db_t *db = vg_Admin_DB();
+	int           m[VG_ADMIN_SEEN_MAX];
+	int           n;
+	int           i;
+	int           now = vg_Admin_Now();
+
+	if (ctx->args.argc < 2)
+	{
+		vg_Admin_Reply(ctx, "^3usage:^7 !seen <name|#id>");
+		return;
+	}
+	if (!vg_Admin_HistoryOn())
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "the name history is switched off on this server (vg_admin_historyexpire off)", "seen");
+		return;
+	}
+	if (ctx->args.argv[1][0] == '#')
+	{
+		char id[VG_ADMIN_ID_LEN + 1];
+
+		n = vg_AdminDB_FindIdPrefix(db, ctx->args.argv[1], id);
+		i = n == 1 ? vg_AdminDB_FindPlayer(db, id) : -1;
+		if (i < 0)
+		{
+			vg_Admin_Reply(ctx, VG_ADMIN_PFX "%s", "seen", n > 1 ? "more than one stored player has that id, give more digits"
+			               : "no name history for that id (at least 8 hex digits)");
+			return;
+		}
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "id  name - last seen", "seen");
+		vg_admin_seenLine(ctx, i, now);
+		return;
+	}
+	/* The rest of the line is the name, so "!seen Big Boss" works
+	 * without quotes. */
+	n = vg_AdminDB_SearchName(db, vg_Admin_ArgsRest(&ctx->args, 1), m, VG_ADMIN_SEEN_MAX);
+	if (n == 0)
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "nobody with that name in the history", "seen");
+		return;
+	}
+	vg_Admin_Reply(ctx, VG_ADMIN_PFX "id  name - last seen (%d match%s, newest first)", "seen", n, n == 1 ? "" : "es");
+	for (i = 0; i < n && i < VG_ADMIN_SEEN_MAX; i++)
+	{
+		vg_admin_seenLine(ctx, m[i], now);
+	}
+	if (n > VG_ADMIN_SEEN_MAX)
+	{
+		vg_Admin_Reply(ctx, "  ... %d more; use a longer part of the name", n - VG_ADMIN_SEEN_MAX);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Phase 2: admin chat and reports                                     */
+/* ------------------------------------------------------------------ */
+
+/* Send a chat line to every connected human whose level holds the
+ * adminchat permission. Returns how many received it. The text is
+ * sanitised by the caller. */
+static int vg_admin_toAdmins(const char *text)
+{
+	int i;
+	int n = 0;
+
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		if (level.clients[i].pers.connected != CON_CONNECTED || (g_entities[i].r.svFlags & SVF_BOT))
+		{
+			continue;
+		}
+		if (!vg_AdminDB_LevelHasPerm(vg_Admin_DB(), vg_Admin_SlotLevel(i), VG_PERM_ADMINCHAT))
+		{
+			continue;
+		}
+		trap_SendServerCommand(i, va("chat \"%s\"", text));
+		n++;
+	}
+	/* The server console always reads along (and so does rcon's log). */
+	G_Printf("%s\n", text);
+	return n;
+}
+
+static void vg_admin_cmdAc(vg_admin_ctx_t *ctx)
+{
+	char msg[VG_ADMIN_REASON_MAX];
+
+	vg_Admin_Sanitize(vg_Admin_ArgsRest(&ctx->args, 1), msg, sizeof(msg));
+	if (!msg[0])
+	{
+		vg_Admin_Reply(ctx, "^3usage:^7 !ac <message>   (or /ac <message>)");
+		return;
+	}
+	/* "(admins)" tag in cyan so it never looks like public chat. The
+	 * issuer holds adminchat (that is why he got here) and so sees his
+	 * own line like everybody else; the console only via G_Printf. */
+	vg_admin_toAdmins(va("^5(admins) ^7%s^7: ^5%s", ctx->name, msg));
+	vg_Admin_Log(ctx, "ok", -1, msg);
+}
+
+static void vg_admin_cmdReport(vg_admin_ctx_t *ctx)
+{
+	int  t;
+	int  n;
+	char reason[VG_ADMIN_REASON_MAX];
+	char nm[VG_ADMIN_NAME_MAX];
+	char sid[VG_ADMIN_SHORTID_LEN + 1];
+
+	if (ctx->args.argc < 3)
+	{
+		vg_Admin_Reply(ctx, "^3usage:^7 !report <player> <reason>   (slot numbers: /players or the scoreboard)");
+		return;
+	}
+	/* No protection rule: reporting an admin must be possible. No
+	 * self-report (pointless, and a cheap way to ping the admins). */
+	t = vg_Admin_Resolve(ctx, 1, qfalse);
+	if (t < 0)
+	{
+		return;
+	}
+	if (!vg_Admin_ReportAllowed(ctx->clientNum))
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "one report per 30 seconds, please", "report");
+		return;
+	}
+	vg_admin_reason(ctx, 2, "", reason, sizeof(reason));
+	vg_Admin_SlotName(t, nm, sizeof(nm));
+	vg_Admin_ShortId(vg_Admin_SlotId(t), sid);
+	n = vg_admin_toAdmins(va("^1(report) ^7%s^7 reports ^7%s^7 (slot %d, %s): ^3%s", ctx->name, nm, t, sid, reason));
+	vg_Admin_Log(ctx, "ok", t, reason);
+	if (n > 0)
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "thank you, %d admin%s received your report", "report", n, n == 1 ? "" : "s");
+	}
+	else
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "thank you; no admin is online, your report was logged for later", "report");
+	}
+}
+
+/* ------------------------------------------------------------------ */
 /* Table                                                               */
 /* ------------------------------------------------------------------ */
 
 const vg_admin_cmd_t vg_admin_modCmds[] =
 {
 	{ "kick",       VG_PERM_KICK,       vg_admin_cmdKick,       "<player> [reason]",            "remove a player from the server (no ban)" },
-	{ "ban",        VG_PERM_BAN,        vg_admin_cmdBan,        "<player> [duration] [reason]", "local ban; without duration permanent (needs permban)" },
+	{ "ban",        VG_PERM_BAN,        vg_admin_cmdBan,        "<player|#id> [duration] [reason]", "local ban; without duration permanent (needs permban); #id also bans offline players" },
 	{ "unban",      VG_PERM_UNBAN,      vg_admin_cmdUnban,      "<ban number>",                 "remove a local ban (numbers: !showbans)" },
 	{ "showbans",   VG_PERM_SHOWBANS,   vg_admin_cmdShowbans,   "[page]",                       "list the local bans" },
 	{ "mute",       VG_PERM_MUTE,       vg_admin_cmdMute,       "<player> [duration] [reason]", "mute chat and voice chat, also after reconnect" },
@@ -700,7 +1055,12 @@ const vg_admin_cmd_t vg_admin_modCmds[] =
 	{ "nextmap",    VG_PERM_NEXTMAP,    vg_admin_cmdNextmap,    "",                             "go to the next map of the rotation" },
 	{ "cancelvote", VG_PERM_CANCELVOTE, vg_admin_cmdCancelvote, "",                             "cancel the running vote" },
 	{ "passvote",   VG_PERM_PASSVOTE,   vg_admin_cmdPassvote,   "",                             "pass the running vote" },
-	{ "rename",     VG_PERM_RENAME,     vg_admin_cmdRename,     "<player> <new name>",          "change a player's name" }
+	{ "rename",     VG_PERM_RENAME,     vg_admin_cmdRename,     "<player> <new name>",          "change a player's name" },
+	/* phase 2 */
+	{ "finger",     VG_PERM_FINGER,     vg_admin_cmdFinger,     "<player|#id>",                 "level, id, first/last seen, aliases, warnings, mute/ban of a player" },
+	{ "seen",       VG_PERM_SEEN,       vg_admin_cmdSeen,       "<name|#id>",                   "when a player was last here (searches all known names)" },
+	{ "ac",         VG_PERM_ADMINCHAT,  vg_admin_cmdAc,         "<message>",                    "chat with the online admins only (also /ac)" },
+	{ "report",     VG_PERM_REPORT,     vg_admin_cmdReport,     "<player> <reason>",            "report a player to the online admins" }
 };
 
 const int vg_admin_numModCmds = (int)(sizeof(vg_admin_modCmds) / sizeof(vg_admin_modCmds[0]));

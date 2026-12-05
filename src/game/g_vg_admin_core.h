@@ -54,6 +54,24 @@
 #define VG_ADMIN_MAX_MUTES       256
 #define VG_ADMIN_MAX_WARNS       1024
 
+/* Name history (phase 2): one record per identity that was ever seen
+ * on this server, with its most recent names. 2048 records of 6
+ * aliases are about 0.6 MiB — enough for months of a busy public
+ * server once vg_admin_historyexpire drops visitors who did not come
+ * back. When the table is full the record seen longest ago is
+ * replaced (history is advisory; a new visitor matters more than the
+ * oldest one). VG_ADMIN_MAX_ALIASES names per identity: the newest
+ * first, the oldest falls off. */
+#define VG_ADMIN_MAX_PLAYERS     2048
+#define VG_ADMIN_MAX_ALIASES     6
+
+/* Minimum number of hex characters for a "#id" target that is not
+ * connected (offline !ban, !finger, !seen). Online targets accept 4
+ * (the connected set is small); for the whole history a prefix must
+ * be as long as the short id shown everywhere, so a typo cannot hit
+ * some other stored player by accident. */
+#define VG_ADMIN_OFFLINE_ID_MIN  VG_ADMIN_SHORTID_LEN
+
 /* The console/rcon acts above every level. INT_MAX is not used so
  * that "level + 1" style arithmetic in callers can never overflow. */
 #define VG_ADMIN_CONSOLE_LEVEL   1000000000
@@ -115,6 +133,14 @@ typedef enum
 	VG_PERM_CANCELVOTE,
 	VG_PERM_PASSVOTE,
 	VG_PERM_RENAME,
+	/* phase 2 (appended before IMMUNE: the files store names, so the
+	 * enum order is not a file format; IMMUNE stays last because it
+	 * is not a command) */
+	VG_PERM_FINGER,      /* !finger                                  */
+	VG_PERM_SEEN,        /* !seen                                    */
+	VG_PERM_ADMINCHAT,   /* !ac / /ac, and receiving admin chat and
+	                      * player reports                           */
+	VG_PERM_REPORT,      /* !report (meant for everybody, level 0)   */
 	VG_PERM_IMMUNE,
 	VG_PERM_COUNT
 } vg_admin_perm_t;
@@ -381,6 +407,19 @@ typedef struct
 	int  expires;
 } vg_admin_rec_t;
 
+/* Name history of one identity (phase 2, docs/ADMIN.md "Name
+ * history"). Only the guid_sha256 and the names the player chose are
+ * kept — no IP, no raw GUID — plus when he was first and last seen,
+ * so !seen, !finger and an offline !ban #id work after he left. */
+typedef struct
+{
+	char id[VG_ADMIN_ID_LEN + 1];
+	char aliases[VG_ADMIN_MAX_ALIASES][VG_ADMIN_NAME_MAX]; /* newest first */
+	int  numAliases;
+	int  first;                      /* Unix time of the first visit    */
+	int  last;                       /* Unix time of the latest visit   */
+} vg_admin_player_t;
+
 typedef struct
 {
 	vg_admin_level_t levels[VG_ADMIN_MAX_LEVELS];
@@ -394,6 +433,9 @@ typedef struct
 	vg_admin_rec_t   warns[VG_ADMIN_MAX_WARNS];
 	int              numWarns;
 	int              nextBanNum;     /* next free ban number            */
+	/* phase 2: name history ([player] records) */
+	vg_admin_player_t players[VG_ADMIN_MAX_PLAYERS];
+	int              numPlayers;
 } vg_admin_db_t;
 
 /* Sections of the text format. */
@@ -405,6 +447,7 @@ enum
 	VG_ADMIN_SEC_BAN,
 	VG_ADMIN_SEC_MUTE,
 	VG_ADMIN_SEC_WARN,
+	VG_ADMIN_SEC_PLAYER,
 	VG_ADMIN_SEC_UNKNOWN
 };
 
@@ -417,6 +460,7 @@ typedef struct
 	vg_admin_level_t lvl;
 	vg_admin_user_t  usr;
 	vg_admin_rec_t   rec;
+	vg_admin_player_t pl;
 	int              haveLevel;       /* "level =" seen (0 is valid)    */
 	int              lineNo;
 	int              errors;
@@ -426,7 +470,8 @@ typedef struct
 /** @brief Empty every table (levels included); nextBanNum = 1. */
 void vg_AdminDB_Clear(vg_admin_db_t *db);
 
-/** @brief Empty only admins, bans, mutes and warnings (keep levels). */
+/** @brief Empty only admins, bans, mutes, warnings and the name
+ *         history (keep levels). */
 void vg_AdminDB_ClearData(vg_admin_db_t *db);
 
 /** @brief Empty only the levels. */
@@ -456,7 +501,8 @@ int vg_AdminDB_ParseText(vg_admin_db_t *db, const char *text, vg_admin_parser_t 
  * including '\n' per call. */
 typedef void (*vg_admin_writefn_t)(void *ctx, const char *line);
 
-/** @brief Write admins, bans, mutes and warnings ("# vg_admindb 1"). */
+/** @brief Write admins, bans, mutes, warnings and the name history
+ *         ("# vg_admindb 1"). */
 void vg_AdminDB_WriteData(const vg_admin_db_t *db, vg_admin_writefn_t fn, void *ctx);
 
 /** @brief Write the levels ("# vg_adminlevels 1"). */
@@ -538,5 +584,62 @@ int vg_AdminDB_ClearWarns(vg_admin_db_t *db, const char *id);
  * @return number of records removed (caller saves if > 0)
  */
 int vg_AdminDB_Prune(vg_admin_db_t *db, int now, int expireSecs);
+
+/* ------------------------------------------------------------------ */
+/* Name history (phase 2)                                              */
+/* ------------------------------------------------------------------ */
+
+/** @brief Index of the history record of an id, or -1. */
+int vg_AdminDB_FindPlayer(const vg_admin_db_t *db, const char *id);
+
+/**
+ * @brief Note that id is (still) here under name at time now: creates
+ *        the record on the first visit (first = last = now), moves the
+ *        name to the front of the alias list (case and color codes
+ *        count as a different name only if the clean form differs —
+ *        "^1Foo" after "Foo" just updates the spelling), and sets
+ *        last = now. When the table is full the record with the
+ *        oldest "last" is replaced.
+ *
+ * @return 2 = new record or new alias (worth saving soon),
+ *         1 = only the time/spelling changed, 0 = nothing (invalid id)
+ */
+int vg_AdminDB_TouchPlayer(vg_admin_db_t *db, const char *id, const char *name, int now);
+
+/**
+ * @brief Drop history records whose last visit is expireSecs or more
+ *        ago (expireSecs <= 0: keep forever).
+ * @return number removed
+ */
+int vg_AdminDB_PruneHistory(vg_admin_db_t *db, int now, int expireSecs);
+
+/**
+ * @brief Find stored identities whose id starts with a hex prefix,
+ *        looking at every table (history, admins, bans, mutes,
+ *        warnings), each identity counted once. Used for "#id"
+ *        targets of players who are not connected.
+ *
+ * @param prefix hex digits (an optional leading '#' is skipped); fewer
+ *               than VG_ADMIN_OFFLINE_ID_MIN digits match nothing
+ * @param idOut  receives the first matching full id ("" if none)
+ * @return number of distinct identities that match (act only on 1)
+ */
+int vg_AdminDB_FindIdPrefix(const vg_admin_db_t *db, const char *prefix, char idOut[VG_ADMIN_ID_LEN + 1]);
+
+/**
+ * @brief History records with an alias whose clean form (see
+ *        vg_Admin_CleanName) contains the clean form of name. Newest
+ *        visit first.
+ * @param matches receives up to maxMatches record indices
+ * @return the number of matching records (may exceed maxMatches)
+ */
+int vg_AdminDB_SearchName(const vg_admin_db_t *db, const char *name, int *matches, int maxMatches);
+
+/**
+ * @brief Best known name of an id: newest alias from the history, else
+ *        the admin record's name, else the newest ban/mute/warn name,
+ *        else "". Used where a player is not connected.
+ */
+const char *vg_AdminDB_KnownName(const vg_admin_db_t *db, const char *id);
 
 #endif /* VANGUARD_GAME_G_VG_ADMIN_CORE_H */
