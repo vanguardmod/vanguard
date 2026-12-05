@@ -204,6 +204,20 @@ Platform names: `linux-x86_64`, `linux-i386`, `linux-aarch64`,
 `linux-armv7`, `windows-x64`, `windows-x86`, `macos`. Install `llvm`
 (for `llvm-nm`/`llvm-objdump`) to check PE and Mach-O files on Linux.
 
+## Global ban list: key tool and test build
+
+Two developer-only CMake switches, both `OFF` by default and never set
+by the release workflows (details: `docs/WOLFGUARD.md`, "Global ban
+list"):
+
+    -DBUILD_WG_KEYTOOL=ON       # build/tools/wg_keytool (POSIX only, not installed or shipped)
+    -DWG_BANLIST_TEST_ROOT=ON   # qagame also trusts a TEST root key from wg_banlist_testroot
+
+`qagame` itself always compiles the vendored Monocypher
+(`vendor/monocypher/`, as C99, byte-identical to upstream) and links
+the platform threads library on POSIX (`find_package(Threads)`); no
+other dependency. Unit test: `tests/wg_banlist/run_tests.sh`.
+
 ## Mod distribution `.pk3`
 
 ETLegacy refuses to UDP-download loose `.so`/`.dll` modules to clients,

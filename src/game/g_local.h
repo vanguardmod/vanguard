@@ -1117,6 +1117,17 @@ struct gclient_s
 	 * every spawn and revive — that is the "knives per life" rule. */
 	int vgKnivesThrown;
 	int vgKnifeNextThrowTime;
+
+	/* VanguardMod fun mode: feature pack state (g_vg_funmods.c). Also in
+	 * gclient_t on purpose, so ClientSpawn's memset restarts every timer
+	 * and drops a dragged body on each spawn / revive.
+	 *   vgRegenHealthNext  level.time of the next +HP tick (vg_fun_regen_health)
+	 *   vgRegenAmmoNext    level.time of the next clip refill (0 = not armed)
+	 *   vgDragTarget       entity number + 1 of the body this medic drags
+	 *                      (0 = none; +1 so the memset value means "none") */
+	int vgRegenHealthNext;
+	int vgRegenAmmoNext;
+	int vgDragTarget;
 };
 
 /**

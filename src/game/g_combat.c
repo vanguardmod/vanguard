@@ -76,6 +76,16 @@ static void G_ClampExplosiveKnockbackVelocity(playerState_t *ps)
 {
 	float maxXY = (KNOCKBACK_EXPLOSION_AIR_MAX_XY * 1000.0f) / (float)KNOCKBACK_EXPLOSION_AIR_MAX_MSEC;
 	float maxZ  = (KNOCKBACK_EXPLOSION_AIR_MAX_Z * 1000.0f) / (float)KNOCKBACK_EXPLOSION_AIR_MAX_MSEC;
+	/* VanguardMod fun mode: vg_fun_knockback > 1 widens this envelope by
+	 * the same factor, otherwise the clamp would cancel the multiplier
+	 * for every explosion. 1.0 (off, and always in cup mode) = stock. */
+	float vgKbScale = vg_FunKnockback_Scale();
+
+	if (vgKbScale > 1.0f)
+	{
+		maxXY *= vgKbScale;
+		maxZ  *= vgKbScale;
+	}
 
 	ps->velocity[0] = Com_Clamp(-maxXY, maxXY, ps->velocity[0]);
 	ps->velocity[1] = Com_Clamp(-maxXY, maxXY, ps->velocity[1]);
@@ -1712,6 +1722,12 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 		}
 	}
 
+	/* VanguardMod fun mode: weapon-war damage multiplier
+	 * (vg_fun_weaponwar_damage), applied to the base damage before the
+	 * hit-region multipliers so head/body ratios stay as usual. Returns
+	 * take unchanged when no weapon war is on (always in cup mode). */
+	take = vg_FunDamage_Scale(targ, attacker, mod, take);
+
 	/* VANGUARDMOD: Phase 6.1.3 multi-box hit-region path. The
 	 * pre-gate uses the same client / health / weapon-class
 	 * filter as IsHeadShot internally (g_combat.c:1156, 1164,
@@ -2247,6 +2263,22 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 
 vg_skip_legacy_hit_chain: /* VANGUARDMOD: target for multi-box success-skip (Phase 6.1.3) */
 
+	/* VanguardMod fun mode: headshot-only / instagib rules. Needs the
+	 * final hit region (hr), hence right here after both hit chains.
+	 * A hit that headshot-only cancels keeps running through the rest
+	 * of G_Damage with take 0 (so the antilag re-adjust below and the
+	 * bookkeeping stay as for any hit), but it must not play the "hit"
+	 * sound for the attacker. No-op unless a rule is on (never in cup). */
+	{
+		int vgTake = vg_FunDamage_Final(targ, attacker, mod, take, hr, &knockback);
+
+		if (vgTake == 0 && take > 0)
+		{
+			hitEventType = HIT_NONE;
+		}
+		take = vgTake;
+	}
+
 	/* VanguardMod WolfGuard: hit classified (hr), target still at its
 	 * antilag-rewound position, so distance is what the shot saw. */
 	WG_Host_Damage(targ, attacker, mod, take, hr);
@@ -2264,8 +2296,18 @@ vg_skip_legacy_hit_chain: /* VANGUARDMOD: target for multi-box success-skip (Pha
 		vec3_t kvel;
 		float  mass = 200;
 
-		VectorScale(dir, g_knockback.value * (float)knockback / mass, kvel);
+		/* VanguardMod fun mode: vg_fun_knockback multiplies the stock
+		 * g_knockback (1.0 when off / in cup mode). */
+		VectorScale(dir, g_knockback.value * vg_FunKnockback_Scale() * (float)knockback / mass, kvel);
 		VectorAdd(targ->client->ps.velocity, kvel, targ->client->ps.velocity);
+
+		/* VanguardMod fun mode diagnostic (developer 1, only while the
+		 * multiplier is not 1.0): the knockback speed actually added. */
+		if (g_developer.integer && vg_FunKnockback_Scale() != 1.0f)
+		{
+			G_Printf("VG_Knockback: client=%d scale=%.2f knockback=%d kvel=%.0f\n",
+			         targ->s.number, (double)vg_FunKnockback_Scale(), knockback, (double)VectorLength(kvel));
+		}
 
 		// are we pushed? Do not count when already flying ...
 		if (attacker && attacker->client && (targ->client->ps.groundEntityNum != ENTITYNUM_NONE || GetMODTableData(mod)->isExplosive))

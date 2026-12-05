@@ -80,9 +80,18 @@ features (all off / at cup values unless `vg_fun 1`):
 | Falldamage tier 2: landing thresholds and stun times | `vg_fun_falldmg_delta_*`, `vg_fun_falldmg_kb_*` | v0.7.4 |
 | Fast-reload | `vg_fun_fastreload_multiplier` | v0.7.4 |
 | Throwing knives (weapalt / MOUSE2 with the knife, pick-up refills) | `vg_fun_throwknives`, `_count`, `_damage`, `_speed`, `_classes`, `_lifetime` | v0.9.0 |
+| Shove with `+activate` | `vg_fun_shove`, `_strength`, `_cooldown` | unreleased |
+| Goomba stomp | `vg_fun_goomba`, `_damage` | unreleased |
+| Weapon wars (panzer / sniper / rifle / knife) | `vg_fun_weaponwar`, `_ammo_regen`, `_damage`, `_reload` | unreleased |
+| Headshot-only, instagib | `vg_fun_headshotonly`, `vg_fun_instagib` | unreleased |
+| Infinite sprint, low gravity | `vg_fun_infinitesprint`, `vg_fun_lowgrav` | unreleased |
+| Health / ammo regeneration | `vg_fun_regen_health`, `_regen_health_delay`, `vg_fun_regen_ammo` | unreleased |
+| Knockback multiplier | `vg_fun_knockback` | unreleased |
+| Medics drag wounded teammates | `vg_fun_dragbodies` | unreleased |
 
 `vg_status` (server console) prints the mode and every registered
-sub-cvar with its cup default. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
+sub-cvar with its cup default plus the active features; players get the
+same list on join and with `/vg_funinfo`. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
 
 ### Netcode profiles
 
@@ -138,7 +147,8 @@ named pipe, mutually authenticated, using a public protocol
 `tools/wg_test_agent.py`. It is **off by default** (`wg_bridge ""`) and
 then costs nothing. The startup banner says
 `WolfGuard: phase 2 bridge (verdicts via agent)` and
-`Provider: bridge off (no enforcement)` (or `agent connected
+`Provider: bridge off (no enforcement)` — no agent verdicts; the
+global ban list below is enforced regardless — (or `agent connected
 (enforcing)`, …); `wg_status` re-prints it and lists provider,
 enforcement, bridge, deny cache, telemetry, check and integrity state
 below it. With an agent connected the mod carries out its verdicts
@@ -147,6 +157,19 @@ disconnect screen; banned GUIDs are refused at connect from a persisted
 **deny cache**, which also works while the agent is down. The
 serverinfo keys `wg_agent` / `wg_proof` (read-only) show the agent
 state. Details: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md#enforcement-v090).
+
+**Global ban list (no setup needed).** Every server downloads the
+signed WolfGuard ban list from vanguardmod.com every 5 minutes (in a
+background thread) and refuses listed players at connect with the usual
+ban message; players already on the server are removed when a new list
+lists them. This works without an agent and without `wg_bridge`. The
+list is Ed25519-signed (root key compiled into the mod), expires after
+7 days and can never be rolled back to an older serial, so it is
+fetched over plain HTTP on purpose; redirects are not followed. It
+contains only SHA-256 hashes of player GUIDs and public ban ids — no
+names, IPs or reasons. The banner and `wg_status` show a `Ban list`
+line; the serverinfo key `wg_bl` holds the serial. Details:
+[`docs/WOLFGUARD.md`](docs/WOLFGUARD.md#global-ban-list).
 
 Phase 1 (v0.8.0) adds open, server-side signal collection that runs in
 every build. It only collects and logs — nothing is kicked or banned:
@@ -158,15 +181,21 @@ every build. It only collects and logs — nothing is kicked or banned:
 | `wg_checks` | `1` | usercmd plausibility checks, log only (`WolfGuard: check=...` lines in `games.log`, player as slot + GUID hash, no names). On by default; costs a few dozen operations per human usercmd, `0` disables it |
 | `wg_bridge` | `""` | socket path / pipe name of the WolfGuard agent; empty = bridge off. Command line only (`CVAR_INIT`) |
 | `wg_bridge_secret` | `""` | path of the bridge secret file; empty = `bridge.secret` next to the socket. Command line only |
+| `wg_banlist` | `1` | download and enforce the signed global ban list; `0` = off |
+| `wg_banlist_url` | vanguardmod.com | `http://` URL of the list (https and redirects are not supported — the list is signed). Command line only |
+| `wg_banlist_interval` | `300` | seconds between checks (minimum `60`) |
+| `wg_bl` | read-only | serverinfo key: serial of the enforced global ban list, `none` or `off` |
 | `wg_integrity` | read-only | serverinfo key: `ok` or `weak:<cvars>` for `sv_pure 1`, `sv_cheats 0`, `g_antiwarp 1`, `sv_wh_active 1` (a self-report, not a protection claim) |
 | `wg_cvarrules` | empty | v0.9.0: name of the client cvar rule set applied on every map load (`configs/vanguard_cvarrules_<name>.cfg`); empty = `cup` on the cup profile while `vanguard_cup_cvarrules 1`, else none; `off` = none on every profile ([`docs/CVAR_RULES.md`](docs/CVAR_RULES.md)) |
 
 | Command | Who | What it shows |
 |---------|-----|---------------|
 | `wg_status` (rcon/console) | admin | banner, provider, collectors, integrity, cvar rule set (name, rules, bytes), agent state |
+| `wg_banlist_status` (rcon/console) | admin | global ban list: serial, entries, last update, expiry, source, last error |
+| `wg_banlist_refresh` (rcon/console) | admin | download the global ban list now (`wg_banlist refresh` works too) |
 | `wg_players [anon]` (rcon/console) | admin | v0.9.0: per player slot, GUID hash, WolfGuard tier and source, per-session check/cvar counters, name (`anon` omits it); recent actions this map. Never written to `games.log` |
 | `/wg_players [anon]` (client) | referees | the same table in the referee's console; others get "not allowed" |
-| `/wg_status` (client) | everyone | server-level state only: provider, agent, integrity, cvar rule set, actions this map |
+| `/wg_status` (client) | everyone | server-level state only: provider, agent, integrity, cvar rule set, global ban list, actions this map |
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
 

@@ -79,14 +79,14 @@ greeting and a permission set. Levels are defined in the levels file:
 level    = 2
 name     = Moderator
 greeting = ^3Moderator ^7[n] ^3has connected
-flags    = listplayers kick mute warn put spec999 showbans
+flags    = help admintest time listplayers kick mute warn put spec999 showbans
 ```
 
 ### Permission names and letters
 
 Every command has a permission named after it. A few permissions are not
 commands. Each permission also has a single-letter alias for admins used
-to letter strings; letters and names can be mixed.
+to letter strings (key `letters`, see below).
 
 | Permission | Letter | Grants |
 |------------|--------|--------|
@@ -117,14 +117,22 @@ to letter strings; letters and names can be mixed.
 | `rename` | `R` | `!rename` |
 | `immune` | `!` | cannot be targeted by anyone but the console |
 
-`flags` syntax (space-separated tokens, read left to right):
+Two keys hold the permissions of a level; both are optional and they
+add up:
 
-- a permission name (`kick`), or a letter run (`khm`) — a token that is
-  not a permission name but consists only of known letters;
-- `*` — every permission **except** `immune` (immunity is always
-  explicit, so a typo cannot make a level untouchable);
-- `-name` / `-k` — remove a permission granted earlier in the line
-  (`* -setlevel -readconfig`).
+- `letters = ahtik` — one character per permission, as admins of
+  letter-based systems are used to. `*` inside the string grants
+  everything except `immune`; after a `-`, the following letters are
+  removed (`*-sG`).
+- `flags = help kick ban` — permission **names**, space-separated,
+  read left to right after `letters`: a name grants it, `*` grants
+  everything except `immune`, `-name` removes (`* -setlevel`).
+
+Why two keys and not letters mixed into `flags`: a misspelt name such
+as `kik` consists only of valid letters (k, i) and would silently grant
+the wrong permissions. Keeping letters in their own key makes every
+token unambiguous. `immune` is never part of `*`, so a broad grant
+cannot make a level untouchable by accident.
 
 Unknown tokens are reported once at load time and ignored.
 
@@ -284,6 +292,7 @@ is missing.
 level    = 0
 name     = Guest
 greeting =
+letters  =
 flags    = help admintest time
 ```
 
@@ -328,8 +337,8 @@ Two ban sources, kept strictly apart:
 | | Local ban (this system) | WolfGuard ban |
 |--|--|--|
 | Who decides | an admin on this server | the WolfGuard agent / backend |
-| Scope | this server (this database) | global (all servers with the agent) |
-| Storage | `vg_admin.db` `[ban]` | WolfGuard deny cache / agent |
+| Scope | this server (this database) | global: every server through the signed global ban list (no agent needed), plus agent verdicts where an agent runs |
+| Storage | `vg_admin.db` `[ban]` | `wolfguard/banlist.txt` (global list, see `docs/WOLFGUARD.md`) / WolfGuard deny cache / agent |
 | Lifted by | `!unban` | the WolfGuard backend only |
 
 Both are checked in `ClientConnect` at the same place, before anything
@@ -403,7 +412,7 @@ Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 
 | File | Content |
 |------|---------|
-| `src/game/g_vg_admin_core.{c,h}` | SDK-free core: permissions, flag parser, duration parser/formatter, text sanitiser, name cleaning, player matching, protection rule, file-name check, map-name check, tokenizer, database model + text format (parse/write), prune |
+| `src/game/g_vg_admin_core.{c,h}` | SDK-free core: permissions, flags/letters parser, duration parser/formatter, text sanitiser, name cleaning, player matching, protection rule, file-name check, map-name check, tokenizer, database model + text format (parse/write), prune |
 | `src/game/g_vg_admin.c` | game glue: cvars, file I/O, chat/console dispatch, rate limit, connect check, greeting, mute expiry, log, core commands |
 | `src/game/g_vg_admin_cmds.c` | moderation and match commands |
 | `tests/admin/` | unit tests of the core (C90 `-pedantic -Werror`, like `tests/vg_link`) and the headless smoke test (`smoke.sh`: own `etlded` on port 27992, rcon + bots) |

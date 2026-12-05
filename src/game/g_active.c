@@ -1245,6 +1245,10 @@ void ClientThink_real(gentity_t *ent)
 	pmove_t   pm;
 	usercmd_t *ucmd;
 	gclient_t *client = ent->client;
+	/* VanguardMod fun mode (goomba stomp): ground entity and vertical
+	 * velocity from before this Pmove, see vg_FunGoomba_Check. */
+	int   vgPreGround;
+	float vgPreVelZ;
 
 	// don't think if the client is not yet connected (and thus not yet spawned in)
 	if (client->pers.connected != CON_CONNECTED)
@@ -1427,6 +1431,11 @@ void ClientThink_real(gentity_t *ent)
 
 	client->ps.aiState = AISTATE_COMBAT;
 	client->ps.gravity = g_gravity.value;
+	/* VanguardMod fun mode: vg_fun_lowgrav scales the player gravity
+	 * (1.0 = off, always 1.0 in cup mode). g_gravity itself is never
+	 * changed, so nothing has to be restored; ps.gravity is networked and
+	 * cgame predicts with it. See vg_FunLowGrav_Scale (g_vg_funmods.c). */
+	client->ps.gravity *= vg_FunLowGrav_Scale();
 
 	// set speed
 	client->ps.speed = g_speed.value;
@@ -1513,6 +1522,9 @@ void ClientThink_real(gentity_t *ent)
 
 	pm.activateLean = client->pers.activateLean;
 
+	vgPreGround = client->ps.groundEntityNum;
+	vgPreVelZ   = client->ps.velocity[2];
+
 	Pmove(&pm); // monsterslick
 
 	// server cursor hints
@@ -1580,6 +1592,13 @@ void ClientThink_real(gentity_t *ent)
 
 	// touch other objects
 	ClientImpacts(ent, &pm);
+
+	/* VanguardMod fun mode: goomba stomp (vg_fun_goomba) — did this
+	 * Pmove land the player on an enemy's head? No-op when off. */
+	if (level.match_pause == PAUSE_NONE)
+	{
+		vg_FunGoomba_Check(ent, vgPreGround, vgPreVelZ);
+	}
 
 	// save results of triggers and client events
 	if (ent->client->ps.eventSequence != oldEventSequence)
@@ -1710,6 +1729,9 @@ void ClientThink_real(gentity_t *ent)
 	if (level.match_pause == PAUSE_NONE)
 	{
 		ClientTimerActions(ent, msec);
+		/* VanguardMod fun mode: health / ammo regeneration
+		 * (vg_fun_regen_*). Paused together with the stock timers. */
+		vg_FunMods_ClientThink(ent);
 	}
 }
 
@@ -1782,6 +1804,9 @@ void G_RunClient(gentity_t *ent)
 		else
 		{
 			ent->client->activateHeld = qfalse;
+			/* VanguardMod fun mode: +activate released, a dragging
+			 * medic lets go of the body (vg_fun_dragbodies). */
+			vg_FunDrag_Release(ent);
 		}
 	}
 

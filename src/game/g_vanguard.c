@@ -814,6 +814,48 @@ void vg_Fun_Init(void)
 	vg_Fun_RegisterCvar("vg_fun_throwknives_lifetime", "30",   CVAR_ARCHIVE);
 	vg_ThrowKnife_Init();
 
+	/* Fun-mode feature pack (g_vg_funmods.c). Every toggle defaults to
+	 * off (0, "" or a neutral 1.0 multiplier), so even with vg_fun 1 and
+	 * no admin tuning nothing changes. vg_fun 0 locks all of them to
+	 * these cup defaults through vg_Fun_GetInt/GetFloat/GetString. The
+	 * per-feature meaning, ranges and clamps are documented next to the
+	 * readers in g_vg_funmods.c and in docs/VG_FUN_MODE.md.
+	 *
+	 * Shove: builds on the stock ETLegacy +activate shove (g_shove);
+	 * with the toggle on, strength and cooldown come from these cvars and
+	 * the shove works even when g_shove is 0. */
+	vg_Fun_RegisterCvar("vg_fun_shove",                "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_shove_strength",       "300", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_shove_cooldown",       "500", CVAR_ARCHIVE);
+	/* Goomba stomp: landing on an enemy's head hurts him, damage from
+	 * the fall speed times _damage. Kill credited as MOD_CRUSH. */
+	vg_Fun_RegisterCvar("vg_fun_goomba",               "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_goomba_damage",        "1.0", CVAR_ARCHIVE);
+	/* Weapon wars: "" (off), panzer, sniper, rifle or knife. Applied at
+	 * the next spawn. _ammo_regen is an interval in seconds (0 = use
+	 * vg_fun_regen_ammo), _damage and _reload are multipliers. */
+	vg_Fun_RegisterCvar("vg_fun_weaponwar",            "",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_ammo_regen", "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_damage",     "1.0", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_reload",     "1.0", CVAR_ARCHIVE);
+	/* Damage rules, combinable with each other and with weapon wars. */
+	vg_Fun_RegisterCvar("vg_fun_headshotonly",         "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_instagib",             "0",   CVAR_ARCHIVE);
+	/* Movement and survival. _lowgrav is a scale on g_gravity for
+	 * players (1.0 = off), _regen_health is HP per second after
+	 * _regen_health_delay seconds without damage, _regen_ammo an
+	 * interval in seconds, _knockback a multiplier on g_knockback. */
+	vg_Fun_RegisterCvar("vg_fun_infinitesprint",       "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_lowgrav",              "1.0", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_regen_health",         "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_regen_health_delay",   "5",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_regen_ammo",           "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_knockback",            "1.0", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_dragbodies",           "0",   CVAR_ARCHIVE);
+	/* Read the values once now so the first frame already sees them
+	 * (G_RunFrame refreshes the cache every frame afterwards). */
+	vg_FunMods_Refresh();
+
 	/* v0.7.2.5: (re)publish CS_VG_FUN on every map start / restart.
 	 * Configstrings are reset on a map change while the static cache
 	 * below survives, so force a resend. */
@@ -839,6 +881,26 @@ static const char *s_vg_fun_cs_keys[] =
 	 * weapalt with the knife throws it (g_vg_throwknife.c). */
 	"vg_fun_throwknives",
 	"vg_fun_throwknives_classes",
+	/* Fun-mode pack (g_vg_funmods.c), pmove values cgame predicts:
+	 * PM_Sprint reads _infinitesprint every frame, and
+	 * PM_BeginWeaponReload scales the reload time with _weaponwar_reload
+	 * while a weapon war (_weaponwar) is on. Without these the client
+	 * would predict a draining sprint bar / the stock reload time and get
+	 * corrected by every snapshot (visible jitter).
+	 *
+	 * Deliberately NOT mirrored, because cgame already gets the result
+	 * through the networked playerState:
+	 *   - vg_fun_lowgrav: qagame writes the scaled gravity into
+	 *     ps.gravity (g_active.c), which is a networked playerState field
+	 *     that cgame's prediction uses as-is.
+	 *   - vg_fun_knockback / _shove / _goomba / _dragbodies: these change
+	 *     ps.velocity on the server (with PMF_TIME_KNOCKBACK, like stock
+	 *     knockback); the client rebases its prediction on the snapshot.
+	 * Everything else of the pack is server-only (damage, spawn
+	 * weapons, regeneration). */
+	"vg_fun_infinitesprint",
+	"vg_fun_weaponwar",
+	"vg_fun_weaponwar_reload",
 };
 
 void vg_Fun_UpdateConfigstring(void)
@@ -891,36 +953,103 @@ void vg_Fun_PrintStatus(void)
 		}
 	}
 
+	/* Fun-mode pack: which features are actually on right now (in cup
+	 * mode always "none", because the helpers return the cup defaults). */
+	G_Printf("^7--------------------------------------------------------\n");
+	vg_FunMods_PrintActive(NULL);
+
 	G_Printf("^7========================================================\n");
+}
+
+/**
+ * @brief The cup-default string a cvar was registered with in vg_Fun_Init,
+ *        or NULL for an unregistered (ad-hoc) name.
+ *
+ *        Why: vg_Fun_GetInt/GetFloat re-register the cvar on every read.
+ *        If that default string differs from the registered one ("1.0"
+ *        from vg_Fun_RegisterCvar vs "1.000000" from "%f"), the engine
+ *        prints "cvar ... given initial values" on each read — with
+ *        developer 1 that flooded the log once the fun-mode pack started
+ *        reading its float cvars every frame. Reusing the registered
+ *        string keeps the defaults identical.
+ */
+static const char *vg_Fun_RegistryDefault(const char *cvar_name)
+{
+	int i;
+
+	for (i = 0; i < s_vg_fun_registry_count; i++)
+	{
+		if (Q_stricmp(s_vg_fun_registry[i].name, cvar_name) == 0)
+		{
+			return s_vg_fun_registry[i].cup_default;
+		}
+	}
+	return NULL;
 }
 
 int vg_Fun_GetInt(const char *cvar_name, int cup_default)
 {
-	vmCvar_t tmp;
-	char     buf[64];
+	vmCvar_t   tmp;
+	char       buf[64];
+	const char *regDefault;
 
 	if (vg_fun.integer == 0)
 	{
 		return cup_default;
 	}
 
-	Com_sprintf(buf, sizeof(buf), "%d", cup_default);
+	regDefault = vg_Fun_RegistryDefault(cvar_name);
+	if (regDefault)
+	{
+		Q_strncpyz(buf, regDefault, sizeof(buf));
+	}
+	else
+	{
+		Com_sprintf(buf, sizeof(buf), "%d", cup_default);
+	}
 	trap_Cvar_Register(&tmp, cvar_name, buf, CVAR_ARCHIVE);
 	trap_Cvar_Update(&tmp);
 	return tmp.integer;
 }
 
-float vg_Fun_GetFloat(const char *cvar_name, float cup_default)
+void vg_Fun_GetString(const char *cvar_name, const char *cup_default, char *buf, int bufsize)
 {
 	vmCvar_t tmp;
-	char     buf[64];
+
+	/* Same contract as vg_Fun_GetInt: cup mode always yields the cup
+	 * default, whatever the admin typed into the cvar. */
+	if (vg_fun.integer == 0)
+	{
+		Q_strncpyz(buf, cup_default, bufsize);
+		return;
+	}
+
+	trap_Cvar_Register(&tmp, cvar_name, cup_default, CVAR_ARCHIVE);
+	trap_Cvar_Update(&tmp);
+	Q_strncpyz(buf, tmp.string, bufsize);
+}
+
+float vg_Fun_GetFloat(const char *cvar_name, float cup_default)
+{
+	vmCvar_t   tmp;
+	char       buf[64];
+	const char *regDefault;
 
 	if (vg_fun.integer == 0)
 	{
 		return cup_default;
 	}
 
-	Com_sprintf(buf, sizeof(buf), "%f", (double)cup_default);
+	/* Registered default string first, see vg_Fun_RegistryDefault. */
+	regDefault = vg_Fun_RegistryDefault(cvar_name);
+	if (regDefault)
+	{
+		Q_strncpyz(buf, regDefault, sizeof(buf));
+	}
+	else
+	{
+		Com_sprintf(buf, sizeof(buf), "%f", (double)cup_default);
+	}
 	trap_Cvar_Register(&tmp, cvar_name, buf, CVAR_ARCHIVE);
 	trap_Cvar_Update(&tmp);
 	return tmp.value;

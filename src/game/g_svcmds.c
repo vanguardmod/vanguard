@@ -45,6 +45,7 @@
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "wolfguard/wg_cvarrules.h" /* VanguardMod v0.9.0: wg_cvarrules_apply */
 #include "wolfguard/wg_players.h"   /* VanguardMod v0.9.0: wg_players */
+#include "wolfguard/wg_banlist_game.h" /* VanguardMod: wg_banlist_status/_refresh */
 #include "g_vanguard.h"           /* vg_Fun_PrintStatus (v0.7.0) */
 
 #ifdef FEATURE_OMNIBOT
@@ -2717,6 +2718,12 @@ static consoleCommandTable_t consoleCommandTable[] =
 	 * and the server console; "wg_players anon" omits names. Output is
 	 * G_Printf only (never games.log), see wg_players.c. */
 	{ "wg_players",                 WG_Pl_ServerCmd               },
+	/* Signed global WolfGuard ban list: state, and download now
+	 * (console / rcon only; the download runs in a worker thread, the
+	 * result is logged). Not "wg_banlist": that name is the cvar, which
+	 * the engine resolves before game commands (wg_banlist_game.c). */
+	{ "wg_banlist_status",          WG_BlG_StatusCmd              },
+	{ "wg_banlist_refresh",         WG_BlG_RefreshCmd             },
 	/* VanguardMod v0.9.0 (MOD-12): internal markers the mod queues
 	 * around the exec of a wg_cvarrules set (measure / refuse). */
 	{ "wg_cvarrules_apply",         WG_Cvr_ApplyCmd               },

@@ -148,6 +148,44 @@ static float vg_pm_fun_float(const char *name, float cup_default)
 	return Q_atof(buf);
 }
 
+/**
+ * @brief vg_pm_fun_on
+ *
+ * VanguardMod fun-mode pack: is the integer toggle `name` on? Same
+ * contract as the other vg_pm_* readers: always qfalse unless vg_fun is
+ * 1, server reads the cvar, cgame reads CS_VG_FUN.
+ */
+static qboolean vg_pm_fun_on(const char *name)
+{
+	return (vg_pm_cvar_int("vg_fun", 0) && vg_pm_cvar_int(name, 0)) ? qtrue : qfalse;
+}
+
+/**
+ * @brief vg_pm_weaponwar_on
+ *
+ * VanguardMod fun-mode pack: is a weapon war running (vg_fun_weaponwar
+ * one of panzer/sniper/rifle/knife)? Must accept exactly the values
+ * qagame's vg_FM_ParseWeaponWar (g_vg_funmods.c) accepts, otherwise a
+ * typo would make cgame predict a weapon-war reload the server does not
+ * apply. cgame reads the raw value from CS_VG_FUN.
+ */
+static qboolean vg_pm_weaponwar_on(void)
+{
+	char buf[64];
+
+	if (!vg_pm_cvar_int("vg_fun", 0))
+	{
+		return qfalse;
+	}
+#ifdef CGAMEDLL
+	Q_strncpyz(buf, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), "vg_fun_weaponwar"), sizeof(buf));
+#else
+	trap_Cvar_VariableStringBuffer("vg_fun_weaponwar", buf, sizeof(buf));
+#endif
+	return (!Q_stricmp(buf, "panzer") || !Q_stricmp(buf, "sniper")
+	        || !Q_stricmp(buf, "rifle") || !Q_stricmp(buf, "knife")) ? qtrue : qfalse;
+}
+
 pmove_t * pm;
 pml_t pml;
 
@@ -2916,6 +2954,27 @@ static void PM_BeginWeaponReload(weapon_t weapon)
 		}
 	}
 
+	/* VanguardMod fun mode: weapon-war reload multiplier
+	 * (vg_fun_weaponwar_reload), only while a weapon war runs; stacks
+	 * with the fast-reload above. Range [0.1, 3.0]: unlike fast-reload
+	 * it may also slow reloads down (e.g. to balance a panzer war).
+	 * Mirrored into CS_VG_FUN (with vg_fun_weaponwar) because cgame
+	 * predicts weaponTime. */
+	if (vg_pm_weaponwar_on())
+	{
+		float vg_war_reload = vg_pm_fun_float("vg_fun_weaponwar_reload", 1.0f);
+
+		if (vg_war_reload < 0.1f)
+		{
+			vg_war_reload = 0.1f;
+		}
+		else if (vg_war_reload > 3.0f)
+		{
+			vg_war_reload = 3.0f;
+		}
+		reloadTime = (int)(reloadTime * vg_war_reload);
+	}
+
 	if (pm->ps->weaponstate == WEAPON_READY)
 	{
 		pm->ps->weaponTime += reloadTime;
@@ -3313,6 +3372,19 @@ static void PM_SwitchIfEmpty(void)
 		{
 			return;
 		}
+	}
+
+	/* VanguardMod fun mode: during a weapon war (vg_fun_weaponwar) the
+	 * panzer is the only firearm, so the stock "fire once, then switch to
+	 * the pistol" (EV_NOAMMO below makes cgame switch) would just drop
+	 * the player to his knife after every rocket. Keep the panzer in hand
+	 * while it still has rockets; the charge bar still limits the fire
+	 * rate. Both sides see vg_fun_weaponwar (CS_VG_FUN), so prediction
+	 * agrees. Never true in cup mode. */
+	if ((GetWeaponTableData(pm->ps->weapon)->type & WEAPON_TYPE_PANZER) && vg_pm_weaponwar_on()
+	    && (pm->ps->ammoclip[GetWeaponTableData(pm->ps->weapon)->clipIndex] || pm->ps->ammo[GetWeaponTableData(pm->ps->weapon)->ammoIndex]))
+	{
+		return;
 	}
 
 	// If this was the last one, remove the weapon and switch away before the player tries to fire next
@@ -5319,13 +5391,20 @@ void PM_LadderMove(void)
  */
 void PM_Sprint(void)
 {
+	/* VanguardMod fun mode: vg_fun_infinitesprint treats every player as
+	 * if he had the stock no-fatigue powerup: the stamina bar stays full
+	 * (this also refills the stock jump cost and the double-jump stamina
+	 * cost on the next frame). Mirrored into CS_VG_FUN so cgame predicts
+	 * the full bar instead of a draining one. Always qfalse in cup mode. */
+	qboolean vgNoFatigue = vg_pm_fun_on("vg_fun_infinitesprint");
+
 	if (pm->waterlevel <= 1) // no sprint & no stamina recharge under water
 	{
 		if ((pm->cmd.buttons & BUTTON_SPRINT) && (pm->cmd.forwardmove || pm->cmd.rightmove)
 		    && !(pm->ps->pm_flags & PMF_DUCKED) && !(pm->ps->eFlags & EF_PRONE)
 		    && !(GetWeaponTableData(pm->ps->weapon)->type & (WEAPON_TYPE_SCOPED)))
 		{
-			if (pm->ps->powerups[PW_ADRENALINE] || pm->ps->powerups[PW_NOFATIGUE])
+			if (pm->ps->powerups[PW_ADRENALINE] || pm->ps->powerups[PW_NOFATIGUE] || vgNoFatigue)
 			{
 				pm->pmext->sprintTime = SPRINTTIME;
 			}
@@ -5351,7 +5430,7 @@ void PM_Sprint(void)
 			// in multiplayer, recharge faster for top 75% of sprint bar
 			// (for people that *just* use it for jumping, not sprint) this code was
 			// mucked about with to eliminate client-side framerate-dependancy in wolf single player
-			if (pm->ps->powerups[PW_ADRENALINE] || pm->ps->powerups[PW_NOFATIGUE])
+			if (pm->ps->powerups[PW_ADRENALINE] || pm->ps->powerups[PW_NOFATIGUE] || vgNoFatigue)
 			{
 				pm->pmext->sprintTime = SPRINTTIME;
 			}

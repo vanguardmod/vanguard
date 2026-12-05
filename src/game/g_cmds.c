@@ -34,6 +34,7 @@
 
 #include "g_local.h"
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
+#include "g_vanguard.h"         /* VanguardMod: fun-mode shove + body dragging (g_vg_funmods.c) */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -4417,8 +4418,20 @@ void Cmd_Activate_f(gentity_t *ent)
 qboolean G_PushPlayer(gentity_t *ent, gentity_t *victim)
 {
 	vec3_t dir, push;
+	/* VanguardMod fun mode (vg_fun_shove): push speed and cooldown. The
+	 * stock values are g_shove * 5 units/s and 500 ms; with the fun
+	 * toggle on they come from vg_fun_shove_strength / _cooldown and the
+	 * shove works even with g_shove 0. See vg_FunShove_Mode. */
+	int shoveVel      = g_shove.integer * 5;
+	int shoveCooldown = 500;
+	int vgShoveMode   = vg_FunShove_Mode(ent, victim, &shoveVel, &shoveCooldown);
 
-	if (!g_shove.integer)
+	if (vgShoveMode == VG_SHOVE_BLOCK)
+	{
+		return qfalse;
+	}
+
+	if (vgShoveMode == VG_SHOVE_STOCK && !g_shove.integer)
 	{
 		return qfalse;
 	}
@@ -4435,7 +4448,7 @@ qboolean G_PushPlayer(gentity_t *ent, gentity_t *victim)
 		return qfalse;
 	}
 
-	if ((level.time - ent->client->pmext.shoveTime) < 500)
+	if ((level.time - ent->client->pmext.shoveTime) < shoveCooldown)
 	{
 		return qfalse;
 	}
@@ -4465,7 +4478,7 @@ qboolean G_PushPlayer(gentity_t *ent, gentity_t *victim)
 	VectorNormalizeFast(dir);
 
 	// etpro velocity
-	VectorScale(dir, g_shove.integer * 5, push);
+	VectorScale(dir, shoveVel, push);
 
 	// no longer try to shove into ground
 	if ((push[2] > Q_fabs(push[0])) &&
@@ -4475,7 +4488,7 @@ qboolean G_PushPlayer(gentity_t *ent, gentity_t *victim)
 		if (g_misc.integer & G_MISC_SHOVE_Z)
 		{
 			// like in etpro, shoving up gives a bit more than JUMP_VELOCITY
-			push[2] = dir[2] * g_shove.integer * 5;
+			push[2] = dir[2] * shoveVel;
 		}
 		else
 		{
@@ -4521,6 +4534,15 @@ void Cmd_Activate2_f(gentity_t *ent)
 	}
 
 	if (GetWeaponTableData(ent->s.weapon)->type & WEAPON_TYPE_SET)
+	{
+		return;
+	}
+
+	/* VanguardMod fun mode: a medic dragging a wounded teammate
+	 * (vg_fun_dragbodies) uses +activate for that this frame; nothing
+	 * else (shove, uniform stealing) may fire meanwhile. Returns qfalse
+	 * whenever the feature is off (always in cup mode). */
+	if (vg_FunDrag_Activate(ent))
 	{
 		return;
 	}

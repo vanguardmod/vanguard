@@ -61,6 +61,7 @@
 #include "../g_vanguard.h"        /* vg_Fun_IsActive (v0.7.0) */
 #include "wg_host.h"              /* WG_Host_ProviderActive/Version */
 #include "wg_banner.h"
+#include "wg_banlist_game.h"      /* Ban list line (global ban list) */
 #include "version_generated.h"    /* ETL_BUILD_VERSION */
 
 /* The v0.6.0 spec refers to this string as VANGUARD_VERSION. The
@@ -116,6 +117,21 @@ void WG_PrintStartupBanner(void)
 		         vg_Fun_IsActive() ? "3" : "5",
 		         vg_Fun_IsActive() ? "fun-public" : "cup-orthodox");
 		G_Printf("^7  Build mode:   ^3community\n");
+	}
+
+	/* Global ban list (host-side, enforced with or without an agent,
+	 * so it gets its own line instead of changing the Provider line,
+	 * which is about agent verdicts). WG_BlG_Init is idempotent: the
+	 * banner is printed before WG_Host_Init, and this makes the line
+	 * show the stored list that will be enforced on this map rather
+	 * than "not loaded". Short text <= 26 chars for a 20-digit serial
+	 * plus "(200000 entries)" stays near the 40-column budget. */
+	{
+		char bl[64];
+
+		WG_BlG_Init();
+		WG_BlG_ShortText(bl, sizeof(bl));
+		G_Printf("^7  Ban list:     ^%s%s\n", !Q_strncmp(bl, "serial", 6) ? "2" : "9", bl);
 	}
 
 	G_Printf("^7========================================================\n");
