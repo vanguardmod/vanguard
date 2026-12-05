@@ -5,6 +5,36 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Multi-region hitbox
+
+- **Hitbox follows the visible model more exactly:** the server now
+  builds the skeleton with the engine renderer's own formulas. Three
+  approximations are gone: bone angles crossing the +-180 degree seam
+  between two animation frames were interpolated the long way round
+  (in pain, wounded and death animations the head region jumped up to
+  ~13 units off the head for a moment, right after a hit), the spine
+  ignored the legs animation when legs and upper body play different
+  animations (chest, arms and head 1-4 units off, e.g. crouch-walking
+  while reloading), and bones shortened during animation transitions.
+  Applies only with `vanguard_hitbox_mode 1` or `2`; mode 0 keeps the
+  stock behaviour unchanged.
+- **Head region on the real head:** the HEAD sphere now sits on the
+  same tag the game hangs the visible head on (`tag_head`), turned with
+  the head (looking up/down, head turned against the body, leaning), at
+  ETLegacy's own skull centre. Before it hung on the head bone with a
+  hand-tuned offset and did not turn with the head (up to ~2.5 units
+  off when looking far up or down). Size unchanged (radius 7).
+- **Dev overlay fixed (`cg_vanguardDevMultibox`):** the drawn capsules
+  ignored the upper-body rotation. When a player looked up or down,
+  turned or leaned, the overlay showed the head sphere and torso boxes
+  up to ~13 units away from the model (e.g. "in front of the face" of a
+  crouching player, or a whole head above a player looking down). The
+  server never had this error; only the drawing was wrong, which made
+  tests look like misses. The overlay now uses the same formulas as the
+  server and draws the head sphere from the rendered head.
+- **`VG_DIAG_DUMP`** also prints ETLegacy's own head centre
+  (`stock head ... gap=`) next to `_vg_head`; the gap should be 0.00.
+
 ## v0.11.1 — Admin menu fixes (2026-12-05)
 
 > Patch release for the in-game admin menu: the **mouse cursor** works

@@ -49,6 +49,8 @@
 
 #include "g_mdx.h"
 #include "g_mdx_lut.h"
+#include "g_vanguard.h" /* VANGUARDMOD: vg_Hitbox_IsActive() gates the renderer-exact bone math */
+#include "bg_vg_skel.h" /* VANGUARDMOD: renderer-exact skeleton formulas (v0.11.1) */
 
 /******************** Internal */
 #ifdef BONE_HITTESTS
@@ -1490,6 +1492,55 @@ qhandle_t mdx_RegisterHits(animModelInfo_t *animModelInfo, const char *filename)
   * Bone Calculations
   */
 
+/* VANGUARDMOD (v0.11.1): renderer-exact skeleton math.
+ *
+ * Why: the original Zinx server port approximates three things the
+ * engine renderer (src/renderer/tr_animation_mdm.c R_CalcBone /
+ * R_CalcBoneLerp) does differently. Each one moves the multi-region
+ * capsules away from the mesh the shooter actually sees. An offline
+ * comparison against WET body.mdx/body.mdm (every frame, every legs/torso
+ * combo; see tests/hitbox/) measured:
+ *
+ *   1. Bone ANGLES were lerped linearly (old*backlerp + new*(1-backlerp)).
+ *      SHORT2ANGLE yields [-180,180), so a bone whose Euler angle crosses
+ *      the +-180 seam between two frames (pain_head, pain_cr_head,
+ *      pain_cr_shoulderL, wounded/death sets, ...) was interpolated the
+ *      LONG way round: its axis spun through ~180 degrees mid-lerp and the
+ *      HEAD sphere (the only offset tag) jumped up to 12.8 units off the
+ *      skull for a frame - exactly while a freshly hit target plays its
+ *      pain animation. The renderer takes the shortest route
+ *      (AngleNormalize180 of the difference).
+ *   2. Partially torso-weighted bones (Spine1 0.30, Spine2 0.55,
+ *      Spine3 0.85) took their data ONLY from the torso frame. The
+ *      renderer blends legs-frame and torso-frame data by torsoWeight
+ *      (Euler angles for the axis, normalised direction vectors for the
+ *      position). Whenever legs and torso play different animations
+ *      (crouch-walk + standing reload, strafe + crouch fire, ...) every
+ *      bone above the spine - chest, arms, neck, head - sat 1-4 units off.
+ *   3. Bone POSITIONS were lerped as straight chords between the two
+ *      frames' offsets; the renderer lerps the parent->child DIRECTION and
+ *      renormalises it (SLerp_Normal), so the chain keeps its length.
+ *      During animation transitions this shortened the chain by several
+ *      units.
+ *
+ * Gate: only while the multi-region hitbox is active
+ * (vanguard_hitbox_mode >= 1). Mode 0 promises vanilla behaviour, and the
+ * vanilla code path (legacy head/leg boxes via trap_R_LerpTag) also runs
+ * through these functions, so it keeps the original approximation
+ * byte-for-byte. */
+static qboolean mdx_exact_math(void)
+{
+	return vg_Hitbox_IsActive();
+}
+
+/* The formulas themselves live in bg_vg_skel.c (SDK-free, shared with the
+ * cgame dev overlay, unit tested by tests/hitbox/). This wrapper only
+ * reads one bone's PITCH/YAW offset angles out of a frame. */
+static void mdx_bone_dir_exact(const struct frame_bone *frameBone, vec3_t dir)
+{
+	BG_VgSkelDir(frameBone->offset_anglesF[0], frameBone->offset_anglesF[1], dir);
+}
+
 /**
  * @brief mdx_calculate_bone
  * @param[out] dest
@@ -1589,6 +1640,50 @@ static void mdx_calculate_bone_lerp(
 
 	frameBone    = &boneFrameModel->frames[frame].bones[i];
 	oldFrameBone = &oldBoneFrameModel->frames[oldFrame].bones[i];
+
+	/* VANGUARDMOD (v0.11.1): renderer-exact position (notes 2 + 3 above
+	 * mdx_exact_math). Mirrors R_CalcBoneLerp's translation block:
+	 *   dir = SLerp_Normal(oldDir, newDir, frontlerp) from the bone's own
+	 *         frame source (torso frame for fully torso-weighted bones,
+	 *         legs frame otherwise);
+	 *   partially torso-weighted bones additionally blend in the torso
+	 *         frame's direction by torsoWeight;
+	 *   pos = parent + parentDist * dir.
+	 * The torso ROTATION (refent->torsoAxis about torso_parent) is applied
+	 * later in mdx_bone_orientation, exactly like R_CalcBones applies it
+	 * after the lerp pass. */
+	if (mdx_exact_math())
+	{
+		float  tw       = frameModel->bones[i].torso_weight;
+		mdx_t  *legsM   = frameModel, *oldLegsM = oldFrameModel;
+		vec3_t dirNew, dirOld, dir;
+
+		if (tw == 1.0f)
+		{
+			mdx_bone_dir_exact(&torsoFrameModel->frames[refent->torsoFrame].bones[i], dirNew);
+			mdx_bone_dir_exact(&oldTorsoFrameModel->frames[refent->oldTorsoFrame].bones[i], dirOld);
+			BG_VgSkelSlerpNormal(dirOld, dirNew, 1.0f - refent->torsoBacklerp, dir);
+		}
+		else
+		{
+			mdx_bone_dir_exact(&legsM->frames[refent->frame].bones[i], dirNew);
+			mdx_bone_dir_exact(&oldLegsM->frames[refent->oldframe].bones[i], dirOld);
+			BG_VgSkelSlerpNormal(dirOld, dirNew, 1.0f - refent->backlerp, dir);
+
+			if (tw != 0.f)
+			{
+				vec3_t tNew, tOld, tDir;
+
+				mdx_bone_dir_exact(&torsoFrameModel->frames[refent->torsoFrame].bones[i], tNew);
+				mdx_bone_dir_exact(&oldTorsoFrameModel->frames[refent->oldTorsoFrame].bones[i], tOld);
+				BG_VgSkelSlerpNormal(tOld, tNew, 1.0f - refent->torsoBacklerp, tDir);
+				BG_VgSkelSlerpNormal(dir, tDir, tw, dir);
+			}
+		}
+
+		VectorMA(mdx_bones[bone->parent_index], bone->parent_dist, dir, mdx_bones[i]);
+		return;
+	}
 
 	mdx_calculate_bone(oldpoint, oldBone, oldFrameBone);
 	mdx_calculate_bone(point, bone, frameBone);
@@ -1755,9 +1850,44 @@ static void mdx_bone_orientation(/*const*/ grefEntity_t *refent, int idx, vec3_t
 	 */
 	// removing the SHORT2ANGLE() calls.
 	// Do it once at loading-time, and then use the floating point values..
-	VectorScale(oldFrameBone->anglesF, backlerp, angles);
-	s = (1.0f - backlerp);
-	VectorMA(angles, s, frameBone->anglesF, angles);
+	if (mdx_exact_math())
+	{
+		/* VANGUARDMOD (v0.11.1): renderer-exact bone angles (notes 1 + 2
+		 * above mdx_exact_math). Mirrors R_CalcBoneLerp's rotation block:
+		 * fully torso-weighted bones lerp the torso frame, every other
+		 * bone lerps the legs frame - both the SHORT way across +-180 -
+		 * and partially torso-weighted bones (Spine1-3) then move
+		 * torsoWeight of the way towards the torso frame's angles. */
+		float tw = frameModel->bones[idx].torso_weight;
+
+		if (tw == 1.0f)
+		{
+			BG_VgSkelLerpAngles(torsoFrameModel->frames[refent->torsoFrame].bones[idx].anglesF,
+			                    oldTorsoFrameModel->frames[refent->oldTorsoFrame].bones[idx].anglesF,
+			                    refent->torsoBacklerp, angles);
+		}
+		else
+		{
+			BG_VgSkelLerpAngles(frameModel->frames[refent->frame].bones[idx].anglesF,
+			                    oldFrameModel->frames[refent->oldframe].bones[idx].anglesF,
+			                    refent->backlerp, angles);
+			if (tw != 0.f)
+			{
+				vec3_t tangles;
+
+				BG_VgSkelLerpAngles(torsoFrameModel->frames[refent->torsoFrame].bones[idx].anglesF,
+				                    oldTorsoFrameModel->frames[refent->oldTorsoFrame].bones[idx].anglesF,
+				                    refent->torsoBacklerp, tangles);
+				BG_VgSkelBlendTorsoAngles(angles, tangles, tw);
+			}
+		}
+	}
+	else
+	{
+		VectorScale(oldFrameBone->anglesF, backlerp, angles);
+		s = (1.0f - backlerp);
+		VectorMA(angles, s, frameBone->anglesF, angles);
+	}
 	AnglesToAxis(angles, tmpaxis);
 
 

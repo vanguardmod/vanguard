@@ -230,6 +230,18 @@ TAG <new-tag-name> <bone1> <bone2> [optional-keywords]   // 2-bone variant
 | `headangles` | (kein Argument) | Tag nutzt Head-Animation-Angles (g_mdx.c:868-871) |
 | `<bone-name>` | (token) | Zweiter Bone — nur einmal erlaubt, definiert Mid-Point/Axis-Anchor (g_mdx.c:872-893) |
 
+**v0.11.1 – MDM-Tag als Anker + `headangles`:** Das zweite Token eines
+TAG-Blocks darf statt eines Bone-Namens auch ein MDM-Tag des Körper-Meshes
+sein (`mdx_bone_lookup` schlägt fehl → `cachetag_cache`, aufgelöst über
+`mdm_tag_lookup`). Das ausgelieferte `human_base.hit` nutzt das für den
+Kopf: `TAG _vg_head tag_head offset 0.5 0 6.5 headangles`. `tag_head` ist
+der Tag, an den cgame das sichtbare Kopfmodell hängt;
+`headangles` dreht den Tag mit `refent->headAxis` (Blick minus Torso,
+plus Lean), bevor `offset` angewendet wird – der Offset liegt damit im
+Kopf-Frame (x vorne, y links, z oben). 0.5/6.5 sind die Schädelmitte von
+`mdx_head_position`. Die Beispiele weiter unten zeigen noch den alten
+Bone-Anker (`"Bip01 Head"`) und die Werte von v0.3.x.
+
 Wenn ein zweiter Bone-Name auftaucht, wird intern ein zweites
 `interntag_t`-Eintrag angelegt mit auto-generiertem Namen `_<orig>_m`
 (g_mdx.c:890), der "merge"-tag wird dem ersten als `merged`-Reference
