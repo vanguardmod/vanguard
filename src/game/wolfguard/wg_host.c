@@ -32,6 +32,7 @@
 #include "wg_cvarrules.h"     /* v0.9.0 MOD-12: wg_cvarrules + rate/snaps check */
 #include "wg_players.h"       /* v0.9.0 MOD-15: per-player state, wg_players */
 #include "wg_messages.h"      /* v0.9.0 MOD-4: player-visible texts (one place, D21) */
+#include "wg_banlist_game.h"  /* signed global ban list (works without the bridge) */
 
 /* Smallest provider table this host accepts: everything up to and
  * including snapshot_filter, i.e. the complete API-v2 table. When a
@@ -401,6 +402,18 @@ static int wg_HostAct(int clientNum, wg_ban_tier_t tier, const char *banId,
 	return wg_HostActEx(clientNum, tier, banId, publicReason, 0, 0, NULL);
 }
 
+/* Host-side bans that do not come from the provider (the global ban
+ * list, wg_banlist_game.c). Same action as a provider verdict — same
+ * checks, message templates, log line, wg_players note and wg_announce
+ * chat line — so the two sources can never drift apart. No public
+ * reason: the list carries none (privacy), and the TEMP_BAN /
+ * GLOBAL_BAN templates do not show one. */
+int WG_Host_EnforceBan(int clientNum, int tier, const char *banId, unsigned long untilUnix,
+                       const char *source)
+{
+	return wg_HostActEx(clientNum, (wg_ban_tier_t)tier, banId, NULL, untilUnix, 0, source);
+}
+
 /* serverinfo_set service (v0.9.0, MOD-7). Exactly two keys, both
  * registered by the host as CVAR_ROM | CVAR_SERVERINFO in WG_Host_Init:
  * trap_Cvar_Set from the module may write a ROM cvar, `set` from the
@@ -706,6 +719,11 @@ void WG_Host_Init(int levelTime, int restart)
 	 * reloaded from its hidden cvars because qagame was just reloaded. */
 	WG_Cvr_Init();
 	WG_Pl_Init();
+	/* Signed global ban list: before the provider and independent of
+	 * it, so it is enforced even when no provider is accepted or the
+	 * bridge is off (the default). Usually already initialised by the
+	 * banner a moment earlier; the call is idempotent. */
+	WG_BlG_Init();
 
 	p                = WG_GetProvider();
 	s_wg_host.linked = p;
@@ -749,6 +767,9 @@ void WG_Host_Shutdown(int restart)
 	 * banner (wg_status may still be typed between maps). */
 	s_wg_host.provider = NULL;
 
+	/* Waits for a running ban-list download: its thread must be gone
+	 * before the engine unloads this module (wg_banlist_io.h). */
+	WG_BlG_Shutdown();
 	WG_Chk_Shutdown();
 	WG_Tel_Shutdown();
 }
@@ -775,6 +796,9 @@ void WG_Host_PrintStatus(void)
 		G_Printf("^7  Serverinfo:   wg_agent=%s wg_proof=%s\n", agent[0] ? agent : "-",
 		         proof[0] ? proof : "-");
 	}
+	/* The global ban list is enforced by the host itself, whatever the
+	 * Provider line says about agent verdicts. */
+	WG_BlG_PrintStatus();
 	WG_Tel_PrintStatus();
 	WG_Chk_PrintStatus();
 	WG_Int_PrintStatus();
@@ -793,10 +817,56 @@ void WG_Host_PrintStatus(void)
 /* Event dispatch                                                     */
 /* ------------------------------------------------------------------ */
 
+/* End of a connect-time rejection, shared by both ban sources. The
+ * engine will not call ClientDisconnect for a client it never accepted
+ * (on a map-change reconnect it drops the client, which does call it —
+ * a second end of the session is harmless), so end the WolfGuard
+ * session started for this slot here and hand back the ban message. */
+static char *wg_HostRejected(int clientNum)
+{
+	WG_Pl_ClientDisconnect(clientNum);
+	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
+	{
+		s_wg_host.lastServerTime[clientNum] = 0;
+	}
+	if (s_wg_host.haveReject)
+	{
+		s_wg_host.haveReject = 0;
+		return s_wg_host.rejectText;
+	}
+	/* Refused without a message (a provider without act_ex, or an
+	 * action the host refused): the generic text of v0.6.0. */
+	return "WolfGuard: connection rejected";
+}
+
+/* The single connect-time WolfGuard gate. Two ban sources, asked in
+ * this order, one enforcement path:
+ *   1. the signed global ban list (wg_banlist_game.c) — host-side, so
+ *      it works on every server without an agent or a bridge;
+ *   2. the provider (bridge: its deny cache, wgb_DenyCheck).
+ * Both refuse through wg_HostActEx with connectSlot set, i.e. with the
+ * same message templates, log line and wg_players note; a player on
+ * both is refused once, by the list. */
 char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstTime,
                             qboolean isBot)
 {
 	int rc;
+
+	if (!isBot && clientNum >= 0 && clientNum < level.maxclients
+	    && !(g_entities[clientNum].r.svFlags & SVF_BOT))
+	{
+		wg_bl_entry_t e;
+
+		if (WG_BlG_Lookup(level.clients[clientNum].pers.cl_guid, &e))
+		{
+			s_wg_host.connectSlot = clientNum;
+			s_wg_host.haveReject  = 0;
+			wg_HostActEx(clientNum, (wg_ban_tier_t)WG_BlG_Tier(&e), e.banId, NULL, e.until,
+			             WG_ACT_F_NO_ANNOUNCE, "banlist");
+			s_wg_host.connectSlot = -1;
+			return wg_HostRejected(clientNum);
+		}
+	}
 
 	if (!s_wg_host.provider)
 	{
@@ -817,24 +887,7 @@ char *WG_Host_ClientConnect(int clientNum, const char *userinfo, qboolean firstT
 	{
 		return NULL;
 	}
-
-	/* Rejected. The engine will not call ClientDisconnect for a client
-	 * it never accepted (on a map-change reconnect it drops the client,
-	 * which does call it — a second end of the session is harmless), so
-	 * end the WolfGuard session started for this slot here. */
-	WG_Pl_ClientDisconnect(clientNum);
-	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
-	{
-		s_wg_host.lastServerTime[clientNum] = 0;
-	}
-	if (s_wg_host.haveReject)
-	{
-		s_wg_host.haveReject = 0;
-		return s_wg_host.rejectText;
-	}
-	/* A provider that rejects without saying why (no act_ex): the
-	 * generic text of v0.6.0. */
-	return "WolfGuard: connection rejected";
+	return wg_HostRejected(clientNum);
 }
 
 void WG_Host_ClientSessionStart(int clientNum, qboolean firstTime, qboolean isBot)
@@ -1088,6 +1141,7 @@ void WG_Host_Frame(int levelTime)
 	WG_Chk_Frame(levelTime);
 	WG_Int_Frame(levelTime);
 	WG_Cvr_Frame(levelTime);
+	WG_BlG_Frame();
 }
 
 /* ------------------------------------------------------------------ */
