@@ -109,6 +109,13 @@ removed):
     The translated texts (`vg_Tr`, German catalogue) have game-free
     tests too: `tests/i18n/run_tests.sh` (also run by CI,
     `docs/I18N.md`).
+    The skeleton math of the multi-region hitbox (renderer-exact bone
+    lerp, `src/game/bg_vg_skel.c`) has a game-free test,
+    `tests/hitbox/run_tests.sh` (also run by CI). The offline
+    measurement against the real WET skeleton (old server formula vs.
+    renderer, per animation) is `python3 -I
+    tests/hitbox/compare_skeleton.py <path to etmain/pak0.pk3>` (needs
+    the non-free assets, run by hand).
 
 If the banner does not appear, the layer is not actually being called
 from qagame; double-check that `build/vanguard/qagame.mp.x86_64.so`
