@@ -1,0 +1,75 @@
+^7VanguardMod v0.7.1.1^9 - Performance Hotfix (2026-05-03)
+
+^7Production lag with 20 bots fixed.^9 Phase 10 perf audit identified ^8mdx_hit_test^9
+as the dominant cost (~240us/trace). This hotfix lands two LOW-risk cache layers
++ diagnostic infrastructure with ^7estimated 35-45% per-trace reduction^9.
+Hit-detection is bit-identical to v0.7.1 - caches are state-only, no logic
+changes; all 15 capsule tests still execute (no early-exit).
+
+^dHot-path optimizations
+
+* perf(hitbox): ^7A1 - per-tick bone cache (per client)^9. ^8mdx_calculate_bones^9 is
+  deterministic for given animation state. Cache lives in
+  ^8gclient_s.vgPerfBoneCache[]^9, invalidated when ^8level.time^9 advances OR animation
+  (^8torsoFrame^9/^8legsFrame^9) changes. Same client hit by N bullets in 1 server tick
+  -> bones computed once instead of N times. Saves ~25us per repeat call.
+* perf(hitbox): ^7Q1 - per-call tag cache^9 (within ^8mdx_hit_test^9). Stack-allocated
+  ^8vg_tag_cache_entry_t^9 array (max 32 entries, linear scan). Multiple capsules
+  sharing the same anchor tag (e.g. NECK + CHEST sharing Bip01 Neck) ->
+  ^8mdx_tag_orientation^9 computed once instead of per-capsule. Biggest single
+  bucket: ~125us/trace -> ~75us/trace.
+
+^dDiagnostic
+
+* New: ^8vanguard_perf_stats^7 cvar^9 (CVAR_TEMP, default 0). When enabled, emits one
+  summary line per second to the server console:
+    ^8VG_Perf: 47 traces in 1s, bone-cache hits/miss 32/15, tag-cache hit-rate 67%
+    ^8 (180/270)
+  Counts trace volume + per-cache hit/miss to verify A1+Q1 are paying off in
+  real workloads. Rate-limited to 1 emission per second - never per-trace (Phase
+  7.0 lessons-learned: no log spam in hot paths).
+
+^dPhase 6/7/8 regression-safety
+
+* ^7Caches are state-only^9 (no logic changes); hit-detection bit-identical to
+  v0.7.1.
+* ^7Phase 8.0a NULL-guard^9 at ^8g_combat.c:1781-1784^9 untouched - static grep confirms
+  4-clause guard intact.
+* ^7Phase 6 multi-region^9 capsule tests still all execute (no early-exit on first
+  hit; ^8best_frac^9 semantics preserved).
+* ^7Cache fallback path:^9 if ^8mdx_bones_max^9 exceeds ^8VG_PERF_MAX_BONES^9 (96, larger
+  than any plausible model), cache silently disables -> unconditional recompute.
+  No functional regression possible.
+* ^7Edge cases handled:^9 non-PLAYER entities skip per-client cache (no ^8gclient_t^9);
+  ^8level.time == 0^9 (warmup) skips cache.
+
+^dCI
+
+* New gate in ^8.github/workflows/ci.yml^9 build-linux job: ^8strings | grep -c
+  ^8"vg_perf|vgPerfBoneCache|vanguard_perf_stats|VG_Perf"^9 must return >=3.
+
+^dOut of scope (deferred)
+
+* ^7Q2 - refined AABB short-circuit^9 (audit Sec. 5 Q2): tighter- than-player AABB
+  to reject line traces missing capsule union. Needs separate investigation;
+  deferred to v0.8.0.
+* ^7Q3 - capsule count reduction 15->11^9: would regress Phase 7.0.2 cup-tester fix;
+  ^7NOT pursued^9.
+* ^7Profile-guided optimization (PGO)^9: separate v0.8.0 work if needed.
+
+^dVerification (local)
+
+* [OK] Build green for qagame + cgame + ui + tvgame + mod_pk3
+* [OK] CI gate sim: 21 hits (>=3 required, PASS)
+* [OK] Symbol presence: ^8vg_tag_orientation_cached^9, ^8vg_perf_traces_total^9,
+  ^8vg_perf_bone_cache_hits/misses^9, ^8vg_perf_tag_cache_hits/misses^9,
+  ^8vanguard_perf_stats^9, ^8vgPerfBoneCache^9 (gclient_s field)
+* [OK] Format string: ^8VG_Perf: %d traces in 1s, bone-cache hits/miss %d/%d,
+  ^8tag-cache hit-rate %d%% (%d/%d)^9 present
+* [OK] Phase 8.0a NULL-guard intact (static grep)
+* [OK] Regression: vg_Fun + vg_Hitbox + WG + vg_Netcode + ^8mdx_hit_test^9 +
+  ^8mdx_calculate_bones^9 all alive
+
+^dReference
+
+* Audit: ^8docs/notes/PHASE_10_PERF_AUDIT.md^9

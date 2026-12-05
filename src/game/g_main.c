@@ -1939,6 +1939,11 @@ void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, 
 	 * sub-cvars. */
 	vg_Fun_Init();
 
+	/* VanguardMod: /vg_link account linking. Registers the serverinfo
+	 * key vg_link and re-adopts the requests still pending from the
+	 * previous map (the website poller may not have seen them yet). */
+	vg_Link_Init(levelTime);
+
 	/* VanguardMod v0.6.1: Phase 7.3 diagnostics-foundation log.
 	 * vanguard_diag_movement is registered through gameCvarTable in
 	 * g_cvars.c (CVAR_TEMP, default 0). When an admin sets it for a
@@ -4680,6 +4685,9 @@ void G_RunFrame(int levelTime)
 
 	/* VanguardMod: per-frame WolfGuard tick. */
 	WG_Host_Frame(level.time);
+
+	/* VanguardMod: expire /vg_link requests after 120 s. */
+	vg_Link_Frame(level.time);
 
 	/* VanguardMod v0.7.1.1 (Phase 10 perf): rate-limited stats summary.
 	 * When vanguard_perf_stats is set, emits one VG_Perf line per

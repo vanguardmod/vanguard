@@ -1,0 +1,75 @@
+^7VanguardMod v0.4.3^9 - 2026-04-29 - Strict hitbox + cgame position-lag fix + SPDX
+
+Three changes shipped together:
+
+^dStrict-hitbox mode (server-side)
+
+^8G_Damage^9's multi-region branch (^8g_combat.c^9, gated on ^8vg_Hitbox_IsActive() &&
+^8weapon-is-headshot^9) used to fall through to the legacy chain when ^8mdx_hit_test^9
+couldn't match the trace endpoint to any of the ten ^8human_base.hit^9 capsules. The
+legacy chain then credited the shot as an ordinary body hit at full damage. The
+engine's broad-phase player-AABB trace can be ~6 units wider than the visible
+mesh in some poses, so this turned every "shot beside the player" into damage -
+exactly the behaviour competitive players had been complaining about.
+
+* ^7New cvar ^8vanguard_hitbox_strict^9 (^8CVAR_ARCHIVE^9, default ^81^9). When non-zero, an
+  ^8mdx_hit_test^9 miss inside the multi-region branch returns immediately from
+  ^8G_Damage^9 instead of falling through. The trace is treated as a clean miss; the
+  broad-phase tolerance no longer leaks into the damage path.
+* ^7Cup-compatibility:^9 ^8set vanguard_hitbox_strict 0^9 restores the v0.4.x
+  byte-identical behaviour for organisers who need to lock a tournament to the
+  legacy semantics.
+* ^7Diagnostic note:^9 under ^8vanguard_hitbox_debug 1^9 each rejection emits one
+  ^8VG_DIAG: strict-hitbox reject ...^9 line so admins can audit the rejection rate
+  during a tuning session.
+* Non-headshot weapons (explosives, throwables) are unaffected - they don't
+  enter the multi-region branch in the first place.
+
+^dCgame hitbox position-lag fix
+
+The visualisation in v0.4.0-v0.4.2 manually rebuilt its body refEntity from
+^8cent->lerpOrigin^9 / ^8cent->lerpAngles^9 / ^8cent->pe.legs.*^9, which produced a visible
+5-15 unit drift during walking and sprinting because ^8lerpAngles^9 is the player's
+view direction (instant) rather than the smoothed legs direction the renderer's
+body model uses. v0.4.3 reuses the renderer's own cached ^8cent->pe.bodyRefEnt^9
+instead - the refEntity that ^8CG_Player^9 builds at ^8cg_players.c:2977^9 with proper
+^8CG_PlayerAngles^9 (yaw smoothing via ^8CG_SwingAngles^9) and ^8CG_PlayerAnimation^9
+(per-frame animation state) applied. The order is safe:
+^8CG_VanguardDev_DrawHitboxes^9 runs after ^8CG_AddPacketEntities^9 in
+^8CG_DrawActiveFrame^9, so ^8bodyRefEnt^9 is fresh by the time we read it. A manual
+reconstruction is kept as a fallback for entities that haven't been through
+^8CG_Player^9 yet (e.g. first frame after spawn).
+
+The v0.4.2 ^8VG_DIAG: Bip01 Head bone-axis^9 one-shot diagnostic print is removed in
+this release - the bone-axis convention is now well understood and documented in
+^8docs/notes/CGAME_BONE_CALC_RECON.md^9.
+
+^dSPDX copyright headers + LICENSE / COPYRIGHT / NOTICE
+
+Long-overdue legal hygiene pass.
+
+* ^7SPDX-License-Identifier headers^9 added to all VanguardMod-specific source files
+  (cgame ^8cg_vanguard_*^9, game ^8g_vanguard_*^9, the WolfGuard public surface, the
+  test-server launcher, the Vanguard cmake modules, the bootstrap script).
+* ^7SPDX modifications block^9 appended to imported ETLegacy files that VanguardMod
+  has touched (^8g_mdx.{c,h}^9, ^8bg_animgroup.c^9, ^8bg_public.h^9, ^8g_combat.c^9,
+  ^8cmake/ETLVersion.cmake^9, ^8cmake/ETLBuildMod.cmake^9). The original upstream
+  copyright headers are kept verbatim - the Vanguard block sits below them and
+  only covers our changes.
+* ^8LICENSE^9 cleaned up - the placeholder GPL-2.0 paragraph is replaced by an
+  actual SPDX-tagged GPL-3.0-or-later notice that points at ^8COPYING.txt^9 (which
+  already carries the full GPL-3.0 text from the upstream import).
+* ^7New ^8COPYRIGHT^9 root file lists the primary VanguardMod copyright holders and
+  points at ^8git shortlog^9 for the contributor list.
+* ^7New ^8NOTICE^9 root file acknowledges ETLegacy, Wolfenstein: Enemy Territory,
+  Quake III Arena, cJSON, and the Zinx Verituse MDX bone math - the third-party
+  stack VanguardMod is built on, with each component's license terms.
+* ^7Markdown docs^9 under ^8docs/^9 get a Copyright Notice footer so the same SPDX
+  information is reachable from documentation consumers.
+* ^7Asset header^9 added to ^8etmain/animations/human_base.hit^9
+  * the ^8.hit^9 format supports ^8//^9 comments at the top so the SPDX block is visible
+    to anyone inspecting the asset.
+
+No gameplay logic changes from v0.4.2 outside the strict-hitbox gate. Same
+multi-region damage pipeline, same multipliers, same hit-area geometry, same
+HEAD anchor offset, same cgame visualisation algorithm.

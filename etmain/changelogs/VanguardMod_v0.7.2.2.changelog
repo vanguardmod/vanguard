@@ -1,0 +1,82 @@
+^7VanguardMod v0.7.2.2^9 - Diagnostic-first hotfix (TBD)
+
+^7Phase 13b - diagnostic-first follow-up to v0.7.2.1.^9 Two separate problems
+addressed: a real registry-overflow bug (vg_Fun_RegisterCvar accumulating
+entries across map_restart cycles) is fixed outright; a second-jump runtime
+failure that v0.7.2.1's CVAR_SERVERINFO change did not resolve gets a targeted
+server-side diagnostic so v0.7.2.3 can land a data-driven fix instead of a
+guess. No behaviour changes for production servers (vanguard_dev=0 default).
+Cup-orthodox preserved; Phase 8.0a NULL-guard untouched; v0.7.2.1 splash bypass
++ SERVERINFO additions untouched.
+
+^dBug - Registry overflow on map_restart cycles (FIX)
+
+* fix(vg_fun): ^8vg_Fun_RegisterCvar^9 is now idempotent - it walks
+  ^8s_vg_fun_registry[]^9 for an existing entry by name before bumping the counter.
+  If the cvar already exists, the function re-applies ^8trap_Cvar_Register^9 (engine
+  merges flags, live value untouched) and returns. New cvars take the previous
+  path (slot store + ^8trap_Cvar_Register^9 + count bump).
+* ^7Why^9: ^8vg_Fun_Init^9 runs from ^8G_InitGame^9 on every map start AND every map_restart
+  (Q3 engine convention). The static registry persists across ^8G_InitGame^9 calls
+  (the .so stays loaded between maps), so the previous implementation
+  accumulated 9 entries per cycle and overflowed ^8VG_FUN_REGISTRY_MAX = 64^9 after
+  ~7 maps. Symptom: ^8VG_Fun: registry full (max=64); cannot register vg_fun_*^9 log
+  spam; ^8vg_Fun_PrintStatus^9 accuracy degraded.
+* ^7Functional impact of the pre-fix overflow^9: registry bookkeeping only -
+  ^8vg_pm_cvar_int^9 reads the engine cvar pool directly (registry-independent), and
+  the cvars themselves were registered on map 1 (so they exist in the engine
+  pool with ^8CVAR_SERVERINFO^9 from boot). The overflow did NOT cause the v0.7.2
+  second-jump runtime failure.
+
+^dDiagnostic - Server-side ^8PM_CheckJump^d instrumentation
+
+* diag(pmove): new server-side log line in ^8PM_CheckJump^9 gated by ^8vanguard_dev=1^9.
+  Fires on every airborne jump-press rising edge (upmove >= 10 and
+  !PMF_JUMP_HELD). Logs all eligibility inputs in one line: ^8groundEntityNum^9,
+  ^8PMF_VG_DOUBLEJUMPED^9, read values for ^8vg_fun^9 / ^8vg_fun_doublejump^9 /
+  ^8vg_fun_doublejump_classes^9 / ^8vg_fun_doublejump_stamina^9 /
+  ^8vg_fun_doublejump_height^9, ^8STAT_SPRINTTIME^9, ^8STAT_PLAYER_CLASS^9, ^8cmd.upmove^9,
+  ^8PMF_RESPAWNED^9, ^8cmd.serverTime - pmext->jumpTime^9, and the eligibility result
+  ^8candj=yes/no^9.
+* ^7Why server-side only^9: cgame's local cvar pool does not see ^8CVAR_SERVERINFO^9
+  cvars via ^8trap_Cvar_VariableStringBuffer^9 (confirmed by the existing
+  ^8cg_servercmds.c^9 pattern that uses ^8Info_ValueForKey^9 on the ^8CS_SERVERINFO^9
+  configstring instead). A cgame-side log would always print zeros for the cvar
+  fields, which is uninformative noise. v0.7.2.3 swaps the cgame read path to
+  configstring + ^8Info_ValueForKey^9 and the diagnostic gets cleaned up.
+* ^7Why diagnostic instead of speculative fix^9: v0.7.2.1's CVAR_SERVERINFO change
+  addressed the cgame visibility theory but server-side authoritative pmove
+  should fire double-jump regardless of client prediction. Player reports
+  "absolutely nothing" on second-press, which suggests a server-side gate also
+  blocks. Without instrumentation we cannot tell which gate fails. v0.7.2.3 will
+  be a chirurgical fix based on this log.
+
+^dNotes / out-of-scope
+
+* WolfGuard untouched.
+* Phase 8.0a NULL-guard at ^8g_combat.c:1781-1784^9 untouched.
+* v0.7.2.1 splash-bypass helpers + CVAR_SERVERINFO addition untouched (still
+  present, still gated by their own CI checks).
+* The CVAR_SERVERINFO assignment line is moved ABOVE the idempotent-lookup loop
+  so re-applied registrations get the same engine flags as first-time
+  registrations. The assignment line is unchanged in semantics - only
+  repositioned.
+* No tagging convention change: four-digit hotfix per Memory #4.
+
+^dCI gates added
+
+* ^8Verify Phase 13b idempotent vg_Fun_RegisterCvar^9 (static-source grep for
+  ^8Q_stricmp(s_vg_fun_registry[i].name, ...)^9 loop).
+* ^8Verify Phase 13b PM_CheckJump diagnostic in qagame Linux SO^9 (binary-string
+  check for ^8VG_DJ[S] press:^9).
+* All v0.7.2.1 gates retained.
+
+^dVerification
+
+* Build: cmake --build green for qagame + cgame + ui + tvgame + mod_pk3.
+* Diagnostic format string in qagame: present.
+* Diagnostic ABSENT from cgame (^8#ifndef CGAMEDLL^9 gate works): 0 hits.
+* Idempotent loop pattern in source: present.
+* Regression: v0.7.2.1 splash bypass helpers (2/2), Phase 8.0a NULL-guard
+  reference, vg_Fun_GetInt + vg_Hitbox_IsActive + WG_Active +
+  vg_perf_traces_total + mdx_hit_test all alive (5/5).

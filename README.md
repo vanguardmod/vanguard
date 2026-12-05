@@ -179,6 +179,26 @@ every build. It only collects and logs — nothing is kicked or banned:
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
 
+## Linking your player to your website account
+
+On a vanguardmod.com-verified server, type the 8-character code from
+your account page on vanguardmod.com in the console:
+
+    /vg_link ABCD-1234
+
+The server answers "Link request sent. Reload your account page on
+vanguardmod.com in about a minute." The mod makes no web request: it
+publishes a hash of the code and your GUID hash in the serverinfo key
+`vg_link` for 120 s, where the website's server poller picks it up.
+The code itself is never shown to other players or logged. One request
+per 10 s; clients without a valid `cl_guid` (bots, old 2.60b clients)
+cannot link.
+
+| Cvar / key | Default | What it does |
+|------------|---------|--------------|
+| `vg_link_enable` | `1` | `0` turns `/vg_link` off and withdraws pending requests (archived) |
+| `vg_link` | read-only | serverinfo key: up to 3 pending requests `<c>.<g>` (c = first 16 hex of SHA-256("VGLINK:"+code), g = guid_sha256); empty = none. Contract in `src/game/g_vg_link_core.h` |
+
 ## Building
 
 Full instructions: [`docs/BUILDING.md`](docs/BUILDING.md) (the same
@@ -261,7 +281,10 @@ matrix".
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — repositories, build and trust model
 - [`docs/CODING_STYLE.md`](docs/CODING_STYLE.md) — conventions for VanguardMod code
 - [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
-- [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes
+- [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes;
+  the in-game CHANGELOG menu shows the same notes, generated into
+  `etmain/changelogs/` by `tools/gen_changelogs.py` (see
+  [`docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md) "In-game changelog")
 - [`docs/VG_BRANDING.md`](docs/VG_BRANDING.md) — branding rules
 
 ## License

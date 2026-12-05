@@ -674,16 +674,13 @@ static const char *wgb_Sid(int slot, int refresh)
  * raw GUID itself never leaves the game process (D9). */
 static void wgb_GuidHash(const wg_client_info_t *ci, char out[65])
 {
-	unsigned char d[WG_SHA256_DIGEST];
-	size_t        n = strlen(ci->guid);
-
-	if (n == 0)
+	/* The hash itself lives in wg_sha256.c (WG_GuidSha256Hex) so that
+	 * /vg_link (g_vg_link_core.c) publishes byte-for-byte the same
+	 * guid_sha256 the website already knows from WolfGuard. */
+	if (WG_GuidSha256Hex(ci->guid, out) != 0)
 	{
 		wgb_Copy(out, 65, "-");
-		return;
 	}
-	WG_Sha256(ci->guid, n, d);
-	WG_HexEncode(d, sizeof(d), out);
 }
 
 /* Binary SHA-256 of the slot's cl_guid, the deny-cache key. Returns 0,

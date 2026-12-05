@@ -1,0 +1,39 @@
+^7VanguardMod v0.3.0^9 - 2026-04-26
+
+VanguardMod main-menu theming pass - three layers, one release.
+
+* ^7Branding completion (Schicht 1).^9 Pause-menu logo (the small one shown at the
+  bottom-left when ESC is pressed in-game) now uses the VanguardMod brand asset,
+  with a square aspect that matches our logo instead of the upstream 2:1
+  wordmark fit. The faint ETLegacy "LEGACY" wordmark watermark that bled through
+  every menu's background_1 layer is suppressed (commented out in
+  ^8etmain/ui/global.menu^9, kept in source so the slot is documented for a future
+  VanguardMod-themed watermark). The Discord button URL is redirected to the
+  VanguardMod community server (^8discord.gg/umnM8wVrth^9) at both call sites
+  (^8main.menu^9 Welcome panel + ^8etlegacy_discord.menu^9 confirm dialog). The
+  Welcome-panel header text reads "VANGUARDMOD" instead of the generic
+  "WELCOME". The quit-credits screen swaps the upstream logo for ours too, with
+  rect re-squared.
+* ^7Credits (Schicht 2).^9 New ^8etmain/ui/credits_vanguardmod.menu^9, patterned after
+  ^8credits_etlegacy.menu^9. Header carries the VanguardMod logo (square 100x100
+  from ^8logo_main^9), title and a one-line tagline; sections list LEAD DEVELOPER
+  (wahke), COMMUNITY (wolffiles.eu), PROJECT (vanguardmod.com, GitHub repo,
+  Discord) and BUILT ON (ETLegacy, Wolfenstein: Enemy Territory, id Tech 3
+  Engine). Bottom buttons: BACK, UPSTREAM CREDITS (leads into the unmodified
+  ^8credits_etlegacy.menu^9 and from there the full Splash Damage / id Software /
+  Activision / contributor chain), and GITHUB (opens the repo in the browser).
+  The main-menu Credits button is repointed at ^8credits_vanguardmod^9 first; the
+  upstream chain is reachable in one extra click. No upstream credits file is
+  modified or removed - VanguardMod sits on top, the rest of the hierarchy is
+  preserved verbatim.
+* ^7Brand colour palette (Schicht 3).^9 Central ^8etmain/ui/menumacros.h^9 macro
+  defaults swapped from upstream's neutral grey + ETLegacy green-grey title
+  accent to VanguardMod's black + dark-red palette: button rest ^8.05 .05 .05 .4^9,
+  button hover ^8.4 .08 .08 .5^9, border ^8.2 .05 .05 .6^9, button text ^8.7 .7 .7 1^9 rest
+  / ^81 1 1 1^9 hover, title bar background ^8.15 .03 .03 .8^9, title bar text ^8.85 .85
+  ^8.85 1^9. Inline ^8backcolor^9 / ^8forecolor^9 / ^8bordercolor^9 in individual .menu files
+  are NOT touched in this pass - visible inconsistencies will be addressed in a
+  Phase 5.7 polish pass. A revert table is documented at the top of ^8menumacros.h^9
+  in case the palette needs rolling back.
+* ^7Minor (not patch) bump.^9 First version that ships a coherent brand identity
+  rather than just a single asset swap; user-visible feel changes meaningfully.

@@ -1,0 +1,16 @@
+^7VanguardMod v0.2.1^9 - 2026-04-26
+
+* ^7VanguardMod branding in the main menu.^9 The welcome screen now shows the
+  VanguardMod logo (eagle + shield + V + bayonet
+  * banner, military black/grey/red) where ETLegacy's logo used to sit. Single
+    asset swap in ^8etmain/ui/main.menu^9; the upstream ^8etl_logo_huge.tga^9 is kept on
+    disk as a fallback for future theming needs and not removed.
+* ^7Asset architecture introduced.^9 Master file lives at
+  ^8assets-source/branding/logo_master.png^9 (2048x2048 PNG, source of truth,
+  committed to the repo). Generated TGA variants in
+  ^8etmain/ui/assets/vanguardmod/^9 (1024 / 256 / 64 px, 32-bit RGBA) are
+  auto-packed into the pk3 by the existing ^8etmain/^9-recursive glob in
+  ^8cmake/ETLBuildMod.cmake^9. The two smaller variants are not yet referenced
+  anywhere - staged for future loading-screen and HUD branding.
+* ^7No game logic changes.^9 Patch bump rather than minor: pure UI/asset
+  substitution. Hitboxes, dev mode, omnibot, all unchanged from v0.2.0.

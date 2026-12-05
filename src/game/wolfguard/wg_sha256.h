@@ -85,4 +85,18 @@ void WG_HexEncode(const unsigned char *in, size_t len, char *out);
  * character (out is then unspecified). */
 int WG_HexDecode(const char *in, size_t inLen, unsigned char *out, size_t outLen);
 
+/* guid_sha256: SHA-256 of a cl_guid as 64 lower-case hex characters
+ * plus NUL (out must hold 65 bytes). This is THE definition of the
+ * guid_sha256 value that WolfGuard and the website use as a player key
+ * (bridge lifecycle events, ban list, deny cache, and since v0.9.x the
+ * vg_link serverinfo key): the hash runs over the raw cl_guid bytes
+ * exactly as the game stores them in pers.cl_guid (at most 32
+ * characters), WITHOUT any normalisation — no case folding, no
+ * trimming. Changing that would change every player's key on the
+ * website, so it is kept in one place: wg_bridge.c (wgb_GuidHash) and
+ * g_vg_link_core.c both call this.
+ * Returns 0, or -1 for an empty GUID (bots, broken clients); out is
+ * then the empty string. */
+int WG_GuidSha256Hex(const char *guid, char out[65]);
+
 #endif /* VANGUARD_GAME_WOLFGUARD_WG_SHA256_H */

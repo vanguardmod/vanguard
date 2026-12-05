@@ -1,0 +1,11 @@
+^7VanguardMod v0.1.2^9 - 2026-04-26
+
+* ^7Disable upstream "UPGRADE NOW" banner.^9 ETLegacy's UI shows a red "SECURITY
+  INFORMATION / You are running old software / UPGRADE NOW" block on the main
+  menu (and four spots in the in-game menu) whenever its compiled-in version
+  doesn't match the engine's. With VanguardMod's own version scheme (v0.1.x)
+  this misfires unconditionally - the comparison is between our mod version and
+  the ETLegacy engine, which is always a mismatch. Both ^8OLD_CLIENT^9 defines in
+  ^8src/ui/ui_main.c^9 are suppressed (with VANGUARD markers explaining why) so the
+  banner no longer appears. When VanguardMod ships a real update endpoint,
+  replace with a ^8VANGUARD_UPDATE_AVAILABLE^9 define against vanguardmod.com.

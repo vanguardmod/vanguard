@@ -325,6 +325,14 @@ vmCvar_t vg_fun;
  * to confirm A1 + Q1 caches are paying off in real workloads. */
 vmCvar_t vanguard_perf_stats;
 
+/* VanguardMod: master switch of `/vg_link CODE` (g_vg_link.c), which
+ * lets a player link the game identity to a vanguardmod.com account.
+ * Default on: the command only publishes hashes, never sends anything
+ * by itself. CVAR_ARCHIVE so an admin who opts out stays opted out.
+ * Deliberately NOT CVAR_SERVERINFO: serverinfo is size-limited and the
+ * website only needs the vg_link key itself (empty = nothing pending). */
+vmCvar_t vg_link_enable;
+
 vmCvar_t g_debugHitboxes;
 vmCvar_t g_debugPlayerHitboxes;
 
@@ -672,6 +680,8 @@ cvarTable_t gameCvarTable[] =
 	{ &vg_fun,                            "vg_fun",                            "0",                          CVAR_LATCH | CVAR_ARCHIVE | CVAR_SERVERINFO,     0, qfalse, qfalse },
 	/* VanguardMod v0.7.1.1: Phase 10 perf-stats diagnostic. */
 	{ &vanguard_perf_stats,               "vanguard_perf_stats",               "0",                          CVAR_TEMP,                                       0, qfalse, qfalse },
+	// VanguardMod: /vg_link master switch — see g_cvars.c storage comment.
+	{ &vg_link_enable,                    "vg_link_enable",                    "1",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	// Debug
 	{ &g_debugHitboxes,                   "g_debugHitboxes",                   "0",                          CVAR_CHEAT,                                      0, qfalse, qfalse },
 	{ &g_debugPlayerHitboxes,             "g_debugPlayerHitboxes",             "0",                          0,                                               0, qfalse, qfalse },     // no need to make this CVAR_CHEAT
