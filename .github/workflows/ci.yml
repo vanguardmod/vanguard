@@ -66,6 +66,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: In-game changelogs match RELEASE_NOTES.md
+        run: |
+          # The main menu's CHANGELOG popup shows etmain/changelogs/, which
+          # tools/gen_changelogs.py generates from docs/RELEASE_NOTES.md
+          # (one file per released vX.Y.Z section + the ETLegacy base
+          # note). Fails when a release section was added or edited
+          # without re-running the generator, or when a hand-made/stale
+          # file sits in the directory - it would end up in the pk3.
+          # Runs first: no build needed, gives the fix in seconds.
+          # The unit tests pin the generator's rules and the UI loader
+          # limits it relies on (ASCII, row width, colour handling).
+          set -euo pipefail
+          python3 tests/changelog/test_gen_changelogs.py
+          python3 tools/gen_changelogs.py --check
+
       - name: Install build deps
         run: |
           sudo apt-get update -qq

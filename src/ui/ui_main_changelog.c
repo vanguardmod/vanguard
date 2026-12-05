@@ -5,6 +5,9 @@
  * ET: Legacy
  * Copyright (C) 2012-2024 ET:Legacy team <mail@etlegacy.com>
  *
+ * VanguardMod
+ * Copyright (C) 2026 VanguardMod Project Contributors
+ *
  * This file is part of ET: Legacy - http://www.etlegacy.com
  *
  * ET: Legacy is free software: you can redistribute it and/or modify
@@ -30,6 +33,17 @@
  */
 /**
  * @file ui_main_changelog.c
+ *
+ * VANGUARD: the files under etmain/changelogs/ are VanguardMod's own release
+ * changelogs, generated from docs/RELEASE_NOTES.md by tools/gen_changelogs.py
+ * (one VanguardMod_vX.Y.Z.changelog per release plus an ETLegacy base note).
+ * Two loader changes go with that, see UI_ChangelogCompareNatural() and
+ * UI_LoadCurrentChangelog():
+ *   - entries are sorted with a numeric-aware compare instead of plain
+ *     reverse-alphabetical, so v0.10.0 lands above v0.9.0 and v0.7.2.3 above
+ *     v0.7.2;
+ *   - the popup title no longer shows the ".changelog" extension
+ *     ("CHANGELOG - VanguardMod v0.9.0" instead of "... v0.9.0.changelog").
  */
 
 #include "ui_local.h"
@@ -39,9 +53,14 @@
 #define MAX_CHANGELOG_LINES 2048
 #define MAX_CHANGELOG_TEXT  131072
 
+// Length of the extension every listed file carries (see
+// UI_IsChangelogFileName); stripped for sorting and for the popup title.
+#define CHANGELOG_EXT_LEN 10 // strlen(".changelog")
+
 typedef struct
 {
-	char name[MAX_QPATH];
+	char name[MAX_QPATH];  ///< file name in changelogs/, used to open the file
+	char title[MAX_QPATH]; ///< VANGUARD: name without ".changelog", '_' -> ' ' (title + sort key)
 } changelogFile_t;
 
 static changelogFile_t uiChangelogFiles[MAX_CHANGELOG_FILES];
@@ -73,15 +92,91 @@ static qboolean UI_IsChangelogFileName(const char *fileName)
 }
 
 /**
- * @brief Sort changelog filenames in reverse alphabetical order.
+ * @brief VANGUARD: case-insensitive "natural" compare of two titles.
+ *
+ * Runs of digits are compared by numeric value, everything else character by
+ * character, ignoring case. Upstream sorted with plain Q_stricmp, which is
+ * fine for "2.83.2" vs "2.84" but would put "VanguardMod v0.10.0" below
+ * "VanguardMod v0.9.0" ('1' < '9'). Titles are compared WITHOUT the
+ * ".changelog" extension: otherwise "v0.7.2.changelog" vs "v0.7.2.3.changelog"
+ * compares 'c' against '3' and the hotfix would sort as older. A title that
+ * is a prefix of the other ("v0.7.2" vs "v0.7.2.3") is the smaller one.
+ * Own digit/lower-case helpers keep this free of <ctype.h> in the UI VM.
+ *
+ * @return <0, 0 or >0 like strcmp
+ */
+static int UI_ChangelogCompareNatural(const char *a, const char *b)
+{
+	while (*a && *b)
+	{
+		if (*a >= '0' && *a <= '9' && *b >= '0' && *b <= '9')
+		{
+			int lenA = 0, lenB = 0, i;
+
+			// leading zeros do not change the value ("07" == "7")
+			while (*a == '0')
+			{
+				a++;
+			}
+			while (*b == '0')
+			{
+				b++;
+			}
+			while (a[lenA] >= '0' && a[lenA] <= '9')
+			{
+				lenA++;
+			}
+			while (b[lenB] >= '0' && b[lenB] <= '9')
+			{
+				lenB++;
+			}
+			// more significant digits = bigger number
+			if (lenA != lenB)
+			{
+				return lenA - lenB;
+			}
+			// same length: the first differing digit decides
+			for (i = 0; i < lenA; i++)
+			{
+				if (a[i] != b[i])
+				{
+					return a[i] - b[i];
+				}
+			}
+			a += lenA;
+			b += lenB;
+			continue;
+		}
+		else
+		{
+			int ca = (*a >= 'A' && *a <= 'Z') ? *a + ('a' - 'A') : *a;
+			int cb = (*b >= 'A' && *b <= 'Z') ? *b + ('a' - 'A') : *b;
+
+			if (ca != cb)
+			{
+				return ca - cb;
+			}
+			a++;
+			b++;
+		}
+	}
+
+	// the shorter title (the prefix) sorts first
+	return (unsigned char)*a - (unsigned char)*b;
+}
+
+/**
+ * @brief Sort changelog entries newest first.
  */
 static int QDECL UI_SortChangelogFiles(const void *a, const void *b)
 {
 	const changelogFile_t *ca = (const changelogFile_t *)a;
 	const changelogFile_t *cb = (const changelogFile_t *)b;
 
-	// Reverse order so higher alphabetical entries are shown first.
-	return Q_stricmp(cb->name, ca->name);
+	// Reverse order so the highest version is shown first. VANGUARD: natural
+	// compare on the title instead of Q_stricmp on the file name (see above);
+	// "VanguardMod_*" > "ETLegacy_*" keeps the ETLegacy base note last.
+	return UI_ChangelogCompareNatural(cb->title, ca->title);
 }
 
 /**
@@ -147,10 +242,8 @@ static void UI_LoadCurrentChangelog(void)
 {
 	fileHandle_t f;
 	int          len;
-	int          i;
 	menuDef_t    *menu;
 	const char   *fileName;
-	char         displayName[MAX_QPATH];
 	char         title[MAX_QPATH + 32];
 
 	if (uiChangelogFileCount <= 0)
@@ -176,15 +269,9 @@ static void UI_LoadCurrentChangelog(void)
 	}
 
 	fileName = uiChangelogFiles[uiChangelogCurrentFile].name;
-	Q_strncpyz(displayName, fileName, sizeof(displayName));
-	for (i = 0; displayName[i] != '\0'; i++)
-	{
-		if (displayName[i] == '_')
-		{
-			displayName[i] = ' ';
-		}
-	}
-	Com_sprintf(title, sizeof(title), "CHANGELOG - %s", displayName);
+	// VANGUARD: the display name ("VanguardMod v0.9.0", no extension) is
+	// built once in UI_ChangelogInit, where it is also the sort key.
+	Com_sprintf(title, sizeof(title), "CHANGELOG - %s", uiChangelogFiles[uiChangelogCurrentFile].title);
 	trap_Cvar_Set("ui_changelog_title", title);
 
 	len = trap_FS_FOpenFile(va("changelogs/%s", fileName), &f, FS_READ);
@@ -218,7 +305,7 @@ static void UI_LoadCurrentChangelog(void)
 }
 
 /**
- * @brief Build an alphabetically sorted list of readable changelog files.
+ * @brief Build a newest-first sorted list of readable changelog files.
  */
 void UI_ChangelogInit(void)
 {
@@ -248,8 +335,28 @@ void UI_ChangelogInit(void)
 			len = trap_FS_FOpenFile(va("changelogs/%s", filePtr), &f, FS_READ);
 			if (len >= 0 && f)
 			{
+				// declarations first: the UI code is kept C90-clean
+				changelogFile_t *entry = &uiChangelogFiles[uiChangelogFileCount];
+				size_t          titleLen;
+				size_t          c;
+
 				trap_FS_FCloseFile(f);
-				Q_strncpyz(uiChangelogFiles[uiChangelogFileCount].name, filePtr, sizeof(uiChangelogFiles[uiChangelogFileCount].name));
+				Q_strncpyz(entry->name, filePtr, sizeof(entry->name));
+				// VANGUARD: title = file name minus ".changelog" (the name is
+				// known to end with it), '_' shown as ' ' like upstream did.
+				Q_strncpyz(entry->title, entry->name, sizeof(entry->title));
+				titleLen = strlen(entry->title);
+				if (titleLen > CHANGELOG_EXT_LEN)
+				{
+					entry->title[titleLen - CHANGELOG_EXT_LEN] = '\0';
+				}
+				for (c = 0; entry->title[c] != '\0'; c++)
+				{
+					if (entry->title[c] == '_')
+					{
+						entry->title[c] = ' ';
+					}
+				}
 				uiChangelogFileCount++;
 			}
 			else if (f)

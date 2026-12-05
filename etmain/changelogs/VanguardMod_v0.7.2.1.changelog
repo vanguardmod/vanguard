@@ -1,0 +1,70 @@
+^7VanguardMod v0.7.2.1^9 - Production Hotfix (2026-05-03)
+
+^7Two v0.7.2 production-blocker bugs fixed.^9 Both surfaced within 30 minutes of
+v0.7.2 release via wahke's live-test. Single hotfix release; combined diff ~80
+LoC across 3 source files. Phase 8.0a NULL-guard untouched; cup-orthodox
+preserved.
+
+^dBug 1 - Splash damage restored (CRITICAL)
+
+* fix(combat): grenades, Panzerfaust, rifle-grenades, dynamite, satchel,
+  mortars, airstrike, landmines now apply damage correctly. v0.7.2 strict-mode
+  (^8vanguard_hitbox_strict 1^9) rejected splash-damage AABB-only hits because the
+  explosion origin sits outside the player capsule volume.
+* New helper ^8vg_Hitbox_IsSplashMod^9 in ^8g_vanguard.c^9 covers 16 explosion MODs
+  (^8MOD_GRENADE^9, ^8_LAUNCHER^9, ^8_PINEAPPLE^9, ^8MOD_PANZERFAUST^9, ^8MOD_BAZOOKA^9,
+  ^8MOD_DYNAMITE^9, ^8MOD_AIRSTRIKE^9, ^8MOD_EXPLOSIVE^9, ^8MOD_GPG40^9, ^8MOD_M7^9, ^8MOD_LANDMINE^9,
+  ^8MOD_SATCHEL^9, ^8MOD_MORTAR^9, ^8MOD_MORTAR2^9, ^8MOD_MAPMORTAR^9, ^8MOD_MAPMORTAR_SPLASH^9).
+  ^8MOD_FLAMETHROWER^9
+  * ^8MOD_SMOKEGRENADE^9 deliberately omitted (non-splash).
+* New helper ^8vg_Hitbox_IsBypassMod^9 combines self-damage (Phase 8.0a) + splash
+  (Phase 13). Future MOD-class bypasses extend this single predicate.
+* Strict-rejection at ^8g_combat.c:2040^9 now bypasses for ^8IsBypassMod^9 MODs - falls
+  through to the multiplier path with ^8dmg_default^9 (1.0x) for ^8IMPACTPOINT_UNUSED^9,
+  matching upstream uniform-splash semantics.
+
+^dBug 2 - Double-jump now triggers (HIGH)
+
+* fix(vg_fun): ^8vg_Fun_RegisterCvar^9 now always adds ^8CVAR_SERVERINFO^9 flag. v0.7.2
+  double-jump silently failed because cgame's local cvar pool returned empty
+  values for ^8vg_fun_doublejump_*^9 (registered only server-side); shared
+  ^8bg_pmove.c::vg_pm_cvar_int^9 helper reads via ^8trap_Cvar_VariableStringBuffer^9 got
+  empty string -> ^8atoi("")^9 = 0 -> eligibility check failed.
+* ^8CVAR_SERVERINFO^9 makes the engine push values to all clients via configstring;
+  cgame's cvar pool now sees the authoritative server value. Cup-orthodox
+  preserved (flag does not change values, only propagation).
+* Affected cvars (newly carry CVAR_SERVERINFO):
+  * ^8vg_fun_falldmg_*^9 (5 cvars, v0.7.1)
+  * ^8vg_fun_doublejump_*^9 (4 cvars, v0.7.2 - the bug-trigger)
+  * All future ^8vg_fun_*^9 registered via ^8vg_Fun_RegisterCvar^9
+
+^dPhase 6/7/8 regression-safety
+
+* ^7Phase 8.0a NULL-guard^9 at ^8g_combat.c:1781-1784^9 UNTOUCHED (static grep verified)
+* ^7Multi-region direct-hit damage^9 unchanged (only the strict-mode reject branch
+  is bypassed; multiplier path identical)
+* ^7Strict-mode^9 still rejects non-bypass AABB-only hits exactly as before
+* ^7Cup-orthodox^9 preserved at default ^8vg_fun=0^9 (master gate short-circuits
+  regardless of cgame cvar reads)
+
+^dCI
+
+* New gate: splash-bypass helpers presence (^8vg_Hitbox_IsSplashMod^9
+  * ^8vg_Hitbox_IsBypassMod^9 symbols in qagame.so, >=2)
+* New gate: ^8CVAR_SERVERINFO^9 OR-in in ^8vg_Fun_RegisterCvar^9 (static-source check)
+
+^dVerification (local)
+
+* [OK] Build green for qagame + cgame + ui + tvgame + mod_pk3
+* [OK] CI gate sims: 2 splash helpers [OK], SERVERINFO OR-in line [OK]
+* [OK] Phase 8.0a NULL-guard intact (4-clause guard via grep)
+* [OK] ^8BYPASS^9 + existing ^8reject^9 strings both in binary (both diagnostic paths
+  compiled)
+* [OK] Regression: vg_Fun_GetInt + vg_Hitbox_IsActive + WG_Active
+  * vg_perf_traces_total + mdx_hit_test all alive in qagame.so
+
+^dReference
+
+* Audit: ^8docs/notes/PHASE_13_PRODUCTION_HOTFIX.md^9
+* Discovery: 2026-05-03 v0.7.2 live-test (wahke)
+* Bundled fixes per Memory #4 four-digit hotfix pattern

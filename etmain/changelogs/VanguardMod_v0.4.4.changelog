@@ -1,0 +1,48 @@
+^7VanguardMod v0.4.4^9 - 2026-04-30 - Build Infrastructure & Auto-Versioning
+
+^dCI/CD Automation
+
+* ^7GitHub Actions Release Workflow^9 - Tag-triggered automatic builds for all 3
+  platforms (Linux x86_64, Windows x64, Windows x86), produces server + client
+  ZIPs, creates GitHub Releases automatically
+* ^7GitHub Actions CI Workflow^9 - Build validation on every push/PR, prevents
+  broken commits from landing
+* ^7Documentation^9 - ^8docs/CI.md^9 (workflow + release walkthrough),
+  ^8docs/INSTALL_SERVER.md^9, ^8docs/INSTALL_CLIENT.md^9
+
+^dAuto-Versioning
+
+* Version is now derived ^7from the git tag^9 via cmake - no more six-spot bump
+* Resolution chain: ^8CI_ETL_TAG^9 env var -> ^8git describe --tags^9 ->
+  ^8VANGUARD_VERSION^9 file fallback
+* New ^8VANGUARD_VERSION^9 file at repo root for tarball downloads (non-git
+  scenarios)
+* ^8bootstrap.sh^9 cleanup: hardcoded version strings replaced with placeholders
+* ^8RELEASE_PROCESS.md^9 rewritten - ^8git tag vX.Y.Z && git push origin vX.Y.Z^9 is now
+  the entire release procedure
+
+^dNo Gameplay Changes
+
+* pk3 contents are ^7identical^9 to v0.4.3 - no bytes-on-disk gameplay differences
+* All hitbox + strict-mode + cgame fixes from v0.4.3 carry forward unchanged
+* This release is purely about build infrastructure and automation
+
+^dInternal
+
+* 4 commits since v0.4.3 CI/CD setup (auto-versioning implementation)
+* Validated with 4 build-test scenarios:
+  * Tagged-exact (v0.4.99 dummy tag -> vanguard_v0.4.99.pk3)
+  * Tagged-with-commits-since (HEAD past tag -> dev-build identifier)
+  * No-git fallback (VANGUARD_VERSION file)
+  * Explicit override (CI_ETL_TAG=v0.5.0-rc1)
+
+^dFor Server Admins
+
+* No action required - same gameplay, same configuration as v0.4.3
+* Optional: switch to v0.4.4 for first auto-versioned download experience
+
+^dFor Developers
+
+* New release workflow: edit ^8RELEASE_NOTES.md^9, optionally bump ^8VANGUARD_VERSION^9,
+  then ^8git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z^9
+* See ^8docs/CI.md^9 and ^8docs/RELEASE_PROCESS.md^9 for details

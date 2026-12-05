@@ -178,6 +178,11 @@ from the finished pk3/ZIP:
 The Vanguard feature gates (string/symbol checks for vg_fun, perf
 cache, branding, …) stay in `ci.yml`'s `build-linux` job: they test
 source-level features, which are identical on every platform.
+Its first step, "In-game changelogs match RELEASE_NOTES.md", needs no
+build: it runs `tests/changelog/test_gen_changelogs.py` and
+`tools/gen_changelogs.py --check`, which fails when `etmain/changelogs/`
+(the in-game CHANGELOG menu) is not what `docs/RELEASE_NOTES.md`
+produces. Fix: run `python3 tools/gen_changelogs.py` and commit.
 
 ### Timeouts and the macOS runner queue
 

@@ -1,0 +1,42 @@
+^7VanguardMod v0.3.8a^9 - 2026-04-29 - Tag-list probe + body.hModel fix
+
+Pre-implementation diagnostic for v0.3.8 Strategy II (tag-anchored hitbox
+visualization, see ^8docs/notes/CGAME_BONE_CALC_RECON.md^9). Two changes in
+^8vg_BuildBodyRefent^9 / ^8vg_DrawPlayerMultibox^9:
+
+* ^8body.hModel^7 is now set to ^8character->mesh^7.^9 v0.3.6 and v0.3.7 left this unset;
+  the engine's ^8R_LerpTag^9 dispatches via ^8refent->hModel^9 through
+  ^8R_GetModelByHandle^9, so an unset hModel hits the placeholder model and returns
+  -1 for every tag - independent of the tag name. This was a silent second bug
+  stacked on top of the bone-name issue (the v0.3.7 VG_DIAG output couldn't
+  distinguish "Bip01 Head" missing from "hModel=0" failing). With hModel set,
+  the v0.3.8a probe gives a truthful answer for each candidate tag. The standard
+  player render path in ^8cg_players.c^9 already does this (^8:2969^9, ^8:3348^9); the
+  multibox path missed it.
+
+* ^715-tag MDM probe^9 at first multibox render per client. Candidates: ^8tag_head^9,
+  ^8tag_chest^9, ^8tag_torso^9, ^8tag_back^9, ^8tag_armleft^9, ^8tag_armright^9, ^8tag_legleft^9,
+  ^8tag_legright^9, ^8tag_footleft^9, ^8tag_footright^9, ^8tag_ubelt^9, ^8tag_weapon^9, ^8tag_weapon2^9,
+  ^8tag_mouth^9, ^8tag_bipod^9. Each ^8trap_R_LerpTag^9 return code and tag-local origin is
+  logged. The probe is one-shot per client (^8vg_diag_probed[MAX_CLIENTS]^9 static
+  flag), so the log isn't spammed at 60 Hz.
+
+This is a diagnostic-only release. The output decides the v0.3.8 work plan:
+which tags exist drives the ^8vg_hit_areas[]^9 remap, and which are missing tells us
+where capsule positions need synthetic interpolation between neighbouring tags.
+
+To diagnose: connect to a v0.3.8a server with at least one other visible player
+(the multibox render skips self in first-person - either spectate, third-person,
+or have a teammate connected). After ~30 seconds, grep ^8server.log^9 (or the
+Pterodactyl console output) for ^8VG_DIAG: MDM tag probe^9 lines. Each visible
+player slot produces one banner plus 15 tag-result lines.
+
+The v0.3.7 VG_DIAG bone-resolution print is retained - failed "Bip01 *" lookups
+are still expected (the render-loop hasn't been remapped yet) and the print
+remains throttled to once per second per bone-name. Both diagnostics will be
+removed in v0.3.8 once the remap lands. The hModel set in ^8vg_BuildBodyRefent^9
+stays permanently - it's a bug fix, not a diagnostic.
+
+No gameplay changes vs v0.3.7. No hit-detection / multiplier changes. Same
+0-of-10 capsules visible at the moment, same server-side hit math. Cgame-only
+diagnostic addition.

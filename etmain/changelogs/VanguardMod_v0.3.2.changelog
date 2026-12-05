@@ -1,0 +1,58 @@
+^7VanguardMod v0.3.2^9 - 2026-04-27
+
+Limbo / connect screen version-string fix, menu title centring, pause-menu logo
+polish, plus a multi-platform build-pipeline fix that was caught during the same
+release cycle.
+
+* ^7Limbo screen showed engine version, not mod version - root cause + fix.^9
+  ^8src/qcommon/version.h:49^9 defines ^8ETLEGACY_VERSION^9 as ^8((char
+  ^8*)etlegacy_version)^9 - a pointer to a global symbol whose definition lives in
+  ^8src/qcommon/version.c^9 and is compiled into every binary that consumes the file
+  (engine, cgame.so, qagame.so, ...). When ^8cgame.so^9 is ^8dlopen()^9ed by the engine,
+  ELF dynamic symbol resolution unifies ^8etlegacy_version^9 across the loaded image
+  and the ^7main executable's copy wins^9. So our cgame.so - even though it has
+  ^8etlegacy_version[] = "v0.3.1"^9 baked into its own ^8.data^9 section - would render
+  whatever the engine binary has at runtime. On hosts with a non-tagged engine
+  build (Pterodactyl, our own ^8build-server/etlded.x86_64^9), that engine version
+  is ^8"2.83-dirty"^9, producing the confusing ^8vanguard 2.83-dirty^9 line on the
+  loading screen.
+
+  Fix in ^8src/cgame/cg_loadpanel.c:350^9: split the rendering into two lines and
+  pin the mod-version line to ^8ETL_BUILD_VERSION^9 - a literal-string ^8#define^9 from
+  ^8version_generated.h^9 that the preprocessor inlines at the call site. No symbol
+  lookup, no dynamic-linker interference, always shows our compile-time mod
+  version. The engine line keeps ^8ETLEGACY_VERSION^9 and is honest diagnostic
+  output - you can see exactly which ETLegacy build the host is running. Result
+  on screen: ^8VanguardMod v0.3.2^9 over ^8Built on ETLegacy 2.83-dirty^9 (or whatever
+  the host engine reports).
+* ^7Menu titles centred.^9 All four title-bar itemDefs in ^8etmain/ui/menumacros.h^9
+  (WINDOW_FUI, WINDOW_INGAME, SUBWINDOW, SUBWINDOWBLACK) defaulted to
+  ITEM_ALIGN_LEFT, leaving every menu's heading stuck against the left edge. Now
+  centred via ^8textalign ITEM_ALIGN_CENTER^9 plus ^8textalignx
+  ^8$evalfloat(.5*(WIDTH-4))^9 per macro's width parameter. Affects the main menu,
+  pause menu, credits and every options sub-menu - single-point change, ~30
+  menus benefit.
+* ^7Pause-menu logo without banner-text.^9 New asset
+  ^8etmain/ui/assets/vanguardmod/logo_pause.tga^9 - generated from the master by
+  cropping the bottom "VANGUARDMOD" banner strip off (top 80%) and pad-centring
+  back to a square so the eagle/shield/V/bayonet glyph renders unstretched at
+  64x64. ^8etmain/ui/assets/vanguardmod/logo_small.tga^9 is left in place; future
+  placements that want the wordmark can use that.
+* ^7Build-pipeline fix: Windows DLLs now get the bumped version too.^9
+  ^8cmake/ETLVersion.cmake^9 only read ^8CI_ETL_TAG^9/^8CI_ETL_DESCRIBE^9 from environment
+  variables, so a manual single-platform rebuild in a fresh shell that forgot to
+  prefix ^8CI_ETL_TAG=v0.3.X^9 silently produced binaries with the upstream fallback
+  ^8MAJOR.MINOR-dirty^9 from ^8VERSION.txt^9 baked in. This actually shipped during the
+  initial v0.3.2 build cycle: Linux had ^8v0.3.2^9, all eight Windows DLLs had
+  ^82.83-dirty^9. Two-pronged fix - ^8cmake/ETLVersion.cmake^9 accepts the values as
+  cmake cache variables in addition to env, and ^8scripts/bootstrap.sh^9 passes them
+  as ^8-DCI_ETL_TAG=...^9 to all three configures. ^8docs/RELEASE_PROCESS.md^9 updates
+  the build-sequence documentation to use the ^8-D^9 form as canonical and adds an
+  incident write-up so the same trap doesn't catch the next bumper.
+
+* ^7Phase 5.6/5.7 v0.3.0/v0.3.1 strings deployment caveat.^9 The previous "v0.3.0"
+  pk3 deployed earlier this week did actually contain the right v0.3.1 strings
+  in cgame.so (the bump landed inside the f360769 commit even though the commit
+  subject says 0.3.0). The user-visible "vanguard 2.83-dirty" bug above made it
+  look like nothing was reaching the screen. It was reaching, just being
+  shadowed by the engine global.

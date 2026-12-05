@@ -1,0 +1,23 @@
+^7VanguardMod v0.3.4^9 - 2026-04-28 - Internal testing release (Pass 1+2 tune)
+
+Hitbox geometry retuning following v0.3.3 live-test which showed ~10%
+real-hit-rate for body shots. Bone-distance measurement (Pass 0) identified
+^8Bip01 Spine^9 <-> ^8Bip01 Spine1^9 distance of 0.431 Quake-units as primary cause -
+the GUT capsule was a 2D plane in Z. Secondary cause: limb cylinder radii too
+narrow for the visible mesh thickness.
+
+No code changes vs v0.3.3, only the ^8human_base.hit^9 asset:
+
+* ^7CHEST:^9 retagged ^8Bip01 Spine1 <-> Bip01 Neck^9 (chained Z ~ 16.58 units) instead
+  of ^8Spine2 <-> Spine3^9 (5.08). ^8scale 9 7 5^9 for both ends.
+* ^7GUT:^9 retagged ^8Bip01 Pelvis <-> Bip01 Spine2^9 (chained Z ~ 10.53 units) instead
+  of ^8Spine <-> Spine1^9 (0.43). ^8scale 9 7 5^9 for both ends.
+* ^7GROIN:^9 sphere radius 5 -> 7 on ^8Bip01 Pelvis^9.
+* ^7SHOULDER cylinders:^9 radius ^83, 4^9 -> ^85, 5^9.
+* ^7KNEE cylinders:^9 radius ^83, 3^9 -> ^86, 6^9.
+* ^7LEGS cylinders:^9 radius ^83, 2/3^9 -> ^86, 6^9.
+* ^7HEAD unchanged:^9 radius 6 sphere on ^8Bip01 Head^9, matches the legacy
+  ^8REALHEAD_HEAD^9 size and was the only region with reliable detection in v0.3.3.
+
+Expected hit-rate post-tune: >70% real region detection for body shots vs ~10%
+in v0.3.3. Live-test verification on Pterodactyl follows.

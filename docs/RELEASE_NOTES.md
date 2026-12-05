@@ -32,6 +32,18 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   info is nearly full (it is limited to 1024 characters), a request is
   refused with a message instead of pushing other keys out.
 
+### In-game changelog
+
+- **The CHANGELOG menu now shows VanguardMod's own release notes**, one
+  entry per release, newest first ("CHANGELOG - VanguardMod v0.9.0"),
+  instead of the ET: Legacy and Enemy Territory changelogs (1.0 to
+  2.84). Those are upstream history and no longer ship in the pk3; the
+  last entry, "ETLegacy 2.83.2 base", links to
+  https://github.com/etlegacy/etlegacy/releases.
+- For maintainers: `tools/gen_changelogs.py` generates the entries from
+  this file; CI fails if they are out of date (see
+  `docs/RELEASE_PROCESS.md`, "In-game changelog").
+
 ## v0.9.0 — WolfGuard bridge and enforcement, throwing knives (2026-12-04)
 
 > The mod can now carry out anti-cheat verdicts from a **WolfGuard

@@ -1,0 +1,73 @@
+^7VanguardMod v0.7.1^9 - Falldamage Profile (2026-05-03)
+
+^7First vg_fun-controlled feature.^9 Phase 8.0b Falldamage Redesign shipped on top
+of the v0.7.0 vg_fun foundation. At default ^8vg_fun=0^9 (cup-orthodox) falldamage
+is byte-identical to v0.7.0.1 - engine defaults preserved via the ^8vg_Fun_GetInt^9
+helper short-circuit. At ^8vg_fun=1^9 admins can tune 5 cvars for
+public-server-friendly falls.
+
+^dvg_fun first feature
+
+* feat(falldmg): falldamage values become vg_fun-controlled. Five sub-cvars
+  expose engine-default damage + gib values:
+  * ^8vg_fun_falldmg_dmg_10^9 (default ^810^9)
+  * ^8vg_fun_falldmg_dmg_15^9 (default ^815^9)
+  * ^8vg_fun_falldmg_dmg_25^9 (default ^825^9)
+  * ^8vg_fun_falldmg_dmg_50^9 (default ^850^9)
+  * ^8vg_fun_falldmg_gib_health^9 (default ^8-175^9)
+* feat(falldmg): per-event diagnostic log gated on ^8g_developer 1^9 AND ^8vg_fun 1^9.
+  Tuning workflow: admin drops from known heights, observes the ^8VG_Falldmg:
+  ^8event=X dmg=Y^9 log lines, adjusts cvar, repeats.
+
+^dValidation
+
+* First production use of the ^8vg_Fun_GetInt^9 helper API from v0.7.0 foundation.
+  Pattern validated end-to-end: cvar registration via ^8vg_Fun_RegisterCvar^9,
+  lookup via ^8vg_Fun_GetInt^9, ^8vg_status^9 shows the 5 registered features.
+* Cup-orthodox behaviour preserved - byte-identical falldamage at ^8vg_fun=0^9.
+* Public-profile recommended values: -20% damage scaling (8/12/20/40 vs
+  10/15/25/50), gib_health=-300 (aggressive gib-prevention).
+
+^dHygiene - Triple-Header retrofit on bg_pmove.c
+
+* chore(copyright): VanguardMod attribution added to ^8src/game/bg_pmove.c^9
+  (Triple-Header: id Software + ET:Legacy
+  * VanguardMod + SPDX). v0.6.2 Copyright-Sweep deferred this file because
+    git-log showed zero post-import modifications; Phase 8.0b's hook into
+    PM_CrashLand context (the falldamage velocity-event chain) makes this the
+    natural moment to retrofit per Memory #10 deferral plan. ^7No code changes^9 to
+    ^8bg_pmove.c^9 itself in this release - pure header-only edit.
+
+^dPhase 8.0a regression-safety
+
+* NULL-guard in ^8g_combat.c::G_Damage^9 (v0.5.2.2 hotfix) unchanged - gates on
+  attacker / point / MOD only, doesn't read damage values. New cvar values can't
+  reach the crash path. Static-grep verified the 4-clause guard is intact.
+
+^dCI
+
+* New gate in ^8.github/workflows/ci.yml^9 build-linux job: ^8strings
+  ^8build/vanguard/qagame.mp.x86_64.so | grep -c "vg_fun_falldmg"^9 must return >=5
+  (one per cvar).
+
+^dOut of scope (deferred)
+
+* ^7Tier 2 cvars^9 (velocity thresholds - ^8delta_short^9, ^8delta_10/15/25/50/die^9, ^8kb_*^9
+  knockback durations). 10 cvars in ^8bg_pmove.c::PM_CrashLand^9. Need
+  configstring-sync for prediction-correctness; deferred to v0.7.x. Audit Sec. 4
+  covers the design.
+* ^7Lag-spike z-velocity clamp^9 (Phase 7.3 audit Sec. 2.5). Classic ET
+  resync-instant-fatal-fall bug. Deferred to v0.8.0 with netem testing
+  infrastructure.
+* ^7Class-based modifiers^9 - cup-orthodox forbids per Phase 7.3 Sec. 3.4. Deferred
+  indefinitely.
+
+^dReference
+
+* Audit: ^8docs/notes/PHASE_8_0B_AUDIT.md^9 (committed in v0.7.0 PR; Sec. 13
+  architectural-pivot note records the rename ^8vanguard_falldmg_*^9 ->
+  ^8vg_fun_falldmg_*^9)
+* Helper API spec: ^8docs/VG_FUN_MODE.md^9 (Falldamage section added in this
+  release)
+* Cup-vs-public falldamage divergences: ^8docs/CUP_VS_PUBLIC.md^9 (Falldamage
+  section added in this release)
