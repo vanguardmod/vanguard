@@ -36,6 +36,12 @@
 # Environment: PORT (default 27998), KEEP_WORK=1 keeps the temp dir.
 # Only the server started here is ever stopped (by its PID).
 # Exit code 0 = all checks passed.
+#
+# The bots keep playing during the checks (they walk over tags, kill
+# each other, press jump while lying), so the checks wait for the match
+# start, retry where a bot can get in the way and read line-buffered
+# server output. A single failure caused by a bot can still happen now
+# and then: re-run before you hunt a bug, a real fault fails every time.
 
 set -euo pipefail
 
@@ -151,10 +157,18 @@ set developer 1
 set g_friendlyFire 0
 EOF
 
+# line-buffered server output when coreutils' stdbuf exists
+STDBUF=""
+if command -v stdbuf > /dev/null 2>&1; then STDBUF="stdbuf -oL"; fi
+
 start_server() {
 	: > "${WORK}/server.log"
 	: >> "${WORK}/rcon.log"
-	( cd "${WORK}" && exec "${ETLDED}" +set dedicated 1 +set net_port "${PORT}" \
+	# stdbuf -oL: the server's stdout goes to a file and would be block
+	# buffered, so a quiet server held log lines (tag expiry, switch-off,
+	# get-up) back for many seconds and the time-boxed checks below
+	# missed them. Line buffering makes every line visible at once.
+	( cd "${WORK}" && exec ${STDBUF} "${ETLDED}" +set dedicated 1 +set net_port "${PORT}" \
 		+set fs_basepath "${BASE}" +set fs_homepath "${HOME_}" +set fs_game vanguard \
 		+set com_ansiColor 0 +set rconpassword "${PASS}" +set omnibot_path "${WORK}/omni-bot" \
 		+exec smoke.cfg +set vg_fun "$1" +map "$2" > "${WORK}/server.log" 2>&1 ) &
@@ -310,7 +324,17 @@ if [ -n "${OK}" ]; then
 	pass "poison: medic ${AX} injected ${AL}"
 	R="$(rcon "vg_fund_test poison ${AX} ${AL}")"
 	expect "$R" "refused" "poison: medic cooldown refuses a second injection"
-	if wait_log "$M" "VG_Poison: tick victim=${AL} attacker=${AX} damage=7" 3; then pass "poison: ticks with damage 7"; else fail "poison: ticks"; fi
+	# A bot may kill the victim before the first tick: then wait out the
+	# medic cooldown and poison a fresh victim (up to 3 tries).
+	OKT=""
+	for _ in 1 2 3; do
+		if wait_log "$M" "VG_Poison: tick victim=${AL} attacker=${AX} damage=7" 3; then OKT=1; break; fi
+		sleep 5.2
+		AL="$(pick_wait 2 || true)"
+		M=$(log_lines)
+		[ -n "${AL}" ] && rcon "vg_fund_test poison ${AX} ${AL}" > /dev/null
+	done
+	if [ -n "${OKT}" ]; then pass "poison: ticks with damage 7"; else fail "poison: ticks"; fi
 	# non-lethal: every tick leaves >= 1 HP
 	BAD="$(log_since "$M" | sed -n "s/.*VG_Poison: tick victim=${AL} attacker=[0-9]* damage=\([0-9]*\) health=\([0-9]*\).*/\1 \2/p" | awk '$1 >= $2 {print}' | head -n 1)"
 	if [ -z "${BAD}" ]; then pass "poison: non-lethal ticks never reach 0 HP"; else fail "poison: non-lethal tick too big (${BAD})"; fi
@@ -392,34 +416,47 @@ if [ -n "${TAG}" ]; then
 else
 	fail "dog tags: second drop"
 fi
-# cap first (long lifetime: the kills below may have to wait for a
-# respawn, and the tags must not expire meanwhile), then the lifetime.
-# The kills alternate between the teams so neither runs out of
-# living players.
+# cap: with _max 1, a second tag right after the first removes the
+# first ("cap"). The two kills are sent back to back (victims picked
+# beforehand) so no bot can collect the first tag in between; up to 3
+# tries because a bot standing on the spot may still be faster. Long
+# lifetime so nothing expires meanwhile.
 rcon "vg_fun_dogtags_lifetime 120" > /dev/null
-rcon "vg_fun_dogtags_max 2" > /dev/null
-M=$(log_lines)
-for i in 1 2 3 4; do
-	AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
-	if [ $((i % 2)) = 1 ]; then rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
-	else rcon "vg_fund_test kill ${AL} ${AX}" > /dev/null; fi
-	sleep 0.3
+rcon "vg_fun_dogtags_max 1" > /dev/null
+OKC=""
+for _ in 1 2 3; do
+	AX="$(pick_wait 1)"; AL="$(pick_wait 2)"; AL2="$(pick_wait 2 "${AL}" || true)"
+	[ -z "${AL2}" ] && continue
+	M=$(log_lines)
+	rcon_raw "vg_fund_test kill ${AX} ${AL}" | tee -a "${WORK}/rcon.log" > /dev/null
+	rcon_raw "vg_fund_test kill ${AX} ${AL2}" | tee -a "${WORK}/rcon.log" > /dev/null
+	if wait_log "$M" "VG_DogTag: remove tag=[0-9]+ victim=${AL} why=cap" 3; then OKC=1; break; fi
 done
-wait_log "$M" "VG_DogTag: remove tag=[0-9]+ victim=[0-9]+ why=cap" 3 && pass "dog tags: cap removes the oldest" || fail "dog tags: cap"
+[ -n "${OKC}" ] && pass "dog tags: cap removes the oldest" || fail "dog tags: cap"
 R="$(rcon "vg_fund_test tags")"
 N="$(printf '%s' "$R" | sed -n 's/.*VG_DogTag: \([0-9]*\) tag(s) lying.*/\1/p' | tail -n 1)"
-if [ -n "$N" ] && [ "$N" -le 2 ]; then pass "dog tags: at most 2 lying ($N)"; else fail "dog tags: cap count ($R)"; fi
+if [ -n "$N" ] && [ "$N" -le 1 ]; then pass "dog tags: at most 1 lying ($N)"; else fail "dog tags: cap count ($R)"; fi
 # the lifetime is fixed when a tag drops, so expiry needs a new tag
 rcon "vg_fun_dogtags_lifetime 5" > /dev/null
-AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
-M=$(log_lines)
-rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
-wait_log "$M" "VG_DogTag: remove tag=[0-9]+ victim=[0-9]+ why=expired" 9 && pass "dog tags: expire after lifetime" || fail "dog tags: expire"
+rcon "vg_fun_dogtags_max 64" > /dev/null
+# (up to 3 tries: a bot walking by may pick the tag up before it expires)
+OKE=""
+for _ in 1 2 3; do
+	AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
+	M=$(log_lines)
+	rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
+	if wait_log "$M" "VG_DogTag: remove tag=[0-9]+ victim=[0-9]+ why=expired" 9; then OKE=1; break; fi
+done
+[ -n "${OKE}" ] && pass "dog tags: expire after lifetime" || fail "dog tags: expire"
 rcon "vg_fun_dogtags_lifetime 60" > /dev/null
-AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
-M=$(log_lines)
-rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
-sleep 0.3
+rcon "vg_fun_dogtags_max 64" > /dev/null
+# make sure a tag lies (retry the kill until one dropped), then switch off
+for _ in 1 2 3 4 5; do
+	AX="$(pick_wait 1)"; AL="$(pick_wait 2)"
+	M=$(log_lines)
+	rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
+	if wait_log "$M" "VG_DogTag: drop tag=[0-9]+ victim=${AL} " 2; then break; fi
+done
 rcon "vg_fun_dogtags 0" > /dev/null
 wait_log "$M" "why=featureoff" 6 && pass "dog tags: switch-off removes the tags" || fail "dog tags: switch-off"
 R="$(rcon "vg_fund_test tags")"
