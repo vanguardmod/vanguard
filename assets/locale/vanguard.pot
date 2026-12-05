@@ -62,17 +62,17 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
-msgid "^3!{1}:^7 no player given"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_admin.c
 msgid "^3!{1}:^7 no player matches '{2}' (use the slot number from !listplayers)"
 msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "^3!{1}:^7 {2} players match, use the slot number:"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin.c
+msgid "^3!{1}:^7 no player given"
 msgstr ""
 
 #. vg_Tr
@@ -88,6 +88,16 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "^3!{1}:^7 {2}^7 is protected (level {3})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin.c
+msgid "^3!{1}:^7 nobody here or in the database matches '{2}' (offline players need at least {3} hex digits of the id)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin.c
+msgid "^3!{1}:^7 {2} stored players start with that id, give more digits"
 msgstr ""
 
 #. vg_Tr
@@ -252,7 +262,17 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
-msgid "^3usage:^7 !ban <player> [duration] [reason]   duration: 30m 2h 7d 1w ... or perm"
+msgid "^3!{1}:^7 failed: the ban table is full ({2}); remove old bans with !unban"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 {2}^7 ({3}, offline) banned ({4}), local ban #{5}: {6}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3usage:^7 !ban <player|#id> [duration] [reason]   duration: 30m 2h 7d 1w ... or perm"
 msgstr ""
 
 #. vg_Tr
@@ -268,11 +288,6 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
 msgid "^3!{1}:^7 {2}^7 has no valid cl_guid (bot or old client) and cannot be banned; use !kick"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_admin_cmds.c
-msgid "^3!{1}:^7 failed: the ban table is full ({2}); remove old bans with !unban"
 msgstr ""
 
 #. vg_Tr
@@ -537,12 +552,192 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
+msgid "just now"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "{1} ago"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3usage:^7 !finger <player|#id>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "(unknown name)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 {2}^7 (online, slot {3})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 {2}^7 (offline)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  level:    {1} {2}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "(undefined)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  id:       - (bot or no valid cl_guid: nothing is stored)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  id:       {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  seen:     first {1} UTC, last {2} UTC ({3})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  aliases:  {1}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  aliases:  (none)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  seen:     no name history stored"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  warnings: {1} active"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  muted:    {1}, by {2}^7: {3}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  banned:   local ban #{1} ({2}), by {3}^7: {4}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "online now (slot {1})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  {1} {2}^7 - {3} - also: {4}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3usage:^7 !seen <name|#id>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 the name history is switched off on this server (vg_admin_historyexpire off)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 more than one stored player has that id, give more digits"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 no name history for that id (at least 8 hex digits)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 id  name - last seen"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 nobody with that name in the history"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 id  name - last seen (1 match)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 id  name - last seen ({2} matches, newest first)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "  ... {1} more; use a longer part of the name"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3usage:^7 !ac <message>   (or /ac <message>)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^5(admins) ^7{1}^7: ^5{2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3usage:^7 !report <player> <reason>   (slot numbers: /players or the scoreboard)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 one report per 30 seconds, please"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^1(report) ^7{1}^7 reports ^7{2}^7 (slot {3}, {4}): ^3{5}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 thank you, one admin received your report"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 thank you, {2} admins received your report"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 thank you; no admin is online, your report was logged for later"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
 msgid "remove a player from the server (no ban)"
 msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
-msgid "local ban; without duration permanent (needs permban)"
+msgid "local ban; without duration permanent (needs permban); #id also bans offline players"
 msgstr ""
 
 #. vg_Tr
@@ -628,6 +823,26 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
 msgid "change a player's name"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "level, id, first/last seen, aliases, warnings, mute/ban of a player"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "when a player was last here (searches all known names)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "chat with the online admins only (also /ac)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "report a player to the online admins"
 msgstr ""
 
 #. vg_Tr
@@ -943,6 +1158,214 @@ msgstr ""
 msgid "Thank you for playing VanguardMod"
 msgstr ""
 
+#: etmain/ui/vg_admin.menu
+msgid "Your admin level:"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "#"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Marks"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Reason:"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Reason for kick, ban, mute and warn (optional for kick, ban and mute)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Duration:"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "10 minutes"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "30 minutes"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "1 hour"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "1 day"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "1 week"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Permanent"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Duration for ban and mute (permanent bans need the permban permission)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "New name:"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "New name for RENAME"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "FINGER"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Level, id, last seen, aliases, warnings (in the console)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Kick the selected player (reason optional)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Ban the selected player for the chosen duration"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Mute the selected player for the chosen duration"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "UNMUTE"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Lift the mute of the selected player"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Warn the selected player (uses the reason)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "PUT AXIS"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Move the selected player to the Axis team"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "PUT ALLIES"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Move the selected player to the Allied team"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "PUT SPEC"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Move the selected player to the spectators"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Give the selected player the new name"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Reload levels and marks from the server"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "LIST PLAYERS"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Print !listplayers in the console (short ids)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "SHOW BANS"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Print the local bans in the console"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Restart the current map"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Go to the next map of the rotation"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Lock both teams"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Unlock both teams"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "SHUFFLE TEAMS"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Shuffle the teams by XP (restarts the map)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Swap the teams"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "CANCEL VOTE"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Cancel the running vote"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "PASS VOTE"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Pass the running vote"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "SPEC 999"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Move players with ping 999 to the spectators"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "CHANGE MAP"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Change to the selected map"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "CLOSE"
+msgstr ""
+
 #, c-format
 #: src/cgame/cg_loadpanel.c
 msgid "^0Built on ETLegacy %s"
@@ -954,4 +1377,24 @@ msgstr ""
 
 #: src/ui/ui_main_changelog.c
 msgid "Unable to load selected changelog file."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "The admin menu works only on a server."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "You have no admin level on this server."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Select a player first."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Select a map first."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Type the new name first."
 msgstr ""

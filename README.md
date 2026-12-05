@@ -221,6 +221,12 @@ permanent, **local** to this server and separate from WolfGuard bans),
 reconnects), `!warn`, `!put`, `!spec999`, `!setlevel`, `!levlist`,
 `!levinfo`, `!readconfig`, `!lock`/`!unlock`, `!shuffle`, `!swap`,
 `!restart`, `!map`, `!nextmap`, `!cancelvote`, `!passvote`, `!rename`.
+Phase 2: an **in-game admin menu** (`/vg_adminmenu`, bind a key:
+`bind F9 vg_adminmenu`) with player list, kick/ban/mute/warn/put/rename,
+map and team controls; a name history (hashed id, names, first/last
+seen — no IPs) with `!finger` and `!seen`; admin chat (`!ac`, `/ac`);
+`!report <player> <reason>` for players; offline bans by id
+(`!ban #1a2b3c4d 7d`); `/!` tab completion.
 Players are identified by `guid_sha256` (never the raw GUID); an admin
 can only act on lower levels; ambiguous names are refused, slot numbers
 are exact. First admin: `vg_admin_setlevel <slot> 5` from the server
@@ -230,10 +236,11 @@ console or rcon.
 |------|---------|--------------|
 | `vg_admin` | `1` | master switch (read at map start); `0` = no admin commands and no local ban check |
 | `vg_adminlevels` | `vg_adminlevels.cfg` | levels file (names, greetings, permissions); written with defaults when missing |
-| `vg_admindb` | `vg_admin.db` | admins, local bans, mutes, warnings; rewritten atomically on every change |
+| `vg_admindb` | `vg_admin.db` | admins, local bans, mutes, warnings, name history; rewritten atomically on every change |
 | `vg_adminlog` | `vg_admin.log` | admin action log (short ids, no IPs); empty = off |
 | `vg_admin_warnexpire` | `1d` | how long a warning counts |
 | `vg_admin_warnlimit` | `0` | warnings until an automatic kick, `0` = never |
+| `vg_admin_historyexpire` | `90d` | how long the name history of a player is kept after his last visit; `perm` = forever, `off` = no history |
 
 Design, file formats and security notes: [`docs/ADMIN.md`](docs/ADMIN.md).
 

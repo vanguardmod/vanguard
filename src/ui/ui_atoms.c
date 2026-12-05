@@ -34,6 +34,7 @@
  */
 
 #include "ui_local.h"
+#include "ui_vg_admin.h"   /* VanguardMod admin menu commands */
 
 /**
  * @brief Com_DPrintf
@@ -165,6 +166,11 @@ static uiConsoleCommand_t commands[] =
 	{ "show_menu",     UI_ShowMenu_f            },
 	{ "campaign",      UI_Campaign_f            },
 	{ "listcampaigns", UI_ListCampaigns_f       },
+	/* VanguardMod admin menu (ui_vg_admin.c): the command admins bind
+	 * (vg_adminmenu) and the two data commands cgame feeds in. */
+	{ "vg_adminmenu",  UI_VgAdmin_OpenMenu_f    },
+	{ "vgadm_ui_perms", UI_VgAdmin_Perms_f      },
+	{ "vgadm_ui_list", UI_VgAdmin_List_f        },
 	{ NULL,            NULL,                    },
 };
 

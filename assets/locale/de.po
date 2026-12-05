@@ -155,9 +155,6 @@ msgstr "^3Aufruf:^7 !kick <Spieler> [Grund]"
 msgid "^3kick:^7 {1}^7 was kicked by {2}^7: {3}"
 msgstr "^3kick:^7 {1}^7 wurde von {2}^7 gekickt: {3}"
 
-msgid "^3usage:^7 !ban <player> [duration] [reason]   duration: 30m 2h 7d 1w ... or perm"
-msgstr "^3Aufruf:^7 !ban <Spieler> [Dauer] [Grund]   Dauer: 30m 2h 7d 1w ... oder perm"
-
 msgid "^3!{1}:^7 '{2}' is not a duration; use a unit: 30m, 2h, 7d, 1w (or perm)"
 msgstr "^3!{1}:^7 '{2}' ist keine Dauer; nimm eine Einheit: 30m, 2h, 7d, 1w (oder perm)"
 
@@ -328,9 +325,6 @@ msgstr "^3rename:^7 {1}^7 wurde von {3}^7 in {2}^7 umbenannt"
 
 msgid "remove a player from the server (no ban)"
 msgstr "einen Spieler vom Server entfernen (kein Bann)"
-
-msgid "local ban; without duration permanent (needs permban)"
-msgstr "lokaler Bann; ohne Dauer dauerhaft (braucht permban)"
 
 msgid "remove a local ban (numbers: !showbans)"
 msgstr "einen lokalen Bann entfernen (Nummern: !showbans)"
@@ -592,3 +586,313 @@ msgstr "Keine Dateien in etmain:/changelogs/ gefunden"
 
 msgid "Unable to load selected changelog file."
 msgstr "Die gewählte Changelog-Datei konnte nicht geladen werden."
+
+# Admin system phase 2 (vanguard PR #54): finger, seen, ac, report,
+# offline ban, name history, and the in-game admin menu (vg_admin.menu,
+# ui_vg_admin.c).
+
+msgid "^3!{1}:^7 nobody here or in the database matches '{2}' (offline players need at least {3} hex digits of the id)"
+msgstr "^3!{1}:^7 niemand hier oder in der Datenbank passt auf '{2}' (Spieler, die nicht verbunden sind, brauchen mindestens {3} Hex-Zeichen der ID)"
+
+msgid "^3!{1}:^7 {2} stored players start with that id, give more digits"
+msgstr "^3!{1}:^7 {2} gespeicherte Spieler beginnen mit dieser ID, gib mehr Zeichen an"
+
+msgid "^3!{1}:^7 {2}^7 ({3}, offline) banned ({4}), local ban #{5}: {6}"
+msgstr "^3!{1}:^7 {2}^7 ({3}, offline) gebannt ({4}), lokaler Bann #{5}: {6}"
+
+msgid "^3usage:^7 !ban <player|#id> [duration] [reason]   duration: 30m 2h 7d 1w ... or perm"
+msgstr "^3Aufruf:^7 !ban <Spieler|#id> [Dauer] [Grund]   Dauer: 30m 2h 7d 1w ... oder perm"
+
+msgid "just now"
+msgstr "gerade eben"
+
+msgid "{1} ago"
+msgstr "vor {1}"
+
+msgid "^3usage:^7 !finger <player|#id>"
+msgstr "^3Aufruf:^7 !finger <Spieler|#id>"
+
+msgid "(unknown name)"
+msgstr "(Name unbekannt)"
+
+msgid "^3!{1}:^7 {2}^7 (online, slot {3})"
+msgstr "^3!{1}:^7 {2}^7 (online, Slot {3})"
+
+msgid "^3!{1}:^7 {2}^7 (offline)"
+msgstr "^3!{1}:^7 {2}^7 (offline)"
+
+msgid "  level:    {1} {2}^7"
+msgstr "  Level:    {1} {2}^7"
+
+msgid "(undefined)"
+msgstr "(nicht definiert)"
+
+msgid "  id:       - (bot or no valid cl_guid: nothing is stored)"
+msgstr "  ID:       - (Bot oder keine gültige cl_guid: nichts gespeichert)"
+
+msgid "  id:       {1}"
+msgstr "  ID:       {1}"
+
+msgid "  seen:     first {1} UTC, last {2} UTC ({3})"
+msgstr "  Gesehen:  zuerst {1} UTC, zuletzt {2} UTC ({3})"
+
+msgid "  aliases:  {1}^7"
+msgstr "  Namen:    {1}^7"
+
+msgid "  aliases:  (none)"
+msgstr "  Namen:    (keine)"
+
+msgid "  seen:     no name history stored"
+msgstr "  Gesehen:  kein Namensverlauf gespeichert"
+
+msgid "  warnings: {1} active"
+msgstr "  Verwarnungen: {1} aktiv"
+
+msgid "  muted:    {1}, by {2}^7: {3}"
+msgstr "  Gemutet:  {1}, von {2}^7: {3}"
+
+msgid "  banned:   local ban #{1} ({2}), by {3}^7: {4}"
+msgstr "  Gebannt:  lokaler Bann #{1} ({2}), von {3}^7: {4}"
+
+msgid "online now (slot {1})"
+msgstr "gerade online (Slot {1})"
+
+msgid "  {1} {2}^7 - {3} - also: {4}^7"
+msgstr "  {1} {2}^7 - {3} - auch: {4}^7"
+
+msgid "^3usage:^7 !seen <name|#id>"
+msgstr "^3Aufruf:^7 !seen <Name|#id>"
+
+msgid "^3!{1}:^7 the name history is switched off on this server (vg_admin_historyexpire off)"
+msgstr "^3!{1}:^7 der Namensverlauf ist auf diesem Server abgeschaltet (vg_admin_historyexpire off)"
+
+msgid "^3!{1}:^7 more than one stored player has that id, give more digits"
+msgstr "^3!{1}:^7 mehrere gespeicherte Spieler haben diese ID, gib mehr Zeichen an"
+
+msgid "^3!{1}:^7 no name history for that id (at least 8 hex digits)"
+msgstr "^3!{1}:^7 kein Namensverlauf für diese ID (mindestens 8 Hex-Zeichen)"
+
+msgid "^3!{1}:^7 id  name - last seen"
+msgstr "^3!{1}:^7 ID  Name - zuletzt gesehen"
+
+msgid "^3!{1}:^7 nobody with that name in the history"
+msgstr "^3!{1}:^7 niemand mit diesem Namen im Verlauf"
+
+msgid "^3!{1}:^7 id  name - last seen (1 match)"
+msgstr "^3!{1}:^7 ID  Name - zuletzt gesehen (1 Treffer)"
+
+msgid "^3!{1}:^7 id  name - last seen ({2} matches, newest first)"
+msgstr "^3!{1}:^7 ID  Name - zuletzt gesehen ({2} Treffer, neueste zuerst)"
+
+msgid "  ... {1} more; use a longer part of the name"
+msgstr "  ... {1} weitere; nimm einen längeren Teil des Namens"
+
+msgid "^3usage:^7 !ac <message>   (or /ac <message>)"
+msgstr "^3Aufruf:^7 !ac <Nachricht>   (oder /ac <Nachricht>)"
+
+msgid "^5(admins) ^7{1}^7: ^5{2}"
+msgstr "^5(Admins) ^7{1}^7: ^5{2}"
+
+msgid "^3usage:^7 !report <player> <reason>   (slot numbers: /players or the scoreboard)"
+msgstr "^3Aufruf:^7 !report <Spieler> <Grund>   (Slot-Nummern: /players oder die Punkteliste)"
+
+msgid "^3!{1}:^7 one report per 30 seconds, please"
+msgstr "^3!{1}:^7 bitte nur eine Meldung pro 30 Sekunden"
+
+msgid "^1(report) ^7{1}^7 reports ^7{2}^7 (slot {3}, {4}): ^3{5}"
+msgstr "^1(Meldung) ^7{1}^7 meldet ^7{2}^7 (Slot {3}, {4}): ^3{5}"
+
+msgid "^3!{1}:^7 thank you, one admin received your report"
+msgstr "^3!{1}:^7 danke, ein Admin hat deine Meldung bekommen"
+
+msgid "^3!{1}:^7 thank you, {2} admins received your report"
+msgstr "^3!{1}:^7 danke, {2} Admins haben deine Meldung bekommen"
+
+msgid "^3!{1}:^7 thank you; no admin is online, your report was logged for later"
+msgstr "^3!{1}:^7 danke; kein Admin ist da, deine Meldung wurde für später geloggt"
+
+msgid "local ban; without duration permanent (needs permban); #id also bans offline players"
+msgstr "lokaler Bann; ohne Dauer dauerhaft (braucht permban); mit #id auch für Spieler, die nicht verbunden sind"
+
+msgid "level, id, first/last seen, aliases, warnings, mute/ban of a player"
+msgstr "Level, ID, erster/letzter Besuch, Namen, Verwarnungen, Mute/Bann eines Spielers"
+
+msgid "when a player was last here (searches all known names)"
+msgstr "wann ein Spieler zuletzt da war (durchsucht alle bekannten Namen)"
+
+msgid "chat with the online admins only (also /ac)"
+msgstr "nur mit den anwesenden Admins chatten (auch /ac)"
+
+msgid "report a player to the online admins"
+msgstr "einen Spieler an die anwesenden Admins melden"
+
+msgid "Your admin level:"
+msgstr "Dein Admin-Level:"
+
+msgid "#"
+msgstr "#"
+
+msgid "Marks"
+msgstr "Status"
+
+msgid "Reason:"
+msgstr "Grund:"
+
+msgid "Reason for kick, ban, mute and warn (optional for kick, ban and mute)"
+msgstr "Grund für Kick, Bann, Mute und Verwarnung (bei Kick, Bann und Mute optional)"
+
+msgid "Duration:"
+msgstr "Dauer:"
+
+msgid "10 minutes"
+msgstr "10 Minuten"
+
+msgid "30 minutes"
+msgstr "30 Minuten"
+
+msgid "1 hour"
+msgstr "1 Stunde"
+
+msgid "1 day"
+msgstr "1 Tag"
+
+msgid "1 week"
+msgstr "1 Woche"
+
+msgid "Permanent"
+msgstr "Dauerhaft"
+
+msgid "Duration for ban and mute (permanent bans need the permban permission)"
+msgstr "Dauer für Bann und Mute (dauerhafte Banns brauchen das Recht permban)"
+
+msgid "New name:"
+msgstr "Neuer Name:"
+
+msgid "New name for RENAME"
+msgstr "Neuer Name zum Umbenennen"
+
+msgid "Actions use the slot number of the selected player. Results and refusals appear in the console and the chat."
+msgstr "Aktionen benutzen die Slot-Nummer des ausgewählten Spielers. Ergebnisse und Ablehnungen erscheinen in der Konsole und im Chat."
+
+msgid "FINGER"
+msgstr "FINGER"
+
+msgid "Level, id, last seen, aliases, warnings (in the console)"
+msgstr "Level, ID, zuletzt gesehen, Namen, Verwarnungen (in der Konsole)"
+
+msgid "Kick the selected player (reason optional)"
+msgstr "Den ausgewählten Spieler kicken (Grund optional)"
+
+msgid "Ban the selected player for the chosen duration"
+msgstr "Den ausgewählten Spieler für die gewählte Dauer bannen"
+
+msgid "Mute the selected player for the chosen duration"
+msgstr "Den ausgewählten Spieler für die gewählte Dauer muten"
+
+msgid "Lift the mute of the selected player"
+msgstr "Das Mute des ausgewählten Spielers aufheben"
+
+msgid "Warn the selected player (uses the reason)"
+msgstr "Den ausgewählten Spieler verwarnen (nutzt den Grund)"
+
+msgid "PUT AXIS"
+msgstr "ZU AXIS"
+
+msgid "Move the selected player to the Axis team"
+msgstr "Den ausgewählten Spieler zu den Axis schieben"
+
+msgid "PUT ALLIES"
+msgstr "ZU ALLIES"
+
+msgid "Move the selected player to the Allied team"
+msgstr "Den ausgewählten Spieler zu den Allies schieben"
+
+msgid "PUT SPEC"
+msgstr "ZU ZUSCHAUERN"
+
+msgid "Move the selected player to the spectators"
+msgstr "Den ausgewählten Spieler zu den Zuschauern schieben"
+
+msgid "Give the selected player the new name"
+msgstr "Dem ausgewählten Spieler den neuen Namen geben"
+
+msgid "Reload levels and marks from the server"
+msgstr "Level und Markierungen neu vom Server holen"
+
+msgid "LIST PLAYERS"
+msgstr "SPIELERLISTE"
+
+msgid "Print !listplayers in the console (short ids)"
+msgstr "!listplayers in der Konsole ausgeben (Kurz-IDs)"
+
+msgid "SHOW BANS"
+msgstr "BANNS ZEIGEN"
+
+msgid "Print the local bans in the console"
+msgstr "Die lokalen Banns in der Konsole ausgeben"
+
+msgid "Restart the current map"
+msgstr "Die aktuelle Map neu starten"
+
+msgid "Go to the next map of the rotation"
+msgstr "Zur nächsten Map der Rotation wechseln"
+
+msgid "Lock both teams"
+msgstr "Beide Teams sperren"
+
+msgid "Unlock both teams"
+msgstr "Beide Teams entsperren"
+
+msgid "SHUFFLE TEAMS"
+msgstr "TEAMS MISCHEN"
+
+msgid "Shuffle the teams by XP (restarts the map)"
+msgstr "Die Teams nach XP mischen (startet die Map neu)"
+
+msgid "Swap the teams"
+msgstr "Die Teams tauschen"
+
+msgid "CANCEL VOTE"
+msgstr "ABSTIMMUNG ABBRECHEN"
+
+msgid "Cancel the running vote"
+msgstr "Die laufende Abstimmung abbrechen"
+
+msgid "PASS VOTE"
+msgstr "ABSTIMMUNG ANNEHMEN"
+
+msgid "UNMUTE"
+msgstr "STUMM AUFHEBEN"
+
+msgid "Pass the running vote"
+msgstr "Die laufende Abstimmung durchgehen lassen"
+
+msgid "SPEC 999"
+msgstr "SPEC 999"
+
+msgid "Move players with ping 999 to the spectators"
+msgstr "Spieler mit Ping 999 zu den Zuschauern schieben"
+
+msgid "CHANGE MAP"
+msgstr "MAP WECHSELN"
+
+msgid "Change to the selected map"
+msgstr "Zur ausgewählten Map wechseln"
+
+msgid "CLOSE"
+msgstr "SCHLIESSEN"
+
+msgid "The admin menu works only on a server."
+msgstr "Das Admin-Menü funktioniert nur auf einem Server."
+
+msgid "You have no admin level on this server."
+msgstr "Du hast auf diesem Server kein Admin-Level."
+
+msgid "Select a player first."
+msgstr "Wähle zuerst einen Spieler aus."
+
+msgid "Select a map first."
+msgstr "Wähle zuerst eine Map aus."
+
+msgid "Type the new name first."
+msgstr "Gib zuerst den neuen Namen ein."

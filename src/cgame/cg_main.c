@@ -35,6 +35,7 @@
 
 #include "cg_local.h"
 #include "cg_cvars.h"
+#include "cg_vg_admin.h"   /* VanguardMod admin menu state */
 
 displayContextDef_t cgDC;
 
@@ -2278,6 +2279,9 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	CG_ParseServerToggles();
 
 	CG_InitConsoleCommands();
+	/* VanguardMod: reset the UI's admin menu state for this server;
+	 * the server sends the real level at ClientBegin. */
+	CG_VgAdmin_Init();
 
 	// moved this up so it's initialized for the loading screen
 	CG_LoadHudMenu();      // load new hud stuff
@@ -2465,6 +2469,9 @@ void CG_Shutdown(void)
 	// like closing files or archiving session data
 
 	CG_EventHandling(CGAME_EVENT_NONE, qtrue);
+	/* VanguardMod: unregister the "!command" completions (the engine
+	 * keeps console commands across cgame reloads). */
+	CG_VgAdmin_Shutdown();
 	if (cg.demoPlayback)
 	{
 		trap_Cvar_Set("timescale", "1");

@@ -8,7 +8,8 @@
 # (src/game/g_vg_admin_core.c, design in docs/ADMIN.md): permissions and
 # flag syntax, protection and !setlevel rules, durations, sanitising,
 # targeting, file/map name checks, tokenizer, rate limiter and the
-# database text format.
+# database text format; phase 2: name history, offline id lookup,
+# name search and the admin menu wire protocol (bg_vg_admin_proto.c).
 #
 # Built as C90 with -pedantic -Werror, like tests/vg_link, because
 # qagame compiles the same file as C90. Needs only cc. Run from
@@ -25,6 +26,7 @@ trap 'rm -rf "${WORK}"' EXIT
 
 "${CC}" -std=c90 -Wall -Wextra -pedantic -Werror -I"${ROOT}/src/game" \
 	"${ROOT}/tests/admin/test_vg_admin.c" "${ROOT}/src/game/g_vg_admin_core.c" \
+	"${ROOT}/src/game/bg_vg_admin_proto.c" \
 	-o "${WORK}/test_vg_admin"
 # Print only failures and the summary; the full list is noise in CI.
 if "${WORK}/test_vg_admin" > "${WORK}/out.txt"; then

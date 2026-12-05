@@ -43,6 +43,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_admin.h"   /* VanguardMod admin menu protocol */
 /* VanguardMod: decoder of translatable server texts (docs/I18N.md). */
 #include "../game/bg_vg_i18n.h"
 
@@ -3157,6 +3158,14 @@ static void CG_ServerCommand(void)
 	if (!cmd[0])
 	{
 		// server claimed the command
+		return;
+	}
+
+	/* VanguardMod admin system (phase 2): vgadm_perms / vgadm_list,
+	 * see cg_vg_admin.c. Checked before the hash switch so the hash
+	 * table stays upstream's. */
+	if (CG_VgAdmin_ServerCommand(cmd))
+	{
 		return;
 	}
 

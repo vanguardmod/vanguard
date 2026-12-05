@@ -30,6 +30,11 @@
  *  - Implements the basic commands (help, admintest, time, listplayers,
  *    setlevel, levlist, levinfo, readconfig). The moderation and match
  *    commands are in g_vg_admin_cmds.c.
+ *  - Phase 2: keeps the name history (vg_AdminDB_TouchPlayer at every
+ *    ClientBegin and on name changes, saved lazily), resolves "#id"
+ *    targets of players who are not connected, and serves the in-game
+ *    admin menu (vgadm_perms / vgadm_list, bg_vg_admin_proto.h) and
+ *    the "/ac" admin chat shortcut.
  *
  * State lives in file-static variables, like g_vg_link.c: the module
  * is reloaded on every map change, so everything is rebuilt in
@@ -59,7 +64,25 @@ typedef struct
 	qboolean        rateWarned;              /* log the flood only once    */
 	qboolean        greetPending;            /* first connect: greet in Begin */
 	int             localWarns;              /* warnings of id-less players */
+	/* phase 2 */
+	char            lastName[VG_ADMIN_NAME_MAX]; /* name last put into the
+	                                          * history ("" = not yet)  */
+	int             nextReport;              /* level.time from which the
+	                                          * next !report is allowed  */
+	int             nextList;                /* level.time from which the
+	                                          * next vgadm_list is served */
 } vg_admin_slot_t;
+
+/* !report cooldown per player: one report per 30 s is plenty for a
+ * real incident and keeps a troll from flooding the admins. */
+#define VG_ADMIN_REPORT_COOLDOWN_MS 30000
+/* vgadm_list cooldown: the menu asks on open and on "refresh"; more
+ * than one answer per second is never needed. */
+#define VG_ADMIN_LIST_COOLDOWN_MS   1000
+/* Lazy save of the name history: at most once per minute while it has
+ * unsaved changes (it changes at every ClientBegin; writing the whole
+ * database for each would be wasteful), plus at shutdown. */
+#define VG_ADMIN_HISTORY_SAVE_MS    60000
 
 static vg_admin_db_t   vg_admin_db;
 static vg_admin_slot_t vg_admin_slots[MAX_CLIENTS];
@@ -70,6 +93,11 @@ static qboolean vg_admin_dbWritable;
 
 /* level.time of the next timed-mute check (once per second is plenty). */
 static int vg_admin_nextMuteCheck;
+
+/* Phase 2: the name history has changes that are not on disk yet, and
+ * the level.time from which the next lazy save may happen. */
+static qboolean vg_admin_historyDirty;
+static int      vg_admin_nextHistorySave;
 
 /* Basic commands of this file; see vg_admin_cmdTable. */
 static void vg_admin_cmdHelp(vg_admin_ctx_t *ctx);
@@ -365,12 +393,15 @@ static void vg_admin_isoTime(int t, char *out, int size)
 	Com_sprintf(out, size, "%s:%02dZ", base, t % 60);
 }
 
-void vg_Admin_Log(const vg_admin_ctx_t *ctx, const char *result, int target, const char *detail)
+/* One log line; tname/tid NULL = no target. Since phase 2 shared by
+ * vg_Admin_Log (connected target) and vg_Admin_LogId (offline target,
+ * e.g. an offline !ban): both write the same format, the target is
+ * always the sanitised name and the SHORT id. */
+static void vg_admin_logLine(const vg_admin_ctx_t *ctx, const char *result, const char *tnameIn, const char *tid, const char *detail)
 {
 	char         when[32];
 	char         line[1024];
 	char         tname[VG_ADMIN_NAME_MAX];
-	char         tid[VG_ADMIN_SHORTID_LEN + 1];
 	char         det[VG_ADMIN_REASON_MAX];
 	const char   *cmd = ctx->args.argc > 0 ? ctx->args.argv[0] : "?";
 	fileHandle_t f;
@@ -378,10 +409,9 @@ void vg_Admin_Log(const vg_admin_ctx_t *ctx, const char *result, int target, con
 	vg_admin_isoTime(vg_Admin_Now(), when, sizeof(when));
 	vg_Admin_Sanitize(detail ? detail : "", det, sizeof(det));
 
-	if (target >= 0)
+	if (tnameIn && tid)
 	{
-		vg_Admin_SlotName(target, tname, sizeof(tname));
-		vg_Admin_ShortId(vg_Admin_SlotId(target), tid);
+		vg_Admin_Sanitize(tnameIn, tname, sizeof(tname));
 		Com_sprintf(line, sizeof(line), "%s %s %s actor=\"%s\" actor_id=%s level=%d target=\"%s\" target_id=%s args=\"%s\"\n",
 		            when, cmd, result, ctx->name, ctx->shortId,
 		            vg_Admin_IsConsole(ctx) ? -1 : ctx->level, tname, tid, det);
@@ -414,6 +444,29 @@ void vg_Admin_Log(const vg_admin_ctx_t *ctx, const char *result, int target, con
 	}
 	trap_FS_Write(line, (int)strlen(line), f);
 	trap_FS_FCloseFile(f);
+}
+
+void vg_Admin_Log(const vg_admin_ctx_t *ctx, const char *result, int target, const char *detail)
+{
+	char tname[VG_ADMIN_NAME_MAX];
+	char tid[VG_ADMIN_SHORTID_LEN + 1];
+
+	if (target < 0)
+	{
+		vg_admin_logLine(ctx, result, NULL, NULL, detail);
+		return;
+	}
+	vg_Admin_SlotName(target, tname, sizeof(tname));
+	vg_Admin_ShortId(vg_Admin_SlotId(target), tid);
+	vg_admin_logLine(ctx, result, tname, tid, detail);
+}
+
+void vg_Admin_LogId(const vg_admin_ctx_t *ctx, const char *result, const char *id, const char *name, const char *detail)
+{
+	char tid[VG_ADMIN_SHORTID_LEN + 1];
+
+	vg_Admin_ShortId(id, tid);   /* never the full id in a log */
+	vg_admin_logLine(ctx, result, name ? name : "", tid, detail);
 }
 
 /* ------------------------------------------------------------------ */
@@ -557,6 +610,8 @@ qboolean vg_Admin_SaveDB(void)
 		return qfalse;
 	}
 	trap_FS_Rename(tmp, name);
+	/* Every save writes the whole database, history included. */
+	vg_admin_historyDirty = qfalse;
 	return qtrue;
 }
 
@@ -644,6 +699,24 @@ static void vg_admin_loadAll(void)
 		warnSecs = 0;   /* "perm"/invalid: warnings never expire */
 	}
 	pruned = vg_AdminDB_Prune(&vg_admin_db, vg_Admin_Now(), warnSecs);
+	/* Phase 2: retention of the name history (privacy: a visitor who
+	 * does not come back is forgotten after vg_admin_historyexpire;
+	 * "off" forgets everybody now and records nothing). */
+	if (!vg_Admin_HistoryOn())
+	{
+		pruned                 += vg_admin_db.numPlayers;
+		vg_admin_db.numPlayers  = 0;
+	}
+	else
+	{
+		int histSecs;
+
+		if (vg_Admin_ParseDuration(vg_admin_historyexpire.string, &histSecs) != 0)
+		{
+			histSecs = 0;   /* "perm"/invalid: keep forever */
+		}
+		pruned += vg_AdminDB_PruneHistory(&vg_admin_db, vg_Admin_Now(), histSecs);
+	}
 	if (pruned > 0)
 	{
 		vg_Admin_SaveDB();
@@ -654,9 +727,9 @@ static void vg_admin_loadAll(void)
 		vg_Admin_RefreshSlot(i);
 	}
 
-	G_Printf("vg_admin: %d levels, %d admins, %d bans, %d mutes, %d warnings (%s, %s)\n",
+	G_Printf("vg_admin: %d levels, %d admins, %d bans, %d mutes, %d warnings, %d known players (%s, %s)\n",
 	         vg_admin_db.numLevels, vg_admin_db.numAdmins, vg_admin_db.numBans, vg_admin_db.numMutes,
-	         vg_admin_db.numWarns, lname, dname);
+	         vg_admin_db.numWarns, vg_admin_db.numPlayers, lname, dname);
 }
 
 /* ------------------------------------------------------------------ */
@@ -666,7 +739,9 @@ static void vg_admin_loadAll(void)
 void vg_Admin_Init(void)
 {
 	memset(vg_admin_slots, 0, sizeof(vg_admin_slots));
-	vg_admin_nextMuteCheck = 0;
+	vg_admin_nextMuteCheck   = 0;
+	vg_admin_historyDirty    = qfalse;
+	vg_admin_nextHistorySave = 0;
 
 	if (!vg_admin.integer)
 	{
@@ -695,6 +770,39 @@ void vg_Admin_Frame(int levelTime)
 		return;
 	}
 	vg_admin_nextMuteCheck = levelTime + 1000;
+
+	/* Phase 2: name changes during the map go into the history. Polled
+	 * once per second instead of hooking ClientUserinfoChanged: no
+	 * upstream code has to change, and a second of delay does not
+	 * matter for a history. */
+	if (vg_Admin_HistoryOn())
+	{
+		for (i = 0; i < MAX_CLIENTS; i++)
+		{
+			char nm[VG_ADMIN_NAME_MAX];
+
+			if (level.clients[i].pers.connected != CON_CONNECTED || !vg_admin_slots[i].id[0]
+			    || !vg_admin_slots[i].lastName[0])
+			{
+				continue;   /* lastName "" = not begun yet: Begin records */
+			}
+			vg_Admin_SlotName(i, nm, sizeof(nm));
+			if (strcmp(nm, vg_admin_slots[i].lastName))
+			{
+				Q_strncpyz(vg_admin_slots[i].lastName, nm, sizeof(vg_admin_slots[i].lastName));
+				if (vg_AdminDB_TouchPlayer(&vg_admin_db, vg_admin_slots[i].id, nm, vg_Admin_Now()) > 0)
+				{
+					vg_admin_historyDirty = qtrue;
+				}
+			}
+		}
+		if (vg_admin_historyDirty && levelTime >= vg_admin_nextHistorySave)
+		{
+			vg_admin_nextHistorySave = levelTime + VG_ADMIN_HISTORY_SAVE_MS;
+			vg_Admin_SaveDB();
+		}
+	}
+
 	if (vg_admin_db.numMutes == 0)
 	{
 		return;
@@ -819,7 +927,15 @@ void vg_Admin_ClientBegin(int clientNum)
 	int             li;
 	char            name[VG_ADMIN_NAME_MAX];
 
-	if (!vg_admin.integer || clientNum < 0 || clientNum >= MAX_CLIENTS)
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return;
+	}
+	/* Phase 2: tell the client its level and commands (admin menu, tab
+	 * completion) at every Begin — also with the system off (level 0,
+	 * no commands), so a client never keeps an old map's state. */
+	vg_Admin_SendPerms(clientNum);
+	if (!vg_admin.integer)
 	{
 		return;
 	}
@@ -831,6 +947,17 @@ void vg_Admin_ClientBegin(int clientNum)
 	if (s->id[0] && vg_AdminDB_TouchName(&vg_admin_db, s->id, name))
 	{
 		vg_Admin_SaveDB();
+	}
+
+	/* Phase 2: name history (last seen, aliases). Saved lazily by
+	 * vg_Admin_Frame / vg_Admin_Shutdown. */
+	if (s->id[0] && vg_Admin_HistoryOn())
+	{
+		Q_strncpyz(s->lastName, name, sizeof(s->lastName));
+		if (vg_AdminDB_TouchPlayer(&vg_admin_db, s->id, name, vg_Admin_Now()) > 0)
+		{
+			vg_admin_historyDirty = qtrue;
+		}
 	}
 
 	if (!s->greetPending)
@@ -849,10 +976,33 @@ void vg_Admin_ClientBegin(int clientNum)
 	}
 }
 
+void vg_Admin_Shutdown(void)
+{
+	if (vg_admin.integer && vg_admin_historyDirty)
+	{
+		vg_Admin_SaveDB();
+	}
+}
+
 void vg_Admin_ClientDisconnect(int clientNum)
 {
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
 	{
+		/* Phase 2: "last seen" is the time he left, not the time of
+		 * his last map start. Only for players who began (lastName
+		 * set): a refused or aborted connect is no visit. */
+		vg_admin_slot_t *s = &vg_admin_slots[clientNum];
+
+		if (vg_admin.integer && s->id[0] && s->lastName[0] && vg_Admin_HistoryOn())
+		{
+			char nm[VG_ADMIN_NAME_MAX];
+
+			vg_Admin_SlotName(clientNum, nm, sizeof(nm));
+			if (vg_AdminDB_TouchPlayer(&vg_admin_db, s->id, nm, vg_Admin_Now()) > 0)
+			{
+				vg_admin_historyDirty = qtrue;
+			}
+		}
 		memset(&vg_admin_slots[clientNum], 0, sizeof(vg_admin_slots[clientNum]));
 	}
 }
@@ -861,22 +1011,15 @@ void vg_Admin_ClientDisconnect(int clientNum)
 /* Targets                                                             */
 /* ------------------------------------------------------------------ */
 
-int vg_Admin_Target(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf)
+/* Match argument argIndex against every connecting or connected
+ * player. Returns the match count; matches gets up to 8 slots. */
+static int vg_admin_matchOnline(const char *arg, int *matches)
 {
 	vg_admin_cand_t cands[MAX_CLIENTS];
 	char            names[MAX_CLIENTS][VG_ADMIN_NAME_MAX];
-	int             matches[8];
 	int             n = 0;
 	int             i;
-	int             count;
-	int             t;
-	qboolean        immune;
 
-	if (argIndex >= ctx->args.argc)
-	{
-		vg_Admin_Reply(ctx, "^3!%s:^7 no player given", ctx->args.argv[0]);
-		return -1;
-	}
 	/* Every slot that is connecting or connected (a cheater can be
 	 * removed before he finishes loading). */
 	for (i = 0; i < MAX_CLIENTS; i++)
@@ -891,8 +1034,15 @@ int vg_Admin_Target(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf)
 		cands[n].id   = vg_admin_slots[i].id;
 		n++;
 	}
+	return vg_Admin_MatchTarget(arg, cands, n, matches, 8);
+}
 
-	count = vg_Admin_MatchTarget(ctx->args.argv[argIndex], cands, n, matches, 8);
+/* Shared message for "no single match" (count 0 or > 1); always
+ * returns -1. */
+static int vg_admin_noSingleMatch(vg_admin_ctx_t *ctx, int argIndex, int count, const int *matches)
+{
+	int i;
+
 	if (count == 0)
 	{
 		char arg[64];
@@ -901,55 +1051,324 @@ int vg_Admin_Target(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf)
 		vg_Admin_Reply(ctx, "^3!%s:^7 no player matches '%s' (use the slot number from !listplayers)", ctx->args.argv[0], arg);
 		return -1;
 	}
-	if (count > 1)
-	{
-		/* Anti-impersonation: never guess. List the candidates with
-		 * slot and short id so the admin can repeat the command
-		 * unambiguously. */
-		vg_Admin_Reply(ctx, "^3!%s:^7 %d players match, use the slot number:", ctx->args.argv[0], count);
-		for (i = 0; i < count && i < 8; i++)
-		{
-			char nm[VG_ADMIN_NAME_MAX];
-			char sid[VG_ADMIN_SHORTID_LEN + 1];
-
-			vg_Admin_SlotName(matches[i], nm, sizeof(nm));
-			vg_Admin_ShortId(vg_admin_slots[matches[i]].id, sid);
-			vg_Admin_Reply(ctx, "  %2d  %-8s  %s^7", matches[i], sid, nm);
-		}
-		return -1;
-	}
-
-	t = matches[0];
-	if (t == ctx->clientNum)
-	{
-		if (!allowSelf)
-		{
-			vg_Admin_Reply(ctx, "^3!%s:^7 not on yourself", ctx->args.argv[0]);
-			return -1;
-		}
-		return t;
-	}
-	immune = vg_AdminDB_LevelHasPerm(&vg_admin_db, vg_admin_slots[t].level, VG_PERM_IMMUNE) ? qtrue : qfalse;
-	if (!vg_Admin_CanTarget(ctx->level, vg_Admin_IsConsole(ctx), vg_admin_slots[t].level, immune))
+	/* Anti-impersonation: never guess. List the candidates with slot
+	 * and short id so the admin can repeat the command unambiguously. */
+	vg_Admin_Reply(ctx, "^3!%s:^7 %d players match, use the slot number:", ctx->args.argv[0], count);
+	for (i = 0; i < count && i < 8; i++)
 	{
 		char nm[VG_ADMIN_NAME_MAX];
+		char sid[VG_ADMIN_SHORTID_LEN + 1];
 
-		vg_Admin_SlotName(t, nm, sizeof(nm));
-		/* i18n: whole sentences instead of a glued ", immune". */
-		if (immune)
-		{
-			vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d, immune)", ctx->args.argv[0], nm,
-			               vg_admin_slots[t].level);
-		}
-		else
-		{
-			vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d)", ctx->args.argv[0], nm,
-			               vg_admin_slots[t].level);
-		}
-		vg_Admin_Log(ctx, "protected", t, NULL);
+		vg_Admin_SlotName(matches[i], nm, sizeof(nm));
+		vg_Admin_ShortId(vg_admin_slots[matches[i]].id, sid);
+		vg_Admin_Reply(ctx, "  %2d  %-8s  %s^7", matches[i], sid, nm);
+	}
+	return -1;
+}
+
+int vg_Admin_Resolve(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf)
+{
+	int matches[8];
+	int count;
+
+	if (argIndex >= ctx->args.argc)
+	{
+		vg_Admin_Reply(ctx, "^3!%s:^7 no player given", ctx->args.argv[0]);
+		return -1;
+	}
+	count = vg_admin_matchOnline(ctx->args.argv[argIndex], matches);
+	if (count != 1)
+	{
+		return vg_admin_noSingleMatch(ctx, argIndex, count, matches);
+	}
+	if (matches[0] == ctx->clientNum && !allowSelf)
+	{
+		vg_Admin_Reply(ctx, "^3!%s:^7 not on yourself", ctx->args.argv[0]);
+		return -1;
+	}
+	return matches[0];
+}
+
+/* The protection rule for a level; prints and logs a refusal. who is
+ * the display name, slot the target slot (-1 = offline, then id/name
+ * go to the log). */
+static qboolean vg_admin_protected(vg_admin_ctx_t *ctx, int targetLevel, int slot, const char *id, const char *who)
+{
+	qboolean immune = vg_AdminDB_LevelHasPerm(&vg_admin_db, targetLevel, VG_PERM_IMMUNE) ? qtrue : qfalse;
+
+	if (vg_Admin_CanTarget(ctx->level, vg_Admin_IsConsole(ctx), targetLevel, immune))
+	{
+		return qfalse;
+	}
+	/* i18n: two whole sentences instead of a glued ", immune" (a
+	 * translator must see the complete text, docs/I18N.md). */
+	if (immune)
+	{
+		vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d, immune)", ctx->args.argv[0], who, targetLevel);
+	}
+	else
+	{
+		vg_Admin_Reply(ctx, "^3!%s:^7 %s^7 is protected (level %d)", ctx->args.argv[0], who, targetLevel);
+	}
+	if (slot >= 0)
+	{
+		vg_Admin_Log(ctx, "protected", slot, NULL);
+	}
+	else
+	{
+		vg_Admin_LogId(ctx, "protected", id, who, NULL);
+	}
+	return qtrue;
+}
+
+int vg_Admin_Target(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf)
+{
+	int  t = vg_Admin_Resolve(ctx, argIndex, allowSelf);
+	char nm[VG_ADMIN_NAME_MAX];
+
+	if (t < 0 || t == ctx->clientNum)
+	{
+		return t;   /* self: only reached when allowSelf */
+	}
+	vg_Admin_SlotName(t, nm, sizeof(nm));
+	if (vg_admin_protected(ctx, vg_admin_slots[t].level, t, NULL, nm))
+	{
 		return -1;
 	}
 	return t;
+}
+
+int vg_Admin_TargetAny(vg_admin_ctx_t *ctx, int argIndex, qboolean allowSelf, qboolean protect, int *slot, char id[VG_ADMIN_ID_LEN + 1])
+{
+	const char *arg;
+	int        matches[8];
+	int        count;
+	int        n;
+
+	*slot = -1;
+	id[0] = '\0';
+	if (argIndex >= ctx->args.argc)
+	{
+		vg_Admin_Reply(ctx, "^3!%s:^7 no player given", ctx->args.argv[0]);
+		return VG_ADMIN_TGT_NONE;
+	}
+	arg = ctx->args.argv[argIndex];
+
+	/* Connected players first, by exactly the phase 1 rules: an
+	 * offline lookup only happens for a "#id" that matches nobody
+	 * here, so it can never shadow a connected player. */
+	count = vg_admin_matchOnline(arg, matches);
+	if (count >= 1 || arg[0] != '#')
+	{
+		int t = protect ? vg_Admin_Target(ctx, argIndex, allowSelf) : vg_Admin_Resolve(ctx, argIndex, allowSelf);
+
+		if (t < 0)
+		{
+			return VG_ADMIN_TGT_NONE;
+		}
+		*slot = t;
+		Q_strncpyz(id, vg_admin_slots[t].id, VG_ADMIN_ID_LEN + 1);
+		return VG_ADMIN_TGT_ONLINE;
+	}
+
+	n = vg_AdminDB_FindIdPrefix(&vg_admin_db, arg, id);
+	if (n == 0)
+	{
+		char a[72];
+
+		vg_Admin_Sanitize(arg, a, sizeof(a));
+		vg_Admin_Reply(ctx, "^3!%s:^7 nobody here or in the database matches '%s' (offline players need at least %d hex digits of the id)",
+		               ctx->args.argv[0], a, VG_ADMIN_OFFLINE_ID_MIN);
+		return VG_ADMIN_TGT_NONE;
+	}
+	if (n > 1)
+	{
+		vg_Admin_Reply(ctx, "^3!%s:^7 %d stored players start with that id, give more digits", ctx->args.argv[0], n);
+		id[0] = '\0';
+		return VG_ADMIN_TGT_NONE;
+	}
+	if (protect)
+	{
+		char nm[VG_ADMIN_NAME_MAX];
+
+		Q_strncpyz(nm, vg_AdminDB_KnownName(&vg_admin_db, id), sizeof(nm));
+		if (vg_admin_protected(ctx, vg_AdminDB_LevelOf(&vg_admin_db, id), -1, id, nm[0] ? nm : "(unknown name)"))
+		{
+			id[0] = '\0';
+			return VG_ADMIN_TGT_NONE;
+		}
+	}
+	return VG_ADMIN_TGT_OFFLINE;
+}
+
+int vg_Admin_SlotOfId(const char *id)
+{
+	int i;
+
+	if (!id || !id[0])
+	{
+		return -1;
+	}
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		if (level.clients[i].pers.connected != CON_DISCONNECTED && !strcmp(vg_admin_slots[i].id, id))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+int vg_Admin_WarnSecs(void)
+{
+	int secs;
+
+	if (vg_Admin_ParseDuration(vg_admin_warnexpire.string, &secs) != 0)
+	{
+		return 0;
+	}
+	return secs;
+}
+
+qboolean vg_Admin_HistoryOn(void)
+{
+	return Q_stricmp(vg_admin_historyexpire.string, "off") ? qtrue : qfalse;
+}
+
+qboolean vg_Admin_ReportAllowed(int slot)
+{
+	if (slot < 0 || slot >= MAX_CLIENTS)
+	{
+		return qtrue;   /* console */
+	}
+	if (level.time < vg_admin_slots[slot].nextReport)
+	{
+		return qfalse;
+	}
+	vg_admin_slots[slot].nextReport = level.time + VG_ADMIN_REPORT_COOLDOWN_MS;
+	return qtrue;
+}
+
+void vg_Admin_FormatDate(int t, char *out, int size)
+{
+	if (t <= 0 || WG_Msg_FormatUtc((unsigned long)t, out, size) != 0)
+	{
+		Q_strncpyz(out, "?", size);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin menu protocol (phase 2, bg_vg_admin_proto.h)                  */
+/* ------------------------------------------------------------------ */
+
+void vg_Admin_SendPerms(int slot)
+{
+	char buf[MAX_STRING_CHARS - 64];
+	int  lvl;
+	int  i;
+
+	if (slot < 0 || slot >= MAX_CLIENTS || level.clients[slot].pers.connected == CON_DISCONNECTED
+	    || (g_entities[slot].r.svFlags & SVF_BOT))
+	{
+		return;
+	}
+	lvl = vg_admin.integer ? vg_admin_slots[slot].level : 0;
+	Com_sprintf(buf, sizeof(buf), "vgadm_perms %d", lvl);
+	if (vg_admin.integer)
+	{
+		for (i = 0; i < vg_admin_numCmds(); i++)
+		{
+			const vg_admin_cmd_t *c = vg_admin_cmdAt(i);
+
+			if (!vg_AdminDB_LevelHasPerm(&vg_admin_db, lvl, c->perm))
+			{
+				continue;
+			}
+			/* ~40 names of <= 10 characters: far below the limit;
+			 * the check only keeps a future, longer table safe. */
+			if (strlen(buf) + strlen(c->name) + 2 >= sizeof(buf))
+			{
+				break;
+			}
+			Q_strcat(buf, sizeof(buf), " ");
+			Q_strcat(buf, sizeof(buf), c->name);
+		}
+	}
+	trap_SendServerCommand(slot, buf);
+}
+
+/* Answer the client command "vgadm_list" (the admin menu's player list):
+ * permission listplayers, one answer per second at most, no log line
+ * (the menu asks on every open; a list is no admin action). */
+static void vg_admin_sendList(gentity_t *ent)
+{
+	int  slot = (int)(ent - g_entities);
+	int  i;
+	int  inChunk = 0;
+	int  now     = vg_Admin_Now();
+	int  warnSecs = vg_Admin_WarnSecs();
+	char buf[MAX_STRING_CHARS - 64];
+
+	if (!vg_AdminDB_LevelHasPerm(&vg_admin_db, vg_admin_slots[slot].level, VG_PERM_LISTPLAYERS))
+	{
+		trap_SendServerCommand(slot, "print \"The admin menu needs the listplayers permission.\n\"");
+		return;
+	}
+	if (level.time < vg_admin_slots[slot].nextList)
+	{
+		return;
+	}
+	vg_admin_slots[slot].nextList = level.time + VG_ADMIN_LIST_COOLDOWN_MS;
+
+	Q_strncpyz(buf, "vgadm_list 1", sizeof(buf));
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		gclient_t *cl = &level.clients[i];
+		char      marks[16];
+		char      sid[VG_ADMIN_SHORTID_LEN + 1];
+		char      entry[64];
+		int       warns;
+
+		if (cl->pers.connected == CON_DISCONNECTED)
+		{
+			continue;
+		}
+		/* Same marks as !listplayers (M muted, W<n> warnings, B bot). */
+		marks[0] = '\0';
+		if (cl->sess.muted)
+		{
+			Q_strcat(marks, sizeof(marks), "M");
+		}
+		warns = vg_admin_slots[i].id[0] ? vg_AdminDB_CountWarns(&vg_admin_db, vg_admin_slots[i].id, now, warnSecs)
+		        : vg_admin_slots[i].localWarns;
+		if (warns > 0)
+		{
+			Q_strcat(marks, sizeof(marks), va("W%d", warns > 99 ? 99 : warns));
+		}
+		if (g_entities[i].r.svFlags & SVF_BOT)
+		{
+			Q_strcat(marks, sizeof(marks), "B");
+		}
+		if (vg_admin_slots[i].id[0])
+		{
+			vg_Admin_ShortId(vg_admin_slots[i].id, sid);
+		}
+		else
+		{
+			sid[0] = '\0';
+		}
+		vg_AdmProto_FormatListEntry(i, vg_admin_slots[i].level, sid, marks, entry, sizeof(entry));
+		if (inChunk >= VG_ADMPROTO_PER_CHUNK)
+		{
+			trap_SendServerCommand(slot, buf);
+			Q_strncpyz(buf, "vgadm_list 0", sizeof(buf));
+			inChunk = 0;
+		}
+		Q_strcat(buf, sizeof(buf), " ");
+		Q_strcat(buf, sizeof(buf), entry);
+		inChunk++;
+	}
+	trap_SendServerCommand(slot, buf);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1070,9 +1489,44 @@ static void vg_admin_joinArgv(int start, char *out, int size)
 
 qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 {
-	char line[VG_ADMIN_LINE_MAX];
+	char     line[VG_ADMIN_LINE_MAX];
+	qboolean isAc   = !Q_stricmp(cmd, "ac") ? qtrue : qfalse;
+	qboolean isList = !Q_stricmp(cmd, "vgadm_list") ? qtrue : qfalse;
 
-	if (!ent || !ent->client || cmd[0] != '!')
+	/* "vgadm_perms": cgame asks for its own level and command list again
+	 * (CG_VgAdmin_Init). Needed after a vid_restart or a cl_lang change:
+	 * cgame and the UI restart and forget the level, but the server sends
+	 * vgadm_perms only on ClientBegin and on level changes, so the admin
+	 * menu said "no admin level" and tab completion was gone until the
+	 * next reconnect. The answer only describes the asking client and is
+	 * small; at most one per second per slot, so it cannot be used to
+	 * flood. Handled before the vg_admin check: with the system off the
+	 * answer is level 0, which is correct, and prints nothing. */
+	if (!Q_stricmp(cmd, "vgadm_perms"))
+	{
+		static int nextPerms[MAX_CLIENTS];
+		int        slot;
+
+		if (!ent || !ent->client)
+		{
+			return qfalse;
+		}
+		slot = (int)(ent - g_entities);
+		if (slot < 0 || slot >= MAX_CLIENTS)
+		{
+			return qfalse;
+		}
+		/* level.time restarts at 0 on every map; a value left from the
+		 * previous map (far in the future) must not block the request. */
+		if (level.time >= nextPerms[slot] || nextPerms[slot] - level.time > 1000)
+		{
+			nextPerms[slot] = level.time + 1000;
+			vg_Admin_SendPerms(slot);
+		}
+		return qtrue;
+	}
+
+	if (!ent || !ent->client || (cmd[0] != '!' && !isAc && !isList))
 	{
 		return qfalse;
 	}
@@ -1081,7 +1535,24 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 		trap_SendServerCommand((int)(ent - g_entities), va("print \"%s\n\"", vg_Tr("The admin system is disabled on this server.")));  /* i18n */
 		return qtrue;
 	}
-	vg_admin_joinArgv(0, line, sizeof(line));
+	if (isList)
+	{
+		vg_admin_sendList(ent);
+		return qtrue;
+	}
+	if (isAc)
+	{
+		/* "/ac text" is the short form of "/!ac text": the same
+		 * command (permission adminchat, rate limit, log). */
+		char rest[VG_ADMIN_LINE_MAX];
+
+		vg_admin_joinArgv(1, rest, sizeof(rest));
+		Com_sprintf(line, sizeof(line), "ac %s", rest);
+	}
+	else
+	{
+		vg_admin_joinArgv(0, line, sizeof(line));
+	}
 	if (!vg_admin_run(ent, line))
 	{
 		trap_SendServerCommand((int)(ent - g_entities), va("print \"%s\n\"", vg_Tr("Unknown admin command. Type !help for the list.")));  /* i18n */
@@ -1351,6 +1822,7 @@ static void vg_admin_cmdSetlevel(vg_admin_ctx_t *ctx)
 	}
 	vg_Admin_SaveDB();
 	vg_admin_slots[t].level = newLevel;
+	vg_Admin_SendPerms(t);   /* phase 2: his menu/completion follow */
 	vg_Admin_Announce("^3setlevel:^7 %s^7 is now a level %d user (%s^7)", nm, newLevel, vg_admin_levelName(newLevel));
 	vg_Admin_Log(ctx, "ok", t, ctx->args.argv[2]);
 }
@@ -1422,6 +1894,18 @@ static void vg_admin_cmdReadconfig(vg_admin_ctx_t *ctx)
 	if (!vg_Admin_IsConsole(ctx))
 	{
 		ctx->level = vg_admin_slots[ctx->clientNum].level;
+	}
+	/* Phase 2: levels or permissions may have changed for everybody. */
+	{
+		int i;
+
+		for (i = 0; i < MAX_CLIENTS; i++)
+		{
+			if (level.clients[i].pers.connected == CON_CONNECTED)
+			{
+				vg_Admin_SendPerms(i);
+			}
+		}
 	}
 	vg_Admin_Log(ctx, "ok", -1, NULL);
 }

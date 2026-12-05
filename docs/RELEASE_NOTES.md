@@ -5,6 +5,37 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Admin system, phase 2
+
+- **In-game admin menu:** `/vg_adminmenu` (bind a key, e.g.
+  `bind F9 vg_adminmenu`) opens a menu with the player list (slot, name,
+  team, admin level, marks), buttons for finger, kick, ban (duration
+  choice), mute, unmute, warn, put axis/allies/spec and rename (with
+  reason and new-name fields), and match controls: restart, next map,
+  a map list with change map, lock/unlock, shuffle, swap, cancel/pass
+  vote, spec 999. It opens only for players with an admin level on that
+  server; every button sends the normal `!command` with the slot
+  number, so the server checks permissions as for typed commands.
+- **New commands:** `!finger <player|#id>` (level, short id, first/last
+  seen, aliases, warnings, mute/ban), `!seen <name|#id>` (when a player
+  was last here, searches old names too), `!ac <text>` and `/ac <text>`
+  (admin chat), `!report <player> <reason>` (for players: goes to the
+  online admins and the admin log; one per 30 s).
+- **Offline bans:** `!ban #1a2b3c4d 7d reason` bans a player who is not
+  connected (at least the 8-digit short id, from `!seen`, `!finger` or
+  the log; a full 64-digit id works even if this server never saw him).
+- **Name history** in `vg_admin.db`: per hashed id the last 6 names and
+  first/last visit, never an IP. New cvar `vg_admin_historyexpire`
+  (default `90d`; `perm` keeps forever, `off` records nothing).
+- **Tab completion:** `/!k<Tab>` completes the admin commands you may
+  use, and player names after them.
+- **New permissions** `finger` (F), `seen` (E), `adminchat` (A, also
+  receives admin chat and reports) and `report` (T). New default levels
+  give `report` to everybody, `seen` from level 1, `finger` and
+  `adminchat` from level 2. **Existing levels files are not changed:**
+  add at least `report` to level 0 (and the others where you want them)
+  and run `!readconfig`; levels with `*` have them already.
+
 ### Fun mode for mappers, free gravity
 
 - **Maps can choose their fun settings.** A mapper adds worldspawn keys

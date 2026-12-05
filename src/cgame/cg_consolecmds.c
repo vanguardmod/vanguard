@@ -35,6 +35,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_admin.h"   /* VanguardMod: !command completion */
 
 char *Binding_FromName(const char *cvar);
 
@@ -3917,6 +3918,12 @@ qboolean CG_ConsoleCompleteArgument(void)
 			completeFuncs[i].complete();
 			return qtrue;
 		}
+	}
+
+	/* VanguardMod: player names after "!kick ", "!ban " ... */
+	if (CG_VgAdmin_CompleteArgument(baseCmd))
+	{
+		return qtrue;
 	}
 
 	return qfalse;

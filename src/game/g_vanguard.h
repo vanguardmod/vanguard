@@ -611,6 +611,7 @@ extern vmCvar_t vg_admindb;
 extern vmCvar_t vg_adminlog;
 extern vmCvar_t vg_admin_warnexpire;
 extern vmCvar_t vg_admin_warnlimit;
+extern vmCvar_t vg_admin_historyexpire;
 
 /**
  * @brief Load the levels file and the admin database (writing default
@@ -645,6 +646,13 @@ void vg_Admin_ClientBegin(int clientNum);
 void vg_Admin_ClientDisconnect(int clientNum);
 
 /**
+ * @brief Write the database if the name history changed since the last
+ *        save (phase 2: history updates are saved lazily, at most once
+ *        a minute, and here). Call from G_ShutdownGame.
+ */
+void vg_Admin_Shutdown(void);
+
+/**
  * @brief Chat hook: run "!command ..." typed in say/say_team/say_buddy.
  * @return qtrue if the text was an admin command (consumed: the caller
  *         must not broadcast it), qfalse for normal chat
@@ -652,8 +660,9 @@ void vg_Admin_ClientDisconnect(int clientNum);
 qboolean vg_Admin_ChatCommand(struct gentity_s *ent, const char *text);
 
 /**
- * @brief Client console hook for "/!command ...". cmd is argv[0].
- * @return qtrue if handled (cmd started with '!')
+ * @brief Client console hook for "/!command ...", "/ac <text>" (admin
+ *        chat) and "vgadm_list" (admin menu player list). cmd is argv[0].
+ * @return qtrue if handled, qfalse if cmd is none of these
  */
 qboolean vg_Admin_ClientCommand(struct gentity_s *ent, const char *cmd);
 
