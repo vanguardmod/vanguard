@@ -298,7 +298,7 @@ it prints "You have no admin level on this server". The menu
   answers only for `listplayers`.
 - **Inputs:** reason (kick, ban, mute, warn), duration (10 minutes,
   30 minutes, 1 hour, 1 day, 1 week, permanent), new name (rename).
-- **Player buttons:** FINGER, KICK, BAN, MUTE, UN-MUTE, WARN, PUT AXIS /
+- **Player buttons:** FINGER, KICK, BAN, MUTE, UNMUTE, WARN, PUT AXIS /
   ALLIES / SPEC, RENAME, LIST PLAYERS, SHOW BANS.
 - **Match buttons:** RESTART MAP, NEXT MAP, LOCK / UNLOCK TEAMS,
   SHUFFLE TEAMS, SWAP TEAMS, CANCEL VOTE, PASS VOTE, SPEC 999, and a

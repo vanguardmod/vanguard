@@ -712,7 +712,7 @@ msgid "#"
 msgstr "#"
 
 msgid "Marks"
-msgstr "Markierungen"
+msgstr "Status"
 
 msgid "Reason:"
 msgstr "Grund:"
@@ -838,7 +838,10 @@ msgid "Cancel the running vote"
 msgstr "Die laufende Abstimmung abbrechen"
 
 msgid "PASS VOTE"
-msgstr "ABSTIMMUNG DURCHWINKEN"
+msgstr "ABSTIMMUNG ANNEHMEN"
+
+msgid "UNMUTE"
+msgstr "STUMM AUFHEBEN"
 
 msgid "Pass the running vote"
 msgstr "Die laufende Abstimmung durchgehen lassen"

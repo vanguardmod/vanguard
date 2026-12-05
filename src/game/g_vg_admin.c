@@ -1493,6 +1493,39 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 	qboolean isAc   = !Q_stricmp(cmd, "ac") ? qtrue : qfalse;
 	qboolean isList = !Q_stricmp(cmd, "vgadm_list") ? qtrue : qfalse;
 
+	/* "vgadm_perms": cgame asks for its own level and command list again
+	 * (CG_VgAdmin_Init). Needed after a vid_restart or a cl_lang change:
+	 * cgame and the UI restart and forget the level, but the server sends
+	 * vgadm_perms only on ClientBegin and on level changes, so the admin
+	 * menu said "no admin level" and tab completion was gone until the
+	 * next reconnect. The answer only describes the asking client and is
+	 * small; at most one per second per slot, so it cannot be used to
+	 * flood. Handled before the vg_admin check: with the system off the
+	 * answer is level 0, which is correct, and prints nothing. */
+	if (!Q_stricmp(cmd, "vgadm_perms"))
+	{
+		static int nextPerms[MAX_CLIENTS];
+		int        slot;
+
+		if (!ent || !ent->client)
+		{
+			return qfalse;
+		}
+		slot = (int)(ent - g_entities);
+		if (slot < 0 || slot >= MAX_CLIENTS)
+		{
+			return qfalse;
+		}
+		/* level.time restarts at 0 on every map; a value left from the
+		 * previous map (far in the future) must not block the request. */
+		if (level.time >= nextPerms[slot] || nextPerms[slot] - level.time > 1000)
+		{
+			nextPerms[slot] = level.time + 1000;
+			vg_Admin_SendPerms(slot);
+		}
+		return qtrue;
+	}
+
 	if (!ent || !ent->client || (cmd[0] != '!' && !isAc && !isList))
 	{
 		return qfalse;

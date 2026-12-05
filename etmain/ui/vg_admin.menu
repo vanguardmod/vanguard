@@ -101,7 +101,10 @@ menuDef {
 	BUTTONEXT( COL2_X, 46+1*BTN_STEP, COL2_W, BTN_H, _("KICK"), .24, 11, uiScript vgAdmin kick, tooltip _("Kick the selected player (reason optional)") )
 	BUTTONEXT( COL2_X, 46+2*BTN_STEP, COL2_W, BTN_H, _("BAN"), .24, 11, uiScript vgAdmin ban, tooltip _("Ban the selected player for the chosen duration") )
 	BUTTONEXT( COL2_X, 46+3*BTN_STEP, COL2_W, BTN_H, _("MUTE"), .24, 11, uiScript vgAdmin mute, tooltip _("Mute the selected player for the chosen duration") )
-	BUTTONEXT( COL2_X, 46+4*BTN_STEP, COL2_W, BTN_H, _("UN-MUTE"), .24, 11, uiScript vgAdmin unmute, tooltip _("Lift the mute of the selected player") )
+	// "UNMUTE", not "UN-MUTE": the latter is an upstream ETLegacy msgid
+	// whose German text ("STUMMSCHALTUNG AUFHEBEN") is too wide for this
+	// button; our own msgid gets a shorter translation in assets/locale.
+	BUTTONEXT( COL2_X, 46+4*BTN_STEP, COL2_W, BTN_H, _("UNMUTE"), .24, 11, uiScript vgAdmin unmute, tooltip _("Lift the mute of the selected player") )
 	BUTTONEXT( COL2_X, 46+5*BTN_STEP, COL2_W, BTN_H, _("WARN"), .24, 11, uiScript vgAdmin warn, tooltip _("Warn the selected player (uses the reason)") )
 	BUTTONEXT( COL2_X, 46+6*BTN_STEP, COL2_W, BTN_H, _("PUT AXIS"), .24, 11, uiScript vgAdmin put r, tooltip _("Move the selected player to the Axis team") )
 	BUTTONEXT( COL2_X, 46+7*BTN_STEP, COL2_W, BTN_H, _("PUT ALLIES"), .24, 11, uiScript vgAdmin put b, tooltip _("Move the selected player to the Allied team") )
@@ -144,7 +147,11 @@ menuDef {
 		columns			1 2 140 24
 		visible			1
 	}
-	BUTTONEXT( COL3_X, $evalint(46+10*BTN_STEP+164), COL3_W, BTN_H, _("CHANGE MAP"), .24, 11, uiScript vgAdmin map, tooltip _("Change to the selected map") )
+	// Plain expression, like the other buttons: BUTTONEXT already wraps
+	// its y in $evalfloat(); a nested $evalint() inside a macro argument
+	// fails to parse ("can't evaluate evalint, not defined") and the
+	// whole itemDef - the CHANGE MAP button - was dropped.
+	BUTTONEXT( COL3_X, 46+10*BTN_STEP+164, COL3_W, BTN_H, _("CHANGE MAP"), .24, 11, uiScript vgAdmin map, tooltip _("Change to the selected map") )
 
 // Close //
 	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("CLOSE"), .3, 14, uiScript closeingame )

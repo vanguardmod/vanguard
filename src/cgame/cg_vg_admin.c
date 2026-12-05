@@ -152,6 +152,13 @@ void CG_VgAdmin_Init(void)
 	 * admin here: a menu opened on the previous server must not keep
 	 * its state on this one. The server's vgadm_perms follows. */
 	trap_SendConsoleCommand("vgadm_ui_perms 0\n");
+	/* ... and ask for it: on a fresh connect ClientBegin sends it anyway
+	 * (the extra answer is harmless), but after a vid_restart or a
+	 * cl_lang change cgame starts again while the server sees no new
+	 * ClientBegin, so without this request an admin lost the menu and
+	 * the tab completion until he reconnected. Only the asking client's
+	 * own level comes back (g_vg_admin.c, vg_Admin_ClientCommand). */
+	trap_SendClientCommand("vgadm_perms");
 }
 
 void CG_VgAdmin_Shutdown(void)

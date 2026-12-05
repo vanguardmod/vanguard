@@ -1218,6 +1218,10 @@ msgid "Mute the selected player for the chosen duration"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "UNMUTE"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "Lift the mute of the selected player"
 msgstr ""
 

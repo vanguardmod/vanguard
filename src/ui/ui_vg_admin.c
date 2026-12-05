@@ -167,6 +167,32 @@ void UI_VgAdmin_OpenMenu_f(void)
 	uiVgAdm.nextBuild = 0;
 	uiVgAdm.selRow    = 0;
 
+	/* MAPS list: it shows uiInfo.mapList, but UI_Init does not read the
+	 * .arena files - only the main menu's host/campaign screens and the
+	 * vote menus ("uiScript loadArenas") do. A client that connected
+	 * straight away (e.g. +connect) therefore had mapCount 0 and an
+	 * empty list. Load them once here; it only reads scripts/*.arena
+	 * from the client's own pk3s. */
+	if (uiInfo.mapCount <= 0)
+	{
+		UI_LoadArenas();
+	}
+
+	/* Duration selector: ui_vg_adm_duration is not registered anywhere,
+	 * so on first use it is empty and the MULTI shows "Custom" although
+	 * BAN/MUTE then send UI_VGADM_DEFAULT_DURATION. Preset it to that
+	 * value so the menu shows what will be sent; an admin's earlier
+	 * choice is kept. */
+	{
+		char dur[32];
+
+		trap_Cvar_VariableStringBuffer("ui_vg_adm_duration", dur, sizeof(dur));
+		if (!dur[0])
+		{
+			trap_Cvar_Set("ui_vg_adm_duration", UI_VGADM_DEFAULT_DURATION);
+		}
+	}
+
 	/* Same steps as UIMENU_INGAME in UI_SetActiveMenu: take the keys,
 	 * close whatever is open, open ours on the modal stack. */
 	trap_Key_SetCatcher(KEYCATCH_UI);
