@@ -11,9 +11,11 @@
 # $VG_CLIENT_LOG. Settings: rig-env.sh.
 #
 # Why it looks like this:
-#   * One client only: an already running client is SIGKILLed first (it
-#     ignores SIGTERM) and we wait until it is really gone; two clients
-#     fight over the homepath and the display.
+#   * One client only: this rig's running client (same VG_CLIENT_HOME,
+#     see vg_client_pids in rig-env.sh) is SIGKILLed first (it ignores
+#     SIGTERM) and we wait until it is really gone; two clients fight
+#     over the homepath and the display. Clients of other rigs (other
+#     homepath/display) are left alone.
 #   * fs_basepath = the repo root, fs_game vanguard: the client reads the
 #     same vanguard/ (-> build/vanguard/) and therefore the SAME pk3 as
 #     the server, so the checksums match and nothing is downloaded.

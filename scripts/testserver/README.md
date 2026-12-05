@@ -107,14 +107,18 @@ gitignored `build-server` symlink).
 
 ## Rules and gotchas
 
-- **Exactly one client.** `start-client.sh` (and `rig-up.sh`) kill any
-  running client first. The ET: Legacy client ignores SIGTERM, so it is
-  killed with `pkill -9 -x etl.x86_64` and the scripts wait until it is
-  gone.
+- **Exactly one client per rig.** `start-client.sh` (and `rig-up.sh`)
+  kill this rig's running client first: every `etl.x86_64` whose command
+  line has `fs_homepath $VG_CLIENT_HOME` (`vg_client_pids` in
+  `rig-env.sh`). The ET: Legacy client ignores SIGTERM, so it is killed
+  with SIGKILL by PID and the scripts wait until it is gone. They never
+  `pkill -x etl.x86_64`: a second rig (own display, own `VG_CLIENT_HOME`)
+  may run its own client on the same machine. To stop a client by hand,
+  kill its PID.
 - **Never `pkill -f <pattern>`** to stop the rig: the process command
   line contains paths such as `./build-server ... etl.x86_64`, and a
   `-f` pattern can match your own shell (or another user's process).
-  Always match the exact process name with `-x` — or use `rig-down.sh`.
+  Kill by PID (`vg_client_pids`, `server.pid`) — or use `rig-down.sh`.
 - **Only the rig's own server is stopped.** `run.sh` writes its PID to
   `scripts/testserver/server.pid` (it `exec`s etlded, so the PID stays
   the same) and `rig-up.sh`/`rig-down.sh` kill exactly that PID, after
