@@ -609,11 +609,34 @@ static void vg_DrawWireBox2(const vec3_t o1, const vec3_t o2,
 }
 
 /**
+ * @brief Return the centity that holds the render state of a player slot.
+ *
+ *        The server never puts the viewed player's own entity into the
+ *        snapshot (it is rebuilt from the playerState), so for the slot
+ *        cg.snap->ps.clientNum - the local player, or the player being
+ *        spectator-followed - cg_entities[] is stale or invalid. That
+ *        player is rendered from cg.predictedPlayerEntity instead
+ *        (CG_AddPacketEntities -> CG_AddCEntity(&cg.predictedPlayerEntity)),
+ *        and that is also where CG_Player caches pe.bodyRefEnt. Until
+ *        v0.9.0 the dev overlay always read cg_entities[], so the
+ *        third-person and follow views promised by vg_ShouldSkipSelf
+ *        never drew anything on the viewed player.
+ */
+static const centity_t *vg_EntityForClient(int clientNum)
+{
+	if (clientNum == cg.snap->ps.clientNum)
+	{
+		return &cg.predictedPlayerEntity;
+	}
+	return &cg_entities[clientNum];
+}
+
+/**
  * @brief Render all 10 multi-region capsules for a single player slot.
  */
 static void vg_DrawPlayerMultibox(int clientNum, float alpha)
 {
-	const centity_t *cent = &cg_entities[clientNum];
+	const centity_t *cent = vg_EntityForClient(clientNum);
 	refEntity_t      body;
 	vec3_t           o1, o2;
 	int              i;
@@ -666,19 +689,25 @@ static void vg_DrawPlayerMultibox(int clientNum, float alpha)
 /* ================================================================== */
 
 /**
- * @brief Skip-self gate. The local client's own player slot must NOT
- *        render in first-person (the box would float invisibly in
- *        front of the camera), but MUST render in third-person and
- *        in any spectator-follow mode (where ps.clientNum names the
- *        target being watched, not us).
+ * @brief Skip-self gate for the viewed player (cg.snap->ps.clientNum:
+ *        the local player, or the player being spectator-followed).
+ *
+ *        The camera of a first-person view sits inside that player's
+ *        head, so his own capsules would be drawn around the camera
+ *        and cover the screen; they are drawn only when the view is
+ *        rendered from outside (cg_thirdPerson, dead/limbo camera).
+ *
+ *        Spectator-follow used to be exempted here, but following is a
+ *        first-person view in ET as well. The exemption was harmless
+ *        only while the overlay read the viewed player from the
+ *        (invalid) cg_entities[] slot and so drew nothing; with
+ *        vg_EntityForClient it would fill the follow view with the
+ *        followed player's own head sphere. Follow + cg_thirdPerson
+ *        still draws him, through cg.renderingThirdPerson.
  */
 static qboolean vg_ShouldSkipSelf(int clientNum)
 {
 	if (clientNum != cg.snap->ps.clientNum)
-	{
-		return qfalse;
-	}
-	if (cg.snap->ps.pm_flags & PMF_FOLLOW)
 	{
 		return qfalse;
 	}
@@ -876,7 +905,8 @@ static void vg_DrawWireBox(const vec3_t origin, const vec3_t mins, const vec3_t 
  */
 static void vg_DrawPlayerHitboxes(int clientNum, float alpha)
 {
-	const centity_t *cent = &cg_entities[clientNum];
+	/* Viewed player -> cg.predictedPlayerEntity, see vg_EntityForClient. */
+	const centity_t *cent = vg_EntityForClient(clientNum);
 	qboolean         isLocal = (clientNum == cg.snap->ps.clientNum &&
 	                            !(cg.snap->ps.pm_flags & PMF_FOLLOW)) ? qtrue : qfalse;
 	const float     *origin;
@@ -971,9 +1001,14 @@ void CG_VanguardDev_DrawHitboxes(void)
 
 	for (i = 0; i < cgs.maxclients; i++)
 	{
-		const centity_t *cent = &cg_entities[i];
+		const centity_t *cent = vg_EntityForClient(i);
 
-		if (!cent->currentValid)               { continue; }
+		/* The viewed player's predicted entity has no currentValid flag
+		 * (it is not a snapshot entity); BG_PlayerStateToEntityState
+		 * gives it ET_INVISIBLE while spectating, so the eType check
+		 * below still filters it. Every other slot must be in the
+		 * current snapshot. */
+		if (i != cg.snap->ps.clientNum && !cent->currentValid) { continue; }
 		if (cent->currentState.eType != ET_PLAYER) { continue; }
 		if (vg_ShouldSkipSelf(i))              { continue; }
 
