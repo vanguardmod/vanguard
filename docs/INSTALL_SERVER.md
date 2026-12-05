@@ -86,6 +86,15 @@ binary that runs natively on Intel and Apple Silicon Macs.
 | `NOTICE` | Third-party attributions (ETLegacy, Wolfenstein:ET, Quake III, cJSON, MDX bone math) |
 | `ACKNOWLEDGEMENTS.md` | Credits: projects VanguardMod builds on and ideas that inspired it |
 | `INSTALL.md` | This file |
+| `manual/vanguardmod-manual-vA.B.C.pdf` | The full VanguardMod manual (cvars, cup setup, WolfGuard, admin commands) as PDF. Not game data: keep it out of `vanguard/`. |
+
+The manual is a separate project with its own version numbers
+(`vA.B.C`, see <https://github.com/vanguardmod/docs/releases>); the
+server archive carries the manual release that matches this mod
+version (the client archive has none; the PDF is also a separate
+download on the release page).
+(Release-candidate archives may come without `manual/` when the
+matching manual was not published yet.)
 
 ## Bots (Omni-bot)
 

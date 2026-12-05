@@ -42,6 +42,12 @@ Website: <https://vanguardmod.com>
     `INSTALL.md` (= [`docs/INSTALL_SERVER.md`](docs/INSTALL_SERVER.md)).
   - `vanguard-<tag>-client.zip` — only the `.pk3` clients need, with
     `INSTALL.md` (= [`docs/INSTALL_CLIENT.md`](docs/INSTALL_CLIENT.md)).
+  - The **manual** as PDF (`vanguardmod-manual-<manual tag>.pdf`) is
+    attached to the release on its own and included in the server
+    archive under `manual/` (not in the client archive). The
+    manual release bundled is pinned in
+    [`docs/MANUAL_VERSION`](docs/MANUAL_VERSION) (releases after
+    v0.9.0).
 - **Website:** [vanguardmod.com](https://vanguardmod.com) gets a
   downloads page (`/en/downloads`, `/de/downloads`) that lists the
   latest mod build, the manual and the config builder, read from the

@@ -10,6 +10,12 @@
 #     platform, the multi-platform vanguard_vX.Y.Z.pk3, description.txt,
 #     the Omni-bot runtime
 #   * vanguard-vX.Y.Z-client.zip — the pk3 + description.txt
+# The SERVER ZIP carries manual/ (the PDF of the manual release pinned in
+# docs/MANUAL_VERSION; PDF only, no HTML, none in the client ZIP), and
+# the same PDF is attached
+# as a separate asset (vanguardmod-manual-<manual tag>.pdf). A final
+# tag fails in packaging if that manual release is not published; an rc
+# tag is released without manual (warning), see scripts/ci/fetch-manual.sh.
 #
 # Platforms (see docs/BUILDING.md "Platform matrix"): Linux x86_64,
 # i386, aarch64, armv7; Windows x64, x86; macOS universal
@@ -191,6 +197,38 @@ jobs:
           name: release-zips
           path: .
 
+      # The manual PDF, also attached as a separate release asset
+      # (so the manual can be read/linked without unzipping a mod ZIP).
+      # Only when the package job fetched it: build output `manual` is
+      # empty for an rc tag packaged without manual, and then the
+      # artifact does not exist (download-artifact would fail on it).
+      - name: Download manual
+        if: needs.build.outputs.manual != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: manual
+          path: manual-assets
+
+      # softprops' `files:` cannot be conditional per line, and
+      # fail_on_unmatched_files must stay on for the ZIPs, so the asset
+      # list is built here: ZIPs always, the manual only when present.
+      - name: List release assets
+        id: assets
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          MANUAL: ${{ needs.build.outputs.manual }}
+        run: |
+          set -euo pipefail
+          {
+            echo "files<<VG_ASSETS_EOF"
+            echo "vanguard-${TAG}-server.zip"
+            echo "vanguard-${TAG}-client.zip"
+            if [ -n "${MANUAL}" ]; then
+              echo "manual-assets/vanguardmod-manual-${MANUAL}.pdf"
+            fi
+            echo "VG_ASSETS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Extract version
         id: version
         run: |
@@ -205,6 +243,7 @@ jobs:
       - name: Generate changelog
         env:
           MACOS: ${{ needs.build.outputs.macos }}
+          MANUAL: ${{ needs.build.outputs.manual }}
         run: |
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
@@ -237,7 +276,12 @@ jobs:
             printf '**Commit:** %s\n\n' "${{ github.sha }}"
             printf '## Downloads\n\n'
             printf -- '- `vanguard-%s-server.zip` — server modules (qagame/tvgame) for every platform + multi-platform pk3 + Omni-bot\n' "${TAG}"
-            printf -- '- `vanguard-%s-client.zip` — client pk3 only\n\n' "${TAG}"
+            printf -- '- `vanguard-%s-client.zip` — client pk3 only\n' "${TAG}"
+            # Manual line only when it was bundled (rc tags may lack it).
+            if [ -n "${MANUAL}" ]; then
+              printf -- '- `vanguardmod-manual-%s.pdf` — the VanguardMod manual %s (also inside the server ZIP under `manual/`)\n' "${MANUAL}" "${MANUAL}"
+            fi
+            printf '\n'
             printf 'Platforms: Linux x86_64 / i386 / aarch64 / armv7, Windows x64 / x86, macOS universal (Intel + Apple Silicon).\n\n'
             # The macOS status paragraph sits between markers so that
             # scripts/ci/backfill-macos.sh can replace exactly it later.
@@ -268,9 +312,8 @@ jobs:
           tag_name: ${{ needs.plan.outputs.tag }}
           name: VanguardMod ${{ needs.plan.outputs.tag }}
           body_path: release_body.md
-          files: |
-            vanguard-${{ steps.version.outputs.tag }}-server.zip
-            vanguard-${{ steps.version.outputs.tag }}-client.zip
+          # ZIPs + (if bundled) manual PDF, see "List release assets".
+          files: ${{ steps.assets.outputs.files }}
           fail_on_unmatched_files: true
 
   # -------------------------------------------------------------------

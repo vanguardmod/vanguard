@@ -35,6 +35,18 @@
 # not deliver in time. A skipped platform that IS present is still fully
 # verified.
 #
+# Bundled manual: set
+#   VG_EXPECT_MANUAL="v0.5.0"
+# (the tag scripts/ci/fetch-manual.sh fetched) to require
+# manual/vanguardmod-manual-<tag>.pdf (PDF only) in the SERVER ZIP. The
+# client ZIP must never contain manual/ (owner decision: manual goes to
+# admins in the server ZIP and is a separate release asset; the client
+# ZIP stays minimal) — checked always, independent of this variable. build-all.yml sets it whenever the manual was fetched, so a
+# packaging step that forgot to copy it fails here. Unset/empty = no
+# manual check (rc/CI runs packaged without manual, and
+# backfill-macos.sh, which re-packs a published ZIP with its contents
+# unchanged).
+#
 # Needs: unzip, file, readelf (binutils), and llvm-nm/llvm-objdump (apt
 # package "llvm") to read the Mach-O and PE files on a Linux runner.
 
@@ -76,6 +88,14 @@ for p in ${VG_SKIP_PLATFORMS//,/ }; do
 	fi
 	SKIP+=("${p}")
 done
+
+# check_manual — require the bundled manual when VG_EXPECT_MANUAL is set.
+VG_EXPECT_MANUAL="${VG_EXPECT_MANUAL:-}"
+check_manual() {
+	[ -n "${VG_EXPECT_MANUAL}" ] || return 0
+	has_entry "manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf" ||
+		fail "no manual/vanguardmod-manual-${VG_EXPECT_MANUAL}.pdf (VG_EXPECT_MANUAL)"
+}
 
 # is_skipped <platform> — exit 0 if the platform may be absent.
 is_skipped() {
@@ -180,11 +200,16 @@ case "${KIND}" in
 		has_entry "vanguard/description.txt" || fail "no vanguard/description.txt (mod menu brand string)"
 		grep -q '^vanguard/omni-bot/' "${WORK}/list" || fail "no vanguard/omni-bot/ runtime"
 		has_entry "INSTALL.md" || fail "no INSTALL.md"
+		check_manual
 		;;
 	client-zip)
 		grep -Eq '^vanguard/vanguard_.*\.pk3$' "${WORK}/list" || fail "no vanguard/vanguard_*.pk3"
 		has_entry "vanguard/description.txt" || fail "no vanguard/description.txt (mod menu brand string)"
 		has_entry "INSTALL.md" || fail "no INSTALL.md"
+		# The manual belongs to the server ZIP only (see header).
+		if grep -q '^manual/' "${WORK}/list"; then
+			fail "contains manual/ (the manual PDF belongs in the server ZIP only)"
+		fi
 		;;
 	*)
 		echo "usage: $0 pk3|server-zip|client-zip <archive>" >&2
