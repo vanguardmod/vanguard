@@ -2787,6 +2787,14 @@ qboolean ConsoleCommand(void)
 		return Svcmd_Chat_f();
 	}
 
+	/* VanguardMod: admin system from the server console / rcon:
+	 * "!kick 3", "vg_adm kick 3", "vg_admin_setlevel 3 5". Runs with
+	 * console rights (docs/ADMIN.md). */
+	if (vg_Admin_ConsoleCommand(cmd))
+	{
+		return qtrue;
+	}
+
 	for (i = 0; i < sizeof(consoleCommandTable) / sizeof(consoleCommandTable_t); i++)
 	{
 		if (!Q_stricmp(cmd, consoleCommandTable[i].name))

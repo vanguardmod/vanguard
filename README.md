@@ -199,6 +199,33 @@ every build. It only collects and logs — nothing is kicked or banned:
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
 
+## Admin system
+
+Built in (no Lua needed): admins get a **level** with named permissions
+and use familiar `!commands` in chat, as `/!command` in the console, or
+over rcon (`!kick 3`, `vg_adm kick 3`). Phase 1 commands: `!help`,
+`!admintest`, `!time`, `!listplayers`, `!kick`, `!ban` (time-limited or
+permanent, **local** to this server and separate from WolfGuard bans),
+`!unban`, `!showbans`, `!mute`/`!unmute` (with duration, survives
+reconnects), `!warn`, `!put`, `!spec999`, `!setlevel`, `!levlist`,
+`!levinfo`, `!readconfig`, `!lock`/`!unlock`, `!shuffle`, `!swap`,
+`!restart`, `!map`, `!nextmap`, `!cancelvote`, `!passvote`, `!rename`.
+Players are identified by `guid_sha256` (never the raw GUID); an admin
+can only act on lower levels; ambiguous names are refused, slot numbers
+are exact. First admin: `vg_admin_setlevel <slot> 5` from the server
+console or rcon.
+
+| Cvar | Default | What it does |
+|------|---------|--------------|
+| `vg_admin` | `1` | master switch (read at map start); `0` = no admin commands and no local ban check |
+| `vg_adminlevels` | `vg_adminlevels.cfg` | levels file (names, greetings, permissions); written with defaults when missing |
+| `vg_admindb` | `vg_admin.db` | admins, local bans, mutes, warnings; rewritten atomically on every change |
+| `vg_adminlog` | `vg_admin.log` | admin action log (short ids, no IPs); empty = off |
+| `vg_admin_warnexpire` | `1d` | how long a warning counts |
+| `vg_admin_warnlimit` | `0` | warnings until an automatic kick, `0` = never |
+
+Design, file formats and security notes: [`docs/ADMIN.md`](docs/ADMIN.md).
+
 ## Linking your player to your website account
 
 On a vanguardmod.com-verified server, type the 8-character code from

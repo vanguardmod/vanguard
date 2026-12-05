@@ -358,6 +358,7 @@ admin action, including refused ones:
 2026-12-05T14:03:11Z kick ok actor="Admin" actor_id=1a2b3c4d level=5 target="Cheater" target_id=9f8e7d6c args="spam"
 ```
 
+- `level=-1` and `actor_id=console` mark the server console/rcon.
 - Identities are the 8-character short id in the log (enough to find
   the full record in the database); never the raw GUID, never IPs.
 - Names and arguments are sanitised (quotes, control characters) so a
@@ -390,9 +391,14 @@ admin action, including refused ones:
   The server owner promotes the first admin from the server console or
   rcon: `vg_admin_setlevel <slot|name> 5` (or `!setlevel` from rcon).
   There is no in-game "claim admin" password.
-- **Failure modes:** a missing/unreadable database starts empty but is
-  never overwritten by an empty one: if the database exists but could
-  not be read, saving is disabled until `!readconfig` succeeds.
+- **Failure modes:** a missing database is normal (fresh install) and
+  is created on the first change. The engine cannot tell "missing" from
+  "unreadable", so the guard is on the content: a database file that
+  yields parse errors and not a single valid record (wrong
+  `vg_admindb`, damaged file) is never overwritten — saving stays
+  disabled, with a console message, until the file is fixed and
+  `!readconfig` succeeds. Single bad records are dropped and reported;
+  the rest loads and is saved normally.
 
 ## Cvars
 
@@ -415,7 +421,18 @@ Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 | `src/game/g_vg_admin_core.{c,h}` | SDK-free core: permissions, flags/letters parser, duration parser/formatter, text sanitiser, name cleaning, player matching, protection rule, file-name check, map-name check, tokenizer, database model + text format (parse/write), prune |
 | `src/game/g_vg_admin.c` | game glue: cvars, file I/O, chat/console dispatch, rate limit, connect check, greeting, mute expiry, log, core commands |
 | `src/game/g_vg_admin_cmds.c` | moderation and match commands |
-| `tests/admin/` | unit tests of the core (C90 `-pedantic -Werror`, like `tests/vg_link`) and the headless smoke test (`smoke.sh`: own `etlded` on port 27992, rcon + bots) |
+| `tests/admin/` | unit tests of the core (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27992 with a throw-away homepath, Omni-bots, every phase 1 command over rcon; run by hand) |
+
+What the smoke test cannot cover headless: commands issued by a real
+player (chat and `/!cmd`, permission refusals, rate limit, greeting) and
+a local ban of a real `cl_guid` at connect — bots have no identity. The
+decisions behind those paths are in the core and unit-tested; the
+player-side glue still needs a manual check with a real client before
+the release (checklist: `!help` as level 0 shows only help/admintest/
+time; `!kick` as level 0 is refused and logged as `denied`; six fast
+commands trigger the rate limit; `!ban <you> 1m` from a second admin
+refuses the reconnect with "local ban #N" until it expires; `!mute`
+survives a reconnect).
 
 Like `/vg_link`, the core is split from the glue so CI can test it
 without building the game.

@@ -147,6 +147,10 @@ See `docs/CODING_STYLE.md` for the full list.
   - `tests/wolfguard/` — bridge unit + end-to-end tests (`run_tests.sh`)
   - `tests/wg_banlist/` — global ban list unit test + fixture (`run_tests.sh`)
   - `tools/wg_test_agent.py` — open test agent for the bridge protocol
+  - `src/game/g_vg_admin*.{c,h}` — built-in admin system (`!commands`,
+    levels, local bans); SDK-free core `g_vg_admin_core.c`, unit tests
+    `tests/admin/run_tests.sh`, game smoke test `tests/admin/smoke.sh`;
+    design `docs/ADMIN.md`
   - `tools/wg_keytool/` — offline Ed25519 key tool for the ban list (never shipped)
   - `assets/` — Vanguard mod assets destined for the `.pk3` (currently empty)
   - `scripts/bootstrap.sh` — re-import upstream and produce a green build

@@ -1944,6 +1944,12 @@ void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, 
 	 * previous map (the website poller may not have seen them yet). */
 	vg_Link_Init(levelTime);
 
+	/* VanguardMod: admin system (docs/ADMIN.md). Loads the levels file
+	 * and the admin database. Must run before the engine calls
+	 * ClientConnect for the players carried over from the last map,
+	 * which happens after G_InitGame returns. */
+	vg_Admin_Init();
+
 	/* VanguardMod v0.6.1: Phase 7.3 diagnostics-foundation log.
 	 * vanguard_diag_movement is registered through gameCvarTable in
 	 * g_cvars.c (CVAR_TEMP, default 0). When an admin sets it for a
@@ -4688,6 +4694,9 @@ void G_RunFrame(int levelTime)
 
 	/* VanguardMod: expire /vg_link requests after 120 s. */
 	vg_Link_Frame(level.time);
+
+	/* VanguardMod: lift timed admin mutes (once per second inside). */
+	vg_Admin_Frame(level.time);
 
 	/* VanguardMod v0.7.1.1 (Phase 10 perf): rate-limited stats summary.
 	 * When vanguard_perf_stats is set, emits one VG_Perf line per

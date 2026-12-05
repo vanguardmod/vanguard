@@ -333,6 +333,28 @@ vmCvar_t vanguard_perf_stats;
  * website only needs the vg_link key itself (empty = nothing pending). */
 vmCvar_t vg_link_enable;
 
+/* VanguardMod: the built-in admin system (g_vg_admin*.c, design in
+ * docs/ADMIN.md).
+ *   vg_admin            master switch; 0 = no !commands AND no local
+ *                       ban check (read at map start: the files are
+ *                       loaded in G_InitGame)
+ *   vg_adminlevels      levels file (configuration; written once with
+ *                       defaults when missing)
+ *   vg_admindb          admin database (admins, local bans, mutes,
+ *                       warnings; rewritten by the mod on every change)
+ *   vg_adminlog         admin action log, empty = off
+ *   vg_admin_warnexpire how long a warning counts (duration: "1d")
+ *   vg_admin_warnlimit  warnings until an automatic kick, 0 = never
+ * All CVAR_ARCHIVE so a server's choice survives restarts; none is
+ * SERVERINFO (nothing a server browser needs). File names are checked
+ * by vg_Admin_SafeFileName before use. */
+vmCvar_t vg_admin;
+vmCvar_t vg_adminlevels;
+vmCvar_t vg_admindb;
+vmCvar_t vg_adminlog;
+vmCvar_t vg_admin_warnexpire;
+vmCvar_t vg_admin_warnlimit;
+
 vmCvar_t g_debugHitboxes;
 vmCvar_t g_debugPlayerHitboxes;
 
@@ -682,6 +704,13 @@ cvarTable_t gameCvarTable[] =
 	{ &vanguard_perf_stats,               "vanguard_perf_stats",               "0",                          CVAR_TEMP,                                       0, qfalse, qfalse },
 	// VanguardMod: /vg_link master switch — see g_cvars.c storage comment.
 	{ &vg_link_enable,                    "vg_link_enable",                    "1",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	/* VanguardMod: admin system — see the g_cvars.c storage comment. */
+	{ &vg_admin,                          "vg_admin",                          "1",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_adminlevels,                    "vg_adminlevels",                    "vg_adminlevels.cfg",         CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_admindb,                        "vg_admindb",                        "vg_admin.db",                CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_adminlog,                       "vg_adminlog",                       "vg_admin.log",               CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_admin_warnexpire,               "vg_admin_warnexpire",               "1d",                         CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_admin_warnlimit,                "vg_admin_warnlimit",                "0",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	// Debug
 	{ &g_debugHitboxes,                   "g_debugHitboxes",                   "0",                          CVAR_CHEAT,                                      0, qfalse, qfalse },
 	{ &g_debugPlayerHitboxes,             "g_debugPlayerHitboxes",             "0",                          0,                                               0, qfalse, qfalse },     // no need to make this CVAR_CHEAT
