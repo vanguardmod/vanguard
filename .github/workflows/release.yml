@@ -225,7 +225,7 @@ jobs:
             echo "vanguard-${TAG}-client.zip"
             if [ -n "${MANUAL}" ]; then
               echo "manual-assets/vanguardmod-manual-${MANUAL}.pdf"
-              # German manual, bundled since the release after v0.9.0.
+              # German manual, bundled since v0.10.0.
               echo "manual-assets/vanguardmod-manual-${MANUAL}-de.pdf"
             fi
             echo "VG_ASSETS_EOF"

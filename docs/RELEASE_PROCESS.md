@@ -247,9 +247,9 @@ player's core dump needs exactly those files.
 
 ### Bundled manual
 
-Since the release after v0.9.0 the **server ZIP** carries the manual in
-`manual/` (`vanguardmod-manual-<manual tag>.pdf` and, since the release
-after v0.9.0, the German `vanguardmod-manual-<manual tag>-de.pdf`;
+Since v0.10.0 the **server ZIP** carries the manual in
+`manual/` (`vanguardmod-manual-<manual tag>.pdf` and the German
+`vanguardmod-manual-<manual tag>-de.pdf`;
 original asset names; PDF only — the docs release's HTML and web ZIPs
 are for hosting the manual online and are not bundled), and the release
 gets the same PDFs as separate assets. Both languages are required: a
