@@ -1078,6 +1078,9 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 		VG_FM_ADD(vg_Tr("medics drag bodies"));
 	}
 
+	/* Group C fun features (g_vg_fun_insanity.c / _sprees.c). */
+	vg_FunC_AddInfo(buf, size);
+
 #undef VG_FM_ADD
 }
 
