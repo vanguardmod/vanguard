@@ -4,7 +4,8 @@
 #
 # fetch-manual.sh — download the pinned VanguardMod manual PDF from a
 # published release of vanguardmod/docs, so the packaging job can put it
-# into the release ZIPs under manual/.
+# into the server release ZIP under manual/ (the client ZIP gets none) and
+# release.yml can attach it as a separate asset.
 #
 # Only the PDF (owner decision): one file that opens everywhere and
 # prints well. The docs release also has a single-file HTML and a -web.zip;

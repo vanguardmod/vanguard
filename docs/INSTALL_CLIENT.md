@@ -22,22 +22,13 @@ warming up.
 ## Manual install
 
 1. Unzip `vanguard-vX.Y.Z-client.zip` somewhere convenient.
-2. Inside you'll find a `vanguard/` directory containing the `.pk3`,
-   plus the manual in `manual/`:
+2. Inside you'll find a single `vanguard/` directory containing the
+   `.pk3`:
 
    ```
    vanguard/
-   ├── vanguard_vX.Y.Z.pk3
-   └── description.txt
-   manual/
-   └── vanguardmod-manual-vA.B.C.pdf
+   └── vanguard_vX.Y.Z.pk3
    ```
-
-   Only `vanguard/` goes into the game folder. `manual/` holds the full
-   VanguardMod manual as PDF. It has its own version number
-   (`vA.B.C`, <https://github.com/vanguardmod/docs/releases>); the
-   archive carries the manual release that matches this mod version.
-   Release-candidate archives may come without `manual/`.
 
 3. Copy the `vanguard/` directory into your ETLegacy game folder:
 

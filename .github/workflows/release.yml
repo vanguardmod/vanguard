@@ -10,8 +10,9 @@
 #     platform, the multi-platform vanguard_vX.Y.Z.pk3, description.txt,
 #     the Omni-bot runtime
 #   * vanguard-vX.Y.Z-client.zip — the pk3 + description.txt
-# Both ZIPs carry manual/ (the PDF of the manual release pinned in
-# docs/MANUAL_VERSION; PDF only, no HTML), and the same PDF is attached
+# The SERVER ZIP carries manual/ (the PDF of the manual release pinned in
+# docs/MANUAL_VERSION; PDF only, no HTML, none in the client ZIP), and
+# the same PDF is attached
 # as a separate asset (vanguardmod-manual-<manual tag>.pdf). A final
 # tag fails in packaging if that manual release is not published; an rc
 # tag is released without manual (warning), see scripts/ci/fetch-manual.sh.
@@ -278,7 +279,7 @@ jobs:
             printf -- '- `vanguard-%s-client.zip` — client pk3 only\n' "${TAG}"
             # Manual line only when it was bundled (rc tags may lack it).
             if [ -n "${MANUAL}" ]; then
-              printf -- '- `vanguardmod-manual-%s.pdf` — the VanguardMod manual %s (also inside both ZIPs under `manual/`)\n' "${MANUAL}" "${MANUAL}"
+              printf -- '- `vanguardmod-manual-%s.pdf` — the VanguardMod manual %s (also inside the server ZIP under `manual/`)\n' "${MANUAL}" "${MANUAL}"
             fi
             printf '\n'
             printf 'Platforms: Linux x86_64 / i386 / aarch64 / armv7, Windows x64 / x86, macOS universal (Intel + Apple Silicon).\n\n'

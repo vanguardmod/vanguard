@@ -267,9 +267,9 @@ jobs:
   #   vanguard-<version>-server.zip  qagame+tvgame for every platform,
   #                                  the pk3, description.txt, Omni-bot
   #   vanguard-<version>-client.zip  the pk3 + description.txt
-  # both with manual/ (the PDF of the manual release pinned in
-  # docs/MANUAL_VERSION, see "Fetch the pinned manual"; PDF only, no
-  # HTML), and artifact "manual" with the same PDF for release.yml to
+  # the SERVER ZIP also with manual/ (the PDF of the manual release
+  # pinned in docs/MANUAL_VERSION, see "Fetch the pinned manual"; PDF
+  # only, no HTML; the client ZIP gets none), and artifact "manual" with the same PDF for release.yml to
   # attach as a separate asset (only when the manual was fetched; output
   # `manual` says which tag, empty = packaged without manual).
   # and fails if any REQUIRED platform is missing from either
@@ -507,7 +507,10 @@ jobs:
       # Policy (details in the script header): final tag -> a missing or
       # broken manual FAILS the job ("publish manual vX first or bump
       # docs/MANUAL_VERSION"); rc tags and PR/main CI -> warning, ZIPs
-      # without manual/. Runs before both ZIPs so they get the same copy.
+      # without manual/. Only the SERVER ZIP gets it (owner decision):
+      # admins configure the mod and need the reference; the client ZIP
+      # stays minimal (players normally auto-download the pk3 anyway),
+      # and anyone can get the PDF as a separate release asset.
       - name: Fetch the pinned manual
         id: manual
         env:
@@ -586,7 +589,6 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PK3: ${{ steps.version.outputs.pk3 }}
-          MANUAL: ${{ steps.manual.outputs.manual }}
         run: |
           set -euo pipefail
           STAGING="staging-client"
@@ -600,11 +602,8 @@ jobs:
           # licence text and the third-party notices, not just LICENSE.
           cp LICENSE COPYING.txt COPYRIGHT NOTICE ACKNOWLEDGEMENTS.md "${STAGING}/"
           cp docs/INSTALL_CLIENT.md "${STAGING}/INSTALL.md"
-          # Same manual PDF as in the server ZIP (see there).
-          if [ -n "${MANUAL}" ]; then
-            mkdir -p "${STAGING}/manual"
-            cp "manual-dl/vanguardmod-manual-${MANUAL}.pdf" "${STAGING}/manual/"
-          fi
+          # No manual/ here on purpose: the manual PDF goes into the
+          # server ZIP and is a separate release asset (owner decision).
           (cd "${STAGING}" && zip -qr "../vanguard-${VERSION}-client.zip" .)
           ls -lh "vanguard-${VERSION}-client.zip"
 
@@ -612,8 +611,10 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           VG_SKIP_PLATFORMS: ${{ steps.macos.outputs.macos == 'missing' && 'macos' || '' }}
-          # Require manual/ in both ZIPs whenever it was fetched, so an
-          # assemble step that lost the copy fails here, not in a review.
+          # Require manual/ in the server ZIP whenever it was fetched, so
+          # an assemble step that lost the copy fails here, not in a
+          # review. (verify-release-layout.sh checks it for server-zip
+          # only; the client ZIP must NOT contain manual/.)
           VG_EXPECT_MANUAL: ${{ steps.manual.outputs.manual }}
         run: |
           set -euo pipefail
@@ -636,7 +637,7 @@ jobs:
               echo
             fi
             if [ -n "${{ steps.manual.outputs.manual }}" ]; then
-              echo "**Manual:** ${{ steps.manual.outputs.manual }} bundled in both ZIPs (manual/)."
+              echo "**Manual:** ${{ steps.manual.outputs.manual }} bundled in the server ZIP (manual/) and attached as a release asset."
             else
               echo '> **Manual not included** (pinned release in docs/MANUAL_VERSION not published yet; allowed for rc/CI only).'
             fi

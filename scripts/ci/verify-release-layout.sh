@@ -38,8 +38,10 @@
 # Bundled manual: set
 #   VG_EXPECT_MANUAL="v0.5.0"
 # (the tag scripts/ci/fetch-manual.sh fetched) to require
-# manual/vanguardmod-manual-<tag>.pdf (PDF only) in the server and client
-# ZIP. build-all.yml sets it whenever the manual was fetched, so a
+# manual/vanguardmod-manual-<tag>.pdf (PDF only) in the SERVER ZIP. The
+# client ZIP must never contain manual/ (owner decision: manual goes to
+# admins in the server ZIP and is a separate release asset; the client
+# ZIP stays minimal) — checked always, independent of this variable. build-all.yml sets it whenever the manual was fetched, so a
 # packaging step that forgot to copy it fails here. Unset/empty = no
 # manual check (rc/CI runs packaged without manual, and
 # backfill-macos.sh, which re-packs a published ZIP with its contents
@@ -204,7 +206,10 @@ case "${KIND}" in
 		grep -Eq '^vanguard/vanguard_.*\.pk3$' "${WORK}/list" || fail "no vanguard/vanguard_*.pk3"
 		has_entry "vanguard/description.txt" || fail "no vanguard/description.txt (mod menu brand string)"
 		has_entry "INSTALL.md" || fail "no INSTALL.md"
-		check_manual
+		# The manual belongs to the server ZIP only (see header).
+		if grep -q '^manual/' "${WORK}/list"; then
+			fail "contains manual/ (the manual PDF belongs in the server ZIP only)"
+		fi
 		;;
 	*)
 		echo "usage: $0 pk3|server-zip|client-zip <archive>" >&2

@@ -210,11 +210,12 @@ git push origin v0.8.0-rc1
   (optional)` green, the `package` job's summary page lists cgame/ui
   for all 7 platforms in the pk3 and qagame/tvgame for all 7 in the
   server ZIP. If it says "macOS not included", see "macOS backfill".
-- **`manual/` present in both ZIPs** (`unzip -l` shows
+- **`manual/` present in the server ZIP** (`unzip -l` shows
   `manual/vanguardmod-manual-<tag>.pdf`, the tag from
-  `docs/MANUAL_VERSION`; PDF only, no HTML), and the release lists the
-  PDF as a separate asset. An rc may lack them (warning in the `package` job)
-  if the manual was not published yet; a final release never does.
+  `docs/MANUAL_VERSION`; PDF only, no HTML), **no `manual/` in the
+  client ZIP**, and the release lists the PDF as a separate asset. An
+  rc may lack it (warning in the `package` job) if the manual was not
+  published yet; a final release never does.
 - Download the draft's ZIPs and spot-check (`unzip -l`, `file`; the
   Linux modules must say "not stripped" but **not** "with debug_info" —
   debug info is stripped in CI since v0.8.0, see below), and
@@ -240,11 +241,13 @@ player's core dump needs exactly those files.
 
 ### Bundled manual
 
-Since the release after v0.9.0 both ZIPs carry the manual in
+Since the release after v0.9.0 the **server ZIP** carries the manual in
 `manual/` (`vanguardmod-manual-<manual tag>.pdf`, original asset name;
 PDF only — the docs release's HTML and web ZIP are for hosting the
 manual online and are not bundled), and the release gets the same PDF
-as a separate asset. The manual is not built here: the package job
+as a separate asset. The client ZIP gets no manual (it stays minimal;
+players normally auto-download the pk3), and `verify-release-layout.sh`
+fails if `manual/` shows up in it. The manual is not built here: the package job
 (`build-all.yml`, step "Fetch the pinned manual",
 `scripts/ci/fetch-manual.sh`) downloads them with `gh release download`
 from the vanguardmod/docs release named in **`docs/MANUAL_VERSION`**
@@ -264,7 +267,7 @@ starting with `%PDF`).
   matching manual is still being written. The run summary and the
   release body say whether the manual is included.
 - `verify-release-layout.sh` (env `VG_EXPECT_MANUAL`) fails the run if
-  the manual was fetched but is missing from either ZIP.
+  the manual was fetched but is missing from the server ZIP.
 
 ### What still needs editing per release
 

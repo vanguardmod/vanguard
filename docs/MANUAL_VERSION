@@ -1,10 +1,11 @@
-# Manual release bundled into the mod release ZIPs (manual/).
+# Manual release bundled into the mod release's SERVER ZIP (manual/).
 #
 # The first line that is not a comment or blank is the tag of a
 # PUBLISHED release of https://github.com/vanguardmod/docs. The packaging
 # job (.github/workflows/build-all.yml, scripts/ci/fetch-manual.sh)
 # downloads vanguardmod-manual-<tag>.pdf (PDF only, no HTML) from exactly
-# that release and puts it into both ZIPs.
+# that release, puts it into the server ZIP (not the client ZIP) and
+# attaches it to the mod release as a separate asset.
 #
 # Why pinned instead of "latest manual": reproducible builds. A re-run of
 # the same tag must pack the same manual, and a manual published later

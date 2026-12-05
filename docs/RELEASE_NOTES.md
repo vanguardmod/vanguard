@@ -7,9 +7,9 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ### Downloads
 
-- **The manual is now in the download.** Both release ZIPs carry
-  `manual/` with the VanguardMod manual as PDF, and the PDF is also
-  attached to the release on its own. The bundled manual release
+- **The manual is now in the download.** The VanguardMod manual PDF is
+  attached to every release on its own, and the server ZIP carries it
+  under `manual/` (the client ZIP stays pk3-only). The bundled manual release
   is pinned in `docs/MANUAL_VERSION` (manual v0.5.0, which documents
   v0.9.0).
 
