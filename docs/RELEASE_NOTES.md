@@ -67,11 +67,12 @@ every cvar: `docs/VG_FUN_MODE.md`.
 
 ### Downloads
 
-- **The manual is now in the download.** The VanguardMod manual PDF is
-  attached to every release on its own, and the server ZIP carries it
-  under `manual/` (the client ZIP stays pk3-only). The bundled manual release
-  is pinned in `docs/MANUAL_VERSION` (manual v0.5.0, which documents
-  v0.9.0).
+- **The manual is now in the download, in English and German.** The
+  VanguardMod manual PDFs (`vanguardmod-manual-<tag>.pdf` and the German
+  `vanguardmod-manual-<tag>-de.pdf`) are attached to every release on
+  their own, and the server ZIP carries both under `manual/` (the client
+  ZIP stays pk3-only). The bundled manual release is pinned in
+  `docs/MANUAL_VERSION` (manual v0.6.1).
 
 ### For players
 
