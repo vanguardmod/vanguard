@@ -293,6 +293,18 @@ jobs:
           set -euo pipefail
           tests/admin/run_tests.sh
 
+      - name: Server banner tests (rotation, placeholders, file format)
+        run: |
+          # The rotating server banners (v0.16.0) decide in the SDK-free
+          # src/game/g_vg_banner_core.c which banner comes next (sequential
+          # or random without repeat, conditions on players, phase, mode,
+          # team), expand the placeholders and read/write vg_banners.cfg;
+          # tests/banners/test_vg_banner.c pins all of it (C90, -pedantic
+          # -Werror) plus the bilingual vg_Tr segment (cl_lang de picks the
+          # German text) the banners travel in. Design: docs/ADMIN.md.
+          set -euo pipefail
+          tests/banners/run_tests.sh
+
       - name: Hitbox skeleton math tests (renderer-exact bone lerp)
         run: |
           # The multi-region hitbox places its capsules on the skeleton.

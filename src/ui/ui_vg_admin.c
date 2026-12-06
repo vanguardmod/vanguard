@@ -197,7 +197,9 @@ static const char *const uiVgAdmButtonCmds[] =
 	"passvote", "spec999", "map",
 	/* v0.12.0 admin panel (vg_adminpanel.menu) */
 	"seen",   "levlist", "help",    "admintest",  "time",     "ac",
-	"unban"
+	"unban",
+	/* v0.16.0 BANNERS / LEVELS pages (ui_vg_admin_pages.c) */
+	"banner", "level",   "setlevel"
 };
 
 /* v0.13.0: the admin fun commands of group C (g_vg_fun_admin.c,
@@ -556,6 +558,8 @@ void UI_VgAdmin_Init(void)
 {
 	uiClientState_t cs;
 
+	UI_VgPages_Init();   /* v0.16.0: BANNERS / LEVELS page state */
+
 	trap_Cvar_Set("ui_vg_adminlevel", "0");
 	trap_GetClientState(&cs);
 	if (cs.connState == CA_ACTIVE)
@@ -773,6 +777,11 @@ static void UI_VgAdmin_OutChanged(void)
 	UI_VgAdmin_ScrollEnd("vg_adminpanel_results", "vgPanelResults", uiVgPanel.out.count);
 	UI_VgAdmin_ScrollEnd("vg_adminfun", "vgFunResults", uiVgPanel.out.count);
 	UI_VgAdmin_ScrollEnd("vg_adminbots", "vgBotResults", uiVgPanel.out.count);
+	/* v0.16.0: the BANNERS and LEVELS pages show the same results; their
+	 * strips are short (4 rows), so without this the answer to a SAVE
+	 * would land below the visible rows. */
+	UI_VgAdmin_ScrollEnd("vg_adminbanners", "vgBnrResults", uiVgPanel.out.count);
+	UI_VgAdmin_ScrollEnd("vg_adminlevels", "vgLvlResults", uiVgPanel.out.count);
 }
 
 /* A note of the menu itself ("Select a player first.") goes to the
@@ -799,6 +808,20 @@ static void UI_VgAdmin_HexArg(int arg, char *out, int size)
 	 * console line (anybody can type "vgadm_ui_out x 41"). The worst a
 	 * typed line can do is put a text into one's own panel. */
 	vg_AdmProto_CleanText(raw, out, size);
+}
+
+/* v0.16.0: the helpers above for the BANNERS / LEVELS pages
+ * (ui_vg_admin_pages.c), which share the menu's results strip, its
+ * command path and its text rules. Thin wrappers keep the originals
+ * static (one definition, one behaviour). */
+void UI_VgAdmin_NoteText(const char *text)
+{
+	UI_VgAdmin_Note(text);
+}
+
+void UI_VgAdmin_HexArgText(int arg, char *out, int size)
+{
+	UI_VgAdmin_HexArg(arg, out, size);
 }
 
 void UI_VgAdmin_Out_f(void)
@@ -1061,6 +1084,13 @@ void UI_VgAdmin_OpenMenu_f(void)
 		UI_VgAdmin_Open("vg_adminfun");
 		return;
 	}
+	/* v0.16.0: "/vg_adminmenu banners" and "/vg_adminmenu levels" open
+	 * the BANNERS / LEVELS page directly (bindable in Options ->
+	 * Controls -> VANGUARDMOD). Fixed words only. */
+	if (UI_VgPages_Open(UI_Argv(1)))
+	{
+		return;
+	}
 	UI_VgAdmin_Open("vg_admin");
 }
 
@@ -1155,6 +1185,15 @@ static void UI_VgAdmin_BuildRows(void)
 
 int UI_VgAdmin_FeederCount(int feederID)
 {
+	/* v0.16.0: BANNERS / LEVELS pages first (-1 = not theirs). */
+	{
+		int n = UI_VgPages_FeederCount(feederID);
+
+		if (n >= 0)
+		{
+			return n;
+		}
+	}
 	if (feederID == FEEDER_VG_ADMINPLAYERS)
 	{
 		UI_VgAdmin_BuildRows();
@@ -1185,6 +1224,15 @@ int UI_VgAdmin_FeederCount(int feederID)
 
 const char *UI_VgAdmin_FeederItemText(int feederID, int index, int column)
 {
+	/* v0.16.0: BANNERS / LEVELS pages first (NULL = not theirs). */
+	{
+		const char *t = UI_VgPages_FeederItemText(feederID, index, column);
+
+		if (t)
+		{
+			return t;
+		}
+	}
 	if (feederID == FEEDER_VG_ADMINPLAYERS)
 	{
 		const uiVgAdmRow_t *r;
@@ -1249,6 +1297,11 @@ const char *UI_VgAdmin_FeederItemText(int feederID, int index, int column)
 
 void UI_VgAdmin_FeederSelection(int feederID, int index)
 {
+	/* v0.16.0: BANNERS / LEVELS pages. */
+	if (UI_VgPages_FeederSelection(feederID, index))
+	{
+		return;
+	}
 	if (feederID == FEEDER_VG_ADMINPLAYERS)
 	{
 		uiVgAdm.selRow = index;
@@ -1340,6 +1393,22 @@ static void UI_VgAdmin_Send(const char *line)
 	trap_Cmd_ExecuteText(EXEC_APPEND, va("%s\n", line));
 }
 
+/* v0.16.0 wrappers for ui_vg_admin_pages.c (see UI_VgAdmin_NoteText). */
+void UI_VgAdmin_SendLine(const char *line)
+{
+	UI_VgAdmin_Send(line);
+}
+
+void UI_VgAdmin_Safe(const char *in, char *out, int size)
+{
+	UI_VgAdmin_SafeText(in, out, size);
+}
+
+void UI_VgAdmin_OpenByName(const char *menuName)
+{
+	UI_VgAdmin_Open(menuName);
+}
+
 void UI_VgAdmin_Script(char **args)
 {
 	const char *action;
@@ -1350,6 +1419,24 @@ void UI_VgAdmin_Script(char **args)
 
 	if (!String_Parse(args, &action))
 	{
+		return;
+	}
+
+	/* v0.16.0: actions of the BANNERS / LEVELS pages (fixed words,
+	 * ui_vg_admin_pages.c), and the two buttons of this menu that open
+	 * them. */
+	if (UI_VgPages_Script(action))
+	{
+		return;
+	}
+	if (!Q_stricmp(action, "bannersopen"))
+	{
+		UI_VgPages_Open("banners");
+		return;
+	}
+	if (!Q_stricmp(action, "levelsopen"))
+	{
+		UI_VgPages_Open("levels");
 		return;
 	}
 

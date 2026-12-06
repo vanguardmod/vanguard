@@ -91,6 +91,42 @@
  *       (VG_ADMPROTO_BANS_PER_PAGE). secsleft -1 = permanent,
  *       0 = expired, else seconds until the ban ends.
  *
+ * BANNERS page (v0.16.0, g_vg_banner.c; requested with the client
+ * command "vgadm_banners", permission banner, and pushed to the issuer
+ * after every !banner change):
+ *
+ *   vgadm_bnrs <on> <interval> <order> <count> <writable>
+ *       on 0/1 (vg_banners), interval 10..3600 s, order 0 sequential /
+ *       1 random, count 0..32 banners, writable 0 = the file could not
+ *       be read at map start and will not be overwritten.
+ *   vgadm_bnr <num> <enabled> <pos> <phase> <mode> <team> <min> <max>
+ *             "<text>" "<text_de>"
+ *       One banner; num 1..32 (the number !banner uses), the enums as
+ *       in g_vg_banner_core.h (pos 0..4 chat/center/top/popup/console,
+ *       phase 0..3, mode 0..2, team 0..3), min/max players 0..64; the
+ *       texts raw, colour codes and placeholders included.
+ *
+ * LEVELS page (v0.16.0, g_vg_admin_levels.c):
+ *
+ *   vgadm_lvls <mylevel> <canedit> <writable> <count> <myletters>
+ *       Answer to "vgadm_levels" (permission levlist or leveledit):
+ *       the admin's level, whether it holds leveledit, 1, the number of
+ *       levels and the admin's own permission letters (the page greys
+ *       what he could not grant). Followed by one line per level:
+ *   vgadm_lvl <level> <admins> <letters> "<name>" "<greeting>"
+ *       letters = the level's permissions, one letter each
+ *       (vg_Admin_PermLetters; "-" = none), checked with
+ *       vg_AdmProto_ValidLetters.
+ *   vgadm_lvlah <level> <page> <pages> <total>
+ *   vgadm_lvla <level> <shortid> <slot> "<name>"
+ *       Answer to "vgadm_lvladm <level> <page>" (permission setlevel or
+ *       leveledit): one page of the stored admins of a level; slot -1 =
+ *       not connected.
+ *
+ * Every line of these lists is sent a few per server frame
+ * (vg_AdminGui_Frame), so a full list never floods the client's
+ * reliable command buffer.
+ *
  * cgame validates every field (numbers by range, names by class), runs
  * the texts through vg_TrDecode (the player's language) and
  * vg_AdmProto_CleanText, and hands them to the UI module HEX-ENCODED
@@ -122,6 +158,10 @@
 #define VG_ADMPROTO_SECS_MAX    630720000  /* 20 years: secsleft upper bound */
 #define VG_ADMPROTO_BANNUM_MAX  999999
 #define VG_ADMPROTO_BOT_FIELDS  13   /* integers of vgadm_bot (v0.14.0)  */
+/* v0.16.0 BANNERS / LEVELS pages */
+#define VG_ADMPROTO_BNRHDR_FIELDS 5  /* integers of vgadm_bnrs           */
+#define VG_ADMPROTO_BNR_FIELDS  8    /* integers of vgadm_bnr            */
+#define VG_ADMPROTO_LETTERS_MAX 64   /* permission letters incl. NUL     */
 
 /**
  * @brief Validate the 13 integer fields of vgadm_bot (v0.14.0).
@@ -209,5 +249,29 @@ void vg_AdmProto_HexEncode(const char *in, char *out, int size);
  * @return 0 if valid
  */
 int vg_AdmProto_HexDecode(const char *in, char *out, int size);
+
+/**
+ * @brief Validate the 5 integers of vgadm_bnrs (v0.16.0): on 0..1,
+ *        interval 10..3600, order 0..1, count 0..32, writable 0..1.
+ * @return 0 if all valid (vals set), -1 if not
+ */
+int vg_AdmProto_ParseBannerHdr(const char *const fields[VG_ADMPROTO_BNRHDR_FIELDS], int vals[VG_ADMPROTO_BNRHDR_FIELDS]);
+
+/**
+ * @brief Validate the 8 integers of vgadm_bnr (v0.16.0): num 1..32,
+ *        enabled 0..1, pos 0..4, phase 0..3, mode 0..2, team 0..3,
+ *        min 0..64, max 0..64. The client rebuilds its UI command from
+ *        the values, so this keeps a hostile line out of the console.
+ * @return 0 if all valid (vals set), -1 if not
+ */
+int vg_AdmProto_ParseBanner(const char *const fields[VG_ADMPROTO_BNR_FIELDS], int vals[VG_ADMPROTO_BNR_FIELDS]);
+
+/**
+ * @brief 1 if s is "-" or 1..63 permission letters: [A-Za-z!], each at
+ *        most once (v0.16.0, vgadm_lvls / vgadm_lvl). Strict because
+ *        the client copies the letters into a console command for the
+ *        UI.
+ */
+int vg_AdmProto_ValidLetters(const char *s);
 
 #endif /* VANGUARD_GAME_BG_VG_ADMIN_PROTO_H */

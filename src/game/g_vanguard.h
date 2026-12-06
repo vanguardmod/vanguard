@@ -666,6 +666,11 @@ extern vmCvar_t vg_adminlog;
 extern vmCvar_t vg_admin_warnexpire;
 extern vmCvar_t vg_admin_warnlimit;
 extern vmCvar_t vg_admin_historyexpire;
+/* v0.16.0 server banners (g_vg_banner.c, docs/ADMIN.md "Server banners"). */
+extern vmCvar_t vg_banners;
+extern vmCvar_t vg_banners_interval;
+extern vmCvar_t vg_banners_order;
+extern vmCvar_t vg_banners_file;
 
 /**
  * @brief Load the levels file and the admin database (writing default

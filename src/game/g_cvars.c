@@ -369,6 +369,20 @@ vmCvar_t vg_admin_warnlimit;
  * first/last visit — never an IP) is kept after his last visit;
  * duration syntax, "perm"/"0" = forever. Read at map start. */
 vmCvar_t vg_admin_historyexpire;
+/* v0.16.0: server banners (g_vg_banner.c, docs/ADMIN.md "Server
+ * banners").
+ *   vg_banners          rotation on/off (1 = on; with no banners file
+ *                       nothing is shown, so on is a safe default)
+ *   vg_banners_interval seconds between two banners (clamped 10..3600)
+ *   vg_banners_order    0 = in file order, 1 = random (no repeat)
+ *   vg_banners_file     the banners file (storage AND import/export)
+ * CVAR_ARCHIVE like the admin cvars: "!banner on/off/interval/order"
+ * from the admin menu then survives a restart unless server.cfg sets
+ * the value again. Not SERVERINFO (nothing a browser needs). */
+vmCvar_t vg_banners;
+vmCvar_t vg_banners_interval;
+vmCvar_t vg_banners_order;
+vmCvar_t vg_banners_file;
 
 vmCvar_t g_debugHitboxes;
 vmCvar_t g_debugPlayerHitboxes;
@@ -733,6 +747,11 @@ cvarTable_t gameCvarTable[] =
 	{ &vg_admin_warnexpire,               "vg_admin_warnexpire",               "1d",                         CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	{ &vg_admin_warnlimit,                "vg_admin_warnlimit",                "0",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	{ &vg_admin_historyexpire,            "vg_admin_historyexpire",            "90d",                        CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	/* VanguardMod v0.16.0: server banners — see the g_cvars.c storage comment. */
+	{ &vg_banners,                        "vg_banners",                        "1",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_banners_interval,               "vg_banners_interval",               "90",                         CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_banners_order,                  "vg_banners_order",                  "0",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	{ &vg_banners_file,                   "vg_banners_file",                   "vg_banners.cfg",             CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	// Debug
 	{ &g_debugHitboxes,                   "g_debugHitboxes",                   "0",                          CVAR_CHEAT,                                      0, qfalse, qfalse },
 	{ &g_debugPlayerHitboxes,             "g_debugPlayerHitboxes",             "0",                          0,                                               0, qfalse, qfalse },     // no need to make this CVAR_CHEAT

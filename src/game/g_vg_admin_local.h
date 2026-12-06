@@ -254,4 +254,94 @@ void vg_AdminBot_Frame(int levelTime);
  */
 void vg_AdminBot_OnState(const char *text);
 
+/* -------- v0.16.0: configuration files, implemented in g_vg_admin.c -------- */
+
+/* Emitter of vg_Admin_WriteTextFile: writes the whole file through fn
+ * (one complete line per call). */
+typedef void (*vg_admin_emit_fn)(vg_admin_writefn_t fn, void *fnCtx, void *emitCtx);
+
+/**
+ * @brief Rewrite a configuration file safely: refuse a read-only file
+ *        (with err set), keep a timestamped backup of the old content
+ *        ("<name>.YYYYMMDD-HHMM.bak", at most one per minute), then
+ *        write a temp file and rename it over the old one (atomic).
+ * @param err receives the reason on failure (English, for the reply
+ *            and the server console)
+ * @return qtrue if written
+ */
+qboolean vg_Admin_WriteTextFile(const char *name, vg_admin_emit_fn emit, void *emitCtx, char *err, int errSize);
+
+/** @brief vg_Admin_WriteTextFile for the levels file (vg_adminlevels). */
+qboolean vg_Admin_SaveLevels(char *err, int errSize);
+
+/** @brief The levels file name in use (vg_adminlevels or its default). */
+const char *vg_Admin_LevelsFileName(void);
+
+/**
+ * @brief Reload the levels file and the database from disk and send
+ *        every connected player his (maybe new) level and command list
+ *        - the body of !readconfig.
+ */
+void vg_Admin_ReloadAll(void);
+
+/* -------- v0.16.0: server banners (g_vg_banner.c) -------- */
+
+/**
+ * @brief Load the banners file (vg_banners_file). Called by
+ *        vg_Admin_Init once per map, also with vg_admin 0.
+ */
+void vg_Banner_Init(void);
+
+/**
+ * @brief Show the next banner when the interval is up. Called every
+ *        frame by vg_Admin_Frame, also with vg_admin 0.
+ */
+void vg_Banner_Frame(int levelTime);
+
+/** @brief The !banner command handler (entry in vg_admin_modCmds). */
+void vg_admin_cmdBanner(vg_admin_ctx_t *ctx);
+
+/**
+ * @brief Client command "vgadm_banners": queue the banner list for the
+ *        admin menu's BANNERS page (permission banner, at most once per
+ *        second; sent a few lines per frame, see vg_AdminGui_Frame).
+ */
+void vg_Banner_ClientRequest(gentity_t *ent);
+
+/** @brief Rows of the BANNERS page list (= number of banners). */
+int vg_Banner_GuiCount(void);
+
+/**
+ * @brief Send one line of the BANNERS page data to slot: row -1 the
+ *        header "vgadm_bnrs", else "vgadm_bnr" for banner row (0-based).
+ */
+void vg_Banner_GuiSend(int slot, int row);
+
+/* -------- v0.16.0: level editor (g_vg_admin_levels.c) -------- */
+
+/** @brief The !level command handler (entry in vg_admin_modCmds). */
+void vg_admin_cmdLevel(vg_admin_ctx_t *ctx);
+
+/**
+ * @brief Client commands "vgadm_levels" (levels for the LEVELS page,
+ *        permission levlist) and "vgadm_lvladm <level> <page>" (one
+ *        page of stored admins of a level, permission setlevel or
+ *        leveledit). Queued like the banner list.
+ */
+void vg_AdminLvl_ClientRequest(gentity_t *ent, const char *cmd);
+
+/**
+ * @brief Paced sending of the GUI lists (banners, levels, admins): a
+ *        few server commands per client and frame, so a long list can
+ *        never overflow a client's reliable command buffer (64 slots;
+ *        an overflow drops the client). Called every frame.
+ */
+void vg_AdminGui_Frame(void);
+
+/** @brief Queue the banner list (header + rows) for slot. */
+void vg_AdminGui_QueueBanners(int slot);
+
+/** @brief Drop a slot's queued GUI lists (disconnect, map change). */
+void vg_AdminGui_Reset(int slot);
+
 #endif /* VANGUARD_GAME_G_VG_ADMIN_LOCAL_H */

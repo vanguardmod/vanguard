@@ -102,6 +102,9 @@
 	loadMenu { "ui/vg_adminfun.menu" }
 	// v0.14.0: BOTS panel (Omni-bot control, !bot)
 	loadMenu { "ui/vg_adminbots.menu" }
+	// v0.16.0: BANNERS page (!banner) and LEVELS page (!level, !setlevel)
+	loadMenu { "ui/vg_adminbanners.menu" }
+	loadMenu { "ui/vg_adminlevels.menu" }
 	loadMenu { "ui/ingame_disconnect.menu" }
 	loadMenu { "ui/ingame_messagemode.menu" }
 	loadMenu { "ui/ingame_tapout.menu" }

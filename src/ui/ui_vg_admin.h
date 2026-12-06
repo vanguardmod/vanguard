@@ -51,4 +51,26 @@ void UI_VgAdmin_FeederSelection(int feederID, int index);
  */
 void UI_VgAdmin_Script(char **args);
 
+/* v0.16.0: shared helpers of ui_vg_admin.c for the BANNERS / LEVELS
+ * pages (ui_vg_admin_pages.c). */
+void UI_VgAdmin_SendLine(const char *line);                  /* client command to the server */
+void UI_VgAdmin_NoteText(const char *text);                  /* note in console + results    */
+void UI_VgAdmin_Safe(const char *in, char *out, int size);   /* typed text, command-line safe */
+void UI_VgAdmin_OpenByName(const char *menuName);            /* open with the level check    */
+void UI_VgAdmin_HexArgText(int arg, char *out, int size);    /* hex argument -> clean text   */
+
+/* v0.16.0 BANNERS / LEVELS pages (ui_vg_admin_pages.c). */
+void UI_VgPages_Init(void);
+qboolean UI_VgPages_Open(const char *which);                 /* "banners" / "levels"          */
+qboolean UI_VgPages_Script(const char *action);              /* uiScript vgAdmin bnr... / lvl... */
+int UI_VgPages_FeederCount(int feederID);                    /* -1 = not a page feeder        */
+const char *UI_VgPages_FeederItemText(int feederID, int index, int column); /* NULL = not ours */
+qboolean UI_VgPages_FeederSelection(int feederID, int index);
+void UI_VgPages_Bnrs_f(void);    /* vgadm_ui_bnrs <on> <interval> <order> <count> <writable> */
+void UI_VgPages_Bnr_f(void);     /* vgadm_ui_bnr <8 ints> <hex text> <hex text_de>           */
+void UI_VgPages_Lvls_f(void);    /* vgadm_ui_lvls <mylevel> <canedit> <writable> <count> <letters> */
+void UI_VgPages_Lvl_f(void);     /* vgadm_ui_lvl <level> <admins> <letters> <hex name> <hex greeting> */
+void UI_VgPages_Lvlah_f(void);   /* vgadm_ui_lvlah <level> <page> <pages> <total>            */
+void UI_VgPages_Lvla_f(void);    /* vgadm_ui_lvla <level> <sid> <slot> <hex name>            */
+
 #endif /* VANGUARD_UI_UI_VG_ADMIN_H */
