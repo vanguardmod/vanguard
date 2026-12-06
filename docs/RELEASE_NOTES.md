@@ -5,6 +5,8 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### New
+
 - **Poison vignette:** a poisoned player (fun mode, `vg_fun_poison 1`)
   now sees a green border around the screen while the poison runs. It
   fades in and out in 200 ms, pulses gently, sits under the HUD (ammo
@@ -16,6 +18,12 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   wahke". The server tells the client with a new bit in the player's
   own playerState (`STAT_VG_POISONED`), which other players do not
   receive; `vg_fun_poison` is now also published in `CS_VG_FUN`.
+
+### Fixes
+
+- **ESC menu version label:** the red version label under the logo is
+  centred under the logo again; since v0.13.1 it sat about a third of
+  the logo's width too far right. Players and admins.
 
 ## v0.13.1 — ESC menu and admin menu fixes (2026-12-06)
 
