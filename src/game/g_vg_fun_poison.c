@@ -134,6 +134,10 @@ qboolean vg_FunPO_Inject(gentity_t *medic, gentity_t *victim)
 	/* (Re)start the poison: a second injection refreshes the timer and
 	 * takes over the credit (the last medic gets the kill). */
 	vc->vgPoisonAttacker = medic->s.number + 1;
+	/* Who exactly: the slot can change hands and the medic can switch
+	 * teams while the poison runs (see the credit check in the tick). */
+	vc->vgPoisonAttackerConnect = medic->client->pers.connectTime;
+	vc->vgPoisonAttackerTeam    = medic->client->sess.sessionTeam;
 	vc->vgPoisonEnd      = cfg->poDurationSec > 0 ? level.time + cfg->poDurationSec * 1000 : 0;
 	vc->vgPoisonNextTick = level.time + cfg->poIntervalMs;
 
@@ -258,10 +262,18 @@ void vg_FunPO_PreMove(gentity_t *ent)
 		return;
 	}
 
-	/* Credit: the medic if he is still on the server; else the world
-	 * (the poison keeps working after he left, it just credits nobody). */
+	/* Credit: the medic if he is still on the server, still the same
+	 * person in that slot (connect time) and still on the team he
+	 * poisoned from; else the world (the poison keeps working, it just
+	 * credits nobody). Without the last two checks a newcomer in the
+	 * medic's old slot got the kill, and a medic who switched to the
+	 * victim's team made the poison death a teamkill (complaint, auto
+	 * kick) or, with friendly fire off, harmless (QA review v0.13.0). */
 	attacker = &g_entities[cl->vgPoisonAttacker - 1];
-	if (!attacker->inuse || !attacker->client || attacker->client->pers.connected != CON_CONNECTED)
+	if (!attacker->inuse || !attacker->client
+	    || !vg_FunDCore_PoisonCredit(attacker->client->pers.connected == CON_CONNECTED,
+	                                 attacker->client->pers.connectTime, cl->vgPoisonAttackerConnect,
+	                                 (int)attacker->client->sess.sessionTeam, cl->vgPoisonAttackerTeam))
 	{
 		attacker = &g_entities[ENTITYNUM_WORLD];
 	}

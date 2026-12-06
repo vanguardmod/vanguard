@@ -95,6 +95,17 @@ int vg_FunDCore_PoisonTickDamage(int hp, int tickDamage, int lethal);
  */
 int vg_FunDCore_PoisonExpired(int now, int endTime);
 
+/**
+ * @brief May the poisoning medic still be credited for a poison tick?
+ *        Only if he is connected, still the same person in that slot
+ *        (connect time unchanged) and still on the team he poisoned
+ *        from. Else the tick credits the world: a newcomer in the slot
+ *        must not get the kill, and a medic who switched to the victim's
+ *        team must not turn the poison death into a teamkill.
+ * @return 1 = credit the medic, 0 = credit the world
+ */
+int vg_FunDCore_PoisonCredit(int connected, int connectTimeNow, int connectTimeAtInject, int teamNow, int teamAtInject);
+
 /* ------------------------------------------------------------------ */
 /* Play dead                                                          */
 /* ------------------------------------------------------------------ */
