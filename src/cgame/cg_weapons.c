@@ -57,9 +57,15 @@ weapon_t weapBanksMultiPlayer[MAX_WEAP_BANKS_MP][MAX_WEAPS_IN_BANK_MP] =
 	{ WP_GRENADE_LAUNCHER, WP_GRENADE_PINEAPPLE, 0,               0,               0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
 	{ WP_MEDIC_SYRINGE,    WP_PLIERS,            WP_SMOKE_MARKER, WP_SMOKE_BOMB,   0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
 	{ WP_DYNAMITE,         WP_MEDKIT,            WP_AMMO,         WP_SATCHEL,      WP_SATCHEL_DET, 0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
-	/* VanguardMod v0.15.0: the fun-mode trip mine shares bank 6 with
-	 * the landmine (both engineer explosives you place); selectable
-	 * only while the server gave it (fun mode, vg_fun_tripmines). */
+	/* VanguardMod v0.15.0: the fun-mode trip mine shares bank 7 (the
+	 * landmine key, "weaponbank 7") with the landmine: both are engineer
+	 * mines you place, so they are one weapon category. CG_WeaponBank_f
+	 * cycles through the bank in this order and skips what the player
+	 * does not hold: an engineer presses the key once for the landmine
+	 * and again for the trip mine, then back to the landmine (the medic's
+	 * adrenaline in between is never held by an engineer). Selectable
+	 * only while the server gave it (fun mode, vg_fun_tripmines, engineer
+	 * only); `vg_tripmine` stays as a direct shortcut. */
 	{ WP_LANDMINE,         WP_MEDIC_ADRENALINE,  WP_VG_TRIPMINE,  0,               0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
 	{ WP_BINOCULARS,       0,                    0,               0,               0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
 	/* VanguardMod v0.14.0: bank 9 = the fun-mode Venom. Bank 3 (the

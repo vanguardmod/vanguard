@@ -5,6 +5,27 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Trip mines: engineer only, in the landmine slot and the limbo loadout (planned for v0.16.0)
+
+Details in `docs/VG_FUN_MODE.md` ("Trip mines").
+
+- **Engineer only:** only engineers get the trip mine.
+  `vg_fun_tripmines_classes` is deprecated and ignored (still accepted
+  in configs and map settings; a value other than `4` logs one warning
+  per map). Players of other classes who type `/vg_tripmine` read
+  "only engineers carry trip mines".
+- **Same key as the landmine:** the trip mine shares weapon bank 7 with
+  the landmine (it always did; the v0.15.0 texts wrongly said "bank 6").
+  Press the landmine key again to switch landmine <-> trip mine;
+  `/vg_tripmine` stays as a direct shortcut. The key-binding tip in
+  *Options -> Controls -> VANGUARDMOD* says so (EN + DE).
+- **Limbo panel:** the engineer's weapon card shows a "+ TRIP MINE" tag
+  with the trip mine icon (German "+ STOLPERDRAHT-MINE") while the
+  server hands it out - not for other classes, spectators, cup servers,
+  servers with trip mines off or during a weapon war.
+- **HUD count:** like the landmine, the HUD shows a number next to the
+  trip mine icon: how many more mines you may place right now.
+
 ### Server banners and level editor in the admin menu (planned for v0.16.0)
 
 Details in `docs/ADMIN.md` ("Server banners", "Level editor").

@@ -2217,12 +2217,12 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_fun_tripmine.c
-msgid "^3Trip mine:^7 your class cannot carry trip mines on this server."
+msgid "^3Trip mine:^7 only engineers carry trip mines."
 msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_fun_tripmine.c
-msgid "^3Trip mine:^7 select it in weapon bank 6 and place it on a wall with fire."
+msgid "^3Trip mine:^7 press your landmine key (weapon bank 7) again to switch to it, then place it on a wall with fire."
 msgstr ""
 
 #. vg_Tr
@@ -2783,7 +2783,7 @@ msgid "Trip Mine:"
 msgstr ""
 
 #: etmain/ui/options_controls_vanguard.menu
-msgid "Engineer: selects the trip mine, again switches back\n(only where the server enables vg_fun_tripmines)"
+msgid "Engineer: selects the trip mine, again switches back.\nThe landmine key (7) also cycles to it\n(only where the server enables vg_fun_tripmines)"
 msgstr ""
 
 #: etmain/ui/options_controls_vanguard.menu
@@ -4379,6 +4379,10 @@ msgstr ""
 
 #: src/cgame/cg_vg_funcams.c
 msgid "Usage: /vg_missilecam [on|off]"
+msgstr ""
+
+#: src/cgame/cg_vg_tripmine.c
+msgid "TRIP MINE"
 msgstr ""
 
 #: src/ui/ui_main_changelog.c

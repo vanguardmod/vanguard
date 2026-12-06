@@ -40,4 +40,22 @@ void vg_CG_TripmineDraw(centity_t *cent);
  */
 void vg_CG_Tripmine_f(void);
 
+/**
+ * @brief Does the limbo panel list the trip mine in the loadout it
+ *        shows (the panel's selected team and class)? Same rule as the
+ *        server's give (vg_TM_Gate via vg_TM_LimboShows), fed from
+ *        CS_VG_FUN: vg_fun, vg_fun_tripmines and vg_fun_weaponwar. A
+ *        cup server or one without the key answers qfalse, so the
+ *        panel looks exactly like stock there.
+ */
+qboolean vg_CG_TripmineInLimboLoadout(void);
+
+/**
+ * @brief Draw the "+ TRIP MINE" equipment tag (selection icon + name)
+ *        on the limbo weapon card `card` (640x480 virtual coordinates)
+ *        when vg_CG_TripmineInLimboLoadout says so; nothing otherwise.
+ *        Called by CG_LimboPanel_WeaponPanel after the card is drawn.
+ */
+void vg_CG_TripmineLimboDraw(const rectDef_t *card);
+
 #endif /* VANGUARD_CGAME_CG_VG_TRIPMINE_H */

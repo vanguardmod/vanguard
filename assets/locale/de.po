@@ -2372,8 +2372,8 @@ msgstr "Hinlegen und tot stellen; erneut drücken, springen oder schießen zum A
 msgid "Trip Mine:"
 msgstr "Stolperdraht-Mine:"
 
-msgid "Engineer: selects the trip mine, again switches back\n(only where the server enables vg_fun_tripmines)"
-msgstr "Pionier: wählt die Stolperdraht-Mine, erneut drücken wechselt zurück\n(nur wo der Server vg_fun_tripmines einschaltet)"
+msgid "Engineer: selects the trip mine, again switches back.\nThe landmine key (7) also cycles to it\n(only where the server enables vg_fun_tripmines)"
+msgstr "Pionier: wählt die Stolperdraht-Mine, erneut drücken wechselt zurück.\nAuch die Landminen-Taste (7) wechselt zu ihr\n(nur wo der Server vg_fun_tripmines einschaltet)"
 
 msgid "The stock Use key. Fun mode also uses it to shove, kick grenades,\ndrag bodies and steal uniforms (where the server enables them)"
 msgstr "Die normale Benutzen-Taste. Der Spaßmodus schubst, kickt Granaten,\nzieht Körper und stiehlt Uniformen damit (wo der Server es einschaltet)"
@@ -2522,11 +2522,11 @@ msgstr "^3Stolperdraht-Mine:^7 Stolperdraht-Minen sind auf diesem Server aus (vg
 msgid "^3Trip mine:^7 not available during a weapon war."
 msgstr "^3Stolperdraht-Mine:^7 während eines Waffenkriegs nicht verfügbar."
 
-msgid "^3Trip mine:^7 your class cannot carry trip mines on this server."
-msgstr "^3Stolperdraht-Mine:^7 deine Klasse darf auf diesem Server keine Stolperdraht-Minen tragen."
+msgid "^3Trip mine:^7 only engineers carry trip mines."
+msgstr "^3Stolperdraht-Mine:^7 nur Pioniere tragen Stolperdraht-Minen."
 
-msgid "^3Trip mine:^7 select it in weapon bank 6 and place it on a wall with fire."
-msgstr "^3Stolperdraht-Mine:^7 wähle sie in Waffenfach 6 und bringe sie mit Feuer an einer Wand an."
+msgid "^3Trip mine:^7 press your landmine key (weapon bank 7) again to switch to it, then place it on a wall with fire."
+msgstr "^3Stolperdraht-Mine:^7 drücke die Landminen-Taste (Waffenfach 7) noch einmal, um zu ihr zu wechseln, und bringe sie dann mit Feuer an einer Wand an."
 
 msgid "^3Trip mine:^7 you get it as soon as you are alive in a team."
 msgstr "^3Stolperdraht-Mine:^7 du bekommst sie, sobald du lebend in einem Team bist."
@@ -2544,6 +2544,11 @@ msgstr "!insanity tripmines: Pioniere bringen Stolperdraht-Minen an Wänden an"
 # v0.15.0: !insanity announcement label of the trip mine switch.
 msgid "trip mines"
 msgstr "Stolperdraht-Minen"
+
+# Limbo panel: the equipment tag on the engineer's weapon card
+# (cg_vg_tripmine.c, vg_CG_TripmineLimboDraw).
+msgid "TRIP MINE"
+msgstr "STOLPERDRAHT-MINE"
 
 # v0.16.0: server banners (!banner, BANNERS page ui/vg_adminbanners.menu),
 # level editor (!level, LEVELS page ui/vg_adminlevels.menu, permission

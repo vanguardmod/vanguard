@@ -1008,6 +1008,13 @@ static const char *s_vg_fun_cs_keys[] =
 	 * placement in prediction too; without it the client would predict
 	 * the landmine's half bar and get corrected by the server. */
 	"vg_fun_tripmines_charge",
+	/* Not a pmove value: the limbo panel lists the trip mine in the
+	 * engineer's loadout only while the server will really hand it out
+	 * (cg_limbopanel.c, vg_TM_LimboShows). Together with "vg_fun" and
+	 * "vg_fun_weaponwar" above, cgame then asks the very same
+	 * vg_TM_Gate as qagame. No class key: the trip mine is engineer-only
+	 * (vg_fun_tripmines_classes is deprecated). */
+	"vg_fun_tripmines",
 	/* v0.15.0: not a pmove value either. cgame shows the dog tag
 	 * scoreboard column, the weapon-stats line and the "Soul Collector"
 	 * award only while vg_fun and vg_fun_dogtags are on here, so a
