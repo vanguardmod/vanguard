@@ -21,6 +21,17 @@ stays stock. Details in `docs/VG_FUN_MODE.md` ("Dog tags in the stats").
   name=…` plus `VG_DogTag: stats end players=N`) for stats tools; the
   website's fun leaderboard can list dog tags from it.
 
+### Player GUID hashes in games.log (planned for v0.15.0)
+
+- **games.log:** new line `VG_Player: client=<n> guid=<hash|bot|->
+  team=<axis|allies|spectator>` at every ClientBegin and for every
+  player at the start of the intermission, in cup and fun mode. `guid`
+  is the same SHA-256 hash `/vg_link` and WolfGuard use (never the raw
+  cl_guid, never an IP). Stats tools such as the server-tools
+  `stats-shipper` use it to put cup matches and fun matches without dog
+  tags on the vanguardmod.com leaderboards. Details in
+  `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
+
 ### XP save, prestige, skill rating and Lua scripts (v0.15.0)
 
 Until now the release modules were built without SQLite and Lua, so
