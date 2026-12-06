@@ -9,14 +9,15 @@ own database ^8vg_progress.db^9 (new cvar ^8vg_progressdb^9), and admins can run
 ^7scripts^9 (^8lua_modules^9). Fun servers show the ^7dog tags^9 in the scoreboard ("Tags"),
 the +stats panel and a new "Soul Collector" award, with a stats block in
 ^8games.log^9; every server logs a ^8VG_Player^9 line with each player's GUID hash
-(never the raw GUID) for stats tools; and on fun servers engineers get ^7trip
-^7mines^9 (^8vg_fun_tripmines^9, also ^8!insanity tripmines^9). Polish: a re-laid-out
-credits page, the ^8!insanity^9 and ^8!war^9 messages in the player's language, a
-correct KICK tooltip in the FUN panel. ^7Config:^9 ^8g_prestige^9 (1) and ^8g_skillRating^9
-(2) are on by default as in ETLegacy and now really work - set them to 0 if your
-server should not track them; XP save stays off until you set ^8g_xpSaver^9 (bit 4
-keeps XP across maps). All fun features stay off by default and are ignored on
-cup servers. The bundled manual is v0.11.0 (English and German).
+(never the raw GUID) and a ^8VG_Match^9 line with the winner for stats tools; and on
+fun servers engineers get ^7trip mines^9 (^8vg_fun_tripmines^9, also ^8!insanity
+^8tripmines^9). Polish: a re-laid-out credits page, the ^8!insanity^9 and ^8!war^9 messages
+in the player's language, a correct KICK tooltip in the FUN panel. ^7Config:^9
+^8g_prestige^9 (1) and ^8g_skillRating^9 (2) are on by default as in ETLegacy and now
+really work - set them to 0 if your server should not track them; XP save stays
+off until you set ^8g_xpSaver^9 (bit 4 keeps XP across maps). All fun features stay
+off by default and are ignored on cup servers. The bundled manual is v0.11.0
+(English and German).
 
 ^3Deutsch (Kurzfassung)
 
@@ -39,8 +40,9 @@ cup servers. The bundled manual is v0.11.0 (English and German).
   "Seelensammler" und ein Statistikblock in ^8games.log^9.
 
 * ^7Statistik-Zeile fuer alle Server:^9 ^8games.log^9 bekommt pro Spieler eine Zeile
-  ^8VG_Player^9 mit dem GUID-Hash (nie die echte GUID, nie die IP), damit
-  Statistik-Tools auch Cup-Matches den Spielern zuordnen.
+  ^8VG_Player^9 mit dem GUID-Hash (nie die echte GUID, nie die IP) und am Matchende
+  eine Zeile ^8VG_Match^9 mit dem Sieger, damit Statistik-Tools auch Cup-Matches den
+  Spielern und Siegen zuordnen.
 
 * ^7Stolperdraht-Minen (Fun-Modus, ^8vg_fun_tripmines^7):^9 Pioniere bringen eine Mine
   an der Wand an, ein Draht spannt sich ueber den Gang, Gegner loesen sie aus;
@@ -84,6 +86,14 @@ Details in ^8docs/VG_FUN_MODE.md^9 ("Dog tags in the stats").
   such as the server-tools ^8stats-shipper^9 use it to put cup matches and fun
   matches without dog tags on the vanguardmod.com leaderboards. Details in
   ^8docs/VG_FUN_MODE.md^9 ("Player GUID hashes in games.log").
+
+^3Match winner in games.log
+
+* ^7games.log:^9 new line ^8VG_Match: winner=<axis|allies|draw>^9 at the start of the
+  intermission, after the ^8VG_Player^9 roster: the winner the debriefing shows.
+  Stats tools (server-tools ^8stats-shipper^9) can now count wins on objective maps,
+  which ended with ^8Timelimit hit.^9 / ^8Wolf EndRound.^9 and no winner in the log.
+  Details in ^8docs/VG_FUN_MODE.md^9 ("Player GUID hashes in games.log").
 
 ^3XP save, prestige, skill rating and Lua scripts
 
@@ -132,6 +142,9 @@ macOS).
   unchecked (relevant with ^8g_guidCheck 0^9); the saved-XP age is computed in UTC.
   The skill rating line in ^8games.log^9 (^8SkillRating: GUID: ...^9) names the player
   by the guid_sha256 (as ^8VG_Player^9 does) instead of ETLegacy's raw GUID.
+  Collecting a prestige point now also resets the XP that XP save keeps; before,
+  the next map restored the old XP and the point could be collected again at
+  every intermission.
 
 ^3Key bindings page
 

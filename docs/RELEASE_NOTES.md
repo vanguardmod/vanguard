@@ -17,7 +17,7 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 > **dog tags** in the scoreboard ("Tags"), the +stats panel and a new
 > "Soul Collector" award, with a stats block in `games.log`; every
 > server logs a `VG_Player` line with each player's GUID hash (never the
-> raw GUID) for stats tools; and on fun servers engineers get
+> raw GUID) and a `VG_Match` line with the winner for stats tools; and on fun servers engineers get
 > **trip mines** (`vg_fun_tripmines`, also
 > `!insanity tripmines`). Polish: a re-laid-out credits page, the
 > `!insanity` and `!war` messages in the player's language, a correct
@@ -51,7 +51,8 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   Auszeichnung „Seelensammler“ und ein Statistikblock in `games.log`.
 - **Statistik-Zeile für alle Server:** `games.log` bekommt pro Spieler
   eine Zeile `VG_Player` mit dem GUID-Hash (nie die echte GUID, nie die
-  IP), damit Statistik-Tools auch Cup-Matches den Spielern zuordnen.
+  IP) und am Matchende eine Zeile `VG_Match` mit dem Sieger, damit
+  Statistik-Tools auch Cup-Matches den Spielern und Siegen zuordnen.
 - **Stolperdraht-Minen (Fun-Modus, `vg_fun_tripmines`):** Pioniere
   bringen eine Mine an der Wand an, ein Draht spannt sich über den
   Gang, Gegner lösen sie aus; Besitzer und gegnerische Pioniere
@@ -93,6 +94,15 @@ stays stock. Details in `docs/VG_FUN_MODE.md` ("Dog tags in the stats").
   cl_guid, never an IP). Stats tools such as the server-tools
   `stats-shipper` use it to put cup matches and fun matches without dog
   tags on the vanguardmod.com leaderboards. Details in
+  `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
+
+### Match winner in games.log
+
+- **games.log:** new line `VG_Match: winner=<axis|allies|draw>` at the
+  start of the intermission, after the `VG_Player` roster: the winner
+  the debriefing shows. Stats tools (server-tools `stats-shipper`) can
+  now count wins on objective maps, which ended with `Timelimit hit.` /
+  `Wolf EndRound.` and no winner in the log. Details in
   `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
 
 ### XP save, prestige, skill rating and Lua scripts
@@ -143,6 +153,9 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   saved-XP age is computed in UTC. The skill rating line in
   `games.log` (`SkillRating: GUID: ...`) names the player by the
   guid_sha256 (as `VG_Player` does) instead of ETLegacy's raw GUID.
+  Collecting a prestige point now also resets the XP that XP save
+  keeps; before, the next map restored the old XP and the point could
+  be collected again at every intermission.
 
 ### Key bindings page
 

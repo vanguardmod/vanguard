@@ -175,10 +175,16 @@ static void vg_link_logRoster(void)
 {
 	int i;
 
+	char cs[MAX_STRING_CHARS];
+
 	for (i = 0; i < level.maxclients; i++)
 	{
 		vg_Link_LogPlayer(&g_entities[i]);
 	}
+	/* Match result for stats shippers (contract in g_vg_link_core.h):
+	 * the same configstring the debriefing reads. */
+	trap_GetConfigstring(CS_MULTI_MAPWINNER, cs, sizeof(cs));
+	G_LogPrintf("VG_Match: winner=%s\n", vg_Link_WinnerName(Q_atoi(Info_ValueForKey(cs, "w"))));
 }
 
 void vg_Link_Frame(int levelTime)
