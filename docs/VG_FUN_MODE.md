@@ -1113,7 +1113,7 @@ satchel and press `+activate` to kick it away.
 
 | Cvar | Cup default | Fun default | Range | Description |
 |---|---|---|---|---|
-| `vg_fun_kick` | 0 | 0 | 0..63 | What can be kicked (bitmask): 1 hand grenades, 2 rifle grenades, 4 smoke grenades, 8 airstrike canisters, 16 dynamite, 32 satchels. `15` = everything but dynamite and satchels |
+| `vg_fun_kick` | 0 | 0 | 0..127 | What can be kicked (bitmask): 1 hand grenades, 2 rifle grenades, 4 smoke grenades, 8 airstrike canisters, 16 dynamite that is not armed, 32 satchels, 64 armed dynamite (may bypass objective announcements, see below). `15` = everything but dynamite and satchels, `63` = everything but armed dynamite |
 | `vg_fun_kick_force` | 500 | 500 | 100..2000 | Kick speed in units/s |
 | `vg_fun_kick_lift` | 200 | 200 | 0..1000 | Extra upward speed in units/s |
 | `vg_fun_kick_range` | 80 | 80 | 32..160 | Reach from the player's body in units |
@@ -1133,8 +1133,15 @@ satchel and press `+activate` to kick it away.
   closer on the activate line is shoved instead, so `vg_fun_shove`
   keeps working next to a grenade.
 - Fuses keep running (a kicked grenade still explodes on time, kicked
-  armed dynamite keeps ticking). Kicked dynamite that lands away from
-  the objective no longer destroys it.
+  armed dynamite keeps ticking).
+- Armed dynamite is kickable only with bit 64 (not part of `63`). A
+  kick ends its plant: if it was armed on an objective, the kick sends
+  the same "defused" script event and popup as a defuse (no XP, log
+  line `VG_Kick: unplant <client> <entity> <objective>`), and the kicked
+  dynamite can no longer destroy any objective wherever it lands. It
+  still explodes and hurts players. Why the extra bit: moving armed
+  dynamite after the planted / defused flow has run bypasses the
+  objective announcements, so a server has to ask for it.
 - Dynamite and satchels never change owner (their team decides who may
   defuse / detonate them). With `_owner 1`/`2` the other projectiles
   also take the kicker's team for friendly-fire rules and smoke colour.

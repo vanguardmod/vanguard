@@ -240,10 +240,25 @@ static void testPatternNeedsParse(void)
 	check(vg_FBC_PatternNeedsParse(0, "111", "111") == 1, "new map parses again");
 }
 
+/* v0.13.0 QA fix: armed dynamite needs its own kick bit (64), and a
+ * kick of a planted one must undo the planted state. */
+static void testDynamiteKick(void)
+{
+	check(vg_FBC_DynamiteKickBit(0) == 16, "unarmed dynamite keeps bit 16");
+	check(vg_FBC_DynamiteKickBit(1) == 64, "armed dynamite needs bit 64");
+	check((vg_FBC_DynamiteKickBit(1) & 63) == 0, "old 'kick everything' 63 does not cover armed dynamite");
+	check((vg_FBC_DynamiteKickBit(1) & 127) != 0, "127 covers armed dynamite");
+	check(vg_FBC_KickUnplants(1, 1) == 1, "planted armed dynamite: send defused, clear flag");
+	check(vg_FBC_KickUnplants(1, 0) == 0, "armed but not planted: nothing to undo");
+	check(vg_FBC_KickUnplants(0, 1) == 0, "stale flag on unarmed dynamite ignored");
+	check(vg_FBC_KickUnplants(0, 0) == 0, "unarmed: nothing to undo");
+}
+
 int main(void)
 {
 	testPattern();
 	testPatternNeedsParse();
+	testDynamiteKick();
 	testSteer();
 	testHits();
 

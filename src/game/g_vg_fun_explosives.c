@@ -28,7 +28,8 @@
  * Features (each its own vg_fun_* family, default off, cup-locked,
  * map-overridable; admin view in docs/VG_FUN_MODE.md):
  *
- *   grenade kicking     vg_fun_kick (bitmask), _force, _lift, _range,
+ *   grenade kicking     vg_fun_kick (bitmask 0..127, bit 64 = armed
+ *                       dynamite), _force, _lift, _range,
  *                       _angle, _cooldown, _owner, _classes, _teams
  *   party panzer        vg_fun_partypanzer, _pattern, _spread, _damage,
  *                       _max, _maxlive, _cooldown, _teams
@@ -92,8 +93,13 @@
 #define VG_KICK_RIFLENADE 2    /* rifle grenades (GPG40 / M7)           */
 #define VG_KICK_SMOKE     4    /* covert ops smoke grenade              */
 #define VG_KICK_AIRSTRIKE 8    /* field ops airstrike marker canister   */
-#define VG_KICK_DYNAMITE  16   /* dynamite, armed or not                */
+#define VG_KICK_DYNAMITE  16   /* dynamite that is NOT armed            */
 #define VG_KICK_SATCHEL   32   /* covert ops satchel charge             */
+/* v0.13.0 QA fix: armed dynamite has its own opt-in bit, NOT part of
+ * the old "everything" value 63. Kicking an armed dynamite can move it
+ * into or out of an objective's field after the planted / defused flow
+ * ran (see vg_FB_KickUnplant), so servers must ask for it explicitly. */
+#define VG_KICK_DYNARMED  64   /* armed dynamite (may bypass objective announcements) */
 
 /* vg_fun_vulnerable bitmask: which projectiles can be shot down. */
 #define VG_VULN_ROCKET    1    /* panzerfaust / bazooka rocket          */
@@ -348,7 +354,8 @@ void vg_FunB_Refresh(void)
 	/* Kick: bitmask 0..63; force 100..2000 u/s; lift 0..1000 u/s; range
 	 * 32..160 units (stock +activate reach is 96); cone 5..90 degrees;
 	 * cooldown 100..10000 ms; owner 0..2; classes 0..31; teams 1..3. */
-	s_fb.kick         = vg_FB_ClampInt(vg_Fun_GetInt("vg_fun_kick", 0), 0, 63);
+	/* 0..127 since the armed-dynamite bit 64 (v0.13.0 QA fix). */
+	s_fb.kick         = vg_FB_ClampInt(vg_Fun_GetInt("vg_fun_kick", 0), 0, 127);
 	s_fb.kickForce    = Com_Clamp(100.0f, 2000.0f, vg_Fun_GetFloat("vg_fun_kick_force", 500.0f));
 	s_fb.kickLift     = Com_Clamp(0.0f, 1000.0f, vg_Fun_GetFloat("vg_fun_kick_lift", 200.0f));
 	s_fb.kickRange    = Com_Clamp(32.0f, 160.0f, vg_Fun_GetFloat("vg_fun_kick_range", 80.0f));
@@ -610,12 +617,128 @@ static int vg_FB_KickBit(const gentity_t *m)
 	case WP_SMOKE_MARKER:
 		return VG_KICK_AIRSTRIKE;
 	case WP_DYNAMITE:
-		return VG_KICK_DYNAMITE;
+		/* Armed and unarmed dynamite need different bits (bit 64 is
+		 * the opt-in for armed dynamite, see VG_KICK_DYNARMED). The
+		 * values match vg_FBC_DynamiteKickBit, which the unit test
+		 * covers. */
+		return vg_FBC_DynamiteKickBit(vg_FB_DynamiteArmed(m) ? 1 : 0);
 	case WP_SATCHEL:
 		return VG_KICK_SATCHEL;
 	default:
 		return 0;
 	}
+}
+
+/*
+ * vg_FB_KickUnplant - undo the "planted" state of an armed dynamite
+ * that is being kicked (only reachable with vg_fun_kick bit 64).
+ *
+ * Why (v0.13.0 QA): the stock code decides at ARMING time whether a
+ * dynamite is "planted" on an objective (G_DynamitePlantedAnnoucement:
+ * etpro_misc_1 bit 1, "dynamited" script event, popup). Only a planted
+ * dynamite can destroy an objective when it explodes, and only a
+ * defuse sends the "defused" event back. A kick moves the dynamite
+ * without either flow: it could carry the planted state into another
+ * objective's field (objective destroyed without its own "planted"
+ * announcement), or leave the field while the script still counts it
+ * as planted.
+ *
+ * Rule: a kick ends the plant. We send the same "defused" events and
+ * popup a stock defuse sends for that spot (trigger_objective_info
+ * with a func_explosive target, else a dynamitable constructible in
+ * splash range), clear the planted flag and the free callback. The
+ * kicked dynamite still explodes and hurts players, but it can no
+ * longer destroy any objective: G_ExplodeMissile's objective block
+ * needs the planted flag, and G_Damage refuses unplanted dynamite on
+ * constructibles (bani fix #238) and on explosives that belong to an
+ * objective (targ->parent check). No skill points and no
+ * "Dynamite_Diffuse" log line (nobody defused it); we log our own
+ * "VG_Kick: unplant" line instead.
+ */
+static void vg_FB_KickUnplant(gentity_t *m, gentity_t *kicker)
+{
+	int        entityList[MAX_GENTITIES];
+	int        num, i;
+	vec3_t     org, mins, maxs;
+	const char *teamStr;
+	int        kickTeam = kicker->client->sess.sessionTeam;
+
+	if (!vg_FBC_KickUnplants(vg_FB_DynamiteArmed(m) ? 1 : 0, (m->etpro_misc_1 & 1) ? 1 : 0))
+	{
+		/* Armed but never planted (or not armed): no script has seen it.
+		 * Clear the free callback anyway: DynaFree would otherwise send
+		 * "defused" for constructibles near wherever it lands. */
+		if (m->s.weapon == WP_DYNAMITE && vg_FB_DynamiteArmed(m))
+		{
+			m->free = NULL;
+		}
+		return;
+	}
+
+	/* Same team word the stock defuse passes: the one who ended it. */
+	teamStr = kickTeam == TEAM_AXIS ? "axis" : "allies";
+
+	/* 1. Objective trigger field around the dynamite (stock defuse: the
+	 *    dynamite's hitbox, a trigger_objective_info that targets a
+	 *    func_explosive, not disabled). */
+	VectorCopy(m->r.currentOrigin, org);
+	SnapVector(org);
+	VectorAdd(org, GetWeaponFireTableData(m->s.weapon)->hitBox[0], mins);
+	VectorAdd(org, GetWeaponFireTableData(m->s.weapon)->hitBox[1], maxs);
+	num = trap_EntitiesInBox(mins, maxs, entityList, MAX_GENTITIES);
+	for (i = 0; i < num; i++)
+	{
+		gentity_t *hit = &g_entities[entityList[i]];
+		gentity_t *pm;
+
+		if (!(hit->r.contents & CONTENTS_TRIGGER) || hit->s.eType != ET_OID_TRIGGER
+		    || !(hit->spawnflags & (AXIS_OBJECTIVE | ALLIED_OBJECTIVE)) || (hit->spawnflags & 128)
+		    || !hit->target_ent || hit->target_ent->s.eType != ET_EXPLOSIVE)
+		{
+			continue;
+		}
+		G_Script_ScriptEvent(hit->target_ent, "defused", teamStr);
+		pm                = G_PopupMessage(PM_DYNAMITE);
+		pm->s.effect2Time = 1;     /* 1 = defused */
+		pm->s.effect3Time = hit->s.teamNum;
+		pm->s.teamNum     = kickTeam;
+		G_LogPrintf("VG_Kick: unplant %d %d %s\n", (int)(kicker - g_entities), m->s.number,
+		            hit->parent ? hit->parent->track : hit->track);
+		goto done;
+	}
+
+	/* 2. Otherwise a dynamitable constructible in splash range (stock
+	 *    defuse's second loop). */
+	VectorCopy(m->r.currentOrigin, org);
+	org[2] += 4;
+	G_TempTraceIgnorePlayersAndBodies();
+	num = EntsThatRadiusCanDamage(org, m->splashRadius, entityList);
+	G_ResetTempTraceIgnoreEnts();
+	for (i = 0; i < num; i++)
+	{
+		gentity_t *hit = &g_entities[entityList[i]];
+		gentity_t *pm;
+
+		if (hit->s.eType != ET_CONSTRUCTIBLE || (hit->spawnflags & CONSTRUCTIBLE_INVULNERABLE)
+		    || hit->constructibleStats.weaponclass < 1)
+		{
+			continue;
+		}
+		G_Script_ScriptEvent(hit, "defused", teamStr);
+		pm                = G_PopupMessage(PM_DYNAMITE);
+		pm->s.effect2Time = 1;
+		pm->s.effect3Time = hit->parent ? hit->parent->s.teamNum : hit->s.teamNum;
+		pm->s.teamNum     = kickTeam;
+		G_LogPrintf("VG_Kick: unplant %d %d %s\n", (int)(kicker - g_entities), m->s.number,
+		            hit->track ? hit->track : "constructible");
+		break;
+	}
+
+done:
+	/* The plant is over: no objective destruction from this dynamite
+	 * any more, and no second "defused" from DynaFree when it is freed. */
+	m->etpro_misc_1 &= ~1;
+	m->free          = NULL;
 }
 
 /*
@@ -774,6 +897,13 @@ qboolean vg_FunB_KickActivate(gentity_t *ent)
 		{
 			return qfalse;
 		}
+	}
+
+	/* Armed dynamite (bit 64): the kick ends its plant first, see
+	 * vg_FB_KickUnplant (planted / defused flow stays consistent). */
+	if (best->s.weapon == WP_DYNAMITE)
+	{
+		vg_FB_KickUnplant(best, ent);
 	}
 
 	VectorCopy(client->ps.viewangles, angles);

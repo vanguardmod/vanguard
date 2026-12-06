@@ -88,6 +88,45 @@ int vg_FBC_ParsePattern(const char *pattern, vg_fbc_cell_t *out, int maxCells, i
  */
 int vg_FBC_PatternNeedsParse(int parsed, const char *cached, const char *text);
 
+/* vg_fun_kick bits for dynamite (same values as VG_KICK_DYNAMITE /
+ * VG_KICK_DYNARMED in g_vg_fun_explosives.c; repeated here so the unit
+ * test needs no game headers). */
+#define VG_FBC_KICK_DYNAMITE  16
+#define VG_FBC_KICK_DYNARMED  64
+
+/**
+ * @brief Which vg_fun_kick bit a dynamite needs to be kickable.
+ *
+ * Why two bits (v0.13.0 QA): kicking an ARMED dynamite let a player
+ * move it into or out of an objective's field after the planted /
+ * defused flow had run - an objective could blow without its "planted"
+ * announcement, and a dynamite kicked away left the objective's script
+ * thinking it was still planted. Unarmed dynamite keeps the old bit 16;
+ * armed dynamite needs the separate opt-in bit 64, which is not part of
+ * the old "kick everything" value 63, so existing configs stay safe.
+ *
+ * @param armed nonzero = the dynamite is armed (its fuse is ticking)
+ * @return VG_FBC_KICK_DYNARMED for armed, VG_FBC_KICK_DYNAMITE otherwise
+ */
+int vg_FBC_DynamiteKickBit(int armed);
+
+/**
+ * @brief Does kicking this dynamite have to undo its "planted" state?
+ *
+ * An armed dynamite that was armed on an objective carries the stock
+ * "planted" flag (etpro_misc_1 bit 1): only such a dynamite can destroy
+ * the objective, and the map script has seen its "dynamited" event.
+ * When it is kicked (only possible with bit 64), the kick sends the
+ * matching "defused" events and clears the flag, so the script stays
+ * consistent and the kicked dynamite can no longer destroy any
+ * objective (wherever it lands) - it still hurts players.
+ *
+ * @param armed   nonzero = armed
+ * @param planted nonzero = carries the stock planted flag
+ * @return 1 = send "defused" and clear the flag, 0 = nothing to undo
+ */
+int vg_FBC_KickUnplants(int armed, int planted);
+
 /**
  * @brief Turn a unit direction towards another by at most maxAngle
  *        radians (a rotation in the plane of both vectors). When the
