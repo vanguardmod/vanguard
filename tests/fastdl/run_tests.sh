@@ -153,6 +153,11 @@ REL="${T}/rel"
 mkdir -p "${REL}"
 head -c 5000 /dev/urandom > "${REL}/vanguard_v0.3.0.pk3"
 head -c 3000 /dev/urandom > "${REL}/zzz_vanguard_modules_v0.3.0.pk3"
+# A release with the zero-padded names of v0.15.1 and later
+# (scripts/ci/pk3-name.sh): tag v0.4.0 -> vanguard_v000.004.000.pk3.
+REL2="${T}/rel2"
+mkdir -p "${REL2}"
+head -c 6000 /dev/urandom > "${REL2}/vanguard_v000.004.000.pk3"
 
 use_server good
 mkdir -p "${T}/web0"
@@ -258,6 +263,23 @@ suite() {
 	check "exit 0" test "${RC}" -eq 0
 	check "size mismatch warned" has "bytes on the web space"
 	check "replaced with the release file" cmp -s "${REL}/vanguard_v0.3.0.pk3" "${W}/vanguard/vanguard_v0.3.0.pk3"
+
+	# The keep list holds TAGS (v0.4.0), the file name the padded token
+	# (v000.004.000). Without mapping the name back to its tag the new
+	# pk3 was "not among the kept releases" and deleted right away.
+	echo "== 7b. padded pk3 name (v0.15.1+ naming) next to old names"
+	run bash "${SCRIPT}" mod "${REL2}" v0.4.0 v0.3.0 v0.2.1
+	check "exit 0" test "${RC}" -eq 0
+	check "padded pk3 uploaded" cmp -s "${REL2}/vanguard_v000.004.000.pk3" "${W}/vanguard/vanguard_v000.004.000.pk3"
+	check "padded pk3 not pruned" hasnt "vanguard_v000.004.000.pk3: delete"
+	check "old-name v0.3.0 kept" test -e "${W}/vanguard/vanguard_v0.3.0.pk3"
+	check "old-name v0.2.1 kept" test -e "${W}/vanguard/vanguard_v0.2.1.pk3"
+	check "old-name v0.2.0 deleted" test ! -e "${W}/vanguard/vanguard_v0.2.0.pk3"
+	echo "== 7c. padded pk3 is kept by a later run that only lists its tag"
+	run bash "${SCRIPT}" mod "${REL}" v0.3.0 v0.4.0
+	check "exit 0" test "${RC}" -eq 0
+	check "padded pk3 still there" test -e "${W}/vanguard/vanguard_v000.004.000.pk3"
+	check "v0.2.1 now pruned" test ! -e "${W}/vanguard/vanguard_v0.2.1.pk3"
 
 	# Maps on the web space: two good ones, names the game servers refuse.
 	E="${W}/etmain"

@@ -5,6 +5,11 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Newest pk3 always wins, no more drops after long downloads
+
+- **pk3 file name with zero-padded numbers:** the mod pk3 is now named `vanguard_v000.015.001.pk3` (was `vanguard_v0.15.1.pk3` style). ETLegacy loads all pk3s of a mod folder sorted by name and the last one wins, and players keep every pk3 they ever downloaded: `vanguard_v0.8.0.pk3` (and every `v0.9.x`) sorted after `vanguard_v0.15.0.pk3`, so outside pure servers - the main menu - an old download replaced the current menus and showed e.g. "v0.8.0" in the corner. The padded name sorts after every older name and in version order from now on. The version shown in game stays `v0.15.1`. Players who still see an old version: delete the old `vanguard_v0.*.pk3` files. **Server admins:** Pterodactyl servers need **egg v1.3.0** (import it and reinstall once) to auto-update to this release - older start scripts look for `vanguard_v0.15.1.pk3`, warn and keep v0.15.0. `vanguard-update` (server-tools) and manual installs work unchanged; keep only one mod pk3 in `vanguard/`.
+- **FastDL: players are no longer dropped after a long download** ("CL_GetServerCommand: a reliable command was cycled out"). Cause: with `sv_wwwDlDisconnected 0` a downloading player stays connected, the server sends him no packets during the download but queues every broadcast and player update for him (about 1.7 per second with 12 bots, measured with ETL 2.86.2; no VanguardMod command spam involved). After a few minutes of downloading the 20+ MB pk3 either more than the engine's 256 buffered commands had piled up ("cycled out" or "Server command overflow") or the client gave up after 200 s without a packet ("Server connection timed out"). The Pterodactyl egg v1.3.0 now sets `sv_wwwDlDisconnected 1` (the player disconnects, downloads and reconnects by himself); for systemd servers see the official-servers README.
+
 ### FastDL upload on hosts with a broken SFTP subsystem
 
 - **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").

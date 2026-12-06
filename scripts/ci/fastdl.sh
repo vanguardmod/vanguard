@@ -6,7 +6,8 @@
 #
 # Usage:
 #   scripts/ci/fastdl.sh mod  <pk3-dir> <keep-tag>...
-#       Upload every vanguard_<tag>.pk3 / zzz_vanguard_modules_<tag>.pk3 in
+#       Upload every vanguard_<tag>.pk3 / zzz_vanguard_modules_<tag>.pk3
+#       (<tag> zero-padded since v0.15.1: vanguard_v000.015.001.pk3) in
 #       <pk3-dir> to <FASTDL_PATH>/vanguard/, then delete the mod pk3s
 #       there whose tag is not in <keep-tag>... (the newest N published
 #       releases plus the uploaded tag, computed by .github/workflows/fastdl.yml).
@@ -66,6 +67,14 @@
 #     been updated yet still points its clients at its (older) pk3.
 
 set -euo pipefail
+
+# vg_pk3_tag: pk3 names carry the zero-padded version since v0.15.1
+# (vanguard_v000.015.001.pk3, see pk3-name.sh for why). The keep list
+# holds release TAGS (v0.15.1), so every name is mapped back to its tag
+# before the keep check - otherwise the new pk3 would be pruned as "not
+# among the kept releases" right after its upload.
+# shellcheck source=scripts/ci/pk3-name.sh
+. "$(dirname "${BASH_SOURCE[0]}")/pk3-name.sh"
 
 log()  { printf 'fastdl: %s\n' "$*"; }
 warn() { printf '::warning::fastdl: %s\n' "$*"; }
@@ -473,7 +482,7 @@ cmd_mod() {
 		[ -f "${f}" ] || continue
 		name="$(basename "${f}")"
 		[[ "${name}" =~ ${MOD_RE} ]] || die "not a VanguardMod release pk3: ${name}"
-		keep+="${BASH_REMATCH[2]} "
+		keep+="$(vg_pk3_tag "${BASH_REMATCH[2]}") "
 		size="$(wc -c < "${f}" | tr -d ' ')"
 		rsize="${remote_size[${name}]:-}"
 		if [ "${rsize}" = "${size}" ]; then
@@ -500,7 +509,7 @@ cmd_mod() {
 				continue
 			fi
 			[[ "${name}" =~ ${MOD_RE} ]] || continue
-			tag="${BASH_REMATCH[2]}"
+			tag="$(vg_pk3_tag "${BASH_REMATCH[2]}")"
 			case "${keep}" in *" ${tag} "*) continue ;; esac
 			stage_rm "${dst}/${name}"
 			log "vanguard/${name}: delete (not among the kept releases:${keep% })"
