@@ -529,6 +529,18 @@ static void vg_admin_cmdPut(vg_admin_ctx_t *ctx)
 		vg_Admin_Reply(ctx, VG_ADMIN_PFX "that player is still connecting", "put");
 		return;
 	}
+	/* Bots never go to the spectators (vg_Admin_PutAllowed explains
+	 * why): the admin menu's "PUT SPEC" button on a bot used to end in
+	 * Omni-bot script errors, the bot being kicked and a different bot
+	 * joining. Refuse with a hint instead; the console is refused too,
+	 * because the result would be just as broken. The stock rcon
+	 * command forceteam is left untouched (upstream behaviour). */
+	if (!vg_Admin_PutAllowed((g_entities[t].r.svFlags & SVF_BOT) ? 1 : 0, team[0]))
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "bots cannot be spectators (Omni-bot would drop and replace the bot); lower the bot count with 'bot maxbots' instead", "put");
+		vg_Admin_Log(ctx, "denied", t, team);
+		return;
+	}
 	vg_Admin_SlotName(t, nm, sizeof(nm));
 	/* Reuse the engine-side forceteam (keeps weapon selection logic
 	 * in one place). Only a slot number and a fixed letter go into the

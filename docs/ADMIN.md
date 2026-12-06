@@ -268,7 +268,7 @@ seven days?).
 | `!mute` | `<player> [duration] [reason]` | mute chat and voice chat; persists across reconnects |
 | `!unmute` | `<player>` | lift a mute |
 | `!warn` | `<player> <reason>` | warn; shows the player's warning count |
-| `!put` | `<player> <r\|b\|s>` | move to axis / allies / spectators |
+| `!put` | `<player> <r\|b\|s>` | move to axis / allies / spectators (bots: axis / allies only, see below) |
 | `!spec999` | | move every player with ping 999 to spectators |
 | `!setlevel` | `<player> <level>` | set a connected player's level |
 | `!levlist` | | list defined levels |
@@ -282,6 +282,13 @@ seven days?).
 | `!nextmap` | | advance the map rotation (`vstr nextmap`) |
 | `!cancelvote` / `!passvote` | | cancel / pass the running vote |
 | `!rename` | `<player> <new name>` | change a player's name |
+
+Bots never go to the spectators: `!put <bot> s` (also the admin menu's
+PUT SPEC button) is refused. Stock Omni-bot scripts keep their weapon
+and class tables only for Axis and Allies; a spectator bot makes them
+fail (`getind` / `setind` errors), Omni-bot then drops the bot and its
+bot manager adds another one. Lower `bot maxbots` to have fewer bots.
+`!spec999` skips bots for the same reason.
 
 Warnings expire after `vg_admin_warnexpire`; with `vg_admin_warnlimit`
 > 0, reaching the limit kicks the player automatically.

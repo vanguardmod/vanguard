@@ -209,6 +209,13 @@ rcon "!put ${S_AX} b" > /dev/null
 sleep 1.5
 R="$(rcon '!listplayers')"
 expect "$R" "^ +${S_AX} +0 +- +B " "!put moved the bot to allies"
+# A bot is never moved to the spectators: stock Omni-bot scripts break
+# on a spectator bot (getind/setind errors) and kick it 0.2 s later.
+R="$(rcon "!put ${S_AX} s")"
+expect "$R" "bots cannot be spectators" "!put <bot> s refused"
+sleep 1
+R="$(rcon '!listplayers')"
+expect "$R" "^ +${S_AX} +0 +- +B " "refused bot stays in its team"
 R="$(rcon "!put ${S_AX} x")"
 expect "$R" "usage:.*!put" "!put with a bad team shows usage"
 
