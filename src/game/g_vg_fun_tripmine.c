@@ -43,7 +43,10 @@
  * Networked fields (read by cg_vg_tripmine.c):
  *   s.pos.trBase   the point on the wall (model origin = mounting surface)
  *   s.angles2      the wall normal (unit vector, the wire direction)
- *   s.origin2      the wire's end on the opposite wall
+ *   s.origin2      the wire's end on the opposite wall; the wire runs
+ *                  from the emitter (vg_TM_Emitter: the model's fuse,
+ *                  derived from trBase + angles2 on both sides, so it is
+ *                  not sent) along the normal to here
  *   s.teamNum      the owner's team; s.clientNum the owner
  *   s.time         placement time (cgame plays the place sound once)
  *   s.effect1Time  the moment it is armed (cgame beeps until then)
@@ -495,10 +498,16 @@ gentity_t *vg_FunTripmine_Fire(gentity_t *ent)
 	}
 	VectorCopy(tr.plane.normal, normal);
 
-	/* The wire: from VG_TM_WIRE_OFS in front of the wall along the
-	 * normal to the first solid surface, at most _wire units. */
+	/* The wire: from the emitter (the drawn model's fuse, see
+	 * vg_TM_Emitter in bg_vg_tripmine.h) along the normal to the first
+	 * solid surface, at most _wire units. cgame draws the wire from the
+	 * very same point, so the line that triggers is the line you see
+	 * (before v0.16.0 it started 4 units in front of the wall, hidden
+	 * inside the model). A corner so tight that the emitter is already
+	 * inside the opposite brush reads as startsolid = "not enough room":
+	 * the model would stick into that wall. */
 	wireLen = vg_TM_Get(VG_TM_WIRE);
-	VectorMA(tr.endpos, VG_TM_WIRE_OFS, normal, wireStart);
+	vg_TM_Emitter(tr.endpos, normal, wireStart);
 	VectorMA(wireStart, wireLen, normal, end);
 	{
 		trace_t wt;
@@ -549,8 +558,11 @@ gentity_t *vg_FunTripmine_Fire(gentity_t *ent)
 	 * blocks a wire or another placement trace (MASK_SOLID). */
 	mine->r.contents = CONTENTS_CORPSE;
 	mine->clipmask   = 0;
-	VectorSet(mine->r.mins, -6.f, -6.f, -6.f);
-	VectorSet(mine->r.maxs, 6.f, 6.f, 6.f);
+	/* The box around the model as it is drawn (it stands
+	 * VG_TM_MODEL_DEPTH units out of the wall since v0.16.0): a cube
+	 * around the wall point was half inside the brush and missed the
+	 * fuse end, so aiming the pliers at the visible fuse did nothing. */
+	vg_TM_Bounds(normal, mine->r.mins, mine->r.maxs);
 
 	mine->s.pos.trType = TR_STATIONARY;
 	mine->s.pos.trTime = level.time;
@@ -599,11 +611,12 @@ static qboolean vg_TM_OwnerValid(gentity_t *mine)
 }
 
 /**
- * @brief Wire start (in front of the wall) from the mine's state.
+ * @brief Wire start (the model's emitter) from the mine's state; the
+ *        same function cgame uses to draw it (vg_TM_Emitter).
  */
 static void vg_TM_WireStart(gentity_t *mine, vec3_t out)
 {
-	VectorMA(mine->s.pos.trBase, VG_TM_WIRE_OFS, mine->s.angles2, out);
+	vg_TM_Emitter(mine->s.pos.trBase, mine->s.angles2, out);
 }
 
 /**
@@ -618,8 +631,10 @@ static void vg_TM_Explode(gentity_t *mine)
 	          mine->s.number, mine->s.clientNum, mine->splashDamage, mine->splashRadius);
 
 	/* Explode in front of the wall: from the wall point itself the
-	 * radius damage's visibility traces could start inside the brush. */
-	vg_TM_WireStart(mine, org);
+	 * radius damage's visibility traces could start inside the brush.
+	 * VG_TM_WIRE_OFS along the normal, as before v0.16.0 (not the
+	 * emitter: that moved 14 units out, which would shift the blast). */
+	VectorMA(mine->s.pos.trBase, VG_TM_WIRE_OFS, mine->s.angles2, org);
 	G_SetOrigin(mine, org);
 	/* The stock landmine explosion (sound, particles, mark) via
 	 * EV_MISSILE_MISS + s.weapon; the kill is still MOD_VG_TRIPMINE
