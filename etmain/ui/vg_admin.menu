@@ -258,6 +258,10 @@ menuDef {
 // the admin panel (FEEDER_VG_ADMINOUT, filled from vgadm_out, see
 // src/ui/ui_vg_admin.c). Before, the answer of a button was only in
 // the console. Four rows; the panel (INFO PANEL) shows the full list.
+// v0.13.1: own feeder FEEDER_VG_ADMINOUT_NARROW - the same results,
+// wrapped at 58 characters for this narrow strip, so a long answer
+// continues on the next row instead of losing its end at the right
+// edge (it used the panel's 108-character rows, cut at 60).
 	LABEL( LIST_X, 366, LIST_W, 10, _("LAST RESULTS"), .16, ITEM_ALIGN_LEFT, 0, 8 )
 	itemDef {
 		name			"vgAdminResults"
@@ -270,13 +274,14 @@ menuDef {
 		forecolor		.8 .8 .8 1
 		border			WINDOW_BORDER_FULL
 		bordercolor		.1 .1 .1 .5
-		feeder			FEEDER_VG_ADMINOUT
+		feeder			FEEDER_VG_ADMINOUT_NARROW
 		elementtype		LISTBOX_TEXT
 		elementwidth	LIST_W
 		elementheight	10
-		// maxChars 60: a row of the panel (wrapped at 108 characters)
-		// is cut here instead of running under the scrollbar; the full
-		// text is in the panel's RESULTS tab.
+		// maxChars 60: only a safety net now - the rows of this feeder
+		// are wrapped at 58 characters (UI_VGADM_WRAP_NARROW in
+		// src/ui/ui_vg_admin.c), so nothing reaches the cut and nothing
+		// runs under the scrollbar.
 		columns			1 2 296 60
 		notselectable
 		visible			1

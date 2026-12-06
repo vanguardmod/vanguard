@@ -33,7 +33,9 @@ void UI_VgAdmin_Fun_f(void);        /* vgadm_ui_fun <tyranny> <all> (from cgame)
 
 /* Feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS and, since
  * v0.12.0, FEEDER_VG_ADMINOUT / FEEDER_VG_ADMINCHAT /
- * FEEDER_VG_ADMINBANS (menudef.h). */
+ * FEEDER_VG_ADMINBANS (menudef.h); since v0.13.1 also
+ * FEEDER_VG_ADMINOUT_NARROW (the results wrapped for the admin menu
+ * strip). */
 int UI_VgAdmin_FeederCount(int feederID);
 const char *UI_VgAdmin_FeederItemText(int feederID, int index, int column);
 void UI_VgAdmin_FeederSelection(int feederID, int index);

@@ -1130,6 +1130,10 @@ msgstr "Angst-Kills ({1} ms)"
 # v0.12.0: admin panel (etmain/ui/vg_adminpanel.menu), results strip and
 # INFO PANEL button of the admin menu, ESC-menu ADMIN entry.
 
+# ESC menu ADMIN entry, "^_" underlines the A like the other entries' hotkey letters (v0.13.1)
+msgid "^_ADMIN"
+msgstr "^_ADMIN"
+
 msgid "Admin menu: players, admin actions and the admin panel"
 msgstr "Admin-Menü: Spieler, Admin-Aktionen und das Admin-Panel"
 
@@ -1648,8 +1652,8 @@ msgstr "Jede Nutzung wird allen Spielern angezeigt und im Admin-Log vermerkt. Sp
 msgid "no player selected"
 msgstr "kein Spieler ausgewählt"
 
-msgid "Fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)."
-msgstr "Spaßbefehle sind auf diesem Server aus (braucht vg_fun 1 und vg_fun_tyranny 1)."
+msgid "Fun commands off: needs vg_fun 1 + vg_fun_tyranny 1."
+msgstr "Spaßbefehle aus: braucht vg_fun 1 + vg_fun_tyranny 1."
 
 msgid "FUN ..."
 msgstr "SPASS ..."
