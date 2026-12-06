@@ -59,6 +59,7 @@
 #include "wolfguard/wg_banner.h"
 #include "g_vanguard.h"
 #include "g_vg_fun_tripmine.h"   /* VanguardMod v0.15.0: trip mine hint + pause */
+#include "g_vg_fun_hns.h"        /* VanguardMod v0.16.0: Hide 'n Seek rounds, blind seekers, timelimit */
 
 /* VanguardMod v0.6.1: Phase 7.3 movement-diagnostics flag (storage
  * + cvarTable entry in g_cvars.c). Read by G_InitGame's boot-line
@@ -124,6 +125,14 @@ static qboolean G_SnapshotCallbackExt(int entityNum, int clientNum, int clientNu
 	 * with the null provider (NULL hook = one pointer test). The engine
 	 * only asks about entities that requested a snapshot callback. */
 	if (!WG_Host_SnapshotFilter(entityNum, clientNum))
+	{
+		return qfalse;
+	}
+
+	/* VanguardMod v0.16.0 Hide 'n Seek: while the seekers are blind
+	 * (hide phase) the hiders' entities are not sent to them at all
+	 * (g_vg_fun_hns.c sets r.snapshotCallback on the hiders only then). */
+	if (!vg_FunHns_SnapshotVisible(entityNum, clientNum))
 	{
 		return qfalse;
 	}
@@ -3656,6 +3665,13 @@ void CheckExitRules(void)
 			}
 			else
 			{
+				/* VanguardMod v0.16.0 Hide 'n Seek: the map's time ran out
+				 * during a round. A running seek phase counts as survived
+				 * (the hiders win it), a hide phase is void; the round wins
+				 * then decide the map winner (CS_MULTI_MAPWINNER), before
+				 * the tie / sudden-death checks read it. No-op otherwise. */
+				vg_FunHns_Timelimit();
+
 				// check for sudden death
 				if (ScoreIsTied())
 				{
@@ -4770,6 +4786,11 @@ void G_RunFrame(int levelTime)
 	/* VanguardMod: per-frame dev mode tick (cvar transitions, periodic
 	 * admin reminder). Cheap; runs every server frame. */
 	vg_DevMode_OnFrame(level.time);
+
+	/* VanguardMod v0.16.0: Hide 'n Seek rounds (g_vg_fun_hns.c). Before
+	 * the configstring update so the round state "vgh" in CS_VG_FUN is
+	 * the one of this frame. One integer test while the mode is off. */
+	vg_FunHns_Frame();
 
 	/* VanguardMod v0.7.2.5: keep CS_VG_FUN in sync with the vg_fun
 	 * cvars so cgame predicts the double-jump. Sends only on change. */

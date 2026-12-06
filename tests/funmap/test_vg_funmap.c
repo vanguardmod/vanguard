@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "g_vg_funmap_core.h"
+#include "bg_vg_hns.h"   /* v0.16.0: every Hide 'n Seek setting is map-settable */
 
 static int s_failed, s_passed;
 
@@ -109,6 +110,18 @@ static void testWhitelist(void)
 		check(n && strlen(n) < VG_FUNMAP_KEY_MAX, "whitelist entry fits");
 		check(n && strcmp(n, "vg_fun_mapsettings") != 0, "operator switch not listed");
 	}
+	/* v0.16.0 Hide 'n Seek: every numeric setting of bg_vg_hns.c's
+	 * table and both loadout words may come from a map (a map can be a
+	 * Hide 'n Seek map); the taunt sound path stays the operator's. */
+	for (i = 0; i < VG_HNS_NUM_SETTINGS; i++)
+	{
+		check(vg_FunMapCore_CanonicalKey(vg_HNS_Setting(i)->cvar) != NULL, "hns: every numeric setting is map-settable");
+	}
+	check(vg_FunMapCore_CanonicalKey(VG_HNS_CVAR_HIDER_WEAPON) != NULL, "hns: hider weapon map-settable");
+	check(vg_FunMapCore_CanonicalKey(VG_HNS_CVAR_SEEKER_WEAPON) != NULL, "hns: seeker weapon map-settable");
+	check(vg_FunMapCore_CanonicalKey(VG_HNS_CVAR_TAUNT_SOUND) == NULL, "hns: taunt sound path refused");
+	check(vg_FunMapCore_ValueOk(VG_HNS_DEF_HIDER_WEAPON) && vg_FunMapCore_ValueOk(VG_HNS_DEF_SEEKER_WEAPON), "hns: default loadout words are legal map values");
+
 	check(vg_FunMapCore_WhitelistName(-1) == NULL, "index -1");
 	check(vg_FunMapCore_WhitelistName(vg_FunMapCore_WhitelistCount()) == NULL, "index past end");
 }

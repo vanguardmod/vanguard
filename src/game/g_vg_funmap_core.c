@@ -288,7 +288,41 @@ static const char *const s_whitelist[] =
 	"vg_fun_tripmines_per_player",
 	"vg_fun_tripmines_per_team",
 	"vg_fun_tripmines_wire_visible",
-	"vg_fun_tripmines_charge"
+	"vg_fun_tripmines_charge",
+	/* Hide 'n Seek (v0.16.0, g_vg_fun_hns.c): every numeric setting and
+	 * the two loadout words, so a map can be a Hide 'n Seek map
+	 * ("vg_fun_hns 1", longer hide time for a big map, ...). Not the
+	 * taunt sound: which sound file plays is the operator's choice,
+	 * like the spree sounds. Kept in the order of bg_vg_hns.c's table
+	 * (tests/funmap checks every table row is listed). */
+	"vg_fun_hns",
+	"vg_fun_hns_hidetime",
+	"vg_fun_hns_seektime",
+	"vg_fun_hns_endtime",
+	"vg_fun_hns_maxrounds",
+	"vg_fun_hns_minplayers",
+	"vg_fun_hns_seekers",
+	"vg_fun_hns_seekerteam",
+	"vg_fun_hns_swap",
+	"vg_fun_hns_infect",
+	"vg_fun_hns_found_delay",
+	"vg_fun_hns_seeker_respawn",
+	"vg_fun_hns_blind",
+	"vg_fun_hns_hider_speed",
+	"vg_fun_hns_seeker_speed",
+	"vg_fun_hns_hider_tools",
+	"vg_fun_hns_taunt",
+	"vg_fun_hns_taunt_interval",
+	"vg_fun_hns_taunt_start",
+	"vg_fun_hns_ping_time",
+	"vg_fun_hns_xp_find",
+	"vg_fun_hns_xp_survive",
+	"vg_fun_hns_survive_interval",
+	"vg_fun_hns_xp_round",
+	"vg_fun_hns_xp_seekwin",
+	"vg_fun_hns_bots",
+	"vg_fun_hns_hider_weapon",
+	"vg_fun_hns_seeker_weapon"
 };
 
 #define VG_FUNMAP_WL_COUNT ((int)(sizeof(s_whitelist) / sizeof(s_whitelist[0])))

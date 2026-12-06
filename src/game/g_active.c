@@ -36,6 +36,8 @@
 #include "g_vanguard.h"        /* vg_Fun_GetInt + vg_fun (v0.7.1 falldamage) */
 #include "g_vg_fun_venom.h"    /* VanguardMod: fun-mode Venom safety net */
 #include "g_vg_fun_tripmine.h" /* VanguardMod: fun-mode trip mine give/strip (v0.15.0) */
+#include "g_vg_fun_hns.h"      /* VanguardMod: Hide 'n Seek freeze, speed, respawn (v0.16.0) */
+#include "bg_vg_hns.h"         /* VG_HNS_SPAWN_* */
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 
 #ifdef FEATURE_OMNIBOT
@@ -1459,6 +1461,11 @@ void ClientThink_real(gentity_t *ent)
 	/* VanguardMod fun group D (g_vg_fun_d.c): play-dead get-up, poison
 	 * tick, hurt-speed / poison slowdown of ps.speed. No-op in cup mode. */
 	vg_FunD_PreMove(ent, ucmd);
+	/* VanguardMod Hide 'n Seek (v0.16.0, g_vg_fun_hns.c): seekers frozen
+	 * (PM_FREEZE + empty usercmd, like the match pause) during the hide
+	 * phase, hider / seeker speed percent. Here, after the stock pm_type
+	 * and ps.speed, so it overrides both. No-op while the mode is off. */
+	vg_FunHns_PreMove(ent, ucmd);
 
 	// set up for pmove
 	oldEventSequence = client->ps.eventSequence;
@@ -1915,6 +1922,11 @@ void SpectatorClientEndFrame(gentity_t *ent)
 		int       testtime;
 		gclient_t *cl;
 		qboolean  do_respawn = qfalse;
+		/* VanguardMod Hide 'n Seek (v0.16.0): its own respawn rule while
+		 * the mode runs (no waves mid-round: dead hiders stay out, dead
+		 * seekers come back after vg_fun_hns_seeker_respawn, everybody
+		 * spawns at once between rounds). -1 = stock rule. */
+		int       vgHnsSpawn = vg_FunHns_SpawnRule(ent);
 
 		if (
 			// Players can instantly respawn when 'g_forcerespawn == -1'
@@ -1923,6 +1935,7 @@ void SpectatorClientEndFrame(gentity_t *ent)
 			 * respawn for players in limbo, optionally after _delay ms or
 			 * for one team only. qfalse when off (always in cup mode). */
 			|| vg_FunC_InstantSpawn(ent)
+			|| vgHnsSpawn == VG_HNS_SPAWN_NOW
 			// Players can instantly respawn in warmup
 			|| (g_gamestate.integer != GS_PLAYING && ent->client->respawnTime <= level.timeCurrent &&
 			    ent->client->sess.sessionTeam != TEAM_SPECTATOR)
@@ -1951,6 +1964,14 @@ void SpectatorClientEndFrame(gentity_t *ent)
 			testtime                            = (level.dwBlueReinfOffset + level.timeCurrent - level.startTime) % g_bluelimbotime.integer;
 			do_respawn                          = (testtime < ent->client->pers.lastReinforceTime);
 			ent->client->pers.lastReinforceTime = testtime;
+		}
+
+		/* VanguardMod Hide 'n Seek: a blocked player waits in limbo
+		 * whatever the reinforcement timer or an instant-spawn switch
+		 * says (the round decides). */
+		if (vgHnsSpawn == VG_HNS_SPAWN_BLOCK)
+		{
+			do_respawn = qfalse;
 		}
 
 		if (g_gametype.integer != GT_WOLF_LMS && g_gamestate.integer == GS_PLAYING)

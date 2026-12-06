@@ -78,6 +78,7 @@
 #include "g_vanguard.h"
 #include "g_vg_fun_venom.h"       /* Venom war weapon, gate and info line (v0.14.0) */
 #include "g_vg_fun_tripmine.h"    /* trip mine info line (v0.15.0) */
+#include "g_vg_fun_hns.h"         /* Hide 'n Seek info line (v0.16.0) */
 #include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"   /* Bot_Event_RemoveWeapon (weapon wars) */
@@ -607,8 +608,23 @@ static void vg_FM_TakeWeapon(gclient_t *client, weapon_t w)
  */
 qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 {
+	return vg_FunWeaponWar_GiveMode(client, s_fm.weaponWar, qtrue);
+}
+
+/*
+ * v0.16.0: the body of vg_FunWeaponWar_SpawnWeapons with the mode and
+ * the class tools as parameters, so Hide 'n Seek (g_vg_fun_hns.c) can
+ * hand hiders and seekers a war loadout of their own ("knife" for the
+ * hiders by default) without switching a server-wide weapon war on.
+ * classTools qfalse leaves out the kept class items too (pliers,
+ * syringe, med packs, ...): "knife only" for hiders means knife only.
+ * Only the loadout: the war's refills, damage scaling and charge rules
+ * keep following vg_fun_weaponwar (s_fm.weaponWar) alone.
+ */
+qboolean vg_FunWeaponWar_GiveMode(gclient_t *client, int warMode, qboolean classTools)
+{
 	team_t             team = client->sess.sessionTeam;
-	const vg_ww_mode_t *m   = vg_WW_Mode(s_fm.weaponWar);
+	const vg_ww_mode_t *m   = vg_WW_Mode(warMode);
 	bg_playerclass_t   *classInfo;
 	weapon_t           w;
 	int                i, ammo, clip;
@@ -618,7 +634,7 @@ qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 		return qfalse;
 	}
 
-	w = vg_FM_WarWeapon(s_fm.weaponWar, team);
+	w = vg_FM_WarWeapon((vg_weaponwar_t)warMode, team);
 	if (w != WP_NONE)
 	{
 		vg_FM_StartingAmmo(w, team, &ammo, &clip);
@@ -664,7 +680,12 @@ qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 		vg_FM_TakeWeapon(client, WP_KNIFE_KABAR);
 	}
 
-	/* Class tools, with the same skill gating as the stock loop. */
+	/* Class tools, with the same skill gating as the stock loop
+	 * (skipped for Hide 'n Seek hiders, see vg_FunWeaponWar_GiveMode). */
+	if (!classTools)
+	{
+		return qtrue;
+	}
 	classInfo = BG_GetPlayerClassInfo(team, client->sess.playerType);
 	for (i = 0; i < MAX_WEAPS_PER_CLASS && classInfo->classMiscWeapons[i].weapon; i++)
 	{
@@ -1534,6 +1555,8 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	vg_FunVenom_AddInfo(buf, size);
 	/* v0.15.0: vg_fun_tripmines (adds ", " itself; nothing when off). */
 	vg_FunTripmine_AddInfo(buf, size);
+	/* v0.16.0: vg_fun_hns (adds ", " itself; nothing when off). */
+	vg_FunHns_AddInfo(buf, size);
 	if (s_fm.headshotOnly)
 	{
 		VG_FM_ADD(vg_Tr("headshots only"));

@@ -67,6 +67,7 @@
 
 #include "g_vg_admin_local.h"
 #include "g_vg_fun_venom.h"   /* Venom gate + refusal text (v0.14.0) */
+#include "g_vg_fun_hns.h"     /* !hns status and round restart (v0.16.0) */
 
 /* "^3!war:^7 " — the reply prefix of the other admin commands
  * (expanded by tools/vg_i18n_extract.py, so the msgids stay whole). */
@@ -199,6 +200,84 @@ void vg_admin_cmdWar(vg_admin_ctx_t *ctx)
 		vg_Admin_Announce("^3war:^7 %s^7 started a weapon war: %s (from the next spawn)", ctx->name, vg_TrStr(name));
 	}
 	vg_Admin_Log(ctx, "ok", -1, va("war %s", name));
+	vg_FW_PushState(ctx);
+}
+
+/*
+ * !hns [on|off|restart] (v0.16.0)
+ *
+ * Without arguments: the Hide 'n Seek state (switch, round, phase, time
+ * left, seeking team, hiders left, round wins). on/off switch vg_fun_hns
+ * exactly like "!insanity hns 1/0" (same permission, same gates, same
+ * map-settings rule). restart voids the running round (it is logged as
+ * aborted) and the next one starts after the short countdown; useful
+ * when a hider is stuck in a wall or the teams changed a lot.
+ */
+void vg_admin_cmdHns(vg_admin_ctx_t *ctx)
+{
+	const char *line;
+	int        i, on;
+
+	if (ctx->args.argc < 2 || !Q_stricmp(ctx->args.argv[1], "status"))
+	{
+		for (i = 0; (line = vg_FunHns_StatusLine(i)) != NULL; i++)
+		{
+			/* The line is already a translated segment (vg_Tr). */
+			vg_Admin_Reply(ctx, "^3!hns:^7 %s", line);
+		}
+		vg_Admin_Reply(ctx, "^3usage:^7 !hns [on|off|restart]");
+		return;
+	}
+	if (!vg_FW_Ready(ctx))
+	{
+		return;
+	}
+	if (!Q_stricmp(ctx->args.argv[1], "restart"))
+	{
+		if (!vg_Fun_GetInt("vg_fun_hns", 0))
+		{
+			vg_Admin_Reply(ctx, VG_ADMIN_PFX "Hide 'n Seek is off (!hns on)", ctx->args.argv[0]);
+			return;
+		}
+		if (!vg_FunHns_RestartRound())
+		{
+			vg_Admin_Reply(ctx, VG_ADMIN_PFX "no round to restart yet (waiting for players or the match)", ctx->args.argv[0]);
+			return;
+		}
+		vg_Admin_Announce("^3hns:^7 %s^7 restarted the Hide 'n Seek round", ctx->name);
+		vg_Admin_Log(ctx, "ok", -1, "hns restart");
+		return;
+	}
+	on = vg_INS_ParseSwitch(ctx->args.argv[1]);
+	if (on < 0)
+	{
+		vg_Admin_Reply(ctx, "^3usage:^7 !hns [on|off|restart]");
+		return;
+	}
+	if (on && g_gametype.integer == GT_WOLF_LMS)
+	{
+		/* Last Man Standing ends rounds by itself; see bg_vg_hns.h. */
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "Hide 'n Seek does not run in Last Man Standing", ctx->args.argv[0]);
+		return;
+	}
+	trap_Cvar_Set("vg_fun_hns", on ? "1" : "0");
+	if ((vg_Fun_GetInt("vg_fun_hns", 0) ? 1 : 0) != on)
+	{
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "this map's settings keep %s as it is", ctx->args.argv[0], vg_TrStr(VG_N_("Hide 'n Seek")));
+		vg_Admin_Log(ctx, "overridden", -1, va("hns %d", on));
+		vg_FW_PushState(ctx);
+		return;
+	}
+	/* The same announcement as "!insanity hns", so de.po has it once. */
+	if (on)
+	{
+		vg_Admin_Announce("^3insanity:^7 %s^7 switched on: %s", ctx->name, vg_TrStr(VG_N_("Hide 'n Seek")));
+	}
+	else
+	{
+		vg_Admin_Announce("^3insanity:^7 %s^7 switched off: %s", ctx->name, vg_TrStr(VG_N_("Hide 'n Seek")));
+	}
+	vg_Admin_Log(ctx, "ok", -1, va("hns %d", on));
 	vg_FW_PushState(ctx);
 }
 

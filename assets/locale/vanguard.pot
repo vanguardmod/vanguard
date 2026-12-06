@@ -111,6 +111,11 @@ msgid "trip mines"
 msgstr ""
 
 #. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_warcmds.c
+msgid "Hide 'n Seek"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "list the commands you may use, or show one"
 msgstr ""
@@ -346,7 +351,7 @@ msgid "^3!readconfig:^7 {1} levels, {2} admins, {3} bans, {4} mutes, {5} warning
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_admin_bot.c src/game/g_vg_funmods.c src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
+#: src/game/g_vg_admin_bot.c src/game/g_vg_fun_hns.c src/game/g_vg_funmods.c src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
 msgid "off"
 msgstr ""
 
@@ -421,7 +426,7 @@ msgid "^3!bot:^7 team balance {1}, humans vs bots: bots on {2}, {3} per human"
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_admin_bot.c src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
+#: src/game/g_vg_admin_bot.c src/game/g_vg_fun_hns.c src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
 msgid "on"
 msgstr ""
 
@@ -1631,6 +1636,11 @@ msgid "fun mode: list or switch the insanity features (instant spawn, unlimited 
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: Hide 'n Seek status, switch it on or off, or restart the round"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_adrenshare.c
 msgid "^7{1}^7 gave you adrenaline!"
 msgstr ""
@@ -1888,6 +1898,161 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_explosives.c
 msgid "Dynamite is now armed with a {1} second timer!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek^7 is on: the first round starts soon"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek^7 is over: normal game rules again"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "You ^1SEEK^7. Wait {1} seconds, then find them all!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "You ^2HIDE^7. The seekers come in {1} seconds!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 round {1}, {2} seekers against {3} hiders"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^1GO!^7 Find the hiders!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^1The seekers are coming!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 round {1} goes to the ^2hiders^7, {2} of {3} survived"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 survivors: {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 round {1} goes to the ^1seekers^7, all {2} hiders found in {3}:{4}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 round {1} was cancelled"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 best seeker {1}^7 with {2} found"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 {1}^7 was found by {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 {1}^7 is out"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "You were found. Now you ^1SEEK^7!"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "You were found. Wait for the next round."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Taunt:^7 the seekers heard you"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 all {1} rounds played"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 waiting for players (at least {1}, one hider and one seeker)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "^3Hide 'n Seek:^7 no team switching during a round"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "Hide 'n Seek ({1} seekers, {2} s to hide)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "Hide 'n Seek (team against team, {1} s to hide)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "waiting"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "starting"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "hide"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "seek"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "round over"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "Hide 'n Seek: {1}, round {2}, phase {3} ({4} s left)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "seekers: {1}, hiders left: {2} of {3}, round wins Axis {4} / Allies {5}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "Allies"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_hns.c
+msgid "Axis"
 msgstr ""
 
 #. vg_Tr
@@ -2287,6 +2452,51 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_fun_warcmds.c
+msgid "^3!hns:^7 {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3usage:^7 !hns [on|off|restart]"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 Hide 'n Seek is off (!hns on)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 no round to restart yet (waiting for players or the match)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3hns:^7 {1}^7 restarted the Hide 'n Seek round"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 Hide 'n Seek does not run in Last Man Standing"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 this map's settings keep {2} as it is"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3insanity:^7 {1}^7 switched on: {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3insanity:^7 {1}^7 switched off: {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
 msgid "  {1} {2}^7  ({3} {4}, assets not installed)"
 msgstr ""
 
@@ -2303,21 +2513,6 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_warcmds.c
 msgid "^3usage:^7 !insanity {1} <0|1>"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_warcmds.c
-msgid "^3!{1}:^7 this map's settings keep {2} as it is"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_warcmds.c
-msgid "^3insanity:^7 {1}^7 switched on: {2}"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_warcmds.c
-msgid "^3insanity:^7 {1}^7 switched off: {2}"
 msgstr ""
 
 #. vg_Tr
@@ -3871,6 +4066,14 @@ msgid "!war off: end the weapon war"
 msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
+msgid "HIDE+SEEK"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!hns on/off: Hide 'n Seek rounds (seekers frozen and blind while the hiders hide)"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
 msgid "INSANITY (click to switch on/off)"
 msgstr ""
 
@@ -4379,6 +4582,83 @@ msgstr ""
 
 #: src/cgame/cg_vg_funcams.c
 msgid "Usage: /vg_missilecam [on|off]"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "HIDE 'N SEEK"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "waiting for players"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "round %d starts in %d"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "YOU SEEK"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "You are released in %d:%02d"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "%d hiders are hiding"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "HIDE!"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "The seekers come in %d:%02d"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "hide phase %d:%02d"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "SEEK!"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "%d:%02d left, %d of %d hiders left"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "THE HIDERS WIN"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "%d of %d hiders survived"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "THE SEEKERS WIN"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "all %d hiders found"
+msgstr ""
+
+#: src/cgame/cg_vg_hns.c
+msgid "ROUND CANCELLED"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_hns.c
+msgid "next round in %d"
 msgstr ""
 
 #: src/ui/ui_main_changelog.c

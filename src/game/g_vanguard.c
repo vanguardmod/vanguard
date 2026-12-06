@@ -45,6 +45,7 @@
 #include "g_vanguard.h"
 #include "g_vg_fun_venom.h"   /* fun-mode Venom: cvars, asset check, CS_VG_FUN key */
 #include "g_vg_fun_tripmine.h"   /* fun-mode trip mine: cvars, asset summary (v0.15.0) */
+#include "g_vg_fun_hns.h"        /* fun-mode Hide 'n Seek: cvars, round state key (v0.16.0) */
 
 /* ================================================================== */
 /* Dev mode                                                           */
@@ -924,6 +925,11 @@ void vg_Fun_Init(void)
 	 * summary (informational: every piece falls back on its own). */
 	vg_FunTripmine_RegisterCvars();
 	vg_FunTripmine_Init();
+	/* Fun-mode Hide 'n Seek (v0.16.0, g_vg_fun_hns.c): its tunables from
+	 * the settings table in bg_vg_hns.c, then a clean round state for
+	 * this map (before vg_FunMap_Finish, so maps can set them too). */
+	vg_FunHns_RegisterCvars();
+	vg_FunHns_Init();
 
 	/* Map settings ("for mappers", g_vg_funmap.c): SP_worldspawn already
 	 * collected the worldspawn keys; now that every vg_fun_* cvar is
@@ -1040,6 +1046,13 @@ void vg_Fun_UpdateConfigstring(void)
 	 * string is limited to MAX_INFO_STRING). bg_pmove.c unpacks it in
 	 * cgame (vg_pm_venom_read). */
 	vg_FunVenom_AppendConfigstring(info, sizeof(info));
+	/* Hide 'n Seek (v0.16.0): the packed round state "vgh" (phase,
+	 * countdown end, seeking team, hiders left, last winner; ~30 bytes)
+	 * for cgame's countdown, blindfold and round banner. Only present
+	 * while the mode runs, so other servers send nothing extra. Changes
+	 * a few times per round (phase, every find), and the configstring is
+	 * only re-sent when the info string changed. */
+	vg_FunHns_AppendConfigstring(info, sizeof(info));
 
 	if (strcmp(info, s_vg_fun_cs_last) != 0)
 	{

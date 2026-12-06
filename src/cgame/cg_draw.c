@@ -36,6 +36,7 @@
 
 #include "cg_local.h"
 #include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
+#include "cg_vg_hns.h"       /* VanguardMod Hide 'n Seek blindfold, countdown, banner (v0.16.0) */
 
 char *Binding_FromName(const char *cvar);
 void Controls_GetConfig(void);
@@ -4343,6 +4344,12 @@ static void CG_Draw2D(void)
 		CG_Debriefing_Shutdown();
 	}
 
+	/* VanguardMod Hide 'n Seek (v0.16.0): the seekers' blindfold, before
+	 * everything else of the 2D pass (so the HUD and the countdown stay
+	 * readable on it) and before the cg_draw2D 0 shortcut below (so
+	 * switching the HUD off does not lift it). */
+	CG_VG_Hns_DrawBlind();
+
 	if (cg.editingSpeakers)
 	{
 		CG_SpeakerEditorDraw();
@@ -4411,6 +4418,9 @@ static void CG_Draw2D(void)
 			CG_DrawActiveHud();
 			/* VanguardMod fun mode: killer-cam banner (cg_vg_funcams.c). */
 			CG_VG_FunCams_Draw2D();
+			/* VanguardMod Hide 'n Seek: countdown / status line, round
+			 * banner, radar pings (cg_vg_hns.c). Nothing while it is off. */
+			CG_VG_Hns_Draw2D();
 		}
 	}
 	else if (cgs.eventHandling != CGAME_EVENT_NONE)
