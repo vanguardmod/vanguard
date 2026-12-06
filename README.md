@@ -88,7 +88,7 @@ features (all off / at cup values unless `vg_fun 1`):
 | Free gravity (absolute value, e.g. moon maps) | `vg_fun_gravity` | v0.11.0 |
 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | v0.11.0 |
 | Play dead (`/vg_playdead`, stock death / revive animations) | `vg_fun_playdead`, `_classes`, `_mintime`, `_maxtime`, `_cooldown`, `_getup`, `_objective`, `_bots` | unreleased (v0.13.0) |
-| Poison syringes (cured by health packs / cabinets / adrenaline) | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | unreleased (v0.13.0) |
+| Poison syringes (cured by health packs / cabinets / adrenaline; green screen vignette while poisoned, client cvar `cg_vg_poisonVignette`) | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | unreleased (v0.13.0) |
 | Dog tags (`/vg_dogtags`, kill confirmed / denied) | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | unreleased (v0.13.0) |
 | Wounded players are slower | `vg_fun_hurtspeed`, `_start`, `_floor`, `_classes` | unreleased (v0.13.0) |
 | Drop / give items (`/vg_drop weapon\|nade\|clip`) | `vg_fun_drop`, `_weapons`, `_cooldown`, `_teamonly`, `_lifetime`, `_nades`, `_clips`, `_max`, `_perplayer` | unreleased (v0.13.0) |

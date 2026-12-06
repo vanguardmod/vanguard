@@ -951,6 +951,13 @@ static const char *s_vg_fun_cs_keys[] =
 	"vg_fun_infiniteammo",
 	"vg_fun_infiniteammo_explosives",
 	"vg_fun_classmod_carry",
+	/* Not a pmove value: cgame's poison vignette (cg_vg_poison.c) draws
+	 * only while vg_fun and vg_fun_poison are on. The server already
+	 * sets STAT_VG_POISONED only then; this second gate on the client
+	 * means a cup server (vg_fun 0) can never show it, whatever the
+	 * playerState says, and the overlay stops at once when an admin
+	 * turns the feature off mid-poison. */
+	"vg_fun_poison",
 };
 
 void vg_Fun_UpdateConfigstring(void)
