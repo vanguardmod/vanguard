@@ -1679,6 +1679,200 @@ msgstr "Spaßbefehle für den ausgewählten Spieler: Ohrfeige, Schleudern, Hochs
 msgid "Fun commands: off on this server, or not allowed at your admin level"
 msgstr "Spaßbefehle: auf diesem Server aus oder auf deinem Admin-Level nicht erlaubt"
 
+# v0.14.0 weapon wars, !war / !insanity, fun cameras
+msgid "fun mode: show or set the weapon war (vg_fun_weaponwar)"
+msgstr "Fun-Modus: Waffenkrieg anzeigen oder setzen (vg_fun_weaponwar)"
+
+msgid "fun mode: list or switch the insanity features (instant spawn, unlimited ammo, cams, ...)"
+msgstr "Fun-Modus: Insanity-Schalter auflisten oder umschalten (Sofort-Spawn, unendlich Munition, Kameras, ...)"
+
+msgid "^3!{1}:^7 this is a cup server (vg_fun 0): fun settings have no effect here"
+msgstr "^3!{1}:^7 das ist ein Cup-Server (vg_fun 0): Fun-Einstellungen wirken hier nicht"
+
+msgid "^3!{1}:^7 weapon war: {2}"
+msgstr "^3!{1}:^7 Waffenkrieg: {2}"
+
+msgid "^3usage:^7 !war <{1}>"
+msgstr "^3Aufruf:^7 !war <{1}>"
+
+msgid "^3!{1}:^7 unknown mode \"{2}\" (use: {3})"
+msgstr "^3!{1}:^7 unbekannter Modus \"{2}\" (möglich: {3})"
+
+msgid "^3!{1}:^7 this map's settings keep the weapon war at {2}"
+msgstr "^3!{1}:^7 die Einstellungen dieser Map halten den Waffenkrieg auf {2}"
+
+msgid "^3war:^7 the weapon war was ended by {1}^7 (from the next spawn)"
+msgstr "^3Krieg:^7 {1}^7 hat den Waffenkrieg beendet (ab dem nächsten Spawn)"
+
+msgid "^3war:^7 {1}^7 started a weapon war: {2} (from the next spawn)"
+msgstr "^3Krieg:^7 {1}^7 hat einen Waffenkrieg gestartet: {2} (ab dem nächsten Spawn)"
+
+msgid "^3!{1}:^7 fun switches (use !insanity <name> <0|1>):"
+msgstr "^3!{1}:^7 Fun-Schalter (mit !insanity <Name> <0|1>):"
+
+msgid "^3!{1}:^7 \"{2}\" is not one of the switches (!insanity lists them)"
+msgstr "^3!{1}:^7 \"{2}\" ist keiner der Schalter (!insanity listet sie auf)"
+
+msgid "^3usage:^7 !insanity {1} <0|1>"
+msgstr "^3Aufruf:^7 !insanity {1} <0|1>"
+
+msgid "^3!{1}:^7 this map's settings keep {2} as it is"
+msgstr "^3!{1}:^7 die Einstellungen dieser Map lassen {2} unverändert"
+
+msgid "^3insanity:^7 {1}^7 switched {2} on"
+msgstr "^3Insanity:^7 {1}^7 hat {2} eingeschaltet"
+
+msgid "^3insanity:^7 {1}^7 switched {2} off"
+msgstr "^3Insanity:^7 {1}^7 hat {2} ausgeschaltet"
+
+msgid "grenade"
+msgstr "Granaten"
+
+msgid "riflenade"
+msgstr "Gewehrgranaten"
+
+msgid "flamethrower"
+msgstr "Flammenwerfer"
+
+msgid "poison"
+msgstr "Giftspritze"
+
+msgid "smoke"
+msgstr "Rauchgranaten"
+
+msgid "binoculars"
+msgstr "Fernglas"
+
+msgid "pliers"
+msgstr "Zange"
+
+msgid "mortar"
+msgstr "Mörser"
+
+msgid "smg"
+msgstr "MP"
+
+msgid "mg"
+msgstr "MG"
+
+msgid "pistol"
+msgstr "Pistole"
+
+msgid "rocket and mortar cam"
+msgstr "Raketen- und Mörserkamera"
+
+msgid "rocket cam"
+msgstr "Raketenkamera"
+
+msgid "mortar cam"
+msgstr "Mörserkamera"
+
+msgid "killer cam"
+msgstr "Killerkamera"
+
+msgid "KILLER CAM:"
+msgstr "KILLERKAMERA:"
+
+msgid "Killed by"
+msgstr "Getötet von"
+
+# v0.14.0 FUN panel: WEAPON WAR / INSANITY rows
+msgid "Not available: needs vg_fun 1 on this server and the permission at your admin level"
+msgstr "Nicht verfügbar: braucht vg_fun 1 auf diesem Server und die Berechtigung auf deinem Admin-Level"
+
+msgid "WEAPON WAR (from the next spawn)"
+msgstr "WAFFENKRIEG (ab dem nächsten Spawn)"
+
+msgid "PANZER"
+msgstr "PANZER"
+
+msgid "!war panzer"
+msgstr "!war panzer"
+
+msgid "SNIPER"
+msgstr "SNIPER"
+
+msgid "!war sniper"
+msgstr "!war sniper"
+
+msgid "RIFLE"
+msgstr "GEWEHR"
+
+msgid "!war rifle"
+msgstr "!war rifle"
+
+msgid "KNIFE"
+msgstr "MESSER"
+
+msgid "!war knife"
+msgstr "!war knife"
+
+msgid "GRENADE"
+msgstr "GRANATE"
+
+msgid "!war grenade"
+msgstr "!war grenade"
+
+msgid "R-NADE"
+msgstr "GEW.-GRAN."
+
+msgid "!war riflenade"
+msgstr "!war riflenade"
+
+msgid "FLAMER"
+msgstr "FLAMMENW."
+
+msgid "!war flamethrower"
+msgstr "!war flamethrower"
+
+msgid "POISON"
+msgstr "GIFT"
+
+msgid "!war poison"
+msgstr "!war poison"
+
+msgid "SMOKE"
+msgstr "RAUCH"
+
+msgid "!war smoke"
+msgstr "!war smoke"
+
+msgid "BINOCS"
+msgstr "FERNGLAS"
+
+msgid "!war binoculars"
+msgstr "!war binoculars"
+
+msgid "PLIERS"
+msgstr "ZANGE"
+
+msgid "!war pliers"
+msgstr "!war pliers"
+
+msgid "MORTAR"
+msgstr "MÖRSER"
+
+msgid "!war mortar"
+msgstr "!war mortar"
+
+msgid "SMG"
+msgstr "MP"
+
+msgid "!war smg"
+msgstr "!war smg"
+
+msgid "MG"
+msgstr "MG"
+
+msgid "!war mg"
+msgstr "!war mg"
+
+msgid "PISTOL"
+msgstr "PISTOLE"
+
+msgid "!war pistol"
+msgstr "!war pistol"
+
 # v0.14.0: !bot (Omni-bot control) - words that the server and the UI put
 # into the {n} / %s slots of the lines below.
 msgid "auto team"
@@ -1930,6 +2124,84 @@ msgstr "!bot balance on: Omni-bot verschiebt Bots, damit die Teams gleich bleibe
 
 msgid "OFF"
 msgstr "AUS"
+
+msgid "!war off: end the weapon war"
+msgstr "!war off: Waffenkrieg beenden"
+
+msgid "INSANITY (click to switch on/off)"
+msgstr "INSANITY (Klick schaltet ein/aus)"
+
+msgid "INSTANT SPAWN"
+msgstr "SOFORT-SPAWN"
+
+msgid "!insanity instantspawn: respawn at once"
+msgstr "!insanity instantspawn: sofort wieder spawnen"
+
+msgid "AMMO"
+msgstr "MUNITION"
+
+msgid "!insanity ammo: unlimited ammo"
+msgstr "!insanity ammo: unendlich Munition"
+
+msgid "NO CHARGE"
+msgstr "OHNE LADEN"
+
+msgid "!insanity nocharge: no waiting for the charge bar"
+msgstr "!insanity nocharge: kein Warten auf den Ladebalken"
+
+msgid "MORTAR CAM"
+msgstr "MÖRSERKAMERA"
+
+msgid "!insanity mortarcam: camera follows your mortar shell"
+msgstr "!insanity mortarcam: Kamera folgt deiner Mörsergranate"
+
+msgid "ROCKET CAM"
+msgstr "RAKETENKAMERA"
+
+msgid "!insanity rocketcam: camera follows your rocket"
+msgstr "!insanity rocketcam: Kamera folgt deiner Rakete"
+
+msgid "GUIDED"
+msgstr "GELENKT"
+
+msgid "!insanity guided: rockets follow the crosshair"
+msgstr "!insanity guided: Raketen folgen dem Fadenkreuz"
+
+msgid "HOMING"
+msgstr "ZIELSUCHE"
+
+msgid "!insanity homing: rockets seek enemies"
+msgstr "!insanity homing: Raketen suchen Gegner"
+
+msgid "DOG TAGS"
+msgstr "HUNDEMARKEN"
+
+msgid "!insanity dogtags: dead players drop dog tags"
+msgstr "!insanity dogtags: Tote lassen Hundemarken fallen"
+
+msgid "POISON NEEDLE"
+msgstr "GIFTSPRITZE"
+
+msgid "!insanity poison: syringes poison enemies"
+msgstr "!insanity poison: Spritzen vergiften Gegner"
+
+msgid "KILLER HP"
+msgstr "KILLER-HP"
+
+msgid "!insanity killerhp: you see your killer's health"
+msgstr "!insanity killerhp: du siehst die Gesundheit deines Killers"
+
+msgid "!insanity kick: kick grenades away"
+msgstr "!insanity kick: Granaten wegkicken"
+
+msgid "KILLER CAM"
+msgstr "KILLERKAMERA"
+
+msgid "!insanity killercam: the view follows your killer after death"
+msgstr "!insanity killercam: nach dem Tod folgt die Sicht deinem Killer"
+
+msgid "Off: needs vg_fun 1 on this server."
+msgstr "Aus: braucht vg_fun 1 auf diesem Server."
 
 msgid "!bot balance off"
 msgstr "!bot balance off"

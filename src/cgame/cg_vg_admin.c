@@ -43,6 +43,7 @@
 #include "cg_vg_admin.h"
 #include "../game/bg_vg_admin_proto.h"
 #include "../game/bg_vg_i18n.h"   /* vg_TrDecode: panel texts in the player's language */
+#include "../game/bg_vg_funwar.h"     /* vgadm_war: war table / !insanity table sizes */
 
 /* At most this many lines of one vgadm_out chunk reach the panel. A
  * reply chunk is <= ~900 bytes, so a real one has far fewer; the cap
@@ -138,6 +139,33 @@ static void CG_VgAdmin_Fun(void)
 		all = 0;   /* "all" without the switch itself makes no sense */
 	}
 	trap_SendConsoleCommand(va("vgadm_ui_fun %d %d\n", on, all));
+}
+
+/* vgadm_war <funmode> <mode> <bits> (v0.14.0, g_vg_fun_warcmds.c
+ * vg_FunWar_SendState): state of the FUN panel's WEAPON WAR / INSANITY
+ * rows. Every value is range-checked here (mode against the war table
+ * of bg_vg_funwar.c, bits against the !insanity table) and handed to the
+ * UI as plain integers; anything out of range counts as "off". */
+static void CG_VgAdmin_War(void)
+{
+	int fun  = 0;
+	int mode = 0;
+	int bits = 0;
+	int all  = (1 << vg_INS_Count()) - 1;   /* bits of known features */
+
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 0, 1, &fun) != 0)
+	{
+		fun = 0;
+	}
+	if (vg_AdmProto_ParseInt(CG_Argv(2), 0, VG_WW_COUNT - 1, &mode) != 0)
+	{
+		mode = 0;
+	}
+	if (vg_AdmProto_ParseInt(CG_Argv(3), 0, all, &bits) != 0)
+	{
+		bits = 0;
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_war %d %d %d\n", fun, mode, bits));
 }
 
 /* vgadm_bot <13 integers> (v0.14.0, bg_vg_admin_proto.h): the BOTS
@@ -362,6 +390,11 @@ qboolean CG_VgAdmin_ServerCommand(const char *cmd)
 		CG_VgAdmin_Fun();
 		return qtrue;
 	}
+	if (!Q_stricmp(cmd, "vgadm_war"))
+	{
+		CG_VgAdmin_War();
+		return qtrue;
+	}
 	if (!Q_stricmp(cmd, "vgadm_bot"))
 	{
 		CG_VgAdmin_Bot();
@@ -412,6 +445,8 @@ void CG_VgAdmin_Init(void)
 	trap_SendConsoleCommand("vgadm_ui_perms 0\n");
 	/* Same for the fun flags (v0.13.0): off until this server says so. */
 	trap_SendConsoleCommand("vgadm_ui_fun 0 0\n");
+	/* ... and the war / insanity state (v0.14.0). */
+	trap_SendConsoleCommand("vgadm_ui_war 0 0 0\n");
 	/* ... and ask for it: on a fresh connect ClientBegin sends it anyway
 	 * (the extra answer is harmless), but after a vid_restart or a
 	 * cl_lang change cgame starts again while the server sees no new

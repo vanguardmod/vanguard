@@ -464,15 +464,10 @@ void vg_ThrowKnife_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value)
 
 struct gclient_s;   /* g_local.h's gclient_t */
 
-/** Weapon-war modes, the parsed form of vg_fun_weaponwar. */
-typedef enum
-{
-	VG_WW_NONE = 0,
-	VG_WW_PANZER,
-	VG_WW_SNIPER,
-	VG_WW_RIFLE,
-	VG_WW_KNIFE
-} vg_weaponwar_t;
+/* Weapon-war modes (vg_weaponwar_t) and their table live in the
+ * SDK-free bg_vg_funwar.h since v0.14.0: cgame's pmove and the admin
+ * command need exactly the same list (see that header for why). */
+#include "bg_vg_funwar.h"
 
 /** Result of vg_FunShove_Mode, see G_PushPlayer (g_cmds.c). */
 #define VG_SHOVE_STOCK 0   /* feature off: stock g_shove rules        */
@@ -497,6 +492,47 @@ vg_weaponwar_t vg_FunWeaponWar_Mode(void);
  *        when no weapon war is on (stock loadout continues).
  */
 qboolean vg_FunWeaponWar_SpawnWeapons(struct gclient_s *client);
+
+/**
+ * @brief Weapon wars: may every class call artillery with the
+ *        binoculars right now (binocular war)? Hooked into the two
+ *        field-ops checks of FireWeapon / Weapon_Artillery (g_weapon.c);
+ *        pmove has the same rule for prediction (bg_pmove.c).
+ */
+qboolean vg_FunWeaponWar_AnyArtillery(void);
+
+/**
+ * @brief Pliers war: the pliers hurt enemies. Called first in
+ *        Weapon_Engineer; returns qtrue when an enemy was in reach (the
+ *        stock pliers code is then skipped for this frame).
+ */
+qboolean vg_FunWeaponWar_Pliers(struct gentity_s *ent);
+
+/**
+ * @brief Smoke war: choking smoke. Called from weapon_smokeBombExplode
+ *        on every think of a smoke cloud.
+ */
+void vg_FunWeaponWar_SmokeTick(struct gentity_s *smoke);
+
+/**
+ * @brief Weapon wars, once per server frame (G_RunFrame, after the
+ *        clients ran): the faster charge bar (vg_fun_weaponwar_charge).
+ */
+void vg_FunWeaponWar_Frame(void);
+
+/* ------------------------------------------------------------------ */
+/* Fun cameras, server half (g_vg_fun_cams.c, v0.14.0): the PVS portal */
+/* that sends the own projectile / the killer to the client.           */
+/* ------------------------------------------------------------------ */
+
+/** @brief Forget all camera state (map start, from vg_Fun_Init). */
+void vg_FunCams_Init(void);
+
+/** @brief Remember the killer for the killer cam (player_die). */
+void vg_FunCams_PlayerDie(struct gentity_s *self, struct gentity_s *attacker);
+
+/** @brief Point / clear the camera portals (G_RunFrame, end). */
+void vg_FunCams_Frame(void);
 
 /**
  * @brief Shove: decide how G_PushPlayer behaves. Fills *velocity (push

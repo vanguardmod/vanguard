@@ -214,6 +214,17 @@ jobs:
           # (docs/VG_FUN_MODE.md, "Diagnostic").
           set -euo pipefail
           tests/fun_a/run_tests.sh
+      - name: Weapon wars, !insanity whitelist and fun cameras core tests
+        run: |
+          # The weapon-war mode table (src/game/bg_vg_funwar.c, SDK-free)
+          # is read by qagame (loadouts), cgame (pmove prediction via
+          # CS_VG_FUN) and !war; the !insanity table is the complete list
+          # of cvars that command may set. Pinned here (C90, -pedantic
+          # -Werror): parser and aliases, loadout flags per mode, refill
+          # and charge maths, whitelist boundary and switch logic, the
+          # killer-cam window and the chase-camera placement.
+          set -euo pipefail
+          tests/funwar/run_tests.sh
 
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |

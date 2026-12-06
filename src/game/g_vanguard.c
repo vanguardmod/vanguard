@@ -839,13 +839,33 @@ void vg_Fun_Init(void)
 	 * the fall speed times _damage. Kill credited as MOD_CRUSH. */
 	vg_Fun_RegisterCvar("vg_fun_goomba",               "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_goomba_damage",        "1.0", CVAR_ARCHIVE);
-	/* Weapon wars: "" (off), panzer, sniper, rifle or knife. Applied at
-	 * the next spawn. _ammo_regen is an interval in seconds (0 = use
-	 * vg_fun_regen_ammo), _damage and _reload are multipliers. */
-	vg_Fun_RegisterCvar("vg_fun_weaponwar",            "",    CVAR_ARCHIVE);
-	vg_Fun_RegisterCvar("vg_fun_weaponwar_ammo_regen", "0",   CVAR_ARCHIVE);
-	vg_Fun_RegisterCvar("vg_fun_weaponwar_damage",     "1.0", CVAR_ARCHIVE);
-	vg_Fun_RegisterCvar("vg_fun_weaponwar_reload",     "1.0", CVAR_ARCHIVE);
+	/* Weapon wars: "" (off) or a mode of the table in bg_vg_funwar.c
+	 * (panzer, sniper, rifle, knife; since v0.14.0 also grenade,
+	 * riflenade, flamethrower, poison, smoke, binoculars, pliers,
+	 * mortar, smg, mg, pistol). Applied at the next spawn.
+	 * _ammo_regen is an interval in seconds (-1 never, 0 = the mode's
+	 * default, i.e. vg_fun_regen_ammo for the firearm modes), _damage
+	 * and _reload are multipliers. v0.14.0: _charge multiplies the
+	 * class charge time during a war (0 = the mode's default, e.g.
+	 * binoculars 0.25), _pliers_damage / _pliers_rate make the pliers a
+	 * weapon in the pliers war, _smoke_damage makes smoke choke in the
+	 * smoke war (HP per second, 0 = plain smoke). */
+	vg_Fun_RegisterCvar("vg_fun_weaponwar",               "",    CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_ammo_regen",    "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_damage",        "1.0", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_reload",        "1.0", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_charge",        "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_pliers_damage", "25",  CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_pliers_rate",   "500", CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_weaponwar_smoke_damage",  "5",   CVAR_ARCHIVE);
+	/* Cameras (v0.14.0, g_vg_fun_cams.c + cgame cg_vg_funcams.c):
+	 * _missilecam bitmask 1 rocket, 2 mortar (picture-in-picture behind
+	 * the own projectile), _killercam 0/1 with _killercam_time seconds
+	 * of chase view on the killer after death. Server permissions; each
+	 * player can opt out with cg_vgMissileCam / cg_vgKillerCam. */
+	vg_Fun_RegisterCvar("vg_fun_missilecam",              "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_killercam",               "0",   CVAR_ARCHIVE);
+	vg_Fun_RegisterCvar("vg_fun_killercam_time",          "3",   CVAR_ARCHIVE);
 	/* Damage rules, combinable with each other and with weapon wars. */
 	vg_Fun_RegisterCvar("vg_fun_headshotonly",         "0",   CVAR_ARCHIVE);
 	vg_Fun_RegisterCvar("vg_fun_instagib",             "0",   CVAR_ARCHIVE);
@@ -899,6 +919,7 @@ void vg_Fun_Init(void)
 	 * (G_RunFrame refreshes the cache every frame afterwards). */
 	vg_FunMods_Refresh();
 	vg_FunA_Refresh();   /* fun group A (items & classes), g_vg_fun_a.c */
+	vg_FunCams_Init();   /* fun cameras (g_vg_fun_cams.c): forget last map's killers */
 
 	/* v0.7.2.5: (re)publish CS_VG_FUN on every map start / restart.
 	 * Configstrings are reset on a map change while the static cache
@@ -951,6 +972,13 @@ static const char *s_vg_fun_cs_keys[] =
 	"vg_fun_infiniteammo",
 	"vg_fun_infiniteammo_explosives",
 	"vg_fun_classmod_carry",
+	/* v0.14.0 cameras: not pmove values, but cgame alone draws them and
+	 * must know whether the server allows them (and for how long the
+	 * killer cam runs). The client's own cg_vgMissileCam /
+	 * cg_vgKillerCam can only switch off what these allow. */
+	"vg_fun_missilecam",
+	"vg_fun_killercam",
+	"vg_fun_killercam_time",
 	/* Not a pmove value: cgame's poison vignette (cg_vg_poison.c) draws
 	 * only while vg_fun and vg_fun_poison are on. The server already
 	 * sets STAT_VG_POISONED only then; this second gate on the client

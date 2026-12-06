@@ -154,6 +154,12 @@ typedef enum
 	VG_PERM_POP,         /* !pop                                     */
 	VG_PERM_BURN,        /* !burn                                    */
 	VG_PERM_LOL,         /* !lol                                     */
+	/* v0.14.0 fun-mode server settings (g_vg_fun_warcmds.c): one each,
+	 * so an operator can allow weapon wars without the insanity
+	 * switches. Not in the default levels below "*"; both refuse on cup
+	 * servers (vg_fun 0). */
+	VG_PERM_WAR,         /* !war                                     */
+	VG_PERM_INSANITY,    /* !insanity                                */
 	/* v0.14.0: Omni-bot control (!bot, g_vg_admin_bot.c, and the BOTS
 	 * panel of the admin menu). One permission for every subcommand:
 	 * a level that may change the bot count may also see it, and

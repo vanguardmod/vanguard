@@ -41,6 +41,7 @@
 #include "ui_local.h"
 #include "ui_vg_admin.h"
 #include "../game/bg_vg_admin_proto.h"   /* panel texts: hex transport, cleaning */
+#include "../game/bg_vg_funwar.h"       /* v0.14.0: war modes + !insanity switches */
 
 /* Durations offered by the menu (cvar ui_vg_adm_duration). Only these
  * characters ever reach the command line, see UI_VgAdmin_Duration. */
@@ -72,6 +73,15 @@ static struct
 	qboolean     funOn;                      /* vg_fun + vg_fun_tyranny  */
 	qboolean     funAll;                     /* + vg_fun_tyranny_all     */
 	int          funPerms;
+	/* v0.14.0 WEAPON WAR / INSANITY rows: vg_fun (vgadm_war), the running
+	 * war mode (index into bg_vg_funwar.c's table), the !insanity
+	 * switches that are on (bit i = vg_INS_Get(i)), and whether the
+	 * level holds "war" / "insanity" (vgadm_perms). */
+	qboolean     warFun;
+	int          warMode;
+	int          warBits;
+	qboolean     warPerm;
+	qboolean     insPerm;
 	/* v0.14.0 BOTS panel: does the level hold "bot" (vgadm_perms), and
 	 * the server's Omni-bot state (vgadm_bot, UIVGB_* indices). */
 	qboolean     botPerm;
@@ -90,6 +100,7 @@ static struct
 #define UI_VGADM_PENDING_MS 5000
 
 static void UI_VgAdmin_Send(const char *line);
+static void UI_VgAdmin_BuildRows(void);
 static void UI_VgAdmin_Open(const char *menuName);
 static void UI_VgAdmin_BotCvars(void);
 
@@ -226,7 +237,6 @@ static void UI_VgAdmin_FunCvars(void)
 			any = qtrue;
 		}
 	}
-	trap_Cvar_Set("ui_vg_admf_any", any ? "1" : "0");
 	trap_Cvar_Set("ui_vg_admfunall", (any && uiVgAdm.funAll) ? "1" : "0");
 	if (!any || !uiVgAdm.funAll)
 	{
@@ -235,6 +245,30 @@ static void UI_VgAdmin_FunCvars(void)
 		 * admin seeing why (the server would refuse it anyway). */
 		trap_Cvar_Set("ui_vg_adm_funall", "0");
 	}
+
+	/* v0.14.0 WEAPON WAR / INSANITY rows (see the top of
+	 * ui/vg_adminfun.menu for the cvars). They need vg_fun but not
+	 * vg_fun_tyranny, so they have their own "live" flags; the panel
+	 * opens when any row of it is usable. The cvar names come from our
+	 * own compiled tables (bg_vg_funwar.c), never from server text. */
+	{
+		qboolean warLive = (uiVgAdm.warFun && uiVgAdm.level > 0 && uiVgAdm.warPerm) ? qtrue : qfalse;
+		qboolean insLive = (uiVgAdm.warFun && uiVgAdm.level > 0 && uiVgAdm.insPerm) ? qtrue : qfalse;
+		int      i;
+
+		trap_Cvar_Set("ui_vg_admw_live", warLive ? "1" : "0");
+		trap_Cvar_Set("ui_vg_admi_live", insLive ? "1" : "0");
+		trap_Cvar_Set("ui_vg_admw_cur", vg_WW_Name(uiVgAdm.warMode));
+		for (i = 0; i < vg_INS_Count(); i++)
+		{
+			trap_Cvar_Set(va("ui_vg_admi_%s", vg_INS_Get(i)->name), (uiVgAdm.warBits & (1 << i)) ? "1" : "0");
+		}
+		if (warLive || insLive)
+		{
+			any = qtrue;
+		}
+	}
+	trap_Cvar_Set("ui_vg_admf_any", any ? "1" : "0");
 }
 
 void UI_VgAdmin_Fun_f(void)
@@ -245,6 +279,20 @@ void UI_VgAdmin_Fun_f(void)
 	 * (vg_FA_Ready). */
 	uiVgAdm.funOn  = Q_atoi(UI_Argv(1)) == 1 ? qtrue : qfalse;
 	uiVgAdm.funAll = (uiVgAdm.funOn && Q_atoi(UI_Argv(2)) == 1) ? qtrue : qfalse;
+	UI_VgAdmin_FunCvars();
+}
+
+void UI_VgAdmin_War_f(void)
+{
+	/* cgame range-checked all three (cg_vg_admin.c, CG_VgAdmin_War);
+	 * clamped again here because anybody can type the command into the
+	 * console - it only changes what the buttons look like. */
+	int mode = Q_atoi(UI_Argv(2));
+	int bits = Q_atoi(UI_Argv(3));
+
+	uiVgAdm.warFun  = Q_atoi(UI_Argv(1)) == 1 ? qtrue : qfalse;
+	uiVgAdm.warMode = (mode > VG_WW_NONE && mode < VG_WW_COUNT) ? mode : VG_WW_NONE;
+	uiVgAdm.warBits = (bits > 0) ? (bits & ((1 << vg_INS_Count()) - 1)) : 0;
 	UI_VgAdmin_FunCvars();
 }
 
@@ -404,6 +452,24 @@ void UI_VgAdmin_Perms_f(void)
 	 * cvars also depend on vgadm_fun, which the server sends right
 	 * after this line (UI_VgAdmin_FunCvars runs again then). */
 	uiVgAdm.funPerms = 0;
+	/* v0.14.0: !war and !insanity (fixed words, compared only). */
+	uiVgAdm.warPerm = qfalse;
+	uiVgAdm.insPerm = qfalse;
+	{
+		int i;
+
+		for (i = 2; i < argc && uiVgAdm.level > 0; i++)
+		{
+			if (!Q_stricmp(UI_Argv(i), "war"))
+			{
+				uiVgAdm.warPerm = qtrue;
+			}
+			else if (!Q_stricmp(UI_Argv(i), "insanity"))
+			{
+				uiVgAdm.insPerm = qtrue;
+			}
+		}
+	}
 	for (b = 0; b < ARRAY_LEN(uiVgAdmFunCmds); b++)
 	{
 		int i;
@@ -962,8 +1028,39 @@ static void UI_VgAdmin_Open(const char *menuName)
 	Menus_ActivateByName(menuName, qtrue);
 }
 
+/* From the admin menu's FUN button (uiScript vgAdmin funopen) and from
+ * "/vg_adminmenu fun", before the FUN panel opens: the panel's "Target:"
+ * line shows the selected player (or a hint), and the flags are asked
+ * for again so the buttons match the server right now. No selection is
+ * no error here: the "all players" box, !war or !insanity may be what
+ * the admin wants. */
+static void UI_VgAdmin_FunOpen(void)
+{
+	UI_VgAdmin_BuildRows();
+	if (uiVgAdm.selRow >= 0 && uiVgAdm.selRow < uiVgAdm.numRows)
+	{
+		trap_Cvar_Set("ui_vg_adm_funtarget", va("#%d  %s", uiVgAdm.rows[uiVgAdm.selRow].slot, uiVgAdm.rows[uiVgAdm.selRow].name));
+	}
+	else
+	{
+		trap_Cvar_Set("ui_vg_adm_funtarget", __("no player selected"));
+	}
+	UI_VgAdmin_Send("vgadm_perms");
+}
+
 void UI_VgAdmin_OpenMenu_f(void)
 {
+	/* v0.14.0: "/vg_adminmenu fun" opens the FUN panel directly (bind
+	 * F10 "vg_adminmenu fun"): weapon wars and insanity switches without
+	 * a detour through the player list. Same gates as the menu: the
+	 * level check of UI_VgAdmin_Open; the panel shows greyed buttons
+	 * where the server would refuse. Fixed word only. */
+	if (!Q_stricmp(UI_Argv(1), "fun"))
+	{
+		UI_VgAdmin_FunOpen();
+		UI_VgAdmin_Open("vg_adminfun");
+		return;
+	}
 	UI_VgAdmin_Open("vg_admin");
 }
 
@@ -1288,21 +1385,7 @@ void UI_VgAdmin_Script(char **args)
 	/* ---- v0.13.0 FUN panel (vg_adminfun.menu) ---- */
 	if (!Q_stricmp(action, "funopen"))
 	{
-		/* From the admin menu's FUN button, before it opens the panel:
-		 * the panel's "Target:" line shows the selected player (or a
-		 * hint), and the flags are asked for again so the buttons
-		 * match the server right now. No selection is no error here:
-		 * the "all players" box may be what the admin wants. */
-		UI_VgAdmin_BuildRows();
-		if (uiVgAdm.selRow >= 0 && uiVgAdm.selRow < uiVgAdm.numRows)
-		{
-			trap_Cvar_Set("ui_vg_adm_funtarget", va("#%d  %s", uiVgAdm.rows[uiVgAdm.selRow].slot, uiVgAdm.rows[uiVgAdm.selRow].name));
-		}
-		else
-		{
-			trap_Cvar_Set("ui_vg_adm_funtarget", __("no player selected"));
-		}
-		UI_VgAdmin_Send("vgadm_perms");
+		UI_VgAdmin_FunOpen();
 		return;
 	}
 	if (!Q_stricmp(action, "fundenied"))
@@ -1319,6 +1402,66 @@ void UI_VgAdmin_Script(char **args)
 		{
 			UI_VgAdmin_Note(__("Not allowed at your admin level."));
 		}
+		return;
+	}
+	if (!Q_stricmp(action, "wardenied"))
+	{
+		/* v0.14.0: greyed twin of a WEAPON WAR / INSANITY button. */
+		if (!uiVgAdm.warFun)
+		{
+			UI_VgAdmin_Note(__("Off: needs vg_fun 1 on this server."));
+		}
+		else
+		{
+			UI_VgAdmin_Note(__("Not allowed at your admin level."));
+		}
+		return;
+	}
+	if (!Q_stricmp(action, "war") || !Q_stricmp(action, "ins"))
+	{
+		/* v0.14.0 "uiScript vgAdmin war <mode>" / "ins <switch>": the
+		 * word is looked up in the server's own tables (bg_vg_funwar.c)
+		 * and the canonical name from the table is sent, never the menu
+		 * text. A switch toggles: "on" if the last state from the server
+		 * says it is off, else "off". The server checks permission,
+		 * vg_fun and the whitelist again (g_vg_fun_warcmds.c) and sends
+		 * the new state back (vgadm_war), which moves the green frames. */
+		const char *what;
+		qboolean   isWar = !Q_stricmp(action, "war") ? qtrue : qfalse;
+
+		if (!String_Parse(args, &what))
+		{
+			return;
+		}
+		if (isWar)
+		{
+			int known = 0;
+			int mode  = vg_WW_Parse(what, &known);
+
+			if (!known)
+			{
+				return;
+			}
+			Q_strncpyz(raw, va("!war %s", vg_WW_Name(mode)), sizeof(raw));
+		}
+		else
+		{
+			int idx = vg_INS_Find(what);
+
+			if (idx < 0)
+			{
+				return;
+			}
+			Q_strncpyz(raw, va("!insanity %s %s", vg_INS_Get(idx)->name,
+			                   (uiVgAdm.warBits & (1 << idx)) ? "off" : "on"), sizeof(raw));
+		}
+		UI_VgAdmin_Send(raw);
+		/* Echo under LAST RESULTS, like the fun buttons (see there): a
+		 * success is only announced in the chat behind the menu. */
+		UI_VgAdmin_AddOut(va("^5> %s", raw));
+		Q_strncpyz(uiVgPanel.lastCmd, isWar ? "war" : "insanity", sizeof(uiVgPanel.lastCmd));
+		uiVgPanel.lastOutTime = uiInfo.uiDC.realTime;
+		UI_VgAdmin_OutChanged();
 		return;
 	}
 	if (!Q_stricmp(action, "fun"))

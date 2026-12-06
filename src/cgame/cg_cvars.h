@@ -186,6 +186,8 @@ extern vmCvar_t mv_sensitivity;
 #endif
 #ifdef FEATURE_EDV
 extern vmCvar_t demo_weaponcam;
+extern vmCvar_t cg_vgMissileCam;   /* VanguardMod fun cameras (cg_vg_funcams.c) */
+extern vmCvar_t cg_vgKillerCam;
 extern vmCvar_t demo_followDistance;
 extern vmCvar_t demo_yawPitchRollSpeed;
 extern vmCvar_t demo_lookat;

@@ -538,10 +538,14 @@ clamped where they are read.
 | `vg_fun_shove_cooldown` | 500 | 100..5000 | ms between two shoves of the same player |
 | `vg_fun_goomba` | 0 | 0/1 | Goomba stomp: landing on an enemy's head hurts him |
 | `vg_fun_goomba_damage` | 1.0 | 0.1..10 | Damage multiplier (base = fall speed / 10) |
-| `vg_fun_weaponwar` | "" | "", `off`, `panzer`, `sniper`, `rifle`, `knife` | Everyone spawns with only that weapon (+ knife + class tools); `off` = `""` |
-| `vg_fun_weaponwar_ammo_regen` | 0 | 0..300 | Seconds between free clips of the war weapon (0 = off) |
+| `vg_fun_weaponwar` | "" | "", `off`, `panzer`, `sniper`, `rifle`, `knife`; since v0.14.0 also `grenade`, `riflenade`, `flamethrower`, `poison`, `smoke`, `binoculars`, `pliers`, `mortar`, `smg`, `mg`, `pistol` | Everyone spawns with only that weapon (+ knife + class tools); `off` = `""`. See [Weapon wars v0.14.0](#weapon-wars-v0140) |
+| `vg_fun_weaponwar_ammo_regen` | 0 | -1..300 | Seconds between refills of the war weapon. 0 = the mode's default (off for the firearm modes, 5 s for `grenade`, `riflenade`, `poison`), -1 = never |
 | `vg_fun_weaponwar_damage` | 1.0 | 0.1..10 | Damage multiplier for the war weapon |
 | `vg_fun_weaponwar_reload` | 1.0 | 0.1..3.0 | Reload time multiplier for the war weapon (< 1 = faster) |
+| `vg_fun_weaponwar_charge` | 0 | 0, 0.05..1.0 | Charge-time multiplier of the class bar during a war (0.25 = 4x faster). 0 = the mode's default (`binoculars` 0.25, `smoke` 0.5, others 1.0). New in v0.14.0 |
+| `vg_fun_weaponwar_pliers_damage` | 25 | 1..200 | Pliers war: damage of one pliers hit on an enemy. New in v0.14.0 |
+| `vg_fun_weaponwar_pliers_rate` | 500 | 100..2000 | Pliers war: ms between two pliers hits. New in v0.14.0 |
+| `vg_fun_weaponwar_smoke_damage` | 5 | 0..50 | Smoke war: HP per second an enemy loses inside a smoke cloud (0 = plain smoke). New in v0.14.0 |
 | `vg_fun_headshotonly` | 0 | 0/1 | Only headshots hurt players |
 | `vg_fun_instagib` | 0 | 0/1 | Every damaging hit on an enemy kills |
 | `vg_fun_infinitesprint` | 0 | 0/1 | Sprint never drains stamina |
@@ -595,7 +599,8 @@ clamped where they are read.
 ### Weapon wars
 
 - `vg_fun_weaponwar panzer|sniper|rifle|knife` — every player spawns
-  with only that weapon plus the knife. Unknown values switch the war
+  with only that weapon plus the knife. v0.14.0 added eleven more
+  modes, see [Weapon wars v0.14.0](#weapon-wars-v0140). Unknown values switch the war
   off (one warning in the server console). Upper/lower case does not
   matter.
 - Weapons: `panzer` = Panzerfaust (Allies: Bazooka), `sniper` = K43
@@ -1495,6 +1500,196 @@ VG_FunA: pickany spawnfix client=0 weapon=5 -> 3
 
 Always logged (log file): `VG_Drop:`, `VG_AdrenShare:`,
 `VG_ClassSteal:`, `VG_LiveSteal:`.
+
+## Weapon wars, cameras, `!war` and `!insanity` (v0.14.0)
+
+A community request: "war" and "insanity" settings as other mods have
+them, with one admin button per mode. All of it is built on what the
+game already has (stock weapons, the stock missile camera, the engine's
+PVS portal); the only new things are cvars and two admin commands. Like
+every `vg_fun_*` setting it is **off by default and ignored on cup
+servers** (`vg_fun 0`).
+
+### Weapon wars v0.14.0
+
+The modes live in one table (`src/game/bg_vg_funwar.c`) that the
+server, the client's movement prediction and `!war` all read, so a mode
+word means exactly the same everywhere. Mode words are case-insensitive;
+a few aliases are accepted (`mp40`/`thompson` = `smg`, `nades` =
+`grenade`, `rnade` = `riflenade`, `flame` = `flamethrower`, `syringe` =
+`poison`, `arty` = `binoculars`, `luger`/`colt` = `pistol`, `bazooka` =
+`panzer`).
+
+| Mode | Weapon (Axis / Allies) | Rules |
+|---|---|---|
+| `panzer` | Panzerfaust / Bazooka | stays in hand after a shot (v0.10.0) |
+| `sniper` | K43 / Garand with scope | (v0.10.0) |
+| `rifle` | Kar98 / M1 Carbine **without** rifle grenades | (v0.10.0) |
+| `knife` | knife only | (v0.10.0) |
+| `grenade` | hand grenades | 4 grenades for **every** class (the soldier's amount, not the class limit), +1 every 5 s up to 4 |
+| `riflenade` | GPG40 / M7 rifle grenades | the rifle comes without bullets; 5 grenades, +1 every 5 s up to 5. After the last grenade the stock game switches to the (empty) rifle: press weapon-alt to get the launcher back. Given even with `team_riflegrenades 0` (the admin chose the war) |
+| `flamethrower` | flamethrower | 200 fuel (stock) |
+| `poison` | syringe | switches [poison syringes](#poison-syringes) on for this war (every other poison setting stays); every class may poison; 11 syringes, +1 every 5 s |
+| `smoke` | covert-ops smoke grenade | **choking smoke**: enemies of the thrower inside the cloud lose `vg_fun_weaponwar_smoke_damage` HP per second (wall between = safe); class bar 2x faster |
+| `binoculars` | binoculars | **every class** calls artillery with the binoculars (stock: field ops only); class bar 4x faster; the stock team limits (`team_maxArtillery`) stay |
+| `pliers` | pliers **instead of** the knife | a pliers hit on an enemy deals `vg_fun_weaponwar_pliers_damage` every `vg_fun_weaponwar_pliers_rate` ms; building, defusing and repairing work as always |
+| `mortar` | mortar | stays in hand after a shot (stock: switches away when empty) |
+| `smg` | MP40 / Thompson | |
+| `mg` | mobile MG42 / Browning | |
+| `pistol` | Luger / Colt | covert ops still get the silencer |
+
+Common rules (unchanged from v0.10.0): the change applies at the next
+spawn; classes stay selectable and keep health, skills, charge bar and
+the class tools that keep a map playable (pliers, dynamite, syringe,
+adrenaline, med packs, ammo packs); everything else that kills is
+removed. `_damage` scales only the war weapon's damage (pliers: the
+pliers hit, binoculars: the artillery, smoke: the choking, poison: the
+poison ticks), `_reload` its reload time, `_ammo_regen` its refill.
+
+**Why any class can hold any weapon:** in ETLegacy the player
+animations are per weapon type in one shared animation script, not per
+class, and the charge-bar checks key off the weapon's skill (panzer =
+soldier bar, smoke = covert ops bar), not off the class. The three
+real class checks a war needs are hooked: binocular artillery (field
+ops only in stock), the poison syringe and the pliers damage. Dropped
+weapons follow the stock pickup rules (a class may only pick up its own
+primary weapons unless `vg_fun_pickany` is on).
+
+**Charge:** `vg_fun_weaponwar_charge` (0 = mode default) makes the class
+charge bar fill faster during a war, for every class tool (a medic in a
+binocular war gets his med packs back faster too). Server-side, the same
+networked value `vg_fun_nocharge` uses, so the client needs no
+prediction change.
+
+**Pliers and smoke kills:** the pliers hit is credited as `MOD_KNIFE`
+("was stabbed by"), the smoke as `MOD_SMOKEBOMB`: a new means of death
+would have to be mirrored in every table of the game (client, Lua,
+Omni-bot, stats), the same reason the goomba stomp reuses `MOD_CRUSH`.
+
+**Bots** (Omni-bot 0.9x, oasis, 7 to 11 bots, 120 s per mode on the
+test rig, kills counted from `games.log`). Bots fight with what they
+hold when Omni-bot treats it as a weapon, and fall back to the knife
+(the "bots only knife" effect) when it does not:
+
+| Mode | Bot behaviour | Kills in 120 s |
+|------|---------------|----------------|
+| `panzer`, `sniper`, `rifle`, `grenade`, `riflenade`, `flamethrower`, `smg`, `mg`, `pistol` | fight normally with the war weapon | 8-17, almost all with the war weapon |
+| `knife` | melee and backstabs | 7 |
+| `binoculars` | call artillery now and then, otherwise knife | 2 artillery, 5 knife |
+| `poison`, `smoke`, `mortar` | do not use syringes, smoke cans or the mortar as weapons (Omni-bot uses them for reviving / cover / map-specific mortar spots): knife only | 3-9, knife |
+| `pliers` | hit enemies with the pliers sometimes (the knife is gone), rarely kill | 0 (the only kills came from a mounted MG) |
+
+So `poison`, `smoke`, `mortar` and `pliers` are wars for humans; with
+bots only they turn into knife fights (or a quiet map with pliers).
+Nothing in the mod can change that: Omni-bot decides which weapon is an
+attack weapon in its own scripts.
+
+**Not available:** a shotgun war and a Venom war need new weapons
+(models, sounds, icons) that ETLegacy does not have. The mode table is
+prepared for them (one row each) once the assets exist.
+
+### Missile cam (rocket and mortar)
+
+`vg_fun_missilecam` (bitmask, default 0): **1** rocket (Panzerfaust /
+Bazooka), **2** mortar shell, **3** both. While your own rocket or shell
+flies, a small picture-in-picture view follows it along its flight path.
+
+- It is ETLegacy's own HUD component **missile camera** (position and
+  size in the HUD editor, top left by default). ETLegacy only shows it
+  with `sv_cheats 1` or in demos; VanguardMod also shows it when the
+  server allows the projectile type. A custom HUD that hides the
+  component hides the cam.
+- Each player can opt out: `cg_vgMissileCam` (client, default 3, same
+  bits; it can only switch off what the server allows).
+- The server keeps the projectile and its surroundings in your
+  snapshot while it flies (one invisible portal entity per watching
+  player, `SVF_PORTAL` + `SVF_SINGLECLIENT`, only while a camera runs
+  and only while at least 128 entity slots are free), so the cam does
+  not go black when the shell leaves your field of view. Not the
+  player flag `SVF_SELF_PORTAL`: the stock engine recurses on it until
+  the server crashes.
+
+### Killer cam
+
+`vg_fun_killercam 1` (default 0) with `vg_fun_killercam_time` seconds
+(1..10, default 3): after you are killed by another player your view
+switches to a chase camera behind and slightly above your killer for
+that time, with the banner **KILLER CAM: name**. It ends early when you
+are revived, go to limbo or start following someone.
+
+- The server sends you the killer's surroundings during that window
+  (same PVS portal as the missile cam), so the killer is visible even
+  behind walls.
+- **Fallback, decided:** if the killer is not in your snapshot anyway
+  (he disconnected, or an older server without the portal), there is
+  nothing to film. A frozen picture of where he was a moment ago would
+  be a wrong picture, so the normal death view stays and the banner only
+  says **Killed by name**.
+- Opt-out: `cg_vgKillerCam 0` (client, default 1).
+- Fun mode only. While dead you see for a few seconds what your killer
+  sees around him; that is the point of a killer cam.
+
+### `!war` and `!insanity`
+
+| Command | Permission (letter) | What it does |
+|---|---|---|
+| `!war` | `war` (`X`) | shows the running war and all mode words |
+| `!war <mode\|off>` | `war` (`X`) | sets `vg_fun_weaponwar` (from the next spawn), announces it |
+| `!insanity` | `insanity` (`N`) | lists the switches with their state |
+| `!insanity <name>` | `insanity` (`N`) | shows one switch |
+| `!insanity <name> <0\|1>` | `insanity` (`N`) | switches it (also `on/off`, `an/aus`), announces it |
+
+The switches (`!insanity` names; aliases in brackets) and what they set:
+
+| Name | Cvar | On sets |
+|---|---|---|
+| `instantspawn` (`spawn`) | `vg_fun_instantspawn` | 1 |
+| `ammo` (`unlimitedammo`) | `vg_fun_infiniteammo` | 3 (reserve and clip) |
+| `nocharge` (`unlimitedcharge`) | `vg_fun_nocharge` | 1 |
+| `mortarcam` | `vg_fun_missilecam` | bit 2 |
+| `rocketcam` (`panzercam`) | `vg_fun_missilecam` | bit 1 |
+| `guided` | `vg_fun_rocket_guided` | 1 (switching it off leaves homing alone) |
+| `homing` | `vg_fun_rocket_guided` | 2 |
+| `dogtags` | `vg_fun_dogtags` | 1 |
+| `poison` | `vg_fun_poison` | 1 |
+| `killerhp` (`attackerhealth`) | `vg_fun_killerhp` | bit 1 (the killer's health) |
+| `kick` (`kickdynamite`) | `vg_fun_kick` | bits 16 + 64 (unarmed and armed dynamite; the other kick bits stay) |
+| `killercam` | `vg_fun_killercam` | 1 |
+
+- **Whitelist:** the commands can only set the cvars of these two
+  tables; no cvar name is ever taken from the admin. All other settings
+  of a feature (damage, delays, ...) stay as the operator configured
+  them.
+- **Gates:** the permission; fun mode (`vg_fun 1`, on a cup server the
+  command refuses with a message); not during the intermission. No
+  `vg_fun_tyranny` needed: these are server settings, like rcon.
+- Every change is announced to all players and written to the admin
+  log. Neither permission is in a default level below `*`.
+- **Map settings:** a change during the map normally replaces the map's
+  value. If the map still decides (the admin wrote the value the cvar
+  already had), the reply says "this map's settings keep ..." instead of
+  pretending success.
+- The admin menu (ESC → ADMIN → FUN) has one button per war mode and per
+  switch, the active ones highlighted.
+
+### Activation (example)
+
+```
+\rcon vg_fun 1
+\rcon map_restart
+\rcon vg_fun_weaponwar smoke
+\rcon vg_fun_missilecam 3
+\rcon vg_fun_killercam 1
+```
+
+### Diagnostic
+
+With `developer 1` the server prints `VG_War: pliers hit ...`,
+`VG_War: smoke tick ...` and `VG_Regen: war ammo ...` lines.
+`vg_funinfo` lists the war and the cams. Unit tests:
+`tests/funwar/run_tests.sh` (mode table, refill/charge maths, the
+`!insanity` whitelist, cameras), `tests/admin/run_tests.sh`
+(permissions).
 
 ## For mappers
 

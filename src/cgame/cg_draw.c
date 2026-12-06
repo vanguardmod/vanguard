@@ -35,6 +35,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
 
 char *Binding_FromName(const char *cvar);
 void Controls_GetConfig(void);
@@ -4408,6 +4409,8 @@ static void CG_Draw2D(void)
 			}
 
 			CG_DrawActiveHud();
+			/* VanguardMod fun mode: killer-cam banner (cg_vg_funcams.c). */
+			CG_VG_FunCams_Draw2D();
 		}
 	}
 	else if (cgs.eventHandling != CGAME_EVENT_NONE)

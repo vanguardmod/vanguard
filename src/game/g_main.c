@@ -4814,6 +4814,14 @@ void G_RunFrame(int levelTime)
 		ClientEndFrame(&g_entities[level.sortedClients[i]]);
 	}
 
+	/* VanguardMod fun mode: weapon-war charge speed-up and the camera
+	 * portal entities (missile / killer cam, g_vg_fun_cams.c). After
+	 * all entities and clients ran, so the projectile and killer
+	 * positions are this frame's; the engine builds the snapshots right
+	 * after G_RunFrame. */
+	vg_FunWeaponWar_Frame();
+	vg_FunCams_Frame();
+
 	CheckWolfMP();
 
 	// see if it is time to end the level

@@ -40,6 +40,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
 #include "cg_vanguard_dev.h"
 
 /*
@@ -1593,6 +1594,11 @@ int CG_CalcViewValues(void)
 
 	cgs.demoCamera.startLean = qfalse;
 #endif
+
+	/* VanguardMod fun mode: killer cam (cg_vg_funcams.c) replaces the
+	 * view origin/angles for a few seconds after the own death. No-op
+	 * unless the server allows it and the player did not opt out. */
+	CG_VG_KillerCam_View();
 
 	// position eye relative to origin
 	AnglesToAxis(cg.refdefViewAngles, cg.refdef_current->viewaxis);
