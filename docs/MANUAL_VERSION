@@ -13,4 +13,4 @@
 # Bump it in the release-prep commit, after the matching manual release
 # is published (docs/RELEASE_PROCESS.md). Final mod tags fail if this
 # release does not exist; rc tags and PR/main CI only warn.
-v0.8.0
+v0.9.0
