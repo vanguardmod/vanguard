@@ -5,6 +5,44 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Server banners and level editor in the admin menu (planned for v0.16.0)
+
+Details in `docs/ADMIN.md` ("Server banners", "Level editor").
+
+- **Server banners:** rotating messages the server shows by itself, in
+  the chat, as a centre print, in the top banner line, as a popup or
+  only in the console. Each banner has conditions (warmup / match /
+  intermission, cup or fun mode, team, minimum and maximum players),
+  placeholders (`{hostname}`, `{map}`, `{nextmap}`, `{players}`,
+  `{maxplayers}`, `{version}`, `{time}`) and an optional German text
+  that players with `cl_lang de` get instead. One banner every
+  `vg_banners_interval` seconds (default 90), in file order or at
+  random (`vg_banners_order`). New cvars `vg_banners`,
+  `vg_banners_interval`, `vg_banners_order`, `vg_banners_file`.
+- **`!banner` and the BANNERS page:** list, add, edit, delete, reorder
+  and test banners with `!banner` or on the new BANNERS ... page of the
+  admin menu (`/vg_adminmenu banners`): edit form with colour preview,
+  a mock screen that shows where the banner appears, interval and
+  order. Saved at once to `vg_banners.cfg`, which is also the
+  import/export file. New permission `banner` (letter `d`, part of `*`).
+- **Level editor:** `!level` and the new LEVELS ... page
+  (`/vg_adminmenu levels`) edit the admin levels in the game: rename,
+  greeting, permissions as a check list with readable labels, add and
+  delete levels, see the admins of each level and change their level -
+  also for admins who are offline (`!setlevel #id`). Every change backs
+  `vg_adminlevels.cfg` up, writes it safely and reloads it; a read-only
+  file gives a clear error. New permission `leveledit` (letter `C`),
+  **not** part of `*`: only level 5 of the default file has it, owners
+  of existing servers add it by hand (`flags = * immune leveledit`).
+- **Safety rules (server-side):** an admin edits only levels below his
+  own and cannot grant a permission he lacks; the owner level cannot be
+  deleted or lose permissions while an admin holds it; level 0 and
+  levels still in use cannot be deleted. Every change and every refused
+  attempt is in the admin log with who did what.
+- **Key bindings:** "Admin Banners" and "Admin Levels" in Options →
+  Controls → VANGUARDMOD.
+- **German:** all new replies, menu texts and permission labels.
+
 ### Dog tags in the player stats (planned for v0.15.0)
 
 Only on servers with `vg_fun 1` and `vg_fun_dogtags 1`; everything else

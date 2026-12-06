@@ -276,6 +276,20 @@ bots, difficulty, team balance, humans vs bots) and a **BOTS ...**
 panel in the admin menu, behind the permission `bot` (letter `I`, by
 default only levels 4 and 5), and `!war` / `!insanity` for fun servers
 (permissions `war` / `X` and `insanity` / `N`, by default only `*`).
+Since v0.16.0: **server banners** — rotating messages in chat, centre,
+top line, popup or console, each with its own conditions (game phase,
+cup/fun mode, team, player count), placeholders (`{hostname}`, `{map}`,
+`{nextmap}`, `{players}`, `{maxplayers}`, `{version}`, `{time}`) and an
+optional German text for players with `cl_lang de`; edited with
+`!banner` or the admin menu's **BANNERS ...** page and stored in
+`vg_banners.cfg` (permission `banner`, letter `d`). And a **level
+editor**: `!level` and the **LEVELS ...** page edit names, greetings
+and permissions of `vg_adminlevels.cfg` in the game, show the admins of
+each level and change their level (also offline, `!setlevel #id`); the
+server only lets an admin edit levels below his own and grant what he
+has himself, keeps the owner level intact, backs the file up and
+reloads it (permission `leveledit`, letter `C`, not part of `*`: by
+default only level 5).
 Players are identified by `guid_sha256` (never the raw GUID); an admin
 can only act on lower levels; ambiguous names are refused, slot numbers
 are exact. First admin: `vg_admin_setlevel <slot> 5` from the server
@@ -290,6 +304,10 @@ console or rcon.
 | `vg_admin_warnexpire` | `1d` | how long a warning counts |
 | `vg_admin_warnlimit` | `0` | warnings until an automatic kick, `0` = never |
 | `vg_admin_historyexpire` | `90d` | how long the name history of a player is kept after his last visit; `perm` = forever, `off` = no history |
+| `vg_banners` | `1` | server banner rotation on/off (v0.16.0) |
+| `vg_banners_interval` | `90` | seconds between two banners (10–3600) |
+| `vg_banners_order` | `0` | `0` = file order, `1` = random without repeat |
+| `vg_banners_file` | `vg_banners.cfg` | the banners file (also the import/export format) |
 
 Design, file formats and security notes: [`docs/ADMIN.md`](docs/ADMIN.md).
 
