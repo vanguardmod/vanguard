@@ -2180,6 +2180,9 @@ typedef struct
 	char strExtra[7][MAX_STRING_TOKENS];
 	char strRank[MAX_STRING_TOKENS];
 	char strSkillz[SK_NUM_SKILLS][MAX_STRING_TOKENS];
+	/* VanguardMod v0.15.0: dog tag line under rank/XP ("" = none: feature
+	 * off or stock server), filled by CG_VgDT_GameStatsTail. */
+	char strVgDogTags[MAX_STRING_TOKENS];
 	int cWeapons;
 	int cSkills;
 	qboolean fHasStats;
@@ -2385,13 +2388,19 @@ typedef struct
 	float lastZ;
 } clientLocation_t;
 
+/* VanguardMod v0.15.0: every count is one higher than upstream's for
+ * the "Soul Collector" dog tag award, the LAST entry of awardNames
+ * (cg_debriefing.c). The server appends its triple to CS_ENDGAME_STATS
+ * only while vg_fun_dogtags is on; without it the parser reads an empty
+ * token there, which yields team 0 (TEAM_FREE) = hidden, so stock
+ * servers and old demos show exactly the stock list. */
 #if defined(FEATURE_RATING) && defined(FEATURE_PRESTIGE)
-#define NUM_ENDGAME_AWARDS     23   ///< total number of endgame awards
+#define NUM_ENDGAME_AWARDS     24   ///< total number of endgame awards (23 stock + Soul Collector)
 #else
 #if defined(FEATURE_RATING) || defined(FEATURE_PRESTIGE)
-#define NUM_ENDGAME_AWARDS     22   ///< total number of endgame awards
+#define NUM_ENDGAME_AWARDS     23   ///< total number of endgame awards (22 stock + Soul Collector)
 #else
-#define NUM_ENDGAME_AWARDS     21   ///< total number of endgame awards
+#define NUM_ENDGAME_AWARDS     22   ///< total number of endgame awards (21 stock + Soul Collector)
 #endif
 #endif
 #define NUMSHOW_ENDGAME_AWARDS 14   ///< number of awards to display that will fit on screen
@@ -2831,6 +2840,13 @@ typedef struct cgs_s
 
 	int scoresCount;
 	char scores[MAX_SCORES_CMDS][MAX_STRING_CHARS];
+
+	/* VanguardMod v0.15.0: dog tag tally per client number from the
+	 * server's "vgdt" command (cg_vg_dogtags.c). In cgs because cgs is
+	 * cleared on every cgame start (map load), the same lifetime as the
+	 * server's per-map tally. */
+	int vgDogTags[MAX_CLIENTS];
+	int vgDogTagsDenied[MAX_CLIENTS];
 } cgs_t;
 
 //==============================================================================

@@ -34,6 +34,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_dogtags.h"   /* VanguardMod: dog tag scoreboard column (v0.15.0) */
 
 char *Binding_FromName(const char *cvar);
 
@@ -702,6 +703,7 @@ static void WM_DrawClientScore_Player(int x, int y, float scaleX, float scaleY, 
 {
 	int drawnIcons  = 0;
 	int playerWidth = 0;
+	int dtWidth     = CG_VgDT_ColumnWidth();   /* VanguardMod: dog tag column, 0 = off */
 
 	if (WM_DrawClientScore_Flag(x, y, fade, ci, score, &maxchars))
 	{
@@ -723,6 +725,14 @@ static void WM_DrawClientScore_Player(int x, int y, float scaleX, float scaleY, 
 	x           += drawnIcons * 12;
 	maxchars    -= drawnIcons * 2;
 
+	/* VanguardMod v0.15.0: the dog tag column takes its width from the
+	 * name column (about three characters at this scale), so the name
+	 * must stop earlier. dtWidth is 0 without the feature = stock. */
+	if (dtWidth)
+	{
+		maxchars -= 3;
+	}
+
 	// draw name
 	CG_Text_Paint_Ext(x, y, scaleX, scaleY, colorWhite, ci->name, 0, maxchars, ITEM_TEXTSTYLE_SHADOWED, FONT_TEXT);
 	maxchars -= CG_Text_Width_Ext(ci->name, scaleX, 0, FONT_TEXT);
@@ -730,7 +740,7 @@ static void WM_DrawClientScore_Player(int x, int y, float scaleX, float scaleY, 
 	WM_DrawClientScore_Medals(x + (CG_drawStrlen(ci->name) * 8 + 8), y, scaleX, scaleY, ci, maxchars);
 
 	x -= playerWidth;
-	x += INFO_PLAYER_WIDTH;
+	x += INFO_PLAYER_WIDTH - dtWidth;   /* VanguardMod: name column narrower by the dog tag column */
 
 	// add the extra room here
 	if (cg_gameType.integer != GT_WOLF_LMS && !livesleft)
@@ -758,6 +768,16 @@ static void WM_DrawClientScore_Player(int x, int y, float scaleX, float scaleY, 
 	// subtract distance from border
 	// everything is aligned right from here onwards
 	x -= 5;
+
+	/* VanguardMod v0.15.0: dog tags collected this map, right-aligned
+	 * like every column from here on; between class/rank and XP, where
+	 * the width taken from the name column above is given back, so XP,
+	 * ping and lives stay exactly where they are in the stock layout. */
+	if (dtWidth)
+	{
+		x += dtWidth;
+		CG_Text_Paint_RightAligned_Ext(x, y, scaleX, scaleY, colorWhite, va("%i", CG_VgDT_Collected(score->client)), 0, 0, ITEM_TEXTSTYLE_SHADOWED, FONT_TEXT);
+	}
 
 	if (cg_gameType.integer == GT_WOLF_LMS)
 	{
@@ -1075,7 +1095,7 @@ static int WM_TeamScoreboard(int x, int y, team_t team, float fade, int maxrows,
 
 	// draw player info headings
 	CG_Text_Paint_Ext(tempx, y + 13, 0.24f, 0.28f, colorWhite, CG_TranslateString("Name"), 0, 0, ITEM_TEXTSTYLE_SHADOWED, FONT_TEXT);
-	tempx += INFO_PLAYER_WIDTH;
+	tempx += INFO_PLAYER_WIDTH - CG_VgDT_ColumnWidth();   /* VanguardMod: room for the dog tag column */
 
 	// add some extra space when not showing lives in non-LMS
 	if (cg_gameType.integer != GT_WOLF_LMS && !livesleft)
@@ -1089,6 +1109,25 @@ static int WM_TeamScoreboard(int x, int y, team_t team, float fade, int maxrows,
 	// subtract distance from border
 	// everything is aligned right from here onwards
 	tempx -= 5;
+
+	/* VanguardMod v0.15.0: dog tag column heading (see the row code). A
+	 * translation may be longer than the column ("Marken"); it may grow
+	 * to the left over the gap after "C R" (9 px), and is scaled down
+	 * beyond that so it never runs into the class/rank heading. */
+	if (CG_VgDT_ColumnWidth())
+	{
+		const char *dtLabel = __("Tags");   /* __ = CG_TranslateString, the form the extractor reads */
+		float      dtScaleX = 0.24f;
+		int        dtMax    = CG_VgDT_ColumnWidth() + 9;
+		int        dtW      = CG_Text_Width_Ext(dtLabel, dtScaleX, 0, FONT_TEXT);
+
+		if (dtW > dtMax && dtW > 0)
+		{
+			dtScaleX = dtScaleX * dtMax / dtW;
+		}
+		tempx += CG_VgDT_ColumnWidth();
+		CG_Text_Paint_RightAligned_Ext(tempx, y + 13, dtScaleX, 0.28f, colorWhite, dtLabel, 0, 0, ITEM_TEXTSTYLE_SHADOWED, FONT_TEXT);
+	}
 
 	if (cgs.gametype == GT_WOLF_LMS)
 	{

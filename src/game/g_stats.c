@@ -33,6 +33,7 @@
  */
 
 #include "g_local.h"
+#include "g_vanguard.h"   /* VanguardMod: vg_FunDT_AppendEndgameAward ("Soul Collector" award) */
 
 #ifdef FEATURE_LUA
 #include "g_lua.h"
@@ -1472,6 +1473,14 @@ void G_BuildEndgameStats(void)
 		}
 	}
 	Q_strcat(buffer, 1024, va("%i %i %i ", best ? bestClientNum : -1, best ? (int)(best->ps.persistant[PERS_SCORE] - best->sess.startxptotal) : 0, best ? best->sess.sessionTeam : TEAM_FREE));
+
+	/* VanguardMod v0.15.0: "Soul Collector" (most dog tags) as one extra
+	 * triple AFTER the stock ones, only while vg_fun_dogtags is on. The
+	 * stock parser reads a fixed number of triples and ignores the rest;
+	 * our cgame reads the extra one (cg_debriefing.c). Computed after
+	 * "Welcome Newbie" on purpose: that award checks hasaward, and a dog
+	 * tag win must not take it away from a newcomer. */
+	vg_FunDT_AppendEndgameAward(buffer, sizeof(buffer));
 
 	trap_SetConfigstring(CS_ENDGAME_STATS, buffer);
 }

@@ -496,6 +496,24 @@ msgstr "Hundemarken sind auf diesem Server aus (Fun-Modus-Feature: vg_fun 1 + vg
 msgid "^3Dog tags this map^7 (collected / denied):"
 msgstr "^3Hundemarken auf dieser Map^7 (eingesammelt / verhindert):"
 
+# v0.15.0: dog tags in the ET player stats (client side: cg_scoreboard.c
+# column heading, cg_vg_dogtags.c weapon-stats line, cg_debriefing.c
+# end-of-match award). "Marken" is short on purpose: the column is
+# narrow (the heading shrinks if it does not fit). "Verhindert" = the
+# word the dog tag messages above use for "denied".
+msgid "Tags"
+msgstr "Marken"
+
+msgid "^3Dog tags: ^7%3d   ^3Denied: ^7%3d\n"
+msgstr "^3Hundemarken: ^7%3d   ^3Verhindert: ^7%3d\n"
+
+# Same line in the +stats panel (cg_info.c), which draws plain text.
+msgid "Dog tags: %3d    Denied: %3d"
+msgstr "Hundemarken: %3d    Verhindert: %3d"
+
+msgid "Soul Collector"
+msgstr "Seelensammler"
+
 msgid "^7You can not play dead as a spectator."
 msgstr "^7Als Zuschauer kannst du dich nicht tot stellen."
 

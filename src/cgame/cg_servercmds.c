@@ -44,6 +44,7 @@
 
 #include "cg_local.h"
 #include "cg_vg_admin.h"   /* VanguardMod admin menu protocol */
+#include "cg_vg_dogtags.h" /* VanguardMod dog tag stats: vgdt command, weapon-stats tail */
 /* VanguardMod: decoder of translatable server texts (docs/I18N.md). */
 #include "../game/bg_vg_i18n.h"
 
@@ -2451,6 +2452,11 @@ void CG_parseWeaponStatsGS_cmd(void)
 	}
 #endif
 
+	/* VanguardMod v0.15.0: optional dog tag tail after the last stock
+	 * field (only while vg_fun_dogtags is on); drawn by CG_GameStatsDraw
+	 * as an extra row under rank/XP. */
+	CG_VgDT_GameStatsTail(&iArg, gs->strVgDogTags, sizeof(gs->strVgDogTags));
+
 #if defined(FEATURE_RATING) && defined(FEATURE_PRESTIGE)
 	if (cgs.skillRating && cgs.gametype != GT_WOLF_STOPWATCH && cgs.gametype != GT_WOLF_LMS)
 	{
@@ -2746,6 +2752,11 @@ void CG_parseWeaponStats_cmd(void(txt_dump) (const char *))
 		txt_dump(va("^2Prestige: ^7%i\n", prestige));
 	}
 #endif
+
+	/* VanguardMod v0.15.0: optional dog tag tail, the LAST arguments the
+	 * server appends (only while vg_fun_dogtags is on). Read here, right
+	 * after the stock fields, so the line sits under rank/XP. */
+	CG_VgDT_WeaponStatsTail(&iArg, txt_dump);
 
 	if (!fFull)
 	{
@@ -3165,6 +3176,13 @@ static void CG_ServerCommand(void)
 	 * see cg_vg_admin.c. Checked before the hash switch so the hash
 	 * table stays upstream's. */
 	if (CG_VgAdmin_ServerCommand(cmd))
+	{
+		return;
+	}
+
+	/* VanguardMod v0.15.0: "vgdt" dog tag counts for the scoreboard
+	 * column (cg_vg_dogtags.c); same pattern as the admin protocol. */
+	if (CG_VgDT_ServerCommand(cmd))
 	{
 		return;
 	}
