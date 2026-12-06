@@ -56,6 +56,20 @@ After your first connection to a VanguardMod server, the .pk3
 will be in the same directory listed in step 3 above. You can
 delete it any time — the server will re-deliver on next connect.
 
+## Old pk3s and the version in the main menu
+
+ETLegacy keeps every pk3 it ever downloaded and, outside a pure
+server (main menu, `sv_pure 0` servers), uses the one whose **name**
+sorts last. Up to v0.15.0 the pk3s were named `vanguard_v0.8.0.pk3`,
+`vanguard_v0.15.0.pk3`, … and `v0.8.0` (or any `v0.9.x`) sorts after
+`v0.15.0` — so an old download made the main menu show the old menus
+and an old version in the corner. Since v0.15.1 the name carries
+zero-padded numbers (`vanguard_v000.015.001.pk3`), which always sorts
+after every older name, so the newest release wins again. If your
+main menu still shows an old version, delete every
+`vanguard_v0.*.pk3` from the folder above (or all `vanguard_*.pk3`;
+the server sends the right one on the next connect).
+
 ## Key bindings (v0.15.0)
 
 VanguardMod's own commands can be bound like every stock key:

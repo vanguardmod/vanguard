@@ -22,8 +22,9 @@ nur den OpenSSH-Client des Runners nutzt: `sftp`, oder einfache
 Aufbau des Webspace (ETLegacy fragt `<sv_wwwBaseURL>/<Ordner>/<Datei>` an):
 
 ```
-<FASTDL_PATH>/vanguard/vanguard_v0.15.0.pk3          Mod (Workflow)
-<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v0.15.0.pk3
+<FASTDL_PATH>/vanguard/vanguard_v000.015.001.pk3     Mod (Workflow; ab v0.15.1 mit Nullen aufgefüllt,
+                                                     ältere Releases: vanguard_v0.15.0.pk3)
+<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v000.015.001.pk3   (nur nach einem macOS-Backfill)
 <FASTDL_PATH>/etmain/<map>.pk3                       eigene Maps (lädt der Owner hoch)
 <FASTDL_PATH>/etmain/maps.txt                        Manifest (Workflow)
 <FASTDL_PATH>/etmain/.maps-cache                     Prüfsummen-Cache (Workflow)
@@ -135,7 +136,8 @@ Keinen dieser Werte je ins Repository, in ein Issue oder ein Log schreiben.
    geplanten `upload`-/`rename`-/`delete`-Zeilen; nichts ändert sich. Dann Actions → `fastdl-maps` → Run workflow mit
    `dry_run` an: das Log zeigt die neue `maps.txt`.
 4. **Echter Lauf**: dieselben beiden ohne `dry_run`. Im Browser prüfen:
-   `https://dl.vanguardmod.com/vanguard/vanguard_<tag>.pk3` lädt herunter,
+   `https://dl.vanguardmod.com/vanguard/<pk3>` lädt herunter (`<pk3>` =
+   `scripts/ci/pk3-name.sh main <tag>`, z. B. `vanguard_v000.015.001.pk3`),
    `https://dl.vanguardmod.com/etmain/maps.txt` listet die Maps.
 5. **Ende zu Ende**: ein Gameserver mit gesetztem `FASTDL_URL`; ein Client
    ohne das pk3 verbindet sich, und die Serverkonsole zeigt

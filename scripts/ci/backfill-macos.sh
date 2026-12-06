@@ -28,7 +28,9 @@
 #   1. Downloads the release's server + client ZIP.
 #   2. Stops (exit 0) if they already carry macOS (either the main pk3
 #      has cgame_mac, or the modules pk3 below is already there).
-#   3. Builds zzz_vanguard_modules_<tag>.pk3 = cgame + ui of EVERY
+#   3. Builds zzz_vanguard_modules_<tag>.pk3 (since v0.15.1 with the
+#      zero-padded tag of scripts/ci/pk3-name.sh, e.g.
+#      zzz_vanguard_modules_v000.015.001.pk3) = cgame + ui of EVERY
 #      platform: the six required platforms are copied byte-for-byte out
 #      of the published main pk3, macOS comes from <mac-dir>.
 #   4. Adds that pk3 to both ZIPs and qagame_mac/tvgame_mac to the server
@@ -59,12 +61,21 @@
 #     cgame/ui from this same pk3, and the pure check matches for
 #     everybody. Servers that do not install it behave exactly as before
 #     (it is never used if the server does not list it on sv_pure 1).
+#   * Known limit of the "zzz_" scheme: a modules pk3 of an OLDER
+#     backfilled release still sorts after the main pk3 of a NEWER one,
+#     so outside sv_pure it would shadow it on a client that kept both.
+#     No release has needed a backfill so far; if one does, its release
+#     note should tell players to delete the modules pk3 after the next
+#     release. (Main pk3s among themselves sort correctly since the
+#     padded names of v0.15.1.)
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/ci/mod-platforms.sh
 . "${SCRIPT_DIR}/mod-platforms.sh"
+# shellcheck source=scripts/ci/pk3-name.sh
+. "${SCRIPT_DIR}/pk3-name.sh"
 
 DRY_RUN=0
 FROM_DIR=""
@@ -92,8 +103,12 @@ WORK="$(cd "${WORK}" && pwd)"
 
 SERVER_ZIP="vanguard-${TAG}-server.zip"
 CLIENT_ZIP="vanguard-${TAG}-client.zip"
-MAIN_PK3="vanguard_${TAG}.pk3"
-MODS_PK3="zzz_vanguard_modules_${TAG}.pk3"
+# pk3 names: zero-padded since v0.15.1 (scripts/ci/pk3-name.sh explains
+# why). A backfill may run for an OLDER release that was published with
+# the plain names; which one applies is decided below from what the
+# published ZIP really contains, not from a hard-coded cut-over version.
+MAIN_PK3="$(vg_pk3_main "${TAG}")"
+MODS_PK3="$(vg_pk3_modules "${TAG}")"
 
 # --- 0. macOS modules present and valid? -------------------------------
 # Same checks as the build leg (name, universal Mach-O, exports, Omni-bot).
@@ -115,6 +130,12 @@ fi
 unzip -q "${ORIG}/${SERVER_ZIP}" -d "${WORK}/server"
 unzip -q "${ORIG}/${CLIENT_ZIP}" -d "${WORK}/client"
 
+if [ ! -f "${WORK}/server/vanguard/${MAIN_PK3}" ] && [ -f "${WORK}/server/vanguard/$(vg_pk3_legacy "${TAG}")" ]; then
+	# Release up to v0.15.0: keep its naming for the modules pk3 too, so
+	# the pair still sorts main -> modules like when it was published.
+	MAIN_PK3="$(vg_pk3_legacy "${TAG}")"
+	MODS_PK3="zzz_vanguard_modules_${TAG}.pk3"
+fi
 SPK3="${WORK}/server/vanguard/${MAIN_PK3}"
 CPK3="${WORK}/client/vanguard/${MAIN_PK3}"
 test -f "${SPK3}" || { echo "::error::${SERVER_ZIP} has no vanguard/${MAIN_PK3}"; exit 1; }
