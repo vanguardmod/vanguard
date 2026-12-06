@@ -38,6 +38,7 @@
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_vanguard.h"        /* VanguardMod: fun-mode hooks - revive sprees (vg_FunC_SpreesRevive), explosives & projectiles (vg_FunB_*), group A pack throwing and adrenaline sharing */
 #include "g_lua.h"
+#include "g_vg_fun_tripmine.h"   /* VanguardMod v0.15.0: trip mine fire + pliers */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -2565,6 +2566,13 @@ gentity_t *Weapon_Engineer(gentity_t *ent)
 	{
 		G_DisarmSatchel(traceEnt, ent);
 	}
+	/* VanguardMod fun mode (v0.15.0): defusing / taking back a trip
+	 * mine works like a landmine's (g_vg_fun_tripmine.c). Only placed
+	 * mines carry this MOD, and only in fun mode. */
+	else if (traceEnt->methodOfDeath == MOD_VG_TRIPMINE && traceEnt->s.eType == ET_MISSILE)
+	{
+		vg_FunTripmine_Pliers(traceEnt, ent);
+	}
 	else if (traceEnt->methodOfDeath == MOD_DYNAMITE)
 	{
 		// During the first-revive stand-up restriction, only dynamite plier interaction is blocked.
@@ -4384,8 +4392,14 @@ weapFireTable_t weapFireTable[] =
     /* VanguardMod v0.14.0: the fun-mode Venom fires plain hitscan
      * bullets like the mobile MG42; spread, damage and MOD_VENOM come
      * from its weaponTable row (bg_misc.c / vg_BG_VenomSync). The array
-     * is indexed by weapon number, so the row must stay last. */
+     * is indexed by weapon number, so every row must sit at its weapon's
+     * index (v0.15.0: the trip mine follows as 57). */
     { WP_VENOM,                Bullet_Fire,                 NULL,                       NULL,               ET_GENERAL,            EF_NONE,                    SVF_NONE,                     CONTENTS_NONE,   TR_LINEAR,      0,                     { { 0, 0, 0 }, { 0, 0, 0 } },                    { { 0, 0, 0 }, { 0, 0, 0 } },                    MASK_SHOT,        0,         0,       0,     0,        0,           },
+    /* VanguardMod v0.15.0: the fun-mode trip mine is placed on a wall
+     * by its own fire function (g_vg_fun_tripmine.c), which builds the
+     * stationary ET_MISSILE itself, so the missile columns stay empty.
+     * Indexed by weapon number: must stay right after the Venom. */
+    { WP_VG_TRIPMINE,          vg_FunTripmine_Fire,         NULL,                       NULL,               ET_MISSILE,            EF_NONE,                    SVF_NONE,                     CONTENTS_CORPSE, TR_STATIONARY,  0,                     { { -6, -6, -6 }, { 6, 6, 6 } },                 { { -6, -6, -6 }, { 6, 6, 6 } },                 0,                0,         0,       0,     0,        0,           },
 };
 // *INDENT-ON*
 

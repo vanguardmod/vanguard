@@ -75,7 +75,8 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   stock "press a key" flow (click or ENTER, BACKSPACE clears, ESC
   cancels, a used key moves over). Lines: Drop Ammo (Magazine)
   (`vg_drop clip`), Drop Weapon, Drop Grenade, Give Adrenaline, Throw
-  Knife, Play Dead, Use (Activate), Active Fun Features, Dog Tags,
+  Knife, Play Dead, Trip Mine (`vg_tripmine`), Use (Activate), Active
+  Fun Features, Dog Tags,
   Killer Cam On/Off, Missile Cam On/Off, Admin Menu, Admin Fun Panel,
   Admin Results, Admin Chat.
 - **Nothing is bound by default**; the Controls menu's DEFAULT leaves
@@ -110,6 +111,35 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
 - **`!war` status reply translated**: "weapon war: smg" now reads
   "Waffenkrieg: MP" for German players, like the announcement already
   did.
+
+### Fun mode: trip mines (draft for v0.15.0)
+
+Off by default, ignored on cup servers, settable by maps; details in
+`docs/VG_FUN_MODE.md` ("Trip mines (v0.15.0)").
+
+- **Trip mines** (`vg_fun_tripmines 1`, also `!insanity tripmines` and
+  a TRIP MINES button in the admin FUN panel): an engineer mounts a
+  small mine on the wall he looks at (weapon bank 6, or the bindable
+  command `vg_tripmine`, then fire). After 2 s of beeping it is armed
+  and a thin wire spans across the corridor to the opposite wall (up
+  to 512 units). An **enemy** who touches the wire hears a click and
+  half a second later the mine explodes like a landmine; teammates
+  never set it off. The owner can take it back and enemy engineers can
+  defuse it with the pliers (4 XP). Kill feed: "X tripped over Y's
+  trip mine" (German "X stolperte über Ys Stolperdraht-Mine").
+- Limits: 2 per player, 6 per team; one mine costs half the charge bar
+  (less with the engineer's level-2 skill). A refused placement (no
+  wall in reach, floor/ceiling, no opposite wall, limit reached) costs
+  nothing and says why, in English or German.
+- Every number is a `vg_fun_tripmines_*` cvar: classes, arm time, wire
+  length, damage, radius, trigger delay, per-player / per-team limits,
+  wire visibility for enemies, charge cost.
+- Mines disappear when their owner leaves or switches team, when the
+  feature is switched off and at map end. Bots never get one.
+- **Assets:** the red / blue rope wire and the selection icon are from
+  the owner's first delivery (credits text follows); the mine model,
+  sounds and HUD icon are stock W:ET stand-ins until VanguardMod's own
+  files arrive, each piece is replaced on its own as soon as it exists.
 
 ## v0.14.0 — Own dog tag and clip models, weapon wars, cameras and bot control (2026-12-06)
 

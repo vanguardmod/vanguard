@@ -35,6 +35,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"   /* VanguardMod: vg_ThrowKnife_Cmd, vg_Link_Cmd for the command table */
+#include "g_vg_fun_tripmine.h"   /* VanguardMod v0.15.0: vg_tripmine */
 #include "../../etmain/ui/menudef.h"
 #include "wolfguard/wg_players.h"   /* VanguardMod v0.9.0: /wg_players, /wg_status */
 
@@ -213,6 +214,11 @@ static const cmd_reference_t aCommandInfo[] =
 	 * Flood-protected: it has its own cooldown, but a toggle spammed
 	 * from a bind should also hit the reliable-command flood limit. */
 	{ "vg_playdead",    CMD_USAGE_NO_INTERMISSION,   qtrue,       qtrue,  vg_PlayDead_Cmd,                     ":^7 Play dead / get up again (fun mode: vg_fun_playdead)"                                  },
+	/* VanguardMod fun mode (v0.15.0): trip mine. The cgame answers it
+	 * itself (weapon select) while the player holds the mine; the server
+	 * only sees it otherwise and explains why (g_vg_fun_tripmine.c).
+	 * Flood protected: every call sends a print back. */
+	{ "vg_tripmine",    CMD_USAGE_NO_INTERMISSION,   qtrue,       qtrue,  vg_FunTripmine_Cmd,                  ":^7 Selects your trip mine or tells you why you have none (fun mode: vg_fun_tripmines)"   },
 	{ "vg_throwknife",  CMD_USAGE_NO_INTERMISSION,   qtrue,       qfalse, vg_ThrowKnife_Cmd,                   ":^7 Throws your knife (fun mode: vg_fun_throwknives)"                                      },
 	/* VanguardMod: link the player to a vanguardmod.com account
 	 * (g_vg_link.c). Any time, intermission included: it does not touch

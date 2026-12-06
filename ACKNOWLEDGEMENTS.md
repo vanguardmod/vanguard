@@ -79,6 +79,22 @@ in [`NOTICE`](NOTICE).
   is wahke's own work, made for VanguardMod and shipped in the mod pk3.
   It is a flat 512x512 image, so the TGA itself is the source.
 
+## Artwork (third-party, credit pending)
+
+- **Trip mine wire and selection icon: source / author to be supplied
+  by the owner** (Quelle / Urheber: wird vom Owner nachgereicht). The
+  fun mode's trip mine (`vg_fun_tripmines`, v0.15.0) ships three
+  files from a partial asset delivery of 2026-12-06, unchanged:
+  [`etmain/gfx/vanguard/tripwire_axis.tga`](etmain/gfx/vanguard/tripwire_axis.tga)
+  and
+  [`etmain/gfx/vanguard/tripwire_allies.tga`](etmain/gfx/vanguard/tripwire_allies.tga)
+  (red / blue rope wire) and
+  [`etmain/icons/iconw_tripmine_1_select.tga`](etmain/icons/iconw_tripmine_1_select.tga)
+  (weapon selection icon). This entry is completed as soon as the
+  owner names the source. Every other trip mine piece (model, sounds,
+  HUD icon) is a stock W:ET / ETLegacy stand-in until VanguardMod's
+  own files exist, see `docs/VG_FUN_MODE.md`.
+
 ## Inspiration (ideas, not code)
 
 These projects influenced our design. We took concepts from public

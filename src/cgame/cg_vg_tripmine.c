@@ -1,0 +1,455 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ *
+ * This file is part of VanguardMod.
+ *
+ * VanguardMod is built on ETLegacy (https://www.etlegacy.com),
+ * which is licensed under GPL-3.0-or-later.
+ *
+ * VanguardMod is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * VanguardMod is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with VanguardMod. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * cg_vg_tripmine.c — cgame side of the fun-mode trip mine (v0.15.0).
+ *
+ * Assets, per piece
+ * -----------------
+ * weapons/tripmine.weap names only stock files; vg_CG_TripmineRegister
+ * swaps single pieces for the owner's files when they exist (table in
+ * bg_vg_tripmine.h). Each file is probed with trap_FS_FOpenFile before
+ * it is registered, so a missing piece never produces a renderer
+ * "default" box or a missing-sound warning.
+ *
+ * Why every sound is played here
+ * ------------------------------
+ * The server only changes the mine's networked timestamps (placed,
+ * armed, triggered, defused); cgame notices the change and plays the
+ * sound locally. A server-side EV_GENERAL_SOUND with a .wav path would
+ * make the stock cgame print "cannot find sound script" for every event
+ * (see the throwing knives in docs/VG_FUN_MODE.md), and the beep must
+ * repeat every VG_TM_BEEP_MS for two seconds: 4 events per mine over the
+ * network for something the client can time itself from one number.
+ *
+ * Who sees the wire
+ * -----------------
+ * The mine's own team, spectators (they see everything anyway) and, if
+ * the server allows it (s.modelindex2, vg_fun_tripmines_wire_visible),
+ * the enemy. The mine itself is always drawn: it sits on the wall in
+ * plain view, the wire is the hard part to notice.
+ */
+
+#include "cg_local.h"
+#include "cg_vg_tripmine.h"
+#include "../game/bg_vg_tripmine.h"
+
+/* cg_weapons.c, not in cg_local.h. */
+qboolean CG_CheckCanSwitch(void);
+
+/* Wire widths in world units and the length one texture repeat covers.
+ * The owner's single wire (128x16, thin opaque centre) is drawn 1 unit
+ * wide and repeats every 8 units (keeps its 8:1 aspect). The delivered
+ * team ropes (64x64, rope band across the middle ~40 % of the height)
+ * are drawn 2 units wide and repeat every 2 units (square texels), so
+ * the rope itself is ~0.8 units thick. The stock beam is a 1-unit line
+ * of a mono glow texture, vertex-tinted steel grey. */
+#define VG_CG_TM_WIDTH_SINGLE  1.0f
+#define VG_CG_TM_TILE_SINGLE   8.0f
+#define VG_CG_TM_WIDTH_TEAM    2.0f
+#define VG_CG_TM_TILE_TEAM     2.0f
+#define VG_CG_TM_WIDTH_STOCK   0.8f
+
+static struct
+{
+	qboolean registered;
+	qhandle_t model;          /* world model: own or the stock landmine     */
+	qboolean ownModel;        /* own model: +X out of the wall, tag_wire     */
+	int wireChoice;           /* vg_TM_WireChoice: 0 stock, 1 single, 2 team */
+	qhandle_t wire[3];        /* [0] single or stock, [1] axis, [2] allies   */
+	sfxHandle_t sndPlace;
+	sfxHandle_t sndArm;
+	sfxHandle_t sndTrigger;
+	sfxHandle_t sndDefuse;
+} s_vg_tm;
+
+/*
+ * Per-entity sound state, indexed by entity number. `stamp` is the
+ * mine's placement time (s.time): when a slot is reused by a new mine
+ * the stamp differs and the state starts over, without needing an
+ * "entity removed" callback.
+ */
+typedef struct
+{
+	int stamp;
+	int lastBeep;
+	qboolean placed;
+	qboolean armed;
+	int trigger;              /* the s.effect2Time already clicked for */
+	qboolean defused;
+} vg_cg_tm_state_t;
+
+static vg_cg_tm_state_t s_vg_tm_ent[MAX_GENTITIES];
+
+/**
+ * @brief Does a usable (non-empty) file exist in the search path?
+ */
+static int vg_CG_TM_Exists(const char *path)
+{
+	fileHandle_t f;
+	int          len = trap_FS_FOpenFile(path, &f, FS_READ);
+
+	if (len < 0)
+	{
+		return 0;
+	}
+	trap_FS_FCloseFile(f);
+	return len > 0 ? 1 : 0;
+}
+
+/**
+ * @brief The own sound when installed, else the stock one.
+ */
+static sfxHandle_t vg_CG_TM_Sound(const char *own, const char *stock)
+{
+	return trap_S_RegisterSound(vg_CG_TM_Exists(own) ? own : stock, qfalse);
+}
+
+/**
+ * @brief An icon shader by its TGA path without the extension (the
+ *        renderer adds it), as the .weap parser registers icons.
+ */
+static qhandle_t vg_CG_TM_Icon(const char *tgaPath)
+{
+	char name[MAX_QPATH];
+
+	COM_StripExtension(tgaPath, name, sizeof(name));
+	return trap_R_RegisterShaderNoMip(name);
+}
+
+void vg_CG_TripmineRegister(weaponInfo_t *weaponInfo)
+{
+	int have, rh, rt, oh, ot;
+
+	/* World model (drawn by vg_CG_TripmineDraw and as the third-person
+	 * weapon in the hand). */
+	s_vg_tm.ownModel = vg_CG_TM_Exists(VG_TM_MODEL) ? qtrue : qfalse;
+	if (s_vg_tm.ownModel)
+	{
+		s_vg_tm.model                             = trap_R_RegisterModel(VG_TM_MODEL);
+		weaponInfo->weaponModel[W_TP_MODEL].model = s_vg_tm.model;
+		weaponInfo->missileModel                  = s_vg_tm.model;
+	}
+	else
+	{
+		s_vg_tm.model = weaponInfo->missileModel;   /* the stock landmine from tripmine.weap */
+	}
+
+	/* First-person model: own one on the stock landmine hands. */
+	if (vg_CG_TM_Exists(VG_TM_MODEL_VIEW))
+	{
+		weaponInfo->weaponModel[W_FP_MODEL].model = trap_R_RegisterModel(VG_TM_MODEL_VIEW);
+	}
+
+	/* Icons: the selection icon is used for the kill feed too while
+	 * the own HUD icon is missing (an own icon beats the landmine's:
+	 * the kill feed should say "trip mine" at a glance). */
+	have = vg_CG_TM_Exists(VG_TM_ICON_SELECT);
+	if (have)
+	{
+		weaponInfo->weaponIcon[1] = vg_CG_TM_Icon(VG_TM_ICON_SELECT);
+	}
+	if (vg_CG_TM_Exists(VG_TM_ICON))
+	{
+		weaponInfo->weaponIcon[0] = vg_CG_TM_Icon(VG_TM_ICON);
+	}
+	else if (have)
+	{
+		weaponInfo->weaponIcon[0] = weaponInfo->weaponIcon[1];
+	}
+
+	/* Wire: shader names from etmain/scripts/vanguard_tripmine.shader;
+	 * a shader is only registered when its image exists, so the
+	 * renderer never loads a missing texture. */
+	s_vg_tm.wireChoice = vg_TM_WireChoice(vg_CG_TM_Exists(VG_TM_WIRE_TEX),
+	                                      vg_CG_TM_Exists(VG_TM_WIRE_TEX_AXIS),
+	                                      vg_CG_TM_Exists(VG_TM_WIRE_TEX_ALLIES));
+	switch (s_vg_tm.wireChoice)
+	{
+	case 1:
+		s_vg_tm.wire[0] = trap_R_RegisterShader("vanguard/tripwire");
+		break;
+	case 2:
+		s_vg_tm.wire[1] = trap_R_RegisterShader("vanguard/tripwire_axis");
+		s_vg_tm.wire[2] = trap_R_RegisterShader("vanguard/tripwire_allies");
+		break;
+	default:
+		s_vg_tm.wire[0] = trap_R_RegisterShader("vanguard/tripwire_stock");
+		break;
+	}
+
+	s_vg_tm.sndPlace   = vg_CG_TM_Sound(VG_TM_SND_PLACE, VG_TM_STOCK_PLACE);
+	s_vg_tm.sndArm     = vg_CG_TM_Sound(VG_TM_SND_ARM, VG_TM_STOCK_ARM);
+	s_vg_tm.sndTrigger = vg_CG_TM_Sound(VG_TM_SND_TRIGGER, VG_TM_STOCK_TRIGGER);
+	s_vg_tm.sndDefuse  = vg_CG_TM_Sound(VG_TM_SND_DEFUSE, VG_TM_STOCK_DEFUSE);
+
+	s_vg_tm.registered = qtrue;
+
+	/* One developer line so an operator can see what the client uses. */
+	vg_TM_AssetsSummary(vg_CG_TM_Exists, &rh, &rt, &oh, &ot);
+	if (developer.integer)
+	{
+		CG_Printf("VG_TRIPMINE assets: %d/%d required, %d/%d optional; model %s, wire %s\n", rh, rt, oh, ot,
+		          s_vg_tm.ownModel ? "own" : "stock landmine",
+		          s_vg_tm.wireChoice == 1 ? "own" : (s_vg_tm.wireChoice == 2 ? "team pair" : "stock beam"));
+	}
+}
+
+/**
+ * @brief The wire as one camera-facing quad from a to b, with the
+ *        texture repeated along it (CG_DrawLine draws one stretched
+ *        texture, which smears a rope over 500 units).
+ */
+static void vg_CG_TM_DrawWire(const vec3_t a, const vec3_t b, float width, float tile, qhandle_t shader, const byte rgba[4])
+{
+	polyBuffer_t *pb;
+	vec3_t       dir, diff, side;
+	float        len, s;
+	int          vert, k;
+
+	pb = CG_PB_FindFreePolyBuffer(shader, 4, 6);
+	if (!pb)
+	{
+		return;
+	}
+	VectorSubtract(b, a, dir);
+	len = VectorNormalize(dir);
+	s   = tile > 0.f ? len / tile : 1.f;
+
+	/* Facing the camera at the middle of the wire: from the side it is
+	 * a ribbon of `width`, as thin as a wire can be drawn. */
+	VectorMA(a, len * .5f, dir, diff);
+	VectorSubtract(diff, cg.refdef_current->vieworg, diff);
+	CrossProduct(dir, diff, side);
+	VectorNormalize(side);
+	VectorScale(side, width * .5f, side);
+
+	vert = pb->numVerts;
+	VectorAdd(a, side, pb->xyz[vert + 0]);
+	Vector2Set(pb->st[vert + 0], 0.f, 0.f);
+	VectorSubtract(a, side, pb->xyz[vert + 1]);
+	Vector2Set(pb->st[vert + 1], 0.f, 1.f);
+	VectorAdd(b, side, pb->xyz[vert + 2]);
+	Vector2Set(pb->st[vert + 2], s, 0.f);
+	VectorSubtract(b, side, pb->xyz[vert + 3]);
+	Vector2Set(pb->st[vert + 3], s, 1.f);
+	for (k = 0; k < 4; k++)
+	{
+		Com_Memcpy(pb->color[vert + k], rgba, sizeof(*pb->color));
+	}
+	pb->numVerts = vert + 4;
+
+	pb->indicies[pb->numIndicies++] = (unsigned int)(vert + 2);
+	pb->indicies[pb->numIndicies++] = (unsigned int)(vert + 0);
+	pb->indicies[pb->numIndicies++] = (unsigned int)(vert + 1);
+	pb->indicies[pb->numIndicies++] = (unsigned int)(vert + 1);
+	pb->indicies[pb->numIndicies++] = (unsigned int)(vert + 3);
+	pb->indicies[pb->numIndicies++] = (unsigned int)(vert + 2);
+}
+
+/**
+ * @brief May the local viewer see this mine's wire?
+ */
+static qboolean vg_CG_TM_WireVisible(const entityState_t *s)
+{
+	int team = cg.snap->ps.persistant[PERS_TEAM];
+
+	if (team == TEAM_SPECTATOR || team == s->teamNum)
+	{
+		return qtrue;
+	}
+	return s->modelindex2 ? qtrue : qfalse;
+}
+
+void vg_CG_TripmineDraw(centity_t *cent)
+{
+	entityState_t    *s = &cent->currentState;
+	vg_cg_tm_state_t *st;
+	refEntity_t      re;
+	vec3_t           n, wireStart;
+
+	if (!s_vg_tm.registered || s->number < 0 || s->number >= MAX_GENTITIES)
+	{
+		return;
+	}
+	st = &s_vg_tm_ent[s->number];
+	if (st->stamp != s->time)
+	{
+		Com_Memset(st, 0, sizeof(*st));
+		st->stamp = s->time;
+	}
+
+	/* Defused: one sound, nothing drawn for the short linger. */
+	if (s->effect3Time)
+	{
+		if (!st->defused)
+		{
+			st->defused = qtrue;
+			trap_S_StartSound(cent->lerpOrigin, s->number, CHAN_AUTO, s_vg_tm.sndDefuse);
+		}
+		return;
+	}
+
+	/* Place sound once, only for a fresh mine (not for one that comes
+	 * into view later, e.g. after a respawn or for a late joiner). */
+	if (!st->placed)
+	{
+		st->placed = qtrue;
+		if (cg.time - s->time < 1000)
+		{
+			trap_S_StartSound(cent->lerpOrigin, s->number, CHAN_AUTO, s_vg_tm.sndPlace);
+		}
+		st->lastBeep = cg.time;
+	}
+
+	/* Arming beep every VG_TM_BEEP_MS until armed; a last beep marks
+	 * the moment the wire is live. */
+	if (cg.time < s->effect1Time)
+	{
+		if (cg.time - st->lastBeep >= VG_TM_BEEP_MS)
+		{
+			st->lastBeep = cg.time;
+			trap_S_StartSound(cent->lerpOrigin, s->number, CHAN_AUTO, s_vg_tm.sndArm);
+		}
+	}
+	else if (!st->armed)
+	{
+		st->armed = qtrue;
+		if (cg.time - s->effect1Time < 1000)
+		{
+			trap_S_StartSound(cent->lerpOrigin, s->number, CHAN_AUTO, s_vg_tm.sndArm);
+		}
+	}
+
+	/* The click when someone walked into the wire. */
+	if (s->effect2Time && st->trigger != s->effect2Time)
+	{
+		st->trigger = s->effect2Time;
+		trap_S_StartSound(cent->lerpOrigin, s->number, CHAN_AUTO, s_vg_tm.sndTrigger);
+	}
+
+	/* The mine. The own model faces +X out of the wall (asset
+	 * contract); the stock landmine lies on its back (+Z up), so its +Z
+	 * is turned to face out of the wall. */
+	VectorCopy(s->angles2, n);
+	if (VectorNormalize(n) == 0.f)
+	{
+		return;   /* broken state: nothing sensible to draw */
+	}
+	Com_Memset(&re, 0, sizeof(re));
+	re.hModel = s_vg_tm.model;
+	VectorCopy(s->pos.trBase, re.origin);
+	VectorCopy(re.origin, re.oldorigin);
+	VectorCopy(re.origin, re.lightingOrigin);
+	re.renderfx = RF_MINLIGHT;
+	if (s_vg_tm.ownModel)
+	{
+		vec3_t ang;
+
+		vectoangles(n, ang);
+		AnglesToAxis(ang, re.axis);
+	}
+	else
+	{
+		VectorCopy(n, re.axis[2]);
+		PerpendicularVector(re.axis[0], n);
+		CrossProduct(re.axis[2], re.axis[0], re.axis[1]);
+	}
+	if (re.hModel)
+	{
+		trap_R_AddRefEntityToScene(&re);
+	}
+
+	/* The wire, once armed and if this viewer may see it. */
+	if (cg.time < s->effect1Time || !vg_CG_TM_WireVisible(s))
+	{
+		return;
+	}
+	VectorMA(s->pos.trBase, VG_TM_WIRE_OFS, n, wireStart);
+	if (s_vg_tm.ownModel)
+	{
+		orientation_t tag;
+
+		/* tag_wire of the owner's model, when it has one. */
+		if (trap_R_LerpTag(&tag, &re, "tag_wire", 0) >= 0)
+		{
+			int k;
+
+			VectorCopy(re.origin, wireStart);
+			for (k = 0; k < 3; k++)
+			{
+				VectorMA(wireStart, tag.origin[k], re.axis[k], wireStart);
+			}
+		}
+	}
+
+	{
+		byte rgba[4];
+
+		switch (s_vg_tm.wireChoice)
+		{
+		case 1:
+			rgba[0] = rgba[1] = rgba[2] = rgba[3] = 255;
+			vg_CG_TM_DrawWire(wireStart, s->origin2, VG_CG_TM_WIDTH_SINGLE, VG_CG_TM_TILE_SINGLE, s_vg_tm.wire[0], rgba);
+			break;
+		case 2:
+			rgba[0] = rgba[1] = rgba[2] = rgba[3] = 255;
+			vg_CG_TM_DrawWire(wireStart, s->origin2, VG_CG_TM_WIDTH_TEAM, VG_CG_TM_TILE_TEAM,
+			                  s->teamNum == TEAM_AXIS ? s_vg_tm.wire[1] : s_vg_tm.wire[2], rgba);
+			break;
+		default:
+			/* Steel grey, mostly opaque: subtle but findable. */
+			rgba[0] = 150;
+			rgba[1] = 150;
+			rgba[2] = 160;
+			rgba[3] = 200;
+			vg_CG_TM_DrawWire(wireStart, s->origin2, VG_CG_TM_WIDTH_STOCK, 0.f, s_vg_tm.wire[0], rgba);
+			break;
+		}
+	}
+}
+
+void vg_CG_Tripmine_f(void)
+{
+	/* Holding one: toggle back to the previous weapon, like pressing
+	 * the bank key of the item you already hold would cycle away. */
+	if (cg.snap && CG_WeaponSelectable(WP_VG_TRIPMINE, qfalse))
+	{
+		if (!CG_CheckCanSwitch())
+		{
+			return;
+		}
+		if (cg.weaponSelect == WP_VG_TRIPMINE)
+		{
+			CG_LastWeaponUsed_f();
+		}
+		else
+		{
+			CG_FinishWeaponChange(cg.weaponSelect, WP_VG_TRIPMINE);
+		}
+		return;
+	}
+	/* Not carrying one (feature off, other class, cup mode, dead, ...):
+	 * the server knows why and answers in the player's language. */
+	trap_SendClientCommand("vg_tripmine");
+}

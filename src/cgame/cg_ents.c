@@ -34,6 +34,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_tripmine.h"   /* VanguardMod: fun-mode trip mine drawing (v0.15.0) */
 #include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
 #include "../game/bg_ebs.h"
 
@@ -1244,6 +1245,16 @@ static void CG_Missile(centity_t *cent)
 		s1->weapon = 0;
 	}
 	weapon = &cg_weapons[s1->weapon];
+
+	/* VanguardMod v0.15.0: a placed fun-mode trip mine is a stationary
+	 * missile like the landmine, but drawn with its wire and its own
+	 * sounds (cg_vg_tripmine.c); none of the flying-missile code below
+	 * (trail, missile sound, spin) applies. */
+	if (s1->weapon == WP_VG_TRIPMINE)
+	{
+		vg_CG_TripmineDraw(cent);
+		return;
+	}
 
 	if (s1->weapon == WP_SMOKE_BOMB)
 	{

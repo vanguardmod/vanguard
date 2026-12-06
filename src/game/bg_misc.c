@@ -246,6 +246,32 @@ weaponTable_t weaponTable[WP_NUM_WEAPONS] =
 	 *   weapFile "venom"  weapons/venom.weap, parsed by cgame only when
 	 *                     the asset contract is met (cg_vg_venom.c). */
 	{ WP_VENOM,                ITEM_NONE,                         TEAM_FREE,   SK_HEAVY_WEAPONS,                            WP_NONE,                WP_VENOM,                WP_NONE,  WP_VENOM,             WP_VENOM,             14,    900,   0.9f,       0,           0,           WEAPON_TYPE_MG,                            WEAPON_FIRING_MODE_AUTOMATIC,                                WEAPON_ATTRIBUT_FALL_OFF,                                                                                                                                    0,      0,     "VENOM",               WS_MG42,            qtrue,  qtrue,  300,    1,   150,    3500,      DELAY_LOW,     40,          0,          12,               4000,   800,     2500,            250,            250,             0,                0,              3000.f,   { 14, 6, -4 },    150,               { .5f, .15f },  { .8f, .2f },  "",                "venom",                 0,                                {1, 1},         MOD_VENOM,                MOD_VENOM                },  // WP_VENOM                 // 56   // VanguardMod fun-mode rotary gun
+	/* VanguardMod v0.15.0: the fun-mode trip mine (bg_vg_tripmine.h).
+	 * Built on the WP_LANDMINE row above (same skill, charge bar,
+	 * explosion numbers, disguise rules); the differences:
+	 *   item ITEM_NONE    no map item, no pickup, never dropped (in no
+	 *                     class table, qagame gives it in fun mode only).
+	 *   weapEquiv itself  both teams carry the same item.
+	 *   ONE_SHOT only     not THROWABLE: nothing is thrown, the mine is
+	 *                     put on the wall in front of you, so no grenade
+	 *                     timer and no throw animation path in pmove.
+	 *   useAmmo qfalse    no ammo: the charge bar and the per-player /
+	 *                     per-team limits are the only costs (like the
+	 *                     pliers' "uses 0"), so the HUD shows no count.
+	 *   nextShot 1000     at most one placement per second; the server
+	 *                     refuses (and refunds the charge of) every
+	 *                     invalid one, this only stops key-mashing.
+	 *   splash 250/250    the landmine's, overwritten from
+	 *                     vg_fun_tripmines_damage / _radius when the mine
+	 *                     is placed (g_vg_fun_tripmine.c).
+	 *   chargeTimeCoeff   the landmine's {.5, .33}; pmove replaces it with
+	 *                     vg_TM_ChargeCoeff(vg_fun_tripmines_charge).
+	 *   weapFile          "tripmine": our own weapons/tripmine.weap,
+	 *                     built from stock landmine files; own assets
+	 *                     replace pieces by code (cg_vg_tripmine.c).
+	 *   indexWeaponStat   WS_LANDMINE: the stats protocol has a fixed
+	 *                     weapon list, trip mine kills count as mines. */
+	{ WP_VG_TRIPMINE,          ITEM_NONE,                         TEAM_FREE,   SK_EXPLOSIVES_AND_CONSTRUCTION,              WP_NONE,                WP_VG_TRIPMINE,          WP_NONE,  WP_VG_TRIPMINE,       WP_VG_TRIPMINE,       0,     0,     0,          250,         250,         WEAPON_TYPE_NONE,                          WEAPON_FIRING_MODE_ONE_SHOT,                                 WEAPON_ATTRIBUT_CHARGE_TIME | WEAPON_ATTRIBUT_KEEP_DESGUISE | WEAPON_ATTRIBUT_NEVER_LOST_DESGUISE | WEAPON_ATTRIBUT_FIRE_UNDERWATER,                          0,      0,     "TRIP MINE",           WS_LANDMINE,        qfalse, qfalse, 999,    0,   999,    0,         100,           1000,        0,          0,                0,      0,       0,               250,            250,             0,                0,              0,        { 14, 6, -4 },    0,                 { 0, 0 },       { 0, 0 },      "vg_tripmine",     "tripmine",              SK_ENGINEER_STAMINA,              {.5f, .33f},    MOD_VG_TRIPMINE,          MOD_VG_TRIPMINE          },  // WP_VG_TRIPMINE           // 57   // VanguardMod fun-mode trip mine
 };
 
 /**
@@ -365,6 +391,13 @@ modTable_t modTable[MOD_NUM_MODS] =
 	 * our catalogue: cgame translates them with CG_TranslateString like
 	 * the stock ones (cg_event.c), whose German comes from ETLegacy. */
 	{ MOD_VENOM,                              WP_VENOM,                qfalse,    qfalse,     WEAPON_CLASS_FOR_MOD_NO,        qfalse,      VG_N_("was shredded by"),    VG_N_("'s Venom"),                "killed himself",                        NULL,                                     "MOD_VENOM",                              SK_HEAVY_WEAPONS,                            3.f,             0.f,             {0.f, 0.f, 0.f, 0.f}, qfalse,      "venom",               2,            WS_MG42            },
+	/* VanguardMod v0.15.0: the fun-mode trip mine. Explosive like the
+	 * landmine (splash, no hit regions, explosives XP with the
+	 * landmine's 4 / 3 points), own obituary texts marked with VG_N_
+	 * for our catalogue (cgame translates them with CG_TranslateString).
+	 * The self-kill text covers the owner standing in his own blast when
+	 * an enemy trips the wire (the owner himself never triggers it). */
+	{ MOD_VG_TRIPMINE,                        WP_VG_TRIPMINE,          qfalse,    qtrue,      WEAPON_CLASS_FOR_MOD_EXPLOSIVE, qfalse,      VG_N_("tripped over"),       VG_N_("'s trip mine"),            VG_N_("was caught by his own trip mine"), NULL,                                    "MOD_VG_TRIPMINE",                        SK_EXPLOSIVES_AND_CONSTRUCTION,              4.f,             3.f,             {0.f, 0.f, 0.f, 0.f}, qfalse,      "trip mine",           3,            WS_LANDMINE        },
 };
 
 // *INDENT-ON*

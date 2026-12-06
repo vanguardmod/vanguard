@@ -242,7 +242,7 @@ static void testInsanity(void)
 	int i, n = vg_INS_Count();
 	const vg_ins_feature_t *f;
 
-	check(n == 13, "13 insanity features (venom since v0.14.0)");
+	check(n == 14, "14 insanity features (venom since v0.14.0, tripmines since v0.15.0)");
 	check(vg_INS_Get(-1) == NULL && vg_INS_Get(n) == NULL, "Get bounds");
 
 	/* Whitelist boundary: every feature sets a vg_fun_* cvar, nothing
@@ -272,6 +272,11 @@ static void testInsanity(void)
 	check(vg_INS_Find("venom") >= 0 && !strcmp(vg_INS_Get(vg_INS_Find("venom"))->cvar, "vg_fun_venom")
 	      && vg_INS_Get(vg_INS_Find("venom"))->kind == VG_INS_BOOL
 	      && vg_INS_Get(vg_INS_Find("venom"))->value == 1, "venom switches vg_fun_venom 1");
+	/* v0.15.0: the trip mine switch and its aliases. */
+	check(vg_INS_Find("tripmines") >= 0 && !strcmp(vg_INS_Get(vg_INS_Find("tripmines"))->cvar, "vg_fun_tripmines")
+	      && vg_INS_Get(vg_INS_Find("tripmines"))->kind == VG_INS_BOOL
+	      && vg_INS_Get(vg_INS_Find("tripmines"))->value == 1, "tripmines switches vg_fun_tripmines 1");
+	check(vg_INS_Find("TripMine") == vg_INS_Find("tripmines") && vg_INS_Find("mines") == vg_INS_Find("tripmines"), "aliases tripmine / mines");
 	/* Aliases and case. */
 	check(vg_INS_Find("UnlimitedAmmo") == vg_INS_Find("ammo"), "alias unlimitedammo");
 	check(vg_INS_Find("attackerhealth") == vg_INS_Find("killerhp"), "alias attackerhealth");

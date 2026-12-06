@@ -56,11 +56,13 @@ menuDef {
 
 // Fun mode: actions //
 #define ACTIONS_Y (ITEMS_Y + ITEMS_H + SUBWINDOW_OPTION_Y_PADDING)
-#define ACTIONS_H SUBWINDOW_OPTION_COMPUTE_H(3)
+// v0.15.0: four lines since the trip mine (vg_tripmine) joined.
+#define ACTIONS_H SUBWINDOW_OPTION_COMPUTE_H(4)
 	SUBWINDOW(SUBWINDOW_OPTION_HEADER_X1_START, ACTIONS_Y, SUBWINDOW_OPTION_HEADER_WIDTH_L, ACTIONS_H, _("FUN MODE: ACTIONS"))
 	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 1), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Throw Knife:"), .2, 8, "vg_throwknife", _("Throws your knife\n(only where the server enables vg_fun_throwknives)"))
 	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 2), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Play Dead:"), .2, 8, "vg_playdead", _("Lie down and play dead; press again, jump or fire to get up\n(only where the server enables vg_fun_playdead)"))
-	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 3), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Use (Activate):"), .2, 8, "+activate", _("The stock Use key. Fun mode also uses it to shove, kick grenades,\ndrag bodies and steal uniforms (where the server enables them)"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 3), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Trip Mine:"), .2, 8, "vg_tripmine", _("Engineer: selects the trip mine, again switches back\n(only where the server enables vg_fun_tripmines)"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 4), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Use (Activate):"), .2, 8, "+activate", _("The stock Use key. Fun mode also uses it to shove, kick grenades,\ndrag bodies and steal uniforms (where the server enables them)"))
 
 // Notes //
 #define NOTES_Y (ACTIONS_Y + ACTIONS_H + SUBWINDOW_OPTION_Y_PADDING)

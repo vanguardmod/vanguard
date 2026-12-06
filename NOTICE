@@ -85,6 +85,17 @@ ET: Legacy — https://www.etlegacy.com
   dropped clips (clip/clip_axis.md3, clip_allies.md3; textures derived
   from wahke's own photos), each with its TGA texture. Sources in
   assets-source/dogtag/ and assets-source/clip/.
+  Exception: three files of the fun mode's trip mine (v0.15.0) are
+  third-party artwork delivered by the project owner on 2026-12-06:
+  etmain/gfx/vanguard/tripwire_axis.tga and tripwire_allies.tga (red
+  and blue rope textures of the wire) and
+  etmain/icons/iconw_tripmine_1_select.tga (weapon selection icon).
+  Source / author: to be supplied by the owner (Quelle / Urheber:
+  wird vom Owner nachgereicht). They are shipped unchanged and are not
+  covered by the mod's licence until that credit is filled in. The
+  trip mine's weapon file (etmain/weapons/tripmine.weap) and wire
+  shaders (etmain/scripts/vanguard_tripmine.shader) are VanguardMod's
+  own and use only stock W:ET / ETLegacy files besides these three.
 
 ------------------------------------------------------------------
 

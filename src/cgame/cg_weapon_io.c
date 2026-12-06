@@ -35,6 +35,7 @@
 
 #include "cg_local.h"
 #include "cg_vg_venom.h"   /* VanguardMod: fun-mode Venom asset gate */
+#include "cg_vg_tripmine.h"   /* VanguardMod: fun-mode trip mine pieces (v0.15.0) */
 
 /**
  * @brief Read information for weapon animations (first/length/fps)
@@ -1830,6 +1831,14 @@ void CG_RegisterWeapon(int weaponNum, qboolean force)
 		if (weaponNum == WP_VENOM)
 		{
 			vg_CG_VenomRegisterExtras(weaponInfo);
+		}
+		/* VanguardMod v0.15.0: tripmine.weap holds stock landmine
+		 * pieces only; the owner's files replace them one by one when
+		 * installed, plus wire shader and sounds (cg_vg_tripmine.c).
+		 * Always registered: the trip mine works without own assets. */
+		if (weaponNum == WP_VG_TRIPMINE)
+		{
+			vg_CG_TripmineRegister(weaponInfo);
 		}
 	}
 	else

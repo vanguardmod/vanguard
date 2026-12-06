@@ -104,6 +104,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.13.0 | Play dead, poison syringes, dog tags, wounded players slower ([group D](#play-dead-poison-syringes-dog-tags-hurt-speed-v0130)) | shipped |
 | v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | shipped |
 | v0.14.0 | Own dog tag and clip models, poison vignette, eleven more weapon wars, missile / mortar / killer cams, `!war` / `!insanity`, Venom rotary gun (once its assets are installed) | shipped |
+| v0.15.0 | Trip mines (`vg_fun_tripmines*`): engineers mount a mine on a wall, a wire spans the corridor, enemies set it off, see [Trip mines](#trip-mines-v0150) | in progress |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`): skill carry-over `vg_fun_classmod_carry` done in v0.13.0; max HP per class open | backlog |
 
@@ -1202,7 +1203,9 @@ deliberately **not** map-settable. While it is on, `vg_funinfo` lists
 
 `vg_funtest hurt <victim> <attacker> <damage> [mod]` simulates a hit,
 `vg_funtest kill <slot>` a `/kill`, `vg_funtest show <slot|all>` prints
-health, limbo, gravity, charge bar, clip/reserve and some XP. Made for
+health, limbo, gravity, charge bar, clip/reserve and some XP,
+`vg_funtest tp <slot> <x> <y> <z> [yaw]` teleports a living player
+(v0.15.0, puts bots onto a trip mine wire for the rig test). Made for
 `tests/fun_c/smoke.sh` (bots cannot aim on command); refused without
 `sv_cheats 1`, every use logged (`VG_FunTest:`).
 
@@ -1870,6 +1873,7 @@ The switches (`!insanity` names; aliases in brackets) and what they set:
 | `kick` (`kickdynamite`) | `vg_fun_kick` | bits 16 + 64 (unarmed and armed dynamite; the other kick bits stay) |
 | `killercam` | `vg_fun_killercam` | 1 |
 | `venom` | `vg_fun_venom` | 1 (the soldier's mobile MG becomes the Venom); refused while the Venom's assets are missing, and the listing then says "assets not installed" |
+| `tripmines` (`tripmine`, `mines`) | `vg_fun_tripmines` | 1 (v0.15.0, [trip mines](#trip-mines-v0150)); switching it off removes every placed mine |
 
 The announcement does not print the name column: each switch also has
 a player label (`label` in `vg_ins_features[]`, `src/game/bg_vg_funwar.c`,
@@ -1913,6 +1917,131 @@ With `developer 1` the server prints `VG_War: pliers hit ...`,
 `tests/funwar/run_tests.sh` (mode table, refill/charge maths, the
 `!insanity` whitelist, cameras), `tests/admin/run_tests.sh`
 (permissions).
+
+## Trip mines (v0.15.0)
+
+An engineer mounts a small mine **on the wall he looks at** (short
+reach, 72 units). It **arms** after `vg_fun_tripmines_arm` ms (default
+2 s) with a repeating beep; then a thin **wire** spans along the wall's
+normal across the corridor to the opposite wall (traced, at most
+`vg_fun_tripmines_wire` units, default 512). An **enemy** who touches
+the wire gets a short **click**, after `vg_fun_tripmines_delay` ms
+(default 0.5 s) the mine **explodes** like a landmine (the stock
+landmine blast, `MOD_VG_TRIPMINE` in the kill feed: "X tripped over
+Y's trip mine", German "X stolperte über Ys Stolperdraht-Mine").
+**Teammates never trigger it.** The **owner** can take it back and an
+**enemy engineer** can defuse it with the **pliers** (the stock disarm
+cursor and progress bar; the enemy gets the landmine's 4 XP). Once
+triggered it can no longer be defused.
+
+- **How to place:** the trip mine sits in **weapon bank 6** (with the
+  landmine) and has its own bindable command **`vg_tripmine`**
+  (selects it; again switches back; without it the server answers why).
+  Aim at a wall and fire. The class charge bar pays for it
+  (`vg_fun_tripmines_charge` percent of a full bar, default 50; the
+  engineer's level-2 skill makes it cheaper like the landmine). A
+  refused placement costs nothing and says why (no wall in reach, floor
+  / ceiling, no opposite wall within the wire length, too little room,
+  player or team limit).
+- **Where it holds:** only on world walls (surface normal at most 0.7
+  up or down, so no floors, ceilings or steep slopes), not on sky,
+  movers or other entities. It needs an opposite wall at least 16 units
+  and at most the wire length away.
+- **The blast** is centred on the mine (4 units in front of the wall),
+  with `vg_fun_tripmines_damage` / `_radius` (default 250 / 250, the
+  landmine's numbers). Someone who touches a long wire far away from
+  the mine only gets part of it; cover between him and the mine (a
+  crate, a pillar) blocks it as for every explosion.
+- **Limits:** `vg_fun_tripmines_per_player` (default 2) and
+  `vg_fun_tripmines_per_team` (default 6) live mines.
+- **Gone when:** the owner leaves or changes team, the feature is
+  switched off (`vg_fun_tripmines 0` / `!insanity tripmines 0`), the
+  map ends. Doors: the wire is re-traced four times a second, a closing
+  door shortens it.
+- **Who gets it:** living engineers in a team (class bitmask
+  `vg_fun_tripmines_classes`, default 4 = engineer, same bits as
+  `vg_fun_doublejump_classes`). Not during a weapon war, never on a cup
+  server, never bots (Omni-bot ignores the mine, it does not know it).
+- **Seeing the wire:** the own team and spectators always see the wire
+  (after arming); enemies only with `vg_fun_tripmines_wire_visible 1`
+  (default), with 0 they have to spot the mine on the wall.
+- **Pause:** a paused match freezes arming and a running trigger
+  delay (the remaining time continues after the pause).
+
+Clean-room: only the general idea of a wall-mounted trip-wire mine was
+used; numbers, rules and the weapon file are our own, no code, weapon
+file or asset of another mod.
+
+### Settings
+
+| Cvar | Default | Range | What |
+|---|---|---|---|
+| `vg_fun_tripmines` | 0 | 0/1 | master switch (needs `vg_fun 1`); `!insanity tripmines` |
+| `vg_fun_tripmines_classes` | 4 | 0..31 | classes that get a trip mine (bitmask: 1 soldier, 2 medic, 4 engineer, 8 field ops, 16 covert ops; 0 = all) |
+| `vg_fun_tripmines_arm` | 2000 | 0..10000 | ms from placing to armed (beeping meanwhile) |
+| `vg_fun_tripmines_wire` | 512 | 16..2048 | longest wire in units (the opposite wall must be closer) |
+| `vg_fun_tripmines_damage` | 250 | 1..1000 | blast damage at the mine (landmine: 250) |
+| `vg_fun_tripmines_radius` | 250 | 16..1000 | blast radius (landmine: 250) |
+| `vg_fun_tripmines_delay` | 500 | 0..5000 | ms from the click to the blast |
+| `vg_fun_tripmines_per_player` | 2 | 1..20 | live mines per player |
+| `vg_fun_tripmines_per_team` | 6 | 1..64 | live mines per team |
+| `vg_fun_tripmines_wire_visible` | 1 | 0/1 | enemies see the wire (own team and spectators always do) |
+| `vg_fun_tripmines_charge` | 50 | 0..100 | percent of the class charge bar one mine costs (0 = free) |
+| `vg_fun_tripmines_assets` | (read-only) | text | own asset files found at map start, `have/total` of the required ones |
+
+All are clamped to their range and can be set per map
+([map settings](#for-mappers)).
+
+### Assets and stand-ins (per piece)
+
+Every piece has its own fallback, so the feature works on every
+install today and gets nicer piece by piece as own files arrive
+(server and client check them separately at map start; the client
+uses whatever its mod pk3 contains):
+
+| Piece | Own file (wishlist 3.5) | Stand-in while missing |
+|---|---|---|
+| world model | `models/vanguard/tripmine/tripmine.md3` (+ `tripmine.tga`, optional `tripmine_led.tga`; `tag_wire` = where the wire leaves) | stock landmine model, standing on the wall |
+| first-person model | `models/vanguard/tripmine/v_tripmine.md3` (optional) | stock landmine in the landmine hands |
+| wire | `gfx/vanguard/tripwire.tga` (one neutral wire) | the team-coloured rope pair `tripwire_axis.tga` / `tripwire_allies.tga` (**shipped**), else the stock thin rail beam tinted steel grey |
+| sounds | `sound/vanguard/tripmine/tripmine_place.wav`, `_arm.wav`, `_trigger.wav`, optional `_defuse.wav` | stock W:ET sounds: door lock clunk, grenade timer tick, dry-fire click, item pickup |
+| HUD / kill feed icon | `icons/iconw_tripmine.tga` | the selection icon below, else the landmine icon |
+| selection icon | `icons/iconw_tripmine_1_select.tga` (**shipped**) | landmine selection icon |
+| explosion | (none planned) | stock landmine blast |
+
+Shipped today (owner's partial delivery of 2026-12-06): the rope wire
+pair and the selection icon. Their source / author is still to be
+supplied by the owner (`NOTICE`, `ACKNOWLEDGEMENTS.md`). The rest are
+stand-ins from the stock game.
+
+### Netcode
+
+The mine is a stationary `ET_MISSILE` with `s.weapon WP_VG_TRIPMINE`
+(weapon number 57, appended after the Venom; the stock weapon and
+means-of-death tables are indexed by number, so new rows only go at
+the end). Everything the client needs travels in the entity state:
+wall point, normal (`angles2`), wire end (`origin2`), team, owner,
+placed / armed / triggered / defused times and the wire visibility.
+cgame plays all sounds from those time stamps, so there are no server
+sound events. The charge cost is in pmove (key `vg_fun_tripmines_charge`
+of the `CS_VG_FUN` configstring), so the prediction agrees with the
+server. Clients without the trip mine (older VanguardMod versions)
+never see it: it is only handed out on servers that run this version,
+and every client there downloads the same pk3.
+
+### Diagnostic
+
+- With `developer 1` the server logs `VG_Tripmine: place ...` (wall
+  point, wire end, limits), `refuse client=N reason=R`, `trigger`,
+  `explode`, `defuse`, `remove` and once per map the asset summary;
+  the client logs which own pieces it found.
+- `vg_fun_tripmines_assets` shows the server's asset count.
+- `vg_funtest tp <slot> <x> <y> <z> [yaw]` (rcon, `sv_cheats 1`)
+  teleports a player, for testing a wire with bots.
+- Rules are unit-tested in `tests/tripmine/` (SDK-free
+  `src/game/bg_vg_tripmine.c`): gate, wall and wire verdicts, limits,
+  the segment/box test, who triggers and who may defuse, defuse steps,
+  charge cost, asset list.
 
 ## For mappers
 
@@ -1976,7 +2105,9 @@ The items & classes settings (v0.13.0, `vg_fun_drop*`, `vg_fun_pickany*`,
 `vg_fun_packthrow*`, `vg_fun_adrenshare*`, `vg_fun_classsteal*`,
 `vg_fun_livesteal*`) are allowed as well, and so are the Venom settings
 (v0.14.0, `vg_fun_venom*`; the gun still only works when the server has
-its assets, `vg_fun_venom_available` itself is not a setting).
+its assets, `vg_fun_venom_available` itself is not a setting), and the
+trip mine settings (v0.15.0, `vg_fun_tripmines*` except the read-only
+`vg_fun_tripmines_assets`).
 
 **Never allowed** (refused and logged): `vg_fun` itself (a map can never
 turn a cup server into a fun server), `vg_fun_mapsettings` (the

@@ -35,6 +35,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_tripmine.h"   /* VanguardMod: vg_tripmine command (v0.15.0) */
 #include "cg_vg_admin.h"   /* VanguardMod: !command completion */
 #include "cg_vg_funcams.h" /* VanguardMod: /vg_killercam, /vg_missilecam (key bindings menu) */
 
@@ -3510,6 +3511,9 @@ static consoleCommand_t commands[] =
 	{ "weapalt",                CG_AltWeapon_f               },
 	{ "weapon",                 CG_Weapon_f                  },
 	{ "weaponbank",             CG_WeaponBank_f              },
+	/* VanguardMod v0.15.0: select the fun-mode trip mine (or back), or
+	 * ask the server why there is none (cg_vg_tripmine.c). */
+	{ "vg_tripmine",            vg_CG_Tripmine_f             },
 	{ "fade",                   CG_Fade_f                    },
 
 	{ "mp_QuickMessage",        CG_QuickMessage_f            },

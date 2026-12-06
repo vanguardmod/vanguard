@@ -253,6 +253,22 @@ jobs:
           set -euo pipefail
           tests/venom/run_tests.sh
 
+      - name: Trip mine core tests (gate, placement, wire, trigger, defuse, limits, assets)
+        run: |
+          # The fun-mode trip mine (v0.15.0) keeps its rules in the
+          # SDK-free src/game/bg_vg_tripmine.c, used by qagame, pmove
+          # (charge cost, also predicted by cgame) and cgame: the cvar
+          # table with its clamps, the gate (fun mode, switch, class,
+          # weapon war), which surfaces count as a wall, the wire and
+          # limit verdicts, the segment/box test that decides who
+          # touches the wire, who triggers (enemies only) and who may
+          # defuse (owner or enemy), the defuse steps and the per-piece
+          # asset list with its stock fallbacks. Pinned as C90,
+          # -pedantic -Werror. In-game behaviour: docs/VG_FUN_MODE.md,
+          # "Trip mines".
+          set -euo pipefail
+          tests/tripmine/run_tests.sh
+
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |
           # The admin system's decisions (who may do what to whom,

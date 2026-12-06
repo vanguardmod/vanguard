@@ -853,6 +853,7 @@ static bind_t g_bindings[] =
 	{ "vg_adrenother",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "vg_throwknife",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "vg_playdead",                               -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_tripmine",                               -1,              -1,  -1,              -1,  -1, -1, -1 },   /* v0.15.0 fun trip mine, no default key */
 	{ "vg_funinfo",                                -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "vg_dogtags",                                -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "vg_killercam",                              -1,              -1,  -1,              -1,  -1, -1, -1 },

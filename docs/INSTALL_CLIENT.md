@@ -79,6 +79,7 @@ layouts (`default.cfg` and the left-handed `default_left.cfg`);
 | Give Adrenaline | `vg_adrenother` | `KP_STAR` | server: `vg_fun_adrenshare` bit 2 |
 | Throw Knife | `vg_throwknife` | `MOUSE4` | server: `vg_fun_throwknives` |
 | Play Dead | `vg_playdead` | `KP_SLASH` | server: `vg_fun_playdead` |
+| Trip Mine | `vg_tripmine` | - | server: `vg_fun_tripmines` (engineers by default) |
 | Use (Activate) | `+activate` | stock: `F` (left-handed: `ENTER`) | always (stock key) |
 | Active Fun Features | `vg_funinfo` | `F5` | always |
 | Dog Tags | `vg_dogtags` | `F6` | server: `vg_fun_dogtags` |
