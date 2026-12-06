@@ -5,6 +5,17 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+## v0.13.1 — ESC menu and admin menu fixes (2026-12-06)
+
+> A bug-fix release. The **ADMIN** entry of the ESC menu works with a
+> mouse click again (broken since v0.12.0) and after a menu restart of
+> the client; the logo under the ESC menu shows the whole emblem with
+> the complete "VANGUARDMOD" ribbon; long answers in the admin menu's
+> LAST RESULTS strip wrap instead of being cut off; and admins can no
+> longer move bots to the spectators, which made Omni-bot drop and
+> replace them. No config changes needed. The bundled manual is still
+> v0.9.0 (English and German).
+
 ### Fixes
 
 - **ESC menu logo:** the VanguardMod logo under the ESC menu shows the
@@ -24,8 +35,7 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   drops clicks outside that area. The menu area now includes the admin
   row. Since v0.12.0.
 - **Admin menu after a UI restart:** when the client restarts its menu
-  system while staying on the server (`ui_restart`, newer ET Legacy
-  clients), ADMIN and `/vg_adminmenu` refused with "You have no admin
+  system while staying on the server (for example `ui_restart`), ADMIN and `/vg_adminmenu` refused with "You have no admin
   level on this server." until the next map. The UI now asks the server
   for the level again right away, and an open request made in that
   moment opens the menu as soon as the server confirms the level.

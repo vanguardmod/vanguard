@@ -19,14 +19,14 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.13.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.0)**
-  (2026-12-06): five fun-mode feature groups for public servers
-  (explosives & projectiles, sprees and insanity, admin fun commands
-  with a FUN panel, play dead / poison / dog tags, items & classes), all
-  off by default and ignored on cup servers. No config changes.
-- **Previous:** [v0.12.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.12.0)
-  (2026-12-05): console-free admin panel, ADMIN entry in the ESC menu,
-  exact multi-region hitbox.
+- **Latest release: [v0.13.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.1)**
+  (2026-12-06): bug fixes - the ESC menu's ADMIN entry works with a
+  mouse click again, the complete logo under the ESC menu, wrapped
+  LAST RESULTS in the admin menu, bots can no longer be moved to the
+  spectators. No config changes.
+- **Previous:** [v0.13.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.0)
+  (2026-12-06): five fun-mode feature groups for public servers, all
+  off by default and ignored on cup servers.
 
 ## Download
 
