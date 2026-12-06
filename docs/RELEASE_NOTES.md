@@ -187,6 +187,8 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
 - **`!war` status reply translated**: "weapon war: smg" now reads
   "Waffenkrieg: MP" for German players, like the announcement already
   did.
+- **German scoreboard header**: "Konfiguration" instead of ETLegacy's
+  typo "Konfiguartion" (found in the v0.15.0 release screenshots).
 
 ### Fun mode: trip mines
 
