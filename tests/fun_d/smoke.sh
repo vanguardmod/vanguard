@@ -14,7 +14,8 @@
 #   - play dead: lies down, automatic get-up after _maxtime, cooldown,
 #     everybody stands up when the feature is switched off;
 #   - poison: injection, ticks, non-lethal mode never goes below 1 HP,
-#     medic cooldown, cure by health pack, ends on death;
+#     medic cooldown, cure by health pack, ends on death; the client
+#     signal (STAT_VG_POISONED, "vgflag") follows the poison state;
 #   - dog tags: drop on an enemy kill (none on suicide), collect
 #     ("confirm"), deny by a team mate, lifetime, global cap, removal
 #     when switched off, /vg_dogtags tally;
@@ -133,6 +134,12 @@ wait_log() {
 # state <cl> -> "team health speed playdead poisoned tags denied"
 state() {
 	rcon_raw "vg_fund_test state $1" | sed -n 's/.*state client=[0-9]* team=\([0-9]*\) class=\([0-9]*\) health=\(-\{0,1\}[0-9]*\) speed=\([0-9]*\) playdead=\([01]\) poisoned=\([01]\) tags=\([0-9]*\) denied=\([0-9]*\).*/\1 \2 \3 \4 \5 \6 \7 \8/p' | head -n 1
+}
+# vgflag <cl> -> 1/0: STAT_VG_POISONED in the networked playerState, the
+# signal the client's poison vignette reads (cg_vg_poison.c). Must follow
+# the server's poison state exactly.
+vgflag() {
+	rcon_raw "vg_fund_test state $1" | sed -n 's/.*state client=.* vgflag=\([01]\).*/\1/p' | head -n 1
 }
 
 # --- private basepath: etmain + the mod dir under test
@@ -322,6 +329,7 @@ for _ in $(seq 1 30); do
 done
 if [ -n "${OK}" ]; then
 	pass "poison: medic ${AX} injected ${AL}"
+	[ "$(vgflag "${AL}")" = 1 ] && pass "poison: client flag set while poisoned" || fail "poison: client flag not set"
 	R="$(rcon "vg_fund_test poison ${AX} ${AL}")"
 	expect "$R" "refused" "poison: medic cooldown refuses a second injection"
 	# A bot may kill the victim before the first tick: then wait out the
@@ -341,6 +349,7 @@ if [ -n "${OK}" ]; then
 	M2=$(log_lines)
 	rcon "vg_fund_test cure ${AL} 1" > /dev/null
 	wait_log "$M2" "VG_Poison: end victim=${AL} attacker=${AX} why=(healthpack|died|dead)" 2 && pass "poison: cured by health pack" || fail "poison: cure"
+	[ "$(vgflag "${AL}")" = 0 ] && pass "poison: client flag cleared on cure" || fail "poison: client flag still set after cure"
 	rcon "vg_fun_poison_cure 6" > /dev/null
 	sleep 5.2
 	R="$(rcon "vg_fund_test poison ${AX} ${AL}")"
@@ -351,6 +360,7 @@ if [ -n "${OK}" ]; then
 	if printf '%s' "$R" | grep -q injected && [ "${6:-0}" = 1 ]; then pass "poison: health pack does not cure with _cure 6"; else fail "poison: _cure mask (${R} / $*)"; fi
 	rcon "vg_fund_test kill ${AX} ${AL}" > /dev/null
 	wait_log "$M2" "VG_Poison: end victim=${AL} .*why=(died|dead)" 3 && pass "poison: ends on death" || fail "poison: ends on death"
+	[ "$(vgflag "${AL}")" != 1 ] && pass "poison: client flag cleared on death" || fail "poison: client flag still set after death"
 else
 	fail "poison: no injection"
 fi

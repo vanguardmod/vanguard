@@ -274,6 +274,9 @@ vmCvar_t cg_debugBullets;
 vmCvar_t cg_vanguardDevHitboxes;
 vmCvar_t cg_vanguardDevAlpha;
 vmCvar_t cg_vanguardDevMultibox;
+/* VanguardMod fun mode: strength of the poison screen vignette
+ * (cg_vg_poison.c), 0 = off, 1 = full; the player's own choice. */
+vmCvar_t cg_vg_poisonVignette;
 
 #if defined(FEATURE_RATING) || defined(FEATURE_PRESTIGE)
 // ratings scoreboard
@@ -434,6 +437,7 @@ static cvarTable_t cvarTable[] =
 	{ &cg_vanguardDevHitboxes,                "cg_vanguardDevHitboxes",                "1",           CVAR_ARCHIVE,                 0 },
 	{ &cg_vanguardDevAlpha,                   "cg_vanguardDevAlpha",                   "0.4",         CVAR_ARCHIVE,                 0 },
 	{ &cg_vanguardDevMultibox,                "cg_vanguardDevMultibox",                "1",           CVAR_ARCHIVE,                 0 },
+	{ &cg_vg_poisonVignette,                  "cg_vg_poisonVignette",                  "1",           CVAR_ARCHIVE,                 0 },
 	{ &cg_errorDecay,                         "cg_errordecay",                         "100",         CVAR_CHEAT,                   0 },
 	{ &cg_nopredict,                          "cg_nopredict",                          "0",           CVAR_CHEAT,                   0 },
 	{ &cg_noPlayerAnims,                      "cg_noplayeranims",                      "0",           CVAR_CHEAT,                   0 },

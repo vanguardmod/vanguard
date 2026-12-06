@@ -185,6 +185,9 @@ static uiConsoleCommand_t commands[] =
 	/* v0.14.0: state of the FUN panel's WEAPON WAR / INSANITY rows
 	 * (running war mode, switches that are on). From cgame (vgadm_war). */
 	{ "vgadm_ui_war",  UI_VgAdmin_War_f         },
+	/* v0.14.0 BOTS panel: Omni-bot state for the status line and the
+	 * BOTS button. From cgame (vgadm_bot). */
+	{ "vgadm_ui_bot",  UI_VgAdmin_Bot_f         },
 	{ NULL,            NULL,                    },
 };
 

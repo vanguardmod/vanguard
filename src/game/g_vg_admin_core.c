@@ -246,6 +246,10 @@ static const struct
 	 * N = iNsanity. */
 	{ "war",         'X' },
 	{ "insanity",    'N' },
+	/* v0.14.0 Omni-bot control: 'I' as in "AI players" - the
+	 * upper-case sibling of 'i' (listplayers, the human players), in
+	 * the spirit of b/B, k/K, s/S above. Still free before this. */
+	{ "bot",         'I' },
 	{ "immune",      '!' }
 };
 
@@ -2438,4 +2442,471 @@ const char *vg_AdminDB_KnownName(const vg_admin_db_t *db, const char *id)
 		return r->name;
 	}
 	return "";
+}
+
+/* ------------------------------------------------------------------ */
+/* !bot: Omni-bot control (v0.14.0)                                    */
+/* ------------------------------------------------------------------ */
+
+/* Word tables of the parser: every accepted word maps to one integer.
+ * Lists, not "starts with" matching: "a" must not silently mean
+ * "allies" when an admin meant "axis" (or "auto"). */
+typedef struct
+{
+	const char *word;
+	int        value;
+} vg_admin_botword_t;
+
+static const vg_admin_botword_t vg_admin_botSubs[] =
+{
+	{ "status",       VG_BOT_STATUS     },
+	{ "add",          VG_BOT_ADD        },
+	{ "kick",         VG_BOT_KICK       },
+	{ "kickall",      VG_BOT_KICKALL    },
+	{ "minbots",      VG_BOT_MINBOTS    },
+	{ "min",          VG_BOT_MINBOTS    },
+	{ "maxbots",      VG_BOT_MAXBOTS    },
+	{ "max",          VG_BOT_MAXBOTS    },
+	{ "difficulty",   VG_BOT_DIFFICULTY },
+	{ "diff",         VG_BOT_DIFFICULTY },
+	{ "moveskill",    VG_BOT_MOVESKILL  },
+	{ "balance",      VG_BOT_BALANCE    },
+	{ "balanceteams", VG_BOT_BALANCE    },
+	{ "versus",       VG_BOT_VERSUS     },
+	{ "vs",           VG_BOT_VERSUS     },
+	{ NULL,           0                 }
+};
+
+/* Teams. "auto" only makes sense for add; versus refuses it (see
+ * vg_Admin_BotParse). r/b and red/blue: the !put words admins know. */
+static const vg_admin_botword_t vg_admin_botTeams[] =
+{
+	{ "auto",   VG_BOT_TEAM_AUTO   },
+	{ "any",    VG_BOT_TEAM_AUTO   },
+	{ "0",      VG_BOT_TEAM_AUTO   },
+	{ "axis",   VG_BOT_TEAM_AXIS   },
+	{ "r",      VG_BOT_TEAM_AXIS   },
+	{ "red",    VG_BOT_TEAM_AXIS   },
+	{ "1",      VG_BOT_TEAM_AXIS   },
+	{ "allies", VG_BOT_TEAM_ALLIES },
+	{ "b",      VG_BOT_TEAM_ALLIES },
+	{ "blue",   VG_BOT_TEAM_ALLIES },
+	{ "2",      VG_BOT_TEAM_ALLIES },
+	{ NULL,     0                  }
+};
+
+/* Classes in Omni-bot's numbering (ET_CLASS_SOLDIER = 1 ...). The
+ * one-letter forms are the class initials ET players use. */
+static const vg_admin_botword_t vg_admin_botClasses[] =
+{
+	{ "any",       VG_BOT_CLASS_ANY },
+	{ "random",    VG_BOT_CLASS_ANY },
+	{ "0",         VG_BOT_CLASS_ANY },
+	{ "soldier",   1 },
+	{ "s",         1 },
+	{ "1",         1 },
+	{ "medic",     2 },
+	{ "m",         2 },
+	{ "2",         2 },
+	{ "engineer",  3 },
+	{ "engi",      3 },
+	{ "e",         3 },
+	{ "3",         3 },
+	{ "fieldops",  4 },
+	{ "fops",      4 },
+	{ "f",         4 },
+	{ "4",         4 },
+	{ "covertops", 5 },
+	{ "cvops",     5 },
+	{ "c",         5 },
+	{ "5",         5 },
+	{ NULL,        0 }
+};
+
+static const vg_admin_botword_t vg_admin_botOnOff[] =
+{
+	{ "on",    1 },
+	{ "1",     1 },
+	{ "yes",   1 },
+	{ "true",  1 },
+	{ "off",   0 },
+	{ "0",     0 },
+	{ "no",    0 },
+	{ "false", 0 },
+	{ NULL,    0 }
+};
+
+/* Look a word up in a table: 0 and *value set, or -1. */
+static int vg_admin_botWord(const vg_admin_botword_t *t, const char *w, int *value)
+{
+	for (; t->word; t++)
+	{
+		if (!vg_admin_stricmp(t->word, w))
+		{
+			*value = t->value;
+			return 0;
+		}
+	}
+	return -1;
+}
+
+/* Strict number of argument i, clamped into [lo, hi]. */
+static int vg_admin_botNumber(const vg_admin_args_t *a, int i, int lo, int hi, vg_admin_botreq_t *r)
+{
+	int v;
+
+	if (i >= a->argc)
+	{
+		return VG_BOTERR_MISSING;
+	}
+	if (vg_admin_parseInt(a->argv[i], &v) != 0)
+	{
+		return VG_BOTERR_NUMBER;
+	}
+	r->requested = v;
+	r->value     = v < lo ? lo : (v > hi ? hi : v);
+	r->clamped   = r->value != v;
+	return VG_BOTERR_OK;
+}
+
+int vg_Admin_BotParse(const vg_admin_args_t *a, int first, int maxClients, vg_admin_botreq_t *r)
+{
+	int i = first + 1;   /* first argument after the subcommand */
+	int maxBots;
+	int err;
+
+	memset(r, 0, sizeof(*r));
+	r->sub       = VG_BOT_STATUS;
+	r->targetArg = -1;
+
+	/* "!bot" alone is the status: the harmless default, so a typo-free
+	 * "what is going on" needs no subcommand. */
+	if (first >= a->argc)
+	{
+		return VG_BOTERR_OK;
+	}
+	if (vg_admin_botWord(vg_admin_botSubs, a->argv[first], &r->sub) != 0)
+	{
+		r->sub = VG_BOT_INVALID;
+		return VG_BOTERR_SUB;
+	}
+
+	/* Upper bound of the bot count. Omni-bot's server manager clamps
+	 * MaxBots to MaxPlayers - 1 itself (server_manager.gm MinAndMaxBots);
+	 * clamping here too means the reply names the value that really
+	 * applies. A server with fewer than 2 slots has room for no bot. */
+	maxBots = maxClients - 1;
+	if (maxBots < 0)
+	{
+		maxBots = 0;
+	}
+
+	switch (r->sub)
+	{
+	case VG_BOT_STATUS:
+	case VG_BOT_KICKALL:
+		break;
+
+	case VG_BOT_ADD:
+		r->team = VG_BOT_TEAM_AUTO;
+		r->cls  = VG_BOT_CLASS_ANY;
+		if (i < a->argc)
+		{
+			if (vg_admin_botWord(vg_admin_botTeams, a->argv[i], &r->team) != 0)
+			{
+				return VG_BOTERR_TEAM;
+			}
+			i++;
+		}
+		if (i < a->argc)
+		{
+			if (vg_admin_botWord(vg_admin_botClasses, a->argv[i], &r->cls) != 0)
+			{
+				return VG_BOTERR_CLASS;
+			}
+			i++;
+		}
+		break;
+
+	case VG_BOT_KICK:
+		if (i >= a->argc)
+		{
+			return VG_BOTERR_MISSING;
+		}
+		/* Only the position is kept: the glue resolves the target with
+		 * the normal matcher and puts the SLOT NUMBER into the console
+		 * line, never the typed text. */
+		r->targetArg = i++;
+		break;
+
+	case VG_BOT_MINBOTS:
+	case VG_BOT_MAXBOTS:
+		err = vg_admin_botNumber(a, i++, -1, maxBots, r);
+		if (err != VG_BOTERR_OK)
+		{
+			return err;
+		}
+		break;
+
+	case VG_BOT_DIFFICULTY:
+		err = vg_admin_botNumber(a, i++, VG_BOT_DIFF_MIN, VG_BOT_DIFF_MAX, r);
+		if (err != VG_BOTERR_OK)
+		{
+			return err;
+		}
+		break;
+
+	case VG_BOT_MOVESKILL:
+		err = vg_admin_botNumber(a, i++, VG_BOT_MOVE_MIN, VG_BOT_MOVE_MAX, r);
+		if (err != VG_BOTERR_OK)
+		{
+			return err;
+		}
+		break;
+
+	case VG_BOT_BALANCE:
+		if (i >= a->argc)
+		{
+			return VG_BOTERR_MISSING;
+		}
+		if (vg_admin_botWord(vg_admin_botOnOff, a->argv[i++], &r->value) != 0)
+		{
+			return VG_BOTERR_ONOFF;
+		}
+		break;
+
+	case VG_BOT_VERSUS:
+	{
+		int off;
+
+		if (i >= a->argc)
+		{
+			return VG_BOTERR_MISSING;
+		}
+		/* "off" (or another off-word) ends the mode; otherwise a real
+		 * team - "auto" is no bot team. */
+		if (vg_admin_botWord(vg_admin_botOnOff, a->argv[i], &off) == 0 && off == 0)
+		{
+			r->team = 0;
+			i++;
+			break;
+		}
+		if (vg_admin_botWord(vg_admin_botTeams, a->argv[i], &r->team) != 0 || r->team == VG_BOT_TEAM_AUTO)
+		{
+			return VG_BOTERR_TEAM;
+		}
+		i++;
+		r->value = VG_BOT_RATIO_DEFAULT;
+		r->requested = VG_BOT_RATIO_DEFAULT;
+		if (i < a->argc)
+		{
+			err = vg_admin_botNumber(a, i++, VG_BOT_RATIO_MIN, VG_BOT_RATIO_MAX, r);
+			if (err != VG_BOTERR_OK)
+			{
+				return err;
+			}
+		}
+		break;
+	}
+
+	default:
+		r->sub = VG_BOT_INVALID;
+		return VG_BOTERR_SUB;
+	}
+
+	/* Trailing words are an error, not ignored: "!bot add axis medic
+	 * 5" probably meant something the parser cannot do. */
+	if (i < a->argc)
+	{
+		return VG_BOTERR_EXTRA;
+	}
+	return VG_BOTERR_OK;
+}
+
+/* One console line "bot <word> [n ...]\n" from a word and up to three
+ * integers (count = how many are used). */
+static void vg_admin_botLine(char *out, int size, const char *word, int count, int v1, int v2, int v3)
+{
+	vg_admin_append(out, "bot ", size);
+	vg_admin_append(out, word, size);
+	if (count >= 1)
+	{
+		vg_admin_append(out, " ", size);
+		vg_admin_appendInt(out, v1, size);
+	}
+	if (count >= 2)
+	{
+		vg_admin_append(out, " ", size);
+		vg_admin_appendInt(out, v2, size);
+	}
+	if (count >= 3)
+	{
+		vg_admin_append(out, " ", size);
+		vg_admin_appendInt(out, v3, size);
+	}
+	vg_admin_append(out, "\n", size);
+}
+
+int vg_Admin_BotConsole(const vg_admin_botreq_t *r, char *out, int size)
+{
+	/* The longest text (KICKALL) is 45 bytes; refuse a buffer that
+	 * could truncate a line - a cut "bot minbots -1" would become
+	 * "bot minbots -" or worse. */
+	if (!out || size < 64)
+	{
+		return -1;
+	}
+	out[0] = '\0';
+
+	switch (r->sub)
+	{
+	case VG_BOT_ADD:
+		if (r->team < VG_BOT_TEAM_AUTO || r->team > VG_BOT_TEAM_ALLIES || r->cls < VG_BOT_CLASS_ANY || r->cls > VG_BOT_CLASS_MAX)
+		{
+			return -1;
+		}
+		/* Without team and class Omni-bot picks both itself (its
+		 * OnBotAutoJoin balances the teams). With a class, team 0 is
+		 * Omni-bot's "auto team" (verified on the rig: "addbot 0 3"
+		 * joins the smaller team as an engineer). */
+		if (r->team == VG_BOT_TEAM_AUTO && r->cls == VG_BOT_CLASS_ANY)
+		{
+			vg_admin_botLine(out, size, "addbot", 0, 0, 0, 0);
+		}
+		else
+		{
+			vg_admin_botLine(out, size, "addbot", 2, r->team, r->cls, 0);
+		}
+		return 0;
+
+	case VG_BOT_KICK:
+		/* 0..63 = MAX_CLIENTS; the glue has checked it is a bot. */
+		if (r->value < 0 || r->value > 63)
+		{
+			return -1;
+		}
+		vg_admin_botLine(out, size, "kickbot", 1, r->value, 0, 0);
+		return 0;
+
+	case VG_BOT_KICKALL:
+		/* "kickall" alone is undone within seconds: Omni-bot's server
+		 * manager adds bots again up to minbots/maxbots. Switch both
+		 * off first - the same sequence as the stock vote menu's
+		 * KICK ALL BOTS (ui/ingame_vote_bot.menu). */
+		vg_admin_botLine(out, size, "minbots", 1, -1, 0, 0);
+		vg_admin_botLine(out, size, "maxbots", 1, -1, 0, 0);
+		vg_admin_botLine(out, size, "kickall", 0, 0, 0, 0);
+		return 0;
+
+	case VG_BOT_MINBOTS:
+	case VG_BOT_MAXBOTS:
+		/* 63 = MAX_CLIENTS - 1, the hard ceiling whatever maxClients
+		 * the parser was given. */
+		if (r->value < -1 || r->value > 63)
+		{
+			return -1;
+		}
+		vg_admin_botLine(out, size, r->sub == VG_BOT_MINBOTS ? "minbots" : "maxbots", 1, r->value, 0, 0);
+		return 0;
+
+	case VG_BOT_DIFFICULTY:
+		if (r->value < VG_BOT_DIFF_MIN || r->value > VG_BOT_DIFF_MAX)
+		{
+			return -1;
+		}
+		vg_admin_botLine(out, size, "difficulty", 1, r->value, 0, 0);
+		return 0;
+
+	case VG_BOT_MOVESKILL:
+		if (r->value < VG_BOT_MOVE_MIN || r->value > VG_BOT_MOVE_MAX)
+		{
+			return -1;
+		}
+		vg_admin_botLine(out, size, "moveskill", 1, r->value, 0, 0);
+		return 0;
+
+	case VG_BOT_BALANCE:
+		if (r->value != 0 && r->value != 1)
+		{
+			return -1;
+		}
+		vg_admin_botLine(out, size, "balanceteams", 1, r->value, 0, 0);
+		return 0;
+
+	case VG_BOT_VERSUS:
+		if (r->team == 0)
+		{
+			vg_admin_botLine(out, size, "botwar", 1, -1, 0, 0);
+			return 0;
+		}
+		if ((r->team != VG_BOT_TEAM_AXIS && r->team != VG_BOT_TEAM_ALLIES) || r->value < VG_BOT_RATIO_MIN || r->value > VG_BOT_RATIO_MAX)
+		{
+			return -1;
+		}
+		/* bot team, human team (the other one), bots per human */
+		vg_admin_botLine(out, size, "botwar", 3, r->team, r->team == VG_BOT_TEAM_AXIS ? VG_BOT_TEAM_ALLIES : VG_BOT_TEAM_AXIS, r->value);
+		return 0;
+
+	default:
+		return -1;   /* STATUS needs no console command; INVALID none */
+	}
+}
+
+int vg_Admin_BotKickAllowed(int targetConnected, int targetIsBot)
+{
+	return targetConnected && targetIsBot ? 1 : 0;
+}
+
+int vg_Admin_BotParseState(const char *text, int vals[VG_BOT_STATE_FIELDS])
+{
+	int n = 0;
+
+	if (!text)
+	{
+		return -1;
+	}
+	for (;;)
+	{
+		char tok[16];
+		int  len = 0;
+
+		while (vg_admin_isBlank(*text))
+		{
+			text++;
+		}
+		if (!*text)
+		{
+			break;
+		}
+		while (*text && !vg_admin_isBlank(*text))
+		{
+			if (len >= (int)sizeof(tok) - 1)
+			{
+				return -1;   /* no integer is that long */
+			}
+			tok[len++] = *text++;
+		}
+		tok[len] = '\0';
+		if (n >= VG_BOT_STATE_FIELDS || vg_admin_parseInt(tok, &vals[n]) != 0)
+		{
+			return -1;
+		}
+		n++;
+	}
+	return n == VG_BOT_STATE_FIELDS ? 0 : -1;
+}
+
+int vg_Admin_BotEffectiveCount(int sub, int value, int curMin, int curMax)
+{
+	/* Same order of checks as the gm commands: Omni-bot compares with
+	 * the OTHER value as it is now, not as it will be. */
+	if (sub == VG_BOT_MINBOTS && value > curMax)
+	{
+		return curMax;
+	}
+	if (sub == VG_BOT_MAXBOTS && value < curMin)
+	{
+		return curMin;
+	}
+	return value;
 }

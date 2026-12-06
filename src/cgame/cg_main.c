@@ -1040,6 +1040,11 @@ static void CG_RegisterGraphics(void)
 		cgs.media.viewFlashFire[i] = trap_R_RegisterShader(va("viewFlashFire%i", i + 1));
 	}
 
+	/* VanguardMod fun mode: poison screen vignette (cg_vg_poison.c).
+	 * Registered with the other screen flashes so it is loaded at map
+	 * start, not on the first poisoning (no hitch in a fight). */
+	CG_VG_PoisonInit();
+
 	// cgs.media.smokePuffRageProShader = trap_R_RegisterShader("smokePuffRagePro"); // unused FIXME: remove from shader def
 	cgs.media.shotgunSmokePuffShader = trap_R_RegisterShader("shotgunSmokePuff");
 	cgs.media.bloodTrailShader       = trap_R_RegisterShader("bloodTrail");

@@ -855,6 +855,23 @@ go to the server), `/vg_dogtags` for the tally.
   flash, view kick), plus `_effects` texts and the optional slowdown
   `_slow`. Upside-down view and "can not attack" were left out on
   purpose.
+- **Poison vignette (client):** while poisoned, a green border is drawn
+  around the screen (artwork `gfx/vanguard/poison_vignette.tga`,
+  "Poison vignette: wahke", shader in
+  `etmain/scripts/vanguard_gfx_2d.shader`). It fades in and out in
+  200 ms and pulses gently; spectators following the victim see it too.
+  Drawn over the 3D view but under the HUD (with the stock blood/fire
+  flashes, `CG_DrawFlashBlendBehindHUD`), stretched to the full screen
+  on any aspect ratio, never in the limbo menu, intermission, demo free
+  cam or with `cg_draw2D 0`. Players scale or switch it off with the
+  archived client cvar `cg_vg_poisonVignette` (0..1, default 1).
+  Signal: the server sets `STAT_VG_POISONED` (bit 2 of
+  `stats[STAT_PS_FLAGS]`, free next to the two lean bits, networked as
+  a 16-bit short; masked out of the entityState so other players do not
+  learn who is poisoned). cgame also requires `vg_fun` and
+  `vg_fun_poison` in `CS_VG_FUN`, so a cup server can never show it.
+  Code: `src/cgame/cg_vg_poison.c`, rules in `cg_vg_poison_core.c`
+  (unit test `tests/fun_d/test_cg_vg_poison.c`).
 - Poison damage has no hit point: the multi-region hitbox skips it,
   `vg_fun_headshotonly` blocks it, `vg_fun_instagib` makes the first
   tick lethal. A paused match pauses the poison.
@@ -904,7 +921,8 @@ go to the server), `/vg_dogtags` for the tally.
 drives the features for headless tests with bots (bots never send
 client commands): `playdead <cl>`, `poison <medic> <victim>`,
 `cure <cl> <bit>`, `hp <cl> <hp>`, `kill <attacker> <victim>`,
-`goto <cl> <entnum>`, `state <cl>`, `tags`. It never bypasses the cup
+`goto <cl> <entnum>`, `state <cl>` (ends with `vgflag=`, the client
+signal of the poison), `tags`. It never bypasses the cup
 lock or the toggles. `tests/fun_d/smoke.sh` uses it (by hand: needs a
 server build, the WET assets and Omni-bot).
 

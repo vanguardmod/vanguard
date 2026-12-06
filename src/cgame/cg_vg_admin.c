@@ -168,6 +168,37 @@ static void CG_VgAdmin_War(void)
 	trap_SendConsoleCommand(va("vgadm_ui_war %d %d %d\n", fun, mode, bits));
 }
 
+/* vgadm_bot <13 integers> (v0.14.0, bg_vg_admin_proto.h): the BOTS
+ * panel's state. Every field is range-checked by vg_AdmProto_ParseBot;
+ * a line with one bad field is dropped whole (the panel then keeps the
+ * previous state, and the button its previous look). The UI line is
+ * rebuilt from the validated integers only. */
+static void CG_VgAdmin_Bot(void)
+{
+	const char *fields[VG_ADMPROTO_BOT_FIELDS];
+	char       copies[VG_ADMPROTO_BOT_FIELDS][16];
+	int        vals[VG_ADMPROTO_BOT_FIELDS];
+	int        i;
+
+	if (trap_Argc() != VG_ADMPROTO_BOT_FIELDS + 1)
+	{
+		return;
+	}
+	/* CG_Argv returns one shared buffer: copy each field first. */
+	for (i = 0; i < VG_ADMPROTO_BOT_FIELDS; i++)
+	{
+		Q_strncpyz(copies[i], CG_Argv(i + 1), sizeof(copies[i]));
+		fields[i] = copies[i];
+	}
+	if (vg_AdmProto_ParseBot(fields, vals) != 0)
+	{
+		return;
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_bot %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+	                           vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], vals[6],
+	                           vals[7], vals[8], vals[9], vals[10], vals[11], vals[12]));
+}
+
 /* vgadm_list <first> [<slot>:<level>:<shortid>:<marks> ...] */
 static void CG_VgAdmin_List(void)
 {
@@ -362,6 +393,11 @@ qboolean CG_VgAdmin_ServerCommand(const char *cmd)
 	if (!Q_stricmp(cmd, "vgadm_war"))
 	{
 		CG_VgAdmin_War();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_bot"))
+	{
+		CG_VgAdmin_Bot();
 		return qtrue;
 	}
 	if (!Q_stricmp(cmd, "vgadm_list"))

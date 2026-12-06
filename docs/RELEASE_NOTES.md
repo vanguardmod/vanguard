@@ -37,6 +37,45 @@ in `docs/VG_FUN_MODE.md` ("Weapon wars, cameras, `!war` and
   killer cam). Only these whitelisted cvars can be changed; every
   change is announced and logged; refused on cup servers.
 
+### New
+
+- **Bot control for admins (`!bot`, BOTS panel):** admins can manage
+  the Omni-bots without rcon. `!bot` shows the bots per team, minbots,
+  maxbots, difficulty and the team modes; `!bot add [team] [class]`,
+  `!bot kick <bot>`, `!bot kickall`, `!bot minbots|maxbots <n>`,
+  `!bot difficulty <-1..6>`, `!bot moveskill <0..4>`,
+  `!bot balance on|off` and `!bot versus axis|allies [n] | off` change
+  them. Numbers outside their range are clamped and the reply says so;
+  Omni-bot's own rules (minbots never above maxbots, refilling after a
+  kick) are explained up front. Every change is announced in the chat
+  and written to the admin log. Without Omni-bot the command answers
+  "Omni-bot is not running on this server". Also allowed on cup
+  servers (it is server administration, like `!map`). New permission
+  `bot` (letter `I`), by default only for levels 4 and 5 (`*`); add
+  `bot` to a lower level's `flags` if its admins should manage bots.
+  The admin menu has a **BOTS ...** button (hotkey B) that opens a
+  panel with the status, add bot (team and class), kick selected bot,
+  kick all bots, min/max bots and difficulty with APPLY, team balance
+  and humans vs bots; greyed without the permission or without
+  Omni-bot. English and German.
+- **Poison vignette:** a poisoned player (fun mode, `vg_fun_poison 1`)
+  now sees a green border around the screen while the poison runs. It
+  fades in and out in 200 ms, pulses gently, sits under the HUD (ammo
+  and health stay readable), covers the full width on widescreen and is
+  also shown to spectators who follow the victim. Never in cup mode,
+  the limbo menu, intermission or the demo free cam. Players can scale
+  or switch it off with the new archived client cvar
+  `cg_vg_poisonVignette` (0..1, default 1). Artwork: "Poison vignette:
+  wahke". The server tells the client with a new bit in the player's
+  own playerState (`STAT_VG_POISONED`), which other players do not
+  receive; `vg_fun_poison` is now also published in `CS_VG_FUN`.
+
+### Fixes
+
+- **ESC menu version label:** the red version label under the logo is
+  centred under the logo again; since v0.13.1 it sat about a third of
+  the logo's width too far right. Players and admins.
+
 ## v0.13.1 — ESC menu and admin menu fixes (2026-12-06)
 
 > A bug-fix release. The **ADMIN** entry of the ESC menu works with a

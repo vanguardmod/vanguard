@@ -3840,6 +3840,16 @@ static void CG_DrawFlashBlendBehindHUD(void)
 
 	CG_DrawFlashFire();
 	CG_DrawFlashDamage();
+
+	/* VanguardMod fun mode: green poison vignette (cg_vg_poison.c). Here
+	 * with the stock screen flashes: over the 3D view, under the HUD.
+	 * After the blood flash on purpose: every poison tick is a G_Damage
+	 * hit whose red flash lasts cg_bloodFlashTime (1.5 s) at a 1 s tick
+	 * rate, so the red would sit on the edges for the whole poison and
+	 * turn the green into brown (first rig test). On top, the border
+	 * stays readable as "poisoned" and the red still shows through the
+	 * translucent green, so a tick still reads as a hit. */
+	CG_VG_DrawPoisonVignette();
 }
 
 /**

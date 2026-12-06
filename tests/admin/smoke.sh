@@ -16,6 +16,9 @@
 # !finger (online bot and offline #id), the offline !ban #id (short and
 # full id), !ac, !report, vg_admin_historyexpire off, and the [player]
 # records written back to the database.
+# v0.14.0: !bot (Omni-bot control) - status, whitelist and number
+# checks, clamping, kick (bot only), add, versus, kickall, the
+# minbots/maxbots coupling and the admin log lines.
 #
 # Not part of CI (needs a server build and the original WET assets);
 # run by hand after changing the admin system:
@@ -319,6 +322,70 @@ expect "$R" "vg_admin: kick ok actor=" "games.log copy of the action"
 sleep 1
 N_AFTER=$(rcon '!listplayers' | grep -c "Smoke" || true)
 [ "${N_AFTER}" -eq $((N_BEFORE - 1)) ] && pass "!kick removed the bot" || fail "!kick removed the bot (${N_BEFORE} -> ${N_AFTER})"
+
+# --- v0.14.0: !bot (Omni-bot control). Console rights, so every
+# subcommand is allowed; the replies come back over rcon, the
+# announcements land in the server log. The state (bot count, minbots
+# ...) is read from Omni-bot every 2 s, so the status is polled. The
+# replies keep their colour codes over rcon (^3!bot:^7, ^1Axis^7), so
+# the patterns allow them.
+for _ in $(seq 1 20); do
+	R="$(rcon '!bot')"
+	printf '%s' "$R" | grep -q "bots (Axis" && break
+	sleep 0.5
+done
+expect "$R" "!bot:(\^7)? 2 bots \(Axis [0-9]+, Allies [0-9]+\), 0 human players, 12 slots" "!bot status: counts"
+expect "$R" "minbots .*, maxbots off, difficulty " "!bot status: Omni-bot settings read"
+R="$(rcon '!bot status')"
+expect_not "$R" "usage:" "!bot status: no usage"
+R="$(rcon '!bot script_run quit')"
+expect "$R" "unknown subcommand 'script_run'" "!bot: raw Omni-bot command refused"
+expect "$R" "usage:.*!bot minbots" "!bot: usage after an error"
+R="$(rcon '!bot maxbots 6;quit')"
+expect "$R" "not a number" "!bot: junk after a number refused"
+R="$(rcon '!bot difficulty 9')"
+expect "$R" "9 is outside -1..6, using 6" "!bot difficulty: clamped, and said so"
+expect "$R" "bot difficulty set to 6" "!bot difficulty: announced"
+R="$(rcon '!bot moveskill 4')"
+expect "$R" "move skill set to random" "!bot moveskill 4 = random"
+R="$(rcon '!bot balance off')"
+expect "$R" "team balance switched off" "!bot balance off"
+R="$(rcon "!bot kick ${S_AL}")"
+expect "$R" "SmokeAllies.* was kicked by console" "!bot kick: a bot by slot"
+for _ in $(seq 1 20); do
+	n=$(rcon '!listplayers' | grep -c "SmokeAllies" || true)
+	[ "$n" -eq 0 ] && break
+	sleep 0.5
+done
+[ "$n" -eq 0 ] && pass "!bot kick removed the bot" || fail "!bot kick removed the bot"
+R="$(rcon '!bot kick nosuchbot')"
+expect "$R" "no player matches" "!bot kick: unknown target"
+R="$(rcon '!bot add axis medic')"
+expect "$R" "console.* added a bot \((\^1)?Axis(\^7)?, medic\)" "!bot add axis medic: announced"
+R="$(rcon '!bot versus allies 2')"
+expect "$R" "humans vs bots: bots on (\^4)?Allies(\^7)?, 2 per human" "!bot versus allies 2"
+R="$(rcon '!bot versus off')"
+expect "$R" "humans vs bots switched off" "!bot versus off"
+R="$(rcon '!bot kickall')"
+expect "$R" "all bots were kicked by console" "!bot kickall: announced"
+for _ in $(seq 1 30); do
+	R="$(rcon '!bot')"
+	printf '%s' "$R" | grep -Eq "!bot:(\^7)? 0 bots" && break
+	sleep 0.5
+done
+expect "$R" "!bot:(\^7)? 0 bots" "!bot kickall: no bot left (minbots and maxbots off, no refill)"
+expect "$R" "minbots off, maxbots off" "!bot kickall: minbots and maxbots switched off"
+R="$(rcon '!bot minbots 4')"
+expect "$R" "minbots cannot be higher than maxbots \(off\): using off" "!bot minbots: Omni-bot's maxbots coupling explained"
+ALOG="${HOME_}/vanguard/vg_admin.log"
+A="$(cat "${ALOG}" 2>/dev/null || true)"
+expect "$A" " bot usage actor=\"console\".*args=\"script_run quit\"" "admin log: !bot usage error"
+expect "$A" " bot ok .*args=\"difficulty 6\"" "admin log: !bot difficulty"
+expect "$A" " bot ok .*target=\"SmokeAllies\".*args=\"kick\"" "admin log: !bot kick with target"
+expect "$A" " bot ok .*args=\"add team=1 class=2\"" "admin log: !bot add"
+expect "$A" " bot ok .*args=\"versus team=2 ratio=2\"" "admin log: !bot versus"
+expect "$A" " bot ok .*args=\"kickall\"" "admin log: !bot kickall"
+expect_not "$A" " bot ok .*args=\"status" "admin log: status is not logged"
 
 # --- readconfig + files
 R="$(rcon '!readconfig')"

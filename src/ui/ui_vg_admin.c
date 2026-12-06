@@ -82,6 +82,11 @@ static struct
 	int          warBits;
 	qboolean     warPerm;
 	qboolean     insPerm;
+	/* v0.14.0 BOTS panel: does the level hold "bot" (vgadm_perms), and
+	 * the server's Omni-bot state (vgadm_bot, UIVGB_* indices). */
+	qboolean     botPerm;
+	qboolean     botValid;                   /* a vgadm_bot arrived       */
+	int          bot[VG_ADMPROTO_BOT_FIELDS];
 	/* v0.13.1: menu to open as soon as the server confirms the level
 	 * (see UI_VgAdmin_Open), and the realTime of that request. */
 	char         pendingOpen[32];
@@ -96,6 +101,14 @@ static struct
 
 static void UI_VgAdmin_Send(const char *line);
 static void UI_VgAdmin_Open(const char *menuName);
+static void UI_VgAdmin_BotCvars(void);
+
+/* Field indices of vgadm_bot / uiVgAdm.bot (bg_vg_admin_proto.h). */
+enum
+{
+	UIVGB_ON = 0, UIVGB_BOTS, UIVGB_AXIS, UIVGB_ALLIES, UIVGB_HUMANS, UIVGB_SLOTS,
+	UIVGB_MIN, UIVGB_MAX, UIVGB_DIFF, UIVGB_MOVE, UIVGB_BALANCE, UIVGB_VERSUS, UIVGB_RATIO
+};
 
 /* ------------------------------------------------------------------ */
 /* Admin panel state (v0.12.0)                                         */
@@ -282,6 +295,118 @@ void UI_VgAdmin_War_f(void)
 	UI_VgAdmin_FunCvars();
 }
 
+/* ------------------------------------------------------------------ */
+/* v0.14.0 BOTS panel state                                            */
+/* ------------------------------------------------------------------ */
+
+/* Whether the BOTS panel's buttons are live: the level holds "bot"
+ * AND the server reports Omni-bot as running (vgadm_bot on >= 1).
+ * Cosmetic like every gate of the menu; the server checks both again
+ * on every !bot. */
+static qboolean UI_VgAdmin_BotLive(void)
+{
+	return (uiVgAdm.level > 0 && uiVgAdm.botPerm && uiVgAdm.botValid && uiVgAdm.bot[UIVGB_ON] >= 1) ? qtrue : qfalse;
+}
+
+/* "off" for -1, else the number (a static rotating pair: two values
+ * per status line at most are formatted before use). */
+static const char *UI_VgAdmin_BotCount(int v)
+{
+	static char buf[2][16];
+	static int  idx;
+
+	if (v < 0)
+	{
+		return __("off");
+	}
+	idx = (idx + 1) & 1;
+	Com_sprintf(buf[idx], sizeof(buf[idx]), "%d", v);
+	return buf[idx];
+}
+
+/* Write the BOTS cvars from the two sources (permission from
+ * vgadm_perms, state from vgadm_bot):
+ *   ui_vg_admb_any     1 = live BOTS button / live panel buttons;
+ *   ui_vg_admbot_on    the server's "on" value (0/1/2), for the panel's
+ *                      "not running" line;
+ *   ui_vg_admbot_st1/2 the two status lines, already translated.
+ * A fixed set of non-archived cvars; the texts are built here from the
+ * validated integers, nothing of the server text is copied. */
+static void UI_VgAdmin_BotCvars(void)
+{
+	const int *b = uiVgAdm.bot;
+
+	trap_Cvar_Set("ui_vg_admb_any", UI_VgAdmin_BotLive() ? "1" : "0");
+	trap_Cvar_Set("ui_vg_admbot_on", va("%d", uiVgAdm.botValid ? b[UIVGB_ON] : 0));
+
+	if (!uiVgAdm.botValid || b[UIVGB_ON] == 0)
+	{
+		trap_Cvar_Set("ui_vg_admbot_st1", __("Omni-bot is not running on this server."));
+		trap_Cvar_Set("ui_vg_admbot_st2", "");
+		return;
+	}
+	trap_Cvar_Set("ui_vg_admbot_st1", va(__("Bots: %d (Axis %d, Allies %d)   human players: %d   slots: %d"),
+	                                     b[UIVGB_BOTS], b[UIVGB_AXIS], b[UIVGB_ALLIES], b[UIVGB_HUMANS], b[UIVGB_SLOTS]));
+	if (b[UIVGB_ON] == 1)
+	{
+		trap_Cvar_Set("ui_vg_admbot_st2", __("Reading the Omni-bot settings ..."));
+		return;
+	}
+	{
+		char diff[16];
+		char vs[64];
+
+		if (b[UIVGB_DIFF] < 0)
+		{
+			Q_strncpyz(diff, __("random"), sizeof(diff));
+		}
+		else
+		{
+			Com_sprintf(diff, sizeof(diff), "%d", b[UIVGB_DIFF]);
+		}
+		if (b[UIVGB_VERSUS])
+		{
+			Com_sprintf(vs, sizeof(vs), __("bots on %s, %d per human"),
+			            b[UIVGB_VERSUS] == 1 ? __("Axis") : __("Allies"), b[UIVGB_RATIO]);
+		}
+		else
+		{
+			Q_strncpyz(vs, __("off"), sizeof(vs));
+		}
+		trap_Cvar_Set("ui_vg_admbot_st2", va(__("minbots %s   maxbots %s   difficulty %s   team balance %s   humans vs bots: %s"),
+		                                     UI_VgAdmin_BotCount(b[UIVGB_MIN]), UI_VgAdmin_BotCount(b[UIVGB_MAX]), diff,
+		                                     b[UIVGB_BALANCE] ? __("on") : __("off"), vs));
+	}
+}
+
+void UI_VgAdmin_Bot_f(void)
+{
+	const char *fields[VG_ADMPROTO_BOT_FIELDS];
+	char       copies[VG_ADMPROTO_BOT_FIELDS][16];
+	int        vals[VG_ADMPROTO_BOT_FIELDS];
+	int        i;
+
+	/* cgame validated every field (CG_VgAdmin_Bot); anybody can type
+	 * "vgadm_ui_bot ..." in the console, so check again - the worst a
+	 * typed line can do is change one's own status line and button. */
+	if (trap_Argc() != VG_ADMPROTO_BOT_FIELDS + 1)
+	{
+		return;
+	}
+	for (i = 0; i < VG_ADMPROTO_BOT_FIELDS; i++)
+	{
+		Q_strncpyz(copies[i], UI_Argv(i + 1), sizeof(copies[i]));
+		fields[i] = copies[i];
+	}
+	if (vg_AdmProto_ParseBot(fields, vals) != 0)
+	{
+		return;
+	}
+	memcpy(uiVgAdm.bot, vals, sizeof(uiVgAdm.bot));
+	uiVgAdm.botValid = qtrue;
+	UI_VgAdmin_BotCvars();
+}
+
 void UI_VgAdmin_Perms_f(void)
 {
 	int    level = Q_atoi(UI_Argv(1));
@@ -358,6 +483,24 @@ void UI_VgAdmin_Perms_f(void)
 		}
 	}
 	UI_VgAdmin_FunCvars();
+
+	/* v0.14.0: the bot permission. Like the fun commands it is only
+	 * one of two gates - the other (Omni-bot running) comes with
+	 * vgadm_bot right after this line. */
+	uiVgAdm.botPerm = qfalse;
+	{
+		int i;
+
+		for (i = 2; i < argc && uiVgAdm.level > 0; i++)
+		{
+			if (!Q_stricmp(UI_Argv(i), "bot"))
+			{
+				uiVgAdm.botPerm = qtrue;
+				break;
+			}
+		}
+	}
+	UI_VgAdmin_BotCvars();
 
 	/* The server sends vgadm_perms again whenever this admin's level
 	 * changes (e.g. !setlevel by another admin). If the menu is open
@@ -628,6 +771,7 @@ static void UI_VgAdmin_OutChanged(void)
 	UI_VgAdmin_ScrollEnd("vg_admin", "vgAdminResults", uiVgPanel.outNarrow.count);
 	UI_VgAdmin_ScrollEnd("vg_adminpanel_results", "vgPanelResults", uiVgPanel.out.count);
 	UI_VgAdmin_ScrollEnd("vg_adminfun", "vgFunResults", uiVgPanel.out.count);
+	UI_VgAdmin_ScrollEnd("vg_adminbots", "vgBotResults", uiVgPanel.out.count);
 }
 
 /* A note of the menu itself ("Select a player first.") goes to the
@@ -1360,6 +1504,205 @@ void UI_VgAdmin_Script(char **args)
 		Q_strncpyz(uiVgPanel.lastCmd, cmdName, sizeof(uiVgPanel.lastCmd));
 		uiVgPanel.lastOutTime = uiInfo.uiDC.realTime;
 		UI_VgAdmin_OutChanged();
+		return;
+	}
+
+	/* ---- v0.14.0 BOTS panel (vg_adminbots.menu) ---- */
+	if (!Q_stricmp(action, "botsopen") || !Q_stricmp(action, "botsdenied"))
+	{
+		/* "botsopen": the admin menu's BOTS button and its hotkey B.
+		 * ETL turns the "^_" letter of a button text into a hotkey for
+		 * that button's action when the menu opens
+		 * (Menus_ActivateByName, "register accelerator") - whether the
+		 * button is shown or not. The live button is declared after
+		 * its greyed twin, so the hotkey runs this action even while
+		 * the twin is shown; the gate is therefore checked HERE, not
+		 * only by which button is visible. Closed gate = say which. */
+		if (!Q_stricmp(action, "botsopen") && UI_VgAdmin_BotLive())
+		{
+			UI_VgAdmin_BuildRows();
+			if (uiVgAdm.selRow >= 0 && uiVgAdm.selRow < uiVgAdm.numRows)
+			{
+				trap_Cvar_Set("ui_vg_adm_bottarget", va("#%d  %s", uiVgAdm.rows[uiVgAdm.selRow].slot, uiVgAdm.rows[uiVgAdm.selRow].name));
+			}
+			else
+			{
+				trap_Cvar_Set("ui_vg_adm_bottarget", __("no player selected"));
+			}
+			/* Selectors start at what the server runs now, so APPLY
+			 * without touching them changes nothing. Team/class keep
+			 * the admin's last choice (default auto / any). */
+			if (uiVgAdm.bot[UIVGB_ON] == 2)
+			{
+				trap_Cvar_Set("ui_vg_admbot_min", va("%d", uiVgAdm.bot[UIVGB_MIN]));
+				trap_Cvar_Set("ui_vg_admbot_max", va("%d", uiVgAdm.bot[UIVGB_MAX]));
+				trap_Cvar_Set("ui_vg_admbot_diff", va("%d", uiVgAdm.bot[UIVGB_DIFF]));
+			}
+			{
+				char v[16];
+
+				trap_Cvar_VariableStringBuffer("ui_vg_admbot_team", v, sizeof(v));
+				if (!v[0])
+				{
+					trap_Cvar_Set("ui_vg_admbot_team", "auto");
+				}
+				trap_Cvar_VariableStringBuffer("ui_vg_admbot_class", v, sizeof(v));
+				if (!v[0])
+				{
+					trap_Cvar_Set("ui_vg_admbot_class", "any");
+				}
+			}
+			/* Fresh state (and permissions) while the panel opens. */
+			UI_VgAdmin_Send("vgadm_perms");
+			Menus_CloseByName("vg_admin");
+			Menus_ActivateByName("vg_adminbots", qtrue);
+			return;
+		}
+		if (!uiVgAdm.botPerm)
+		{
+			UI_VgAdmin_Note(__("Not allowed at your admin level."));
+		}
+		else
+		{
+			UI_VgAdmin_Note(__("Omni-bot is not running on this server."));
+		}
+		return;
+	}
+	if (!Q_stricmp(action, "bot"))
+	{
+		/* "uiScript vgAdmin bot <what> [word]": every value that goes
+		 * into the "!bot ..." line is a fixed word of this function or
+		 * an integer parsed from one of the panel's selector cvars -
+		 * never cvar text pasted through. The server parses, clamps
+		 * and checks again (vg_Admin_BotParse). */
+		const char *what;
+		const char *word = NULL;
+		char       v[32];
+		int        n;
+
+		if (!String_Parse(args, &what))
+		{
+			return;
+		}
+		/* The panel's hotkeys ("^_" letters, see botsopen) run these
+		 * actions even while the greyed twins are shown: gate here. */
+		if (!UI_VgAdmin_BotLive())
+		{
+			UI_VgAdmin_Note(uiVgAdm.botPerm ? __("Omni-bot is not running on this server.") : __("Not allowed at your admin level."));
+			return;
+		}
+		raw[0] = '\0';
+		if (!Q_stricmp(what, "add"))
+		{
+			static const char *const teams[]   = { "auto", "axis", "allies" };
+			static const char *const classes[] = { "any", "soldier", "medic", "engineer", "fieldops", "covertops" };
+			const char               *team     = "auto";
+			const char               *cls      = "any";
+			size_t                   i;
+
+			trap_Cvar_VariableStringBuffer("ui_vg_admbot_team", v, sizeof(v));
+			for (i = 0; i < ARRAY_LEN(teams); i++)
+			{
+				if (!Q_stricmp(v, teams[i]))
+				{
+					team = teams[i];
+				}
+			}
+			trap_Cvar_VariableStringBuffer("ui_vg_admbot_class", v, sizeof(v));
+			for (i = 0; i < ARRAY_LEN(classes); i++)
+			{
+				if (!Q_stricmp(v, classes[i]))
+				{
+					cls = classes[i];
+				}
+			}
+			Q_strncpyz(raw, va("!bot add %s %s", team, cls), sizeof(raw));
+		}
+		else if (!Q_stricmp(what, "kick"))
+		{
+			slot = UI_VgAdmin_SelectedSlot();
+			if (slot < 0)
+			{
+				return;
+			}
+			/* The list marks bots with B (vgadm_list); a human gets
+			 * the hint here instead of a server refusal. */
+			if (!strchr(uiVgAdm.marks[slot], 'B'))
+			{
+				UI_VgAdmin_Note(__("The selected player is not a bot."));
+				return;
+			}
+			Q_strncpyz(raw, va("!bot kick %d", slot), sizeof(raw));
+		}
+		else if (!Q_stricmp(what, "kickall"))
+		{
+			Q_strncpyz(raw, "!bot kickall", sizeof(raw));
+		}
+		else if (!Q_stricmp(what, "minbots") || !Q_stricmp(what, "maxbots") || !Q_stricmp(what, "difficulty"))
+		{
+			const char *cvar = !Q_stricmp(what, "minbots") ? "ui_vg_admbot_min" : !Q_stricmp(what, "maxbots") ? "ui_vg_admbot_max" : "ui_vg_admbot_diff";
+			/* -1 is "off" for the counts and "random" for the
+			 * difficulty; the upper bounds are the protocol's
+			 * (64 = MAX_CLIENTS, 6 = Omni-bot's hardest). */
+			int        hi    = !Q_stricmp(what, "difficulty") ? 6 : 64;
+
+			trap_Cvar_VariableStringBuffer(cvar, v, sizeof(v));
+			if (vg_AdmProto_ParseInt(v, -1, hi, &n) != 0)
+			{
+				UI_VgAdmin_Note(__("Choose a value first."));
+				return;
+			}
+			Q_strncpyz(raw, va("!bot %s %d", !Q_stricmp(what, "minbots") ? "minbots" : !Q_stricmp(what, "maxbots") ? "maxbots" : "difficulty", n), sizeof(raw));
+		}
+		else if (!Q_stricmp(what, "balance") || !Q_stricmp(what, "versus"))
+		{
+			qboolean versus = !Q_stricmp(what, "versus") ? qtrue : qfalse;
+
+			if (!String_Parse(args, &word))
+			{
+				return;
+			}
+			if (!Q_stricmp(word, "off"))
+			{
+				word = "off";
+			}
+			else if (!versus && !Q_stricmp(word, "on"))
+			{
+				word = "on";
+			}
+			else if (versus && !Q_stricmp(word, "axis"))
+			{
+				word = "axis";
+			}
+			else if (versus && !Q_stricmp(word, "allies"))
+			{
+				word = "allies";
+			}
+			else
+			{
+				return;
+			}
+			Q_strncpyz(raw, va("!bot %s %s", versus ? "versus" : "balance", word), sizeof(raw));
+		}
+		else
+		{
+			return;
+		}
+		UI_VgAdmin_Send(raw);
+		/* Echo the sent line under LAST RESULTS, as the FUN panel does:
+		 * a successful !bot change answers only with the public
+		 * announcement (chat), so without this line a click would look
+		 * like nothing happened; a reply (clamp note, refusal) lands
+		 * right under it because lastCmd/lastOutTime say "!bot" was
+		 * just written. */
+		UI_VgAdmin_AddOut(va("^5> %s", raw));
+		Q_strncpyz(uiVgPanel.lastCmd, "bot", sizeof(uiVgPanel.lastCmd));
+		uiVgPanel.lastOutTime = uiInfo.uiDC.realTime;
+		UI_VgAdmin_OutChanged();
+		if (!Q_stricmp(what, "kick"))
+		{
+			UI_VgAdmin_Send("vgadm_list");   /* the kicked bot leaves the list */
+		}
 		return;
 	}
 
