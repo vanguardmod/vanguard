@@ -36,6 +36,8 @@
  * models/multiplayer/mine_marker/axis_marker.md3 and allied_marker.md3 —
  * small team-coloured pennants on a stand with their texture embedded in
  * the model (no skin needed, which an ET_GENERAL entity can not carry).
+ * The model's pole lies along +X, so the tag is pitched -90 to stand
+ * upright with the pennant on top (v0.13.0 QA fix; it lay flat before).
  * The tag shows the VICTIM's team flag: an Axis tag is what the Allies
  * hunt. It spins (s.apos TR_LINEAR, interpolated by cgame) so it reads
  * as a pickup and not as a spotted mine. Referenced by path only;
@@ -71,6 +73,15 @@
 #define VG_DT_MODEL_ALLIES  "models/multiplayer/mine_marker/allied_marker.md3"
 /* Spin speed of a lying tag in degrees per second (yaw). */
 #define VG_DT_SPIN          120.0f
+/* Upright marker: the model's pole runs along +X (surface "pole" x
+ * -6.3..28.5) and the pennant hangs on its far end (surface "flag" x
+ * 10..28). Pitch -90 points +X straight UP, so the pole stands with the
+ * pennant on top (rig-checked: +90 puts it under the floor, 0 lays it
+ * flat). The pole's foot is 6.3 units behind the origin, so the origin
+ * is raised by VG_DT_POLE_BASE to put the foot on the floor. See
+ * vg_FunDT_PlayerDie. */
+#define VG_DT_PITCH_UPRIGHT -90.0f
+#define VG_DT_POLE_BASE     6.5f
 
 /** Was the feature on in the previous frame (to clean up on switch-off). */
 static qboolean s_dtPrevOn;
@@ -302,18 +313,29 @@ void vg_FunDT_PlayerDie(gentity_t *self, gentity_t *attacker, int mod)
 	tag->s.otherEntityNum = self->s.number;
 	tag->s.time           = level.time;
 
+	/* Stand the marker up (v0.13.0 QA: it lay flat). The mine marker's
+	 * pole runs along the model's +X axis with the pennant on its far
+	 * end: unpitched it lies on the ground. Pitch -90 turns +X straight
+	 * up, so the pole stands with the pennant on top; the yaw spin then
+	 * turns the pennant around the vertical pole (with pitch -90 the
+	 * forward axis stays vertical and only right/up rotate with yaw).
+	 * The origin is raised so the pole's foot is on the floor. */
+	tr.endpos[2] += VG_DT_POLE_BASE;
 	G_SetOrigin(tag, tr.endpos);
 	/* Spin around the yaw axis; cgame interpolates s.apos itself. */
 	tag->s.apos.trType = TR_LINEAR;
 	tag->s.apos.trTime = level.time;
-	VectorSet(tag->s.apos.trBase, 0.0f, (float)(rand() % 360), 0.0f);
+	VectorSet(tag->s.apos.trBase, VG_DT_PITCH_UPRIGHT, (float)(rand() % 360), 0.0f);
 	VectorSet(tag->s.apos.trDelta, 0.0f, VG_DT_SPIN, 0.0f);
 	VectorCopy(tag->s.apos.trBase, tag->r.currentAngles);
 
 	/* Pick-up box: a little larger than the model, so walking over it
 	 * always counts. CONTENTS_TRIGGER only — not solid, not shootable. */
-	VectorSet(tag->r.mins, -16.0f, -16.0f, -8.0f);
-	VectorSet(tag->r.maxs, 16.0f, 16.0f, 24.0f);
+	/* The origin sits VG_DT_POLE_BASE above the floor (upright marker),
+	 * so the box is shifted down by that much: it spans the same floor
+	 * -8 .. floor +24 as before the fix. */
+	VectorSet(tag->r.mins, -16.0f, -16.0f, -8.0f - VG_DT_POLE_BASE);
+	VectorSet(tag->r.maxs, 16.0f, 16.0f, 24.0f - VG_DT_POLE_BASE);
 	tag->r.contents = CONTENTS_TRIGGER;
 	tag->touch      = vg_DT_Touch;
 	tag->think      = vg_DT_Expire;

@@ -121,7 +121,9 @@ void vg_FunD_RegisterCvars(void)
 	 *   _lifetime  s a tag lies around (5..300)
 	 *   _max       tags on the map at once, the oldest goes (1..128)
 	 *   _xp        battle-sense XP per confirmed tag (0..20)
-	 *   _deny      1 = team mates of the victim can pick it up (deny)
+	 *   _deny      1 = team mates of the victim (and the victim himself,
+	 *              decided v0.13.0: walking back is the counter-play) can
+	 *              pick it up (deny)
 	 *   _revive    1 = reviving the victim removes his tag
 	 *   _announce  bitmask: 1 collector, 2 victim, 4 everybody (default 3)
 	 *   _anydeath  1 = also drop on suicides, team kills, world deaths */
