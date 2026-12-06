@@ -5,6 +5,21 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### New
+
+- **Own dog tag models (fun mode):** dropped dog tags are now
+  VanguardMod's own model by wahke instead of the stock mine marker:
+  grey with a red AXIS label or olive with a blue ALLIED label, shown
+  at twice the size, upright, hovering a little above the floor,
+  spinning and bobbing. Collecting a tag now plays the stock pickup
+  sound. The pickup area is unchanged.
+- **Own clip models (fun mode):** a clip dropped with `/vg_drop clip`
+  shows VanguardMod's own magazine model by wahke (MP40-style for the
+  Axis, Thompson-style for the Allies, after the dropper's team)
+  instead of the ammo pack. Pickup works as before.
+- **Credits:** new ARTWORK section in the credits menu (dog tag models
+  and clip models: wahke), also in `ACKNOWLEDGEMENTS.md` and `NOTICE`.
+
 ## v0.13.1 — ESC menu and admin menu fixes (2026-12-06)
 
 > A bug-fix release. The **ADMIN** entry of the ESC menu works with a

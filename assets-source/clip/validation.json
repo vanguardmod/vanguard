@@ -1,0 +1,28 @@
+{
+  "axis": {
+    "triangles": 216,
+    "vertices": 384,
+    "dimensions": [
+      3.188,
+      15.5,
+      2.094
+    ],
+    "radius": 8.15,
+    "ground_z": 0,
+    "texture": "models/vanguard/clip/clip_axis.tga",
+    "version": 15
+  },
+  "allies": {
+    "triangles": 216,
+    "vertices": 384,
+    "dimensions": [
+      3.969,
+      13.312,
+      2.516
+    ],
+    "radius": 7.344,
+    "ground_z": 0,
+    "texture": "models/vanguard/clip/clip_allies.tga",
+    "version": 15
+  }
+}
