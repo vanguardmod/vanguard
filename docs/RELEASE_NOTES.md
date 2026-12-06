@@ -34,6 +34,17 @@ Details in `docs/VG_FUN_MODE.md` ("Trip mines").
   is exactly the wire that triggers; the mine's box for the pliers now
   covers the whole visible mine. Cause: the stand-in landmine model's
   axis is its local +X, but it was drawn with +Z out of the wall.
+- **Real trip mine model:** the trip mine now looks like a trip mine.
+  The owner's model ships in the mod pk3: a mine on a wooden mounting
+  block with the igniter and its trip prongs pointing out of the wall.
+  It sits flush on walls in every direction and on slanted walls, its
+  levers upright, and the wire leaves from the igniter tip (the server
+  traces the wire from that very point). In first person the engineer
+  holds the new mine in the landmine hands (raise, idle, placing and
+  drop move like the landmine); Allied players see an Allied sleeve,
+  Axis players an Axis sleeve. If the model cannot be loaded, the stock
+  landmine stands in as before. Source / author of the model are still
+  to be named by the owner (credits pending).
 
 ### Newest pk3 always wins, no more drops after long downloads
 

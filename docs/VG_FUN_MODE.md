@@ -2066,34 +2066,68 @@ uses whatever its mod pk3 contains):
 
 | Piece | Own file (wishlist 3.5) | Stand-in while missing |
 |---|---|---|
-| world model | `models/vanguard/tripmine/tripmine.md3` (+ `tripmine.tga`, optional `tripmine_led.tga`; `tag_wire` = where the wire leaves; frame below) | stock landmine model, standing on the wall |
-| first-person model | `models/vanguard/tripmine/v_tripmine.md3` (optional) | stock landmine in the landmine hands |
+| world model | `models/vanguard/tripmine/tripmine.md3` + texture `s-mine.jpg` (**shipped** since v0.16.0; a later model may carry `tag_wire` = where the wire leaves; frame below) | stock landmine model, standing on the wall (also when the file is there but does not load) |
+| first-person model | `models/vanguard/tripmine/v_tripmine.md3` with the team skins `tripmine_axis.skin` / `tripmine_allied.skin` (**shipped** since v0.16.0) | stock landmine in the landmine hands |
 | wire | `gfx/vanguard/tripwire.tga` (one neutral wire) | the team-coloured rope pair `tripwire_axis.tga` / `tripwire_allies.tga` (**shipped**), else the stock thin rail beam tinted steel grey |
 | sounds | `sound/vanguard/tripmine/tripmine_place.wav`, `_arm.wav`, `_trigger.wav`, optional `_defuse.wav` | stock W:ET sounds: door lock clunk, grenade timer tick, dry-fire click, item pickup |
 | HUD / kill feed icon | `icons/iconw_tripmine.tga` | the selection icon below, else the landmine icon |
 | selection icon | `icons/iconw_tripmine_1_select.tga` (**shipped**) | landmine selection icon |
 | explosion | (none planned) | stock landmine blast |
 
-**Model frame (v0.16.0, both the own model and the stand-in):** the
-model's origin is its base and sits on the wall; local **+X** points out
-of the wall along its normal, local **+Z** is "up" along the wall (world
-up projected into the wall; on a floor or ceiling world +X instead),
-local +Y completes a right-handed frame (`vg_TM_AxisFromNormal` in
-`src/game/bg_vg_tripmine.c`, shared by qagame and cgame). The stock
-landmine fits this frame as is (cylinder axis on +X from x = 0, fuse at
-x = 12..15.3); its **emitter**, where the wire leaves, is the fuse at
-(14, 0, 1.5) in model units (`VG_TM_EMIT_*`). The server traces the wire
-from that point and cgame draws it from there, so the visible wire is
-the wire that triggers. An own model with `tag_wire` draws the wire from
-the tag instead, parallel to the normal. The entity box for the pliers
-covers the model (x 0..15.5, y/z +-5). Before v0.16.0 the landmine was
-drawn with +Z out of the wall: it lay on its side, half inside the
-wall, at a random roll, with the wire leaving from inside its body.
+**Model frame (v0.16.0, both the delivered model and the stand-in):**
+local **+X** points out of the wall along its normal, local **+Z** is
+"up" along the wall (world up projected into the wall; on a floor or
+ceiling world +X instead), local +Y completes a right-handed frame
+(`vg_TM_AxisFromNormal` in `src/game/bg_vg_tripmine.c`, shared by
+qagame and cgame). Both models were built for this frame: the stock
+landmine has its cylinder axis on +X from x = 0 (fuse at x = 12..15.3);
+the delivered `tripmine.md3` (measured from its vertices: one frame,
+one surface `s-mine`, no tags) has its square mounting block at
+x = -1.17..2.69, the body up to x = 8.6, the fuse neck with two flat
+levers in its x/z plane (so they stand upright on the wall) and the
+igniter whose tip at x = 16 carries three trip prongs (to x = 16.97).
+cgame therefore draws the delivered model 1.17 units further out of the
+wall (`VG_TM_OWN_BASE_X`), so the block's back face lies flush on the
+wall. The **emitter**, where the wire leaves, is the igniter tip:
+17.17 units out of the wall, centred (`VG_TM_EMIT_*`). The server
+traces the wire from that point and cgame draws it from there, so the
+visible wire is the wire that triggers. With the landmine stand-in
+(model failed to load) the drawn wire starts at the landmine's fuse
+(14, 0, 1.5) and runs parallel to the server's line. The entity box
+for the pliers covers both models (x 0..18.5 out of the wall, +-5
+across). Before v0.16.0 the landmine was drawn with +Z out of the wall:
+it lay on its side, half inside the wall, at a random roll, with the
+wire leaving from inside its body.
 
-Shipped today (owner's partial delivery of 2026-12-06): the rope wire
-pair and the selection icon. Their source / author is still to be
-supplied by the owner (`NOTICE`, `ACKNOWLEDGEMENTS.md`). The rest are
-stand-ins from the stock game.
+**Texture path:** both delivered md3 files name their texture
+`models/weapons2/tripmine/s-mine.jpg` (a path of the mod they were
+made for). A shader of that name in `scripts/vanguard_tripmine.shader`
+points it at `models/vanguard/tripmine/s-mine.jpg`, so all trip mine
+files stay under `models/vanguard/` (nothing that could collide with a
+same-named file in another pk3 under the stock `models/weapons2/`)
+and the md3 files stay byte-identical to the delivery. The delivery's
+`trip_grip.jpg` is referenced by neither model and is not shipped.
+
+**First person (v0.16.0):** `v_tripmine.md3` is the stock
+`v_landmine.md3` with the mine swapped (one static frame of hand and
+mine, no tags), so it hangs on `tag_weapon` of the stock landmine
+hands and moves with them: raise, idle, placing (attack) and drop come
+from ETLegacy's `models/multiplayer/landmine/weapon.cfg`. The
+`weapon.cfg` of the delivery is not used: it is the 2003 W:ET landmine
+file with 12 rows, which ETLegacy's cgame refuses ("Error parsing
+weapon animation file", ETLegacy reads 13 rows), and its placing
+animation runs past the hands' 17 frames; ETLegacy's copy is the
+corrected version of the same file. The model's `hand` surface names
+the stock Axis sleeve; like the stock pliers, knife or syringe, a pair
+of team skins puts the Allied sleeve on Allied players
+(`tripmine_axis.skin` / `tripmine_allied.skin`, set by cgame only
+together with `v_tripmine.md3`).
+
+Shipped today (owner's deliveries of 2026-12-06): the world and
+first-person models with their texture, the rope wire pair and the
+selection icon. Their source / author is still to be supplied by the
+owner (`NOTICE`, `ACKNOWLEDGEMENTS.md`). Sounds and the HUD icon are
+still stand-ins from the stock game.
 
 ### Netcode
 
@@ -2124,7 +2158,10 @@ and every client there downloads the same pk3.
   the segment/box test, who triggers and who may defuse, defuse steps,
   charge cost, asset list, and the model frame (walls in four
   directions, floor, ceiling, 45 degree slope and overhang, emitter,
-  box, drawn wire end).
+  box, drawn wire end), and since v0.16.0 the delivered model: flush on
+  four walls, a tilted wall and an overhang, every corner of its vertex
+  box inside the entity box, the emitter on the drawn igniter tip, the
+  landmine fallback's parallel wire.
 
 ## Hide 'n Seek (v0.16.0)
 

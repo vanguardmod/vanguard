@@ -72,3 +72,26 @@ vanguard/tripwire_stock
 		alphaGen vertex
 	}
 }
+
+// The trip mine model (v0.16.0, owner's delivery of 2026-12-06).
+// Both delivered models (models/vanguard/tripmine/tripmine.md3 and
+// v_tripmine.md3) name the texture of their "s-mine" surface
+// "models/weapons2/tripmine/s-mine.jpg", a path from the mod they were
+// made for. The renderer looks a model's shader name up WITHOUT the
+// extension, so this entry answers for that name and points it at the
+// texture where VanguardMod ships it.
+// Why remap instead of shipping the jpg at the referenced path:
+//   - every VanguardMod model asset lives under models/vanguard/ (the
+//     asset contract, src/game/bg_vg_tripmine.h); a file under the stock
+//     "models/weapons2/" tree could collide with a same-named file of
+//     another pk3 a player keeps in etmain
+//   - the md3 files stay byte-identical to the delivery, so their
+//     sha256 in the delivery's PROVENANCE.txt still identifies them
+// A plain model shader otherwise: diffuse texture, default lighting.
+models/weapons2/tripmine/s-mine
+{
+	{
+		map models/vanguard/tripmine/s-mine.jpg
+		rgbGen lightingDiffuse
+	}
+}
