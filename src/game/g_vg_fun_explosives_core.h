@@ -71,6 +71,24 @@ typedef struct
 int vg_FBC_ParsePattern(const char *pattern, vg_fbc_cell_t *out, int maxCells, int *dropped);
 
 /**
+ * @brief Does the party-panzer pattern text have to be parsed (again)?
+ *        The game re-reads the cvar every frame but parses (and warns
+ *        about an invalid text) only when the text changed.
+ *
+ * Why a helper: the first version used "same text and text not empty"
+ * as "already parsed", so an EMPTY pattern was parsed and warned about
+ * on every server frame (log flood found by the v0.13.0 QA soak). The
+ * parsed state is now an explicit flag; empty is an ordinary (invalid)
+ * text that is parsed once.
+ *
+ * @param parsed nonzero once any text was parsed on this map
+ * @param cached the text parsed last (may be empty, never NULL)
+ * @param text   the current cvar text (NULL counts as empty)
+ * @return 1 = parse now, 0 = keep the cached result
+ */
+int vg_FBC_PatternNeedsParse(int parsed, const char *cached, const char *text);
+
+/**
  * @brief Turn a unit direction towards another by at most maxAngle
  *        radians (a rotation in the plane of both vectors). When the
  *        angle between them is smaller, the result is exactly want.

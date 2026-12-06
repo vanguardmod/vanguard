@@ -225,9 +225,25 @@ static void testHits(void)
 	check(near(vg_FBC_SplashFalloff(100.0f, 0.0f, 0.0f), 0.0f), "zero radius");
 }
 
+/* Re-parse decision of the party-panzer pattern (QA soak v0.13.0: an
+ * empty pattern used to be re-parsed and warned about every frame). */
+static void testPatternNeedsParse(void)
+{
+	check(vg_FBC_PatternNeedsParse(0, "", "") == 1, "first frame parses even an empty text");
+	check(vg_FBC_PatternNeedsParse(1, "", "") == 0, "empty text parsed once, not again");
+	check(vg_FBC_PatternNeedsParse(1, "", NULL) == 0, "NULL counts as empty");
+	check(vg_FBC_PatternNeedsParse(1, "10001/01010", "10001/01010") == 0, "unchanged text kept");
+	check(vg_FBC_PatternNeedsParse(1, "10001/01010", "010+111+010") == 1, "changed text re-parsed");
+	check(vg_FBC_PatternNeedsParse(1, "abc", "ABC") == 0, "case-insensitive like Q_stricmp");
+	check(vg_FBC_PatternNeedsParse(1, "111", "") == 1, "text cleared -> parse (and warn) once");
+	check(vg_FBC_PatternNeedsParse(1, "11", "111") == 1, "prefix is a change");
+	check(vg_FBC_PatternNeedsParse(0, "111", "111") == 1, "new map parses again");
+}
+
 int main(void)
 {
 	testPattern();
+	testPatternNeedsParse();
 	testSteer();
 	testHits();
 
