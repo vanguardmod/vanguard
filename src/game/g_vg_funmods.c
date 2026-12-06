@@ -1206,6 +1206,26 @@ void vg_FunMods_ClientThink(gentity_t *ent)
 		return;
 	}
 
+	/* Rifle-grenade war: the rifle under the launcher stays EMPTY.
+	 * vg_FunWeaponWar_SpawnWeapons gives it without bullets, but ammo
+	 * packs (Add_Ammo fills every weapon the player holds) and ammo
+	 * cabinets would load it, and the rig soak showed bots happily
+	 * shooting Kar98/Carbine bullets in a "rifle grenades only" war.
+	 * Zeroing it here (every think, before pmove reads it) is cheaper
+	 * and safer than hooking every ammo source. */
+	if (s_fm.weaponWar != VG_WW_NONE && vg_WW_Mode(s_fm.weaponWar)
+	    && (vg_WW_Mode(s_fm.weaponWar)->flags & VG_WWF_ALT_ONLY))
+	{
+		weapon_t lw = vg_FM_WarWeapon(s_fm.weaponWar, client->sess.sessionTeam);
+		weapon_t base = (lw != WP_NONE) ? GetWeaponTableData(lw)->weapAlts : WP_NONE;
+
+		if (base != WP_NONE && COM_BitCheck(client->ps.weapons, base))
+		{
+			client->ps.ammo[GetWeaponTableData(base)->ammoIndex]     = 0;
+			client->ps.ammoclip[GetWeaponTableData(base)->clipIndex] = 0;
+		}
+	}
+
 	if (s_fm.regenHealth > 0)
 	{
 		int calmUntil = client->lasthurt_time + s_fm.regenHealthDelay * 1000;
