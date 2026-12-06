@@ -77,6 +77,8 @@ typedef enum
 	VG_WW_SMG,         /* MP40 / Thompson (v0.14.0)                     */
 	VG_WW_MG,          /* mobile MG42 / Browning (v0.14.0)              */
 	VG_WW_PISTOL,      /* Luger / Colt (v0.14.0)                        */
+	VG_WW_VENOM,       /* Venom rotary gun, both teams; only with its
+	                    * assets installed (g_vg_fun_venom.c)         */
 	VG_WW_COUNT
 } vg_weaponwar_t;
 
@@ -101,6 +103,7 @@ typedef enum
 	VG_WWW_SMG,
 	VG_WWW_MG,
 	VG_WWW_PISTOL,
+	VG_WWW_VENOM,      /* WP_VENOM (v0.14.0) */
 	VG_WWW_COUNT
 } vg_wwweapon_t;
 

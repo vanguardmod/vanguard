@@ -16,6 +16,16 @@ msgstr ""
 
 
 #. vg_Tr
+#: src/game/bg_misc.c
+msgid "was shredded by"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_misc.c
+msgid "'s Venom"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "list the commands you may use, or show one"
 msgstr ""
@@ -1831,6 +1841,26 @@ msgid "fear kills ({1} ms)"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_venom.c
+msgid "^3Venom:^7 only available in fun mode (vg_fun 1)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_venom.c src/game/g_vg_fun_warcmds.c
+msgid "^3Venom:^7 Venom assets not installed. The weapon stays off until its models and sounds are in the mod pk3."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_venom.c
+msgid "Venom for everyone"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_venom.c
+msgid "Venom replaces the soldier MG"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_warcmds.c
 msgid "^3!{1}:^7 this is a cup server (vg_fun 0): fun settings have no effect here"
 msgstr ""
@@ -1863,6 +1893,11 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_warcmds.c
 msgid "^3war:^7 {1}^7 started a weapon war: {2} (from the next spawn)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "  {1} {2}^7  ({3} {4}, assets not installed)"
 msgstr ""
 
 #. vg_Tr
@@ -1983,6 +2018,11 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_funmods.c
 msgid "pistol"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "venom"
 msgstr ""
 
 #. vg_Tr
@@ -2987,6 +3027,14 @@ msgid "!war pistol"
 msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
+msgid "VENOM"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war venom: the Venom rotary gun (only with its assets installed)"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
 msgid "!war off: end the weapon war"
 msgstr ""
 
@@ -3084,6 +3132,10 @@ msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
 msgid "!insanity killercam: the view follows your killer after death"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity venom: the soldier's mobile MG becomes the Venom (only with its assets installed)"
 msgstr ""
 
 #: etmain/ui/vg_adminpanel.menu

@@ -49,6 +49,13 @@
 #endif // CGAMEDLL
 
 #include "bg_local.h"
+/* VanguardMod v0.14.0: spin rules and settings of the fun-mode Venom. */
+#include "bg_vg_venom.h"
+#ifndef CGAMEDLL
+/* qagame only (g_vg_fun_venom.c): fun mode + assets present. cgame has
+ * no such check; it reads the result through CS_VG_FUN. */
+qboolean vg_FunVenom_Allowed(void);
+#endif
 #include "bg_vg_funwar.h"   /* VanguardMod: weapon-war mode table (shared with qagame) */
 
 typedef enum
@@ -195,6 +202,15 @@ static vg_weaponwar_t vg_pm_weaponwar_mode(void)
 #else
 	/* Effective value incl. map settings, see the declaration above. */
 	vg_Fun_EffectiveString("vg_fun_weaponwar", buf, sizeof(buf));
+	/* v0.14.0: a Venom war without the Venom's assets runs as no war in
+	 * qagame (g_vg_funmods.c vg_FM_ParseWeaponWar); cgame gets "off" in
+	 * CS_VG_FUN for that case (vg_FunVenom_AppendConfigstring), so both
+	 * sides agree on the war reload multiplier. */
+	{
+		vg_weaponwar_t vgMode = vg_WW_Parse(buf, NULL);
+
+		return (vgMode == VG_WW_VENOM && !vg_FunVenom_Allowed()) ? VG_WW_NONE : vgMode;
+	}
 #endif
 	/* "off"/"none" and unknown words are VG_WW_NONE, as in qagame. */
 	return vg_WW_Parse(buf, NULL);
@@ -295,6 +311,164 @@ static qboolean vg_pm_infinite_clip(weapon_t weapon)
 	}
 #endif
 	return qtrue;
+}
+
+/* ------------------------------------------------------------------ */
+/* VanguardMod v0.14.0: the fun-mode Venom (bg_vg_venom.h)             */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Settings cache. Both sides read the vg_fun_venom_* values at most
+ * every VG_PM_VENOM_REFRESH ms of command time instead of on every
+ * pmove frame: the server would otherwise make a dozen cvar lookups
+ * (incl. the map-settings override) per player per usercmd, cgame a
+ * dozen info-string scans per prediction replay. The price is that an
+ * admin's change reaches the client up to that long after the server -
+ * a single mispredicted shot interval at worst, which the next snapshot
+ * corrects.
+ *
+ * The time base is pm->cmd.serverTime; cgame's prediction replays go
+ * back in time, so the cache refreshes on any jump of the window in
+ * either direction (abs difference), not only forward.
+ */
+#define VG_PM_VENOM_REFRESH 250
+
+static int s_vg_venom_values[VG_VENOM_NUM_SETTINGS];
+static int s_vg_venom_cacheTime;
+static int s_vg_venom_cacheValid;
+
+/**
+ * @brief Read all Venom settings into the cache, clamped.
+ *
+ * Server: the effective cvar value (map override first), as the other
+ * vg_pm_* readers. cgame: field i of the packed CS_VG_FUN key "vgv"
+ * that qagame publishes (vg_FunVenom_AppendConfigstring), so both sides
+ * use the same, already clamped numbers.
+ */
+static void vg_pm_venom_read(void)
+{
+	int i;
+#ifdef CGAMEDLL
+	char packed[128];
+
+	Q_strncpyz(packed, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), "vgv"), sizeof(packed));
+	for (i = 0; i < VG_VENOM_NUM_SETTINGS; i++)
+	{
+		s_vg_venom_values[i] = vg_Venom_UnpackSetting(packed, i);
+	}
+#else
+	for (i = 0; i < VG_VENOM_NUM_SETTINGS; i++)
+	{
+		const vg_venom_setting_def_t *d = vg_Venom_Setting(i);
+
+		s_vg_venom_values[i] = vg_Venom_Clamp(i, vg_pm_cvar_int(d->cvar, Q_atoi(d->def)));
+	}
+#endif
+	s_vg_venom_cacheValid = 1;
+}
+
+/**
+ * @brief Refresh the cache and copy the settings into the Venom's row
+ *        of the weapon table.
+ *
+ * Why patch the table instead of special-casing every reader: pmove
+ * (fire interval, clip, heat), Bullet_Fire (damage, spread), the reload
+ * code, the heat bar and the HUD all read GetWeaponTableData(WP_VENOM)
+ * already. Writing the configured numbers into that one row makes every
+ * stock reader use them with no further change. The table is global
+ * per module, the values are the same for every player, so writing it
+ * from any player's pmove is fine.
+ *
+ * @param now   a time in ms (command time), used for the refresh window
+ * @param force 1 = re-read now (cgame after a configstring change)
+ */
+void vg_BG_VenomSync(int now, int force)
+{
+	weaponTable_t *wt = &weaponTable[WP_VENOM];
+	int           d   = now - s_vg_venom_cacheTime;
+
+	if (!force && s_vg_venom_cacheValid && d < VG_PM_VENOM_REFRESH && d > -VG_PM_VENOM_REFRESH)
+	{
+		return;
+	}
+	s_vg_venom_cacheTime = now;
+	vg_pm_venom_read();
+
+	wt->damage       = s_vg_venom_values[VG_VENOM_DAMAGE];
+	wt->spread       = (float)s_vg_venom_values[VG_VENOM_SPREAD];
+	wt->maxClip      = s_vg_venom_values[VG_VENOM_CLIP];
+	/* maxAmmo = what a player may carry in reserve. At least one belt,
+	 * so a reload is always possible after a resupply. */
+	wt->maxAmmo      = s_vg_venom_values[VG_VENOM_AMMO] > wt->maxClip ? s_vg_venom_values[VG_VENOM_AMMO] : wt->maxClip;
+	wt->nextShotTime = s_vg_venom_values[VG_VENOM_FIRERATE];
+	/* maxHeat 0 switches the stock heat code off for this weapon
+	 * completely (PM_CoolWeapons and the overheat check both test it). */
+	wt->maxHeat          = s_vg_venom_values[VG_VENOM_HEAT] ? s_vg_venom_values[VG_VENOM_HEAT_TIME] : 0;
+	wt->coolRate         = s_vg_venom_values[VG_VENOM_COOLDOWN];
+	wt->heatRecoveryTime = s_vg_venom_values[VG_VENOM_HEAT_RECOVERY];
+}
+
+/**
+ * @brief A Venom setting (VG_VENOM_*), clamped, from the cache. Call
+ *        vg_BG_VenomSync first in the same frame.
+ */
+int vg_BG_VenomSetting(int i)
+{
+	if (!s_vg_venom_cacheValid)
+	{
+		vg_pm_venom_read();
+	}
+	return (i >= 0 && i < VG_VENOM_NUM_SETTINGS) ? s_vg_venom_values[i] : 0;
+}
+
+/**
+ * @brief Per-frame Venom work before PM_Weapon: settings sync and the
+ *        barrel spin.
+ *
+ * Runs on the server and in cgame's prediction with the same inputs
+ * (usercmd, playerState, pml.msec), so STAT_VG_VENOM_SPIN comes out
+ * identical on both sides; the snapshot only confirms it.
+ *
+ * "Wants to spin" is EF_FIRING (set earlier in PmoveSingle: fire held,
+ * ammo in the gun, weapon ready or firing, not leaning or zooming) plus
+ * the cases in which PM_Weapon would refuse to fire anyway (dead,
+ * under water, prone-moving, mounted). EF_FIRING is also what other
+ * clients see in entityState_t, which is why cgame can simulate their
+ * barrels with the same rule.
+ *
+ * Must run before PM_Weapon: PM_Weapon reads nextShotTime from the
+ * weapon table in its first line.
+ */
+static void vg_pm_venom_frame(void)
+{
+	int want;
+
+	if (pm->ps->weapon != WP_VENOM)
+	{
+		/* Switching away stops the barrels at once: no state survives
+		 * into the next draw (and other weapons never carry a spin). */
+		pm->ps->stats[STAT_VG_VENOM_SPIN] = 0;
+		if (!COM_BitCheck(pm->ps->weapons, WP_VENOM))
+		{
+			return;
+		}
+		/* Carried but not in hand: keep the table in sync anyway, the
+		 * heat of a carried gun cools down in PM_CoolWeapons with it. */
+		vg_BG_VenomSync(pm->cmd.serverTime, 0);
+		return;
+	}
+
+	vg_BG_VenomSync(pm->cmd.serverTime, 0);
+
+	want = (pm->ps->eFlags & EF_FIRING)
+	       && pm->ps->stats[STAT_HEALTH] > 0
+	       && pm->waterlevel < 3
+	       && !(pm->ps->eFlags & (EF_PRONE_MOVING | EF_VG_PLAYDEAD))
+	       && !BG_PlayerMounted(pm->ps->eFlags);
+
+	pm->ps->stats[STAT_VG_VENOM_SPIN] = vg_Venom_StepSpin(pm->ps->stats[STAT_VG_VENOM_SPIN], want ? 1 : 0, pml.msec,
+	                                                      s_vg_venom_values[VG_VENOM_SPINUP],
+	                                                      s_vg_venom_values[VG_VENOM_SPINDOWN]);
 }
 
 pmove_t * pm;
@@ -4288,6 +4462,21 @@ static void PM_Weapon(void)
 		return;
 	}
 
+	/* VanguardMod v0.14.0: the Venom fires only at full barrel speed.
+	 * While the barrels spin up (vg_pm_venom_frame advanced the spin
+	 * this frame) the weapon stays READY: no shot, no fire event, no
+	 * ammo used, and a weapon switch is still allowed (it resets the
+	 * spin). An empty gun is NOT held here, so the stock out-of-ammo
+	 * click and auto-reload below still happen at once. Placed after the
+	 * "fire released" block, so letting go returns to READY as usual. */
+	if (pm->ps->weapon == WP_VENOM && !vg_Venom_CanFire(pm->ps->stats[STAT_VG_VENOM_SPIN])
+	    && GetWeaponTableData(pm->ps->weapon)->uses <= PM_WeaponAmmoAvailable(pm->ps->weapon))
+	{
+		PM_ContinueWeaponAnim(PM_IdleAnimForWeapon(pm->ps->weapon));
+		pm->ps->weaponstate = WEAPON_READY;
+		return;
+	}
+
 	// player is underwater and weapon can't fire under water
 	if (pm->waterlevel == 3 && !(GetWeaponTableData(pm->ps->weapon)->attributes & WEAPON_ATTRIBUT_FIRE_UNDERWATER))
 	{
@@ -5996,6 +6185,10 @@ void PmoveSingle(pmove_t *pmove)
 	PM_Footsteps();
 
 	// weapons
+	/* VanguardMod v0.14.0: Venom settings + barrel spin, must precede
+	 * PM_Weapon (see vg_pm_venom_frame). A no-op for everyone who does
+	 * not carry the Venom, i.e. always in cup mode. */
+	vg_pm_venom_frame();
 	PM_Weapon();
 
 	// entering / leaving water splashes

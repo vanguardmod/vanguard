@@ -66,6 +66,7 @@
  */
 
 #include "g_vg_admin_local.h"
+#include "g_vg_fun_venom.h"   /* Venom gate + refusal text (v0.14.0) */
 
 /* "^3!war:^7 " — the reply prefix of the other admin commands
  * (expanded by tools/vg_i18n_extract.py, so the msgids stay whole). */
@@ -159,6 +160,19 @@ void vg_admin_cmdWar(vg_admin_ctx_t *ctx)
 		vg_Admin_Reply(ctx, VG_ADMIN_PFX "unknown mode \"%s\" (use: %s)", ctx->args.argv[0], ctx->args.argv[1], vg_FW_ModeList());
 		return;
 	}
+	/* v0.14.0: the Venom war needs the Venom's assets (and fun mode,
+	 * already checked above). Refuse before touching the cvar so a
+	 * running war is not replaced by a silent "no war". */
+	if (mode == VG_WW_VENOM && !vg_FunVenom_Allowed())
+	{
+		/* vg_FW_Ready ruled out cup mode, so the missing assets are the
+		 * reason. The format itself is the msgid (vg_Admin_Reply encodes
+		 * it as a vg_Tr segment), the same text as
+		 * vg_FunVenom_RefuseText's, so de.po has it once. */
+		vg_Admin_Reply(ctx, "^3Venom:^7 Venom assets not installed. The weapon stays off until its models and sounds are in the mod pk3.");
+		vg_Admin_Log(ctx, "refused", -1, "war venom (assets not installed)");
+		return;
+	}
 	name = vg_WW_Name(mode);
 	trap_Cvar_Set("vg_fun_weaponwar", name);
 
@@ -191,6 +205,14 @@ static void vg_FW_InsanityLine(vg_admin_ctx_t *ctx, const vg_ins_feature_t *f)
 {
 	int v = vg_Fun_GetInt(f->cvar, 0);
 
+	/* v0.14.0: the Venom switch can be "on" in the cvar while the gun
+	 * stays off (assets missing, e.g. an archived value from an earlier
+	 * install): say so instead of a plain "on". */
+	if (!Q_stricmp(f->cvar, "vg_fun_venom") && vg_INS_IsOn(f, v) && !vg_FunVenom_Allowed())
+	{
+		vg_Admin_Reply(ctx, "  %-13s %s^7  (%s %d, assets not installed)", f->name, "^3on ", f->cvar, v);
+		return;
+	}
 	vg_Admin_Reply(ctx, "  %-13s %s^7  (%s %d)", f->name, vg_INS_IsOn(f, v) ? "^2on " : "^1off", f->cvar, v);
 }
 
@@ -239,6 +261,18 @@ void vg_admin_cmdInsanity(vg_admin_ctx_t *ctx)
 	}
 	if (!vg_FW_Ready(ctx))
 	{
+		return;
+	}
+
+	/* v0.14.0: switching the Venom on needs its assets; off always works. */
+	if (on && !Q_stricmp(f->cvar, "vg_fun_venom") && !vg_FunVenom_Allowed())
+	{
+		/* vg_FW_Ready ruled out cup mode, so the missing assets are the
+		 * reason. The format itself is the msgid (vg_Admin_Reply encodes
+		 * it as a vg_Tr segment), the same text as
+		 * vg_FunVenom_RefuseText's, so de.po has it once. */
+		vg_Admin_Reply(ctx, "^3Venom:^7 Venom assets not installed. The weapon stays off until its models and sounds are in the mod pk3.");
+		vg_Admin_Log(ctx, "refused", -1, "insanity venom 1 (assets not installed)");
 		return;
 	}
 

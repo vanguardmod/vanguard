@@ -226,6 +226,22 @@ jobs:
           set -euo pipefail
           tests/funwar/run_tests.sh
 
+      - name: Venom core tests (spin, sound states, cvars, assets, gate)
+        run: |
+          # The fun-mode Venom keeps its rules in the SDK-free
+          # src/game/bg_vg_venom.c, which pmove (server and client
+          # prediction) and cgame both call: barrel spin-up/-down per
+          # frame (no stall at any frame time, re-press from the current
+          # speed), when it may fire, the client sound state machine,
+          # the barrel roll, the cvar table with its clamps, the packed
+          # CS_VG_FUN key, the asset contract (required/optional files,
+          # checked against a mock file system) and the gate that keeps
+          # the gun off without assets or outside fun mode. Pinned as
+          # C90, -pedantic -Werror. In-game behaviour is tested by hand
+          # (docs/VG_FUN_MODE.md, "the Venom rotary gun").
+          set -euo pipefail
+          tests/venom/run_tests.sh
+
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |
           # The admin system's decisions (who may do what to whom,

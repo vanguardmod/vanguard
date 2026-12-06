@@ -101,7 +101,13 @@ static void testParse(void)
 	check(vg_WW_Parse("panzr", &known) == VG_WW_NONE && known == 0, "typo unknown");
 	check(vg_WW_Parse("panzer ", &known) == VG_WW_NONE && known == 0, "trailing blank unknown");
 	check(vg_WW_Parse("shotgun", &known) == VG_WW_NONE && known == 0, "shotgun does not exist (no asset)");
-	check(vg_WW_Parse("venom", &known) == VG_WW_NONE && known == 0, "venom not yet (owner assets pending)");
+	/* v0.14.0: the Venom war parses like every mode; the asset gate is
+	 * qagame's (g_vg_funmods.c / g_vg_fun_warcmds.c), not the table's. */
+	check(vg_WW_Parse("venom", &known) == VG_WW_VENOM && known == 1, "venom parses");
+	check(vg_WW_Parse("VENOM", NULL) == VG_WW_VENOM, "venom case-insensitive");
+	check(!strcmp(vg_WW_Name(VG_WW_VENOM), "venom"), "venom name");
+	check(vg_WW_Mode(VG_WW_VENOM) && vg_WW_Mode(VG_WW_VENOM)->weapon == VG_WWW_VENOM
+	      && vg_WW_Mode(VG_WW_VENOM)->flags == 0, "venom row: own weapon, no flags");
 	/* Names. */
 	check(!strcmp(vg_WW_Name(VG_WW_NONE), "off") && !strcmp(vg_WW_Name(-1), "off")
 	      && !strcmp(vg_WW_Name(VG_WW_COUNT), "off"), "out-of-range name is off");
@@ -236,7 +242,7 @@ static void testInsanity(void)
 	int i, n = vg_INS_Count();
 	const vg_ins_feature_t *f;
 
-	check(n == 12, "12 insanity features");
+	check(n == 13, "13 insanity features (venom since v0.14.0)");
 	check(vg_INS_Get(-1) == NULL && vg_INS_Get(n) == NULL, "Get bounds");
 
 	/* Whitelist boundary: every feature sets a vg_fun_* cvar, nothing
@@ -256,7 +262,9 @@ static void testInsanity(void)
 	check(vg_INS_Find("vg_fun_infiniteammo") < 0, "cvar names are not feature names");
 	check(vg_INS_Find("tyranny") < 0, "tyranny is not an insanity switch");
 	check(vg_INS_Find("") < 0 && vg_INS_Find(NULL) < 0, "empty refused");
-	check(vg_INS_Find("venom") < 0, "venom placeholder refused until the weapon exists");
+	check(vg_INS_Find("venom") >= 0 && !strcmp(vg_INS_Get(vg_INS_Find("venom"))->cvar, "vg_fun_venom")
+	      && vg_INS_Get(vg_INS_Find("venom"))->kind == VG_INS_BOOL
+	      && vg_INS_Get(vg_INS_Find("venom"))->value == 1, "venom switches vg_fun_venom 1");
 	/* Aliases and case. */
 	check(vg_INS_Find("UnlimitedAmmo") == vg_INS_Find("ammo"), "alias unlimitedammo");
 	check(vg_INS_Find("attackerhealth") == vg_INS_Find("killerhp"), "alias attackerhealth");

@@ -734,7 +734,19 @@ typedef enum
 	STAT_PS_FLAGS,
 	STAT_AIRLEFT,                  ///< airtime for CG_DrawBreathBar()
 	STAT_SPRINTTIME,               ///< sprinttime for CG_DrawStaminaBar()
-	STAT_ANTIWARP_DELAY            ///< extra lag on the lagometer to reflect warp status
+	STAT_ANTIWARP_DELAY,           ///< extra lag on the lagometer to reflect warp status
+	/* VanguardMod v0.14.0: barrel spin of the fun-mode Venom,
+	 * 0..VG_VENOM_SPIN_FULL (bg_vg_venom.h).
+	 *
+	 * Netcode: pmove advances the spin on the server and in cgame's
+	 * prediction from the same inputs, so it must live in the
+	 * playerState that both sides start each prediction from. stats[]
+	 * is networked by the engine as signed 16-bit per slot (MAX_STATS
+	 * 16, stock uses 0..9), so slot 10 needs no engine change and the
+	 * client and server always agree (mod pk3 = same code on both).
+	 * Other players do not see the slot (it is not in entityState_t);
+	 * cgame simulates their spin from EF_FIRING with the same rules. */
+	STAT_VG_VENOM_SPIN
 } statIndex_t;
 
 /**
@@ -962,7 +974,14 @@ typedef enum
 	WP_MP34,                   ///< 54	Axis Sten alternative
 	WP_AIRSTRIKE,              ///< 55
 
-	WP_NUM_WEAPONS             ///< 56
+	/* VanguardMod v0.14.0: the fun-mode rotary gun (bg_vg_venom.h).
+	 * Appended after the last stock weapon so every stock id keeps its
+	 * number (Lua constants, Omni-bot mapping, demos). Exists only
+	 * through the fun mode: in no class table, no map item, never
+	 * dropped. Team-neutral (weapEquiv = itself). */
+	WP_VENOM,                  ///< 56
+
+	WP_NUM_WEAPONS             ///< 57
 	///< NOTE: this cannot be larger than 64 for AI/player weapons!
 } weapon_t;
 
@@ -1191,6 +1210,10 @@ typedef enum
 	MOD_BAZOOKA, // Allied panzerfaust
 	MOD_BACKSTAB,
 	MOD_MP34, // Allied Sten alternative
+
+	/* VanguardMod v0.14.0: kills with the fun-mode Venom. Appended last
+	 * so the stock means-of-death numbers (logs, Lua, stats) stay. */
+	MOD_VENOM,
 
 	MOD_NUM_MODS
 
@@ -3434,5 +3457,14 @@ typedef struct client_vote_s
 #define CONSTRUCTIBLE_DURATION_HASH         307340
 #define CREATE_HASH                         76308
 #define DELETE_HASH                         76202
+
+/* VanguardMod v0.14.0: the fun-mode Venom (bg_pmove.c, rules in
+ * bg_vg_venom.c). vg_BG_VenomSync copies the clamped vg_fun_venom_*
+ * settings into weaponTable[WP_VENOM] (cached for 250 ms of command
+ * time unless force), vg_BG_VenomSetting returns one cached setting
+ * (VG_VENOM_* index). Both modules call them, so server and client use
+ * the same numbers. */
+void vg_BG_VenomSync(int now, int force);
+int vg_BG_VenomSetting(int i);
 
 #endif // #ifndef INCLUDE_BG_PUBLIC_H

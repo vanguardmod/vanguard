@@ -34,6 +34,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"        /* vg_Fun_GetInt + vg_fun (v0.7.1 falldamage) */
+#include "g_vg_fun_venom.h"    /* VanguardMod: fun-mode Venom safety net */
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 
 #ifdef FEATURE_OMNIBOT
@@ -1750,6 +1751,10 @@ void ClientThink_real(gentity_t *ent)
 		vg_FunMods_ClientThink(ent);
 		/* Group C: infinite ammo refill, instant-spawn bookkeeping. */
 		vg_FunC_ClientThink(ent);
+		/* Fun-mode Venom: strip the gun from anyone who holds it while
+		 * it is not allowed (cup mode, assets missing). One bit test for
+		 * everyone without it (g_vg_fun_venom.c). */
+		vg_FunVenom_ClientThink(ent);
 	}
 }
 

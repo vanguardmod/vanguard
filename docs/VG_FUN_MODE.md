@@ -1501,6 +1501,148 @@ VG_FunA: pickany spawnfix client=0 weapon=5 -> 3
 Always logged (log file): `VG_Drop:`, `VG_AdrenShare:`,
 `VG_ClassSteal:`, `VG_LiveSteal:`.
 
+## Fun mode: the Venom rotary gun (v0.14.0)
+
+> **Available once the weapon assets are installed.** The code is in the
+> mod, but VanguardMod ships **no** model, texture or sound for the
+> Venom yet; the owner delivers original or freely licensed ones later.
+> Until then the server reports `vg_fun_venom_available 0` and refuses
+> every way to hand the gun out ("Venom assets not installed").
+
+The Venom is a heavy gun with rotating barrels: holding fire first
+**spins the barrels up** (no shot yet), then it **fires continuously**
+while the barrels stay at full speed, and after letting go they **spin
+down**. Pressing fire again during the spin-down starts from the
+current speed, so short pauses cost little. Optionally it **overheats**
+like the mobile MG42. It is a fun-mode weapon only:
+
+- the weapon war **`venom`** (`vg_fun_weaponwar venom`, `!war venom`)
+  gives it to everyone as the only firearm;
+- **`vg_fun_venom`** (the `!insanity` flag `venom`) replaces the
+  soldier's mobile MG with it (1) or gives it to everyone (2: soldiers
+  with an MG get it instead, everyone else in addition, in hand).
+
+It is in no class table, so it never shows in the limbo menu, has no
+map item, is never dropped and cannot be picked up. On a cup server
+(`vg_fun 0`) nothing can hand it out, and anyone who still holds it
+(e.g. after a mode change) loses it at once. It sits in weapon bank 9.
+
+Clean-room: only the general idea of a rotary gun was used; all numbers
+are our own (derived from ETLegacy's own mobile MG42 row), nothing was
+taken from another mod's code, weapon files or assets.
+
+### Settings
+
+| Cvar | Default | Range | What |
+|---|---|---|---|
+| `vg_fun_venom` | 0 | 0..2 | 0 off, 1 soldiers' mobile MG becomes the Venom, 2 everyone gets it |
+| `vg_fun_venom_spinup` | 600 | 0..3000 | ms from still to full barrel speed (0 = fires at once) |
+| `vg_fun_venom_spindown` | 1000 | 100..5000 | ms from full speed to still |
+| `vg_fun_venom_firerate` | 40 | 25..200 | ms between shots at full speed (40 = 1500 rounds/min; MG42: 50) |
+| `vg_fun_venom_damage` | 14 | 1..100 | damage per bullet (MG42: 18), falls off with distance like an SMG |
+| `vg_fun_venom_spread` | 900 | 0..4000 | spread (SMG ~400, undeployed MG42 2500); crouch/prone bonus as for the MG |
+| `vg_fun_venom_clip` | 150 | 10..500 | rounds per belt |
+| `vg_fun_venom_ammo` | 300 | 0..999 | reserve rounds at spawn and maximum carried (at least one belt) |
+| `vg_fun_venom_heat` | 1 | 0/1 | overheating on |
+| `vg_fun_venom_heat_time` | 4000 | 500..20000 | ms of continuous fire until it overheats (MG42: 1500) |
+| `vg_fun_venom_cooldown` | 800 | 100..10000 | heat ms cooled per second (full gun cool after 5 s) |
+| `vg_fun_venom_heat_recovery` | 2500 | 500..10000 | ms the overheated gun stays locked (MG42: 2000) |
+| `vg_fun_venom_available` | (read-only) | 0/1 | 1 when the asset check at map start found every required file |
+
+Why these defaults: 14 damage every 40 ms is 350 damage per second,
+just below the MG42's 360, paid for by the 0.6 s spin-up (the MG42
+fires on the first click) and by not having to deploy. Body hits only,
+like the mobile MG (no headshot bonus). Kills show "was shredded by
+X's Venom" (`MOD_VENOM`, heavy-weapons XP; the weapon statistics count
+the Venom under the MG42 because the stats protocol has a fixed weapon
+list). Every value is clamped to its range and can be set per map
+([map settings](#for-mappers)).
+
+### How it works (netcode)
+
+The spin runs in pmove on the server and in the client's prediction
+from the same inputs, so both agree bit for bit. It is stored in
+`ps.stats[STAT_VG_VENOM_SPIN]` (slot 10 of the networked stats array,
+signed 16 bit, 0..30000 = full speed); no engine change is needed. The
+"wants to spin" input is `EF_FIRING` (fire held, ammo, weapon ready,
+not leaning or zooming), which other clients also receive, so cgame
+simulates other players' barrels and sounds with the same rules. The
+settings reach the client as one packed key `vgv` in the `CS_VG_FUN`
+configstring and are written into the Venom's weapon-table row on both
+sides (fire interval, belt, reserve, heat, damage, spread). An admin's
+change can take up to 250 ms to reach the prediction.
+
+While the barrels spin up the weapon stays ready (no shot, no ammo use,
+weapon switch allowed; switching stops the barrels). An empty gun does
+not spin up: it clicks and reloads at once. The heat uses the stock MG
+heat code and HUD bar with the Venom's own numbers.
+
+### Sound and animation
+
+The client plays a small state machine per player: spin-up sound once
+when the barrels start, the firing loop while bullets leave the gun
+(not while overheated or empty), spin-down sound once on release; a
+re-press cuts the spin-down off. Far away the distant loop replaces
+the near one when that file exists. Player models use the mobile MG42
+animations; the first-person view uses the stock MG42 hands and their
+animation table; the muzzle flash and brass are the stock MG ones.
+
+### Asset contract
+
+The code expects exactly these files (in the mod pk3). **Required:**
+all must exist, or the gun stays off and the client never loads it.
+
+| File | What |
+|---|---|
+| `weapons/venom.weap` | weapon definition (ships with the code) |
+| `models/weapons2/venom/v_venom.md3` | first-person model, hangs on `tag_weapon` of the stock MG42 hands, carries `tag_barrel` |
+| `models/weapons2/venom/venom.md3` | world model, carries `tag_barrel` |
+| `sound/weapons/venom/venom_spinup.wav` | barrels spin up |
+| `sound/weapons/venom/venom_fire.wav` | firing loop (seamless) |
+| `sound/weapons/venom/venom_spindown.wav` | barrels spin down |
+| `sound/weapons/venom/venom_reload.wav` | reload |
+| `icons/iconw_venom.tga` | HUD / kill feed icon |
+| `icons/iconw_venom_1_select.tga` | weapon selection icon |
+
+**Optional** (used when present, silently skipped otherwise):
+`models/weapons2/venom/v_venom_barrel.md3` and `venom_barrel.md3`
+(rotating barrels, origin on the barrel axis, rolled around +X of
+`tag_barrel`; without them the barrels are part of the gun model),
+`sound/weapons/venom/venom_fire_far.wav` (distant loop),
+`sound/weapons/venom/venom_empty.wav` (own empty click).
+**Reserved** (in the wishlist, not loaded): `venom.tga` (loaded through
+the models' shaders), `venom_pickup.md3` / `venom_pickup.wav` (no map
+item), `gfx/limbo/venom_card.tga` (not in the limbo menu), and own
+first-person hands `v_venom_hand.md3` + `weapon.cfg` (then point
+`handsModel` and `weaponConfig` in `venom.weap` at them).
+
+The server checks the required list once per map start
+(`trap_FS_FOpenFile`); since every client downloads the same mod pk3,
+"the server has them" equals "every client has them".
+
+### Bots
+
+Omni-bot only knows its fixed weapon list, so the Venom is reported to
+bots as the **Thompson**; a bot that carries the Venom and no real
+Thompson uses the Venom for "Thompson" requests (weapon choice, ammo,
+heat). Not the mobile MG42, although that would be the obvious match:
+the bot scripts rate the mobile MG below the pistols (the bot drew its
+pistol in a Venom war) and their mobile-MG map goal waits for a
+deployed MG, which the Venom does not have. The SMG behaviour (hold
+fire on a target, reload on a low belt) is what a Venom carrier needs.
+A bot that carries a real Thompson and the Venom (allied non-soldier
+with `vg_fun_venom 2`) keeps using its Thompson.
+
+### Diagnostic
+
+- `vg_fun_venom_available` shows the asset check; with `developer 1`
+  the server logs the first missing file once per map
+  (`VG_Fun: Venom disabled, assets not installed (first missing: ...)`).
+- With `developer 1` the client logs every sound-state change
+  (`VG_VENOM snd client N: IDLE -> SPINUP (spin ...)`).
+- Rules (spin, sound states, clamping, packing, asset contract, gate)
+  are unit-tested in `tests/venom/` (SDK-free `src/game/bg_vg_venom.c`).
+
 ## Weapon wars, cameras, `!war` and `!insanity` (v0.14.0)
 
 A community request: "war" and "insanity" settings as other mods have
@@ -1537,6 +1679,7 @@ a few aliases are accepted (`mp40`/`thompson` = `smg`, `nades` =
 | `smg` | MP40 / Thompson | |
 | `mg` | mobile MG42 / Browning | |
 | `pistol` | Luger / Colt | covert ops still get the silencer |
+| `venom` | Venom rotary gun (both teams) | only with the Venom's assets installed ([the Venom](#fun-mode-the-venom-rotary-gun-v0140)); without them `!war venom` refuses and a `venom` value set through the cvar or a map runs as no war |
 
 Common rules (unchanged from v0.10.0): the change applies at the next
 spawn; classes stay selectable and keep health, skills, charge bar and
@@ -1584,9 +1727,11 @@ bots only they turn into knife fights (or a quiet map with pliers).
 Nothing in the mod can change that: Omni-bot decides which weapon is an
 attack weapon in its own scripts.
 
-**Not available:** a shotgun war and a Venom war need new weapons
-(models, sounds, icons) that ETLegacy does not have. The mode table is
-prepared for them (one row each) once the assets exist.
+**Not available:** a shotgun war needs a new weapon (model, sounds,
+icons) that ETLegacy does not have. The Venom war exists since v0.14.0
+but works only once the Venom's assets are installed (see the Venom
+section). Bots see the Venom as a Thompson and fight with it like with
+an SMG.
 
 ### Missile cam (rocket and mortar)
 
@@ -1655,6 +1800,7 @@ The switches (`!insanity` names; aliases in brackets) and what they set:
 | `killerhp` (`attackerhealth`) | `vg_fun_killerhp` | bit 1 (the killer's health) |
 | `kick` (`kickdynamite`) | `vg_fun_kick` | bits 16 + 64 (unarmed and armed dynamite; the other kick bits stay) |
 | `killercam` | `vg_fun_killercam` | 1 |
+| `venom` | `vg_fun_venom` | 1 (the soldier's mobile MG becomes the Venom); refused while the Venom's assets are missing, and the listing then says "assets not installed" |
 
 - **Whitelist:** the commands can only set the cvars of these two
   tables; no cvar name is ever taken from the admin. All other settings
@@ -1751,7 +1897,9 @@ the party-panzer pattern with `+` between the rows, because `/` is not
 a legal value character: `vg_fun_partypanzer_pattern 010+111+010`.
 The items & classes settings (v0.13.0, `vg_fun_drop*`, `vg_fun_pickany*`,
 `vg_fun_packthrow*`, `vg_fun_adrenshare*`, `vg_fun_classsteal*`,
-`vg_fun_livesteal*`) are allowed as well.
+`vg_fun_livesteal*`) are allowed as well, and so are the Venom settings
+(v0.14.0, `vg_fun_venom*`; the gun still only works when the server has
+its assets, `vg_fun_venom_available` itself is not a setting).
 
 **Never allowed** (refused and logged): `vg_fun` itself (a map can never
 turn a cup server into a fun server), `vg_fun_mapsettings` (the

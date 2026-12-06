@@ -719,10 +719,55 @@ static weapon_t _weaponBotToGame(int weapon)
 	}
 }
 
+/*
+ * VanguardMod v0.14.0: the fun-mode Venom and Omni-bot.
+ *
+ * Omni-bot's weapon ids are a fixed list compiled into the bot library
+ * and its scripts; a new weapon cannot get an id of its own without a
+ * new bot release. The Venom is reported to the bot as the Thompson
+ * (Bot_WeaponGameToBot below) and requests for "the Thompson" (usercmd
+ * weapon, ammo query, heat query) are mapped back to WP_VENOM when the
+ * bot carries the Venom but no real Thompson.
+ *
+ * Why the Thompson and not the mobile MG42 (the obvious match): rig
+ * tests showed bots never firing it as an MG. The bot scripts give the
+ * mobile MG42 a desirability of 0.2, below the pistols' 0.3, so in a
+ * Venom war a bot drew its pistol; and the MOBILEMG42 map goal makes a
+ * soldier go prone and wait for the deployed MG (MOBILE_MG42_SET),
+ * which the Venom has no form for, so the goal would stall. The SMG
+ * scripts (0.7 desirability, hold fire on target, reload on a low
+ * clip, no map goals) behave exactly like a Venom carrier should: hold
+ * fire through the spin-up, then keep firing. Both teams use the same
+ * id; Omni-bot does not tie weapon ids to a team.
+ *
+ * A bot that carries both a real Thompson and the Venom (allied
+ * non-soldier with vg_fun_venom 2) keeps using its Thompson - the
+ * Venom stays invisible to it. An axis bot with MP40 + Venom sees two
+ * equal SMGs and uses either.
+ */
+static int vg_Bot_VenomResolve(const gentity_t *bot, int gameWeapon)
+{
+	if (!bot || !bot->client || !COM_BitCheck(bot->client->ps.weapons, WP_VENOM))
+	{
+		return gameWeapon;
+	}
+	/* Only the stand-in id; with a real Thompson in the bag the request
+	 * means that Thompson. */
+	if (gameWeapon == WP_THOMPSON && !COM_BitCheck(bot->client->ps.weapons, WP_THOMPSON))
+	{
+		return WP_VENOM;
+	}
+	return gameWeapon;
+}
+
 int Bot_WeaponGameToBot(int weapon)
 {
 	switch (weapon)
 	{
+	/* VanguardMod v0.14.0: see vg_Bot_VenomResolve - the bot sees the
+	 * Venom as the Thompson (SMG behaviour, see there why not the MG). */
+	case WP_VENOM:
+		return ET_WP_THOMPSON;
 	case WP_MEDIC_ADRENALINE:
 		return ET_WP_ADRENALINE;
 	case WP_AKIMBO_COLT:
@@ -2412,6 +2457,11 @@ public:
 			}
 		}
 
+		/* VanguardMod v0.14.0: "Thompson" means the Venom for a bot that
+		 * carries the Venom and no real Thompson (vg_Bot_VenomResolve).
+		 * After the team mapping above, which leaves the Thompson alone. */
+		cmd.weapon = vg_Bot_VenomResolve(bot, cmd.weapon);
+
 		// dont choose scoped directly.
 		switch (cmd.weapon)
 		{
@@ -4072,6 +4122,10 @@ public:
 				}
 			}
 
+			/* VanguardMod v0.14.0: the Venom's ammo when the bot's
+			 * "Thompson" is really the Venom (vg_Bot_VenomResolve). */
+			_weaponId = vg_Bot_VenomResolve(bot, _weaponId);
+
 			ammoIndex = GetWeaponTableData(_weaponId)->ammoIndex;
 
 			_cur = bot->client->ps.ammoclip[GetWeaponTableData(_weaponId)->clipIndex] +
@@ -5207,11 +5261,14 @@ public:
 				{
 					if (pMsg->m_Weapon != ET_WP_MOUNTABLE_MG42)
 					{
-						int iCurHeat = pEnt->client->pmext.weapHeat[_weaponBotToGame(pMsg->m_Weapon)];
+						/* VanguardMod v0.14.0: the Venom's heat for a Venom
+						 * carrier's "Thompson" (vg_Bot_VenomResolve). */
+						int vgHeatWeap = vg_Bot_VenomResolve(pEnt, _weaponBotToGame(pMsg->m_Weapon));
+						int iCurHeat   = pEnt->client->pmext.weapHeat[vgHeatWeap];
 #ifdef NOQUARTER
-						int iMaxHeat = GetWeaponTableData(_weaponBotToGame(pMsg->m_Weapon))->maxHeat;
+						int iMaxHeat = GetWeaponTableData(vgHeatWeap)->maxHeat;
 #else
-						int iMaxHeat = GetWeaponTableData(_weaponBotToGame(pMsg->m_Weapon))->maxHeat;
+						int iMaxHeat = GetWeaponTableData(vgHeatWeap)->maxHeat;
 #endif
 						pMsg->m_IsOverheated = iMaxHeat ? ((iCurHeat >= iMaxHeat) ? True : False) : False;
 					}

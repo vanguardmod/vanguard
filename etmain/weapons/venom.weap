@@ -1,0 +1,92 @@
+// VanguardMod v0.14.0: the fun-mode Venom (rotary-barrel heavy gun).
+//
+// Our own weapon definition. It ships with the code, but cgame parses it
+// ONLY when every REQUIRED file of the asset contract exists
+// (src/game/bg_vg_venom.c, vg_venom_assets[]); until the owner delivers
+// the models and sounds the file is never opened, so nothing below can
+// print a missing-file warning or draw a default-shader box.
+//
+// What is NOT here on purpose (handled in src/cgame/cg_vg_venom.c):
+//   - flashSound / spinupSound / spindownSound / firingSound: the Venom
+//     plays a spin-up -> firing loop -> spin-down sound machine instead of
+//     one sound per bullet (25 bullets a second would stack up).
+//   - weaponLink parts: the rotating barrels are drawn and rolled by code
+//     on tag_barrel, and are optional.
+//   - pickupModel: the Venom has no map item and is never dropped.
+//
+// Stock files used: the MG42 first-person hands and their animation
+// table (the Venom is held like the mobile MG; for own hands point
+// handsModel and weaponConfig at models/weapons2/venom/), the MG42
+// muzzle flashes, the stock machine-gun brass, overheat hiss, dry-fire
+// click and the stock bullet impacts.
+//
+// Gameplay numbers (damage, spread, rate, belt, heat) are NOT in this
+// file: they are the vg_fun_venom_* cvars, see docs/VG_FUN_MODE.md.
+weaponDef
+{
+	client {
+		weaponConfig		"models/multiplayer/mg42/weapon.cfg"	// stock MG42 hand animations
+		handsModel			"models/multiplayer/mg42/v_mg42_hand.md3"	// stock MG42 hands, tag_weapon carries v_venom.md3
+
+		flashDlightColor	1.0 0.7 0.3
+
+		overheatSound		"sound/weapons/mg42/mg42_heat.wav"		// stock overheat hiss
+		reloadSound			"sound/weapons/venom/venom_reload.wav"
+		reloadFastSound		"sound/weapons/venom/venom_reload.wav"	// no separate fast reload sound requested
+		noAmmoSound			"sound/weapons/misc/fire_dry.wav"		// stock click; venom_empty.wav replaces it when present
+
+		weaponIcon			"icons/iconw_venom"
+		weaponIconScale		2
+		weaponSelectedIcon	"icons/iconw_venom_1_select"
+		weaponSimpleIcon	"simpleicons/mg42"						// stock: no simple icon in the wishlist
+		weaponSimpleIconScale 2 1
+
+		weaponCardIcon      "gfx/limbo/weaponcard01"				// stock card: the Venom is never in the limbo menu
+		weaponCardScale     1 1
+		weaponCardPointS    0 1
+		weaponCardPointT    0.5 0.625
+
+		ejectBrassFunc		"MachineGunEjectBrass"					// stock belt brass
+
+		fireRecoil 0.2 0.4 0	// kick angle per shot, smaller than the MG42 (0.3 0.6): many more shots
+		adjustLean 1 1 1
+		reviveLowerHeight 8
+
+		impactDurationCoeff 1
+		impactMarkMaxRange  384	// -1 infinite
+		impactParticle    "particles/bullet.particle"
+		impactSoundVolume 64
+		impactMarkRadius  1.5
+		impactSound {
+			default 5 "sound/weapons/impact/stone"
+			wood    5 "sound/weapons/impact/wood"
+			metal   5 "sound/weapons/impact/metal"
+			roof    5 "sound/weapons/impact/metal"
+			glass   5 "sound/weapons/impact/glass"
+			water   5 "sound/weapons/impact/water"
+		}
+		impactMark {
+			default "gfx/damage/bullet_mrk"
+			wood    "gfx/damage/wood_mrk"
+			metal   "gfx/damage/metal_mrk"
+			glass   "gfx/damage/glass_mrk"
+		}
+
+		firstPerson {
+			model			"models/weapons2/venom/v_venom.md3"
+			flashModel		"models/multiplayer/mg42/v_mg42_flash.mdc"	// stock flash
+			flashScale 0.65
+
+			dynFov90 -2.0 2.5 0.0
+			dynFov120 3.0 -2.0 0.0
+		}
+
+		thirdPerson {
+			model			"models/weapons2/venom/venom.md3"
+			flashModel		"models/multiplayer/mg42/mg42_3rd_flash.mdc"	// stock flash
+			flashScale 0.7
+
+			ejectBrassOffset	12 -4 24
+		}
+	}
+}

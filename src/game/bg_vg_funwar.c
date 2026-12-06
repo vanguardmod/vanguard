@@ -109,9 +109,12 @@ static const vg_ww_mode_t vg_ww_modes[VG_WW_COUNT] =
 	{ "mortar",      VG_WWW_MORTAR,      VG_WWF_KEEP_EMPTY,                      0,     100 },
 	{ "smg",         VG_WWW_SMG,         0,                                      0,     100 },
 	{ "mg",          VG_WWW_MG,          0,                                      0,     100 },
-	{ "pistol",      VG_WWW_PISTOL,      0,                                      0,     100 }
-	/* Planned (owner supplies the assets, see the asset wishlist):
-	 * { "venom", VG_WWW_VENOM, 0, 0, 100 } once the weapon exists. */
+	{ "pistol",      VG_WWW_PISTOL,      0,                                      0,     100 },
+	/* v0.14.0: the Venom rotary gun. Parses like every mode, but qagame
+	 * only runs it with the weapon's assets installed (!war refuses,
+	 * the cvar path falls back to "no war": g_vg_funmods.c and
+	 * vg_pm_weaponwar_mode). No flags: a normal clip weapon. */
+	{ "venom",       VG_WWW_VENOM,       0,                                      0,     100 }
 };
 
 /* Extra spellings admins actually type. Each maps to a mode; the
@@ -291,8 +294,9 @@ int vg_WW_ChargeShift(int percent, int frameMs, int *carry)
  *   rocketcam / the two bits of vg_fun_missilecam.
  *   mortarcam
  *
- * Planned: { "venom", "vg_fun_venom", VG_INS_BOOL, 1 } once the weapon
- * exists (owner assets) — one row here, nothing else in the command.
+ *   venom       vg_fun_venom 1 (the soldier's mobile MG becomes the
+ *               Venom); 0 switches it off. !insanity refuses it while
+ *               the Venom's assets are missing (g_vg_fun_warcmds.c).
  */
 static const vg_ins_feature_t vg_ins_features[] =
 {
@@ -307,7 +311,8 @@ static const vg_ins_feature_t vg_ins_features[] =
 	{ "poison",       "vg_fun_poison",       VG_INS_BOOL,  1                },
 	{ "killerhp",     "vg_fun_killerhp",     VG_INS_BITS,  1                },
 	{ "kick",         "vg_fun_kick",         VG_INS_BITS,  16 | 64          },
-	{ "killercam",    "vg_fun_killercam",    VG_INS_BOOL,  1                }
+	{ "killercam",    "vg_fun_killercam",    VG_INS_BOOL,  1                },
+	{ "venom",        "vg_fun_venom",        VG_INS_BOOL,  1                }
 };
 
 #define VG_INS_N ((int)(sizeof(vg_ins_features) / sizeof(vg_ins_features[0])))
@@ -326,7 +331,6 @@ static const struct
 	{ "guidedrockets",  "guided"       },
 	{ "homingrockets",  "homing"       },
 	{ "tags",           "dogtags"      },
-	{ "venom",          NULL           },   /* placeholder, see above: no feature yet */
 	{ "attackerhealth", "killerhp"     },
 	{ "killerinfo",     "killerhp"     },
 	{ "dynamite",       "kick"         },

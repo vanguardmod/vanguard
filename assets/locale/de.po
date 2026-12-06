@@ -1679,6 +1679,24 @@ msgstr "Spaßbefehle für den ausgewählten Spieler: Ohrfeige, Schleudern, Hochs
 msgid "Fun commands: off on this server, or not allowed at your admin level"
 msgstr "Spaßbefehle: auf diesem Server aus oder auf deinem Admin-Level nicht erlaubt"
 
+msgid "^3Venom:^7 only available in fun mode (vg_fun 1)."
+msgstr "^3Venom:^7 nur im Fun-Modus verfügbar (vg_fun 1)."
+
+msgid "^3Venom:^7 Venom assets not installed. The weapon stays off until its models and sounds are in the mod pk3."
+msgstr "^3Venom:^7 Venom-Assets nicht installiert. Die Waffe bleibt aus, bis ihre Modelle und Sounds im Mod-pk3 sind."
+
+msgid "Venom for everyone"
+msgstr "Venom für alle"
+
+msgid "Venom replaces the soldier MG"
+msgstr "Venom ersetzt das Soldaten-MG"
+
+msgid "was shredded by"
+msgstr "wurde zerfetzt von"
+
+msgid "'s Venom"
+msgstr "s Venom"
+
 # v0.14.0 weapon wars, !war / !insanity, fun cameras
 msgid "fun mode: show or set the weapon war (vg_fun_weaponwar)"
 msgstr "Fun-Modus: Waffenkrieg anzeigen oder setzen (vg_fun_weaponwar)"
@@ -1757,6 +1775,10 @@ msgstr "MG"
 
 msgid "pistol"
 msgstr "Pistole"
+
+# v0.14.0: weapon war mode word of the Venom rotary gun (a name, unchanged).
+msgid "venom"
+msgstr "Venom"
 
 msgid "rocket and mortar cam"
 msgstr "Raketen- und Mörserkamera"
@@ -1869,6 +1891,9 @@ msgstr "!war mg"
 
 msgid "PISTOL"
 msgstr "PISTOLE"
+
+msgid "VENOM"
+msgstr "VENOM"
 
 msgid "!war pistol"
 msgstr "!war pistol"
@@ -2200,6 +2225,13 @@ msgstr "KILLERKAMERA"
 msgid "!insanity killercam: the view follows your killer after death"
 msgstr "!insanity killercam: nach dem Tod folgt die Sicht deinem Killer"
 
+# v0.14.0: Venom buttons of the admin FUN panel (etmain/ui/vg_adminfun.menu).
+msgid "!war venom: the Venom rotary gun (only with its assets installed)"
+msgstr "!war venom: die Venom-Drehlaufwaffe (nur mit installierten Assets)"
+
+msgid "!insanity venom: the soldier's mobile MG becomes the Venom (only with its assets installed)"
+msgstr "!insanity venom: das mobile MG des Soldaten wird zur Venom (nur mit installierten Assets)"
+
 msgid "Off: needs vg_fun 1 on this server."
 msgstr "Aus: braucht vg_fun 1 auf diesem Server."
 
@@ -2247,3 +2279,7 @@ msgstr "Der gewählte Spieler ist kein Bot."
 
 msgid "Choose a value first."
 msgstr "Erst einen Wert wählen."
+
+# v0.14.0: !insanity listing line of the Venom switch while its assets are missing.
+msgid "  {1} {2}^7  ({3} {4}, assets not installed)"
+msgstr "  {1} {2}^7  ({3} {4}, Assets nicht installiert)"

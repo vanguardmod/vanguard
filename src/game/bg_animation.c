@@ -1756,6 +1756,17 @@ char *BG_GetAnimString(animModelInfo_t *animModelInfo, int anim)
  */
 void BG_UpdateConditionValue(int client, int condition, int value, qboolean checkConversion)
 {
+	/* VanguardMod v0.14.0: the fun-mode Venom has no animation entries
+	 * of its own in the player animation scripts; it is a heavy gun held
+	 * like the mobile MG42, so the player models use the MG42's stand,
+	 * walk, crouch, prone, fire and reload animations. Mapping it here,
+	 * the one place every weapon condition passes through (pmove on both
+	 * sides and cgame's player code), keeps the scripts untouched. */
+	if (condition == ANIM_COND_WEAPON && value == WP_VENOM)
+	{
+		value = WP_MOBILE_MG42;
+	}
+
 	// fixed checkConversion brained-damagedness, which would try
 	// to BitSet an insane value if checkConversion was false but this
 	// anim was ANIM_CONDTYPE_BITFLAGS

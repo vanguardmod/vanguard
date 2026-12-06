@@ -76,6 +76,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"
+#include "g_vg_fun_venom.h"       /* Venom war weapon, gate and info line (v0.14.0) */
 #include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"   /* Bot_Event_RemoveWeapon (weapon wars) */
@@ -187,8 +188,18 @@ static vg_weaponwar_t vg_FM_ParseWeaponWar(const char *s)
 	if (!known && Q_stricmp(s, lastWarned))
 	{
 		G_Printf("VG_Fun: unknown vg_fun_weaponwar \"%s\" (use panzer, sniper, rifle, knife, grenade, riflenade, "
-		         "flamethrower, poison, smoke, binoculars, pliers, mortar, smg, mg, pistol or \"\") - weapon war off\n", s);
+		         "flamethrower, poison, smoke, binoculars, pliers, mortar, smg, mg, pistol, venom or \"\") - weapon war off\n", s);
 		Q_strncpyz(lastWarned, s, sizeof(lastWarned));
+	}
+	/* v0.14.0: a Venom war set through the cvar or a map while the
+	 * Venom's assets are missing runs as "no war" (!war refuses it
+	 * up front). bg_pmove.c and the CS_VG_FUN mirror apply the same
+	 * rule, so prediction agrees. Hint only with developer 1: the
+	 * asset check itself already logged the missing file. */
+	if (mode == VG_WW_VENOM && !vg_FunVenom_Allowed())
+	{
+		G_DPrintf("VG_Fun: vg_fun_weaponwar venom ignored - Venom not available\n");
+		return VG_WW_NONE;
 	}
 	return mode;
 }
@@ -420,6 +431,11 @@ static weapon_t vg_FM_WarWeaponAxis(int www)
 	case VG_WWW_SMG:        return WP_MP40;             /* Allies: WP_THOMPSON                   */
 	case VG_WWW_MG:         return WP_MOBILE_MG42;      /* Allies: WP_MOBILE_BROWNING            */
 	case VG_WWW_PISTOL:     return WP_LUGER;            /* Allies: WP_COLT                       */
+	/* Both teams (weapEquiv is itself). Only while the Venom may be
+	 * handed out (fun mode + assets): without them the war gives no
+	 * weapon instead of one whose models the clients lack; normally
+	 * vg_FM_ParseWeaponWar has already turned the war off. */
+	case VG_WWW_VENOM:      return vg_FunVenom_Allowed() ? WP_VENOM : WP_NONE;
 	default:                return WP_NONE;
 	}
 }
@@ -1461,7 +1477,8 @@ static const char *vg_FM_WarName(vg_weaponwar_t mode)
 		VG_N_("mortar"),
 		VG_N_("smg"),
 		VG_N_("mg"),
-		VG_N_("pistol")
+		VG_N_("pistol"),
+		VG_N_("venom")
 	};
 	typedef char vg_fm_warname_size_check[(sizeof(names) / sizeof(names[0]) == VG_WW_COUNT) ? 1 : -1];
 
@@ -1511,6 +1528,9 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	{
 		VG_FM_ADD(vg_Tr("weapon war: %s", vg_TrStr(vg_FM_WarName(s_fm.weaponWar))));
 	}
+	/* v0.14.0: vg_fun_venom (adds ", " itself; nothing when off or not
+	 * available). */
+	vg_FunVenom_AddInfo(buf, size);
 	if (s_fm.headshotOnly)
 	{
 		VG_FM_ADD(vg_Tr("headshots only"));
