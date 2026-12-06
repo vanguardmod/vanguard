@@ -109,6 +109,13 @@ removed):
     The translated texts (`vg_Tr`, German catalogue) have game-free
     tests too: `tests/i18n/run_tests.sh` (also run by CI,
     `docs/I18N.md`).
+    The key bindings page (Options → Controls → VANGUARDMOD, v0.15.0)
+    has a game-free consistency test, `tests/keybinds/run_tests.sh`
+    (also run by CI): menu bind lines vs. `g_bindings` in
+    `src/ui/ui_shared.c`, the command tables, no default binds, and the
+    suggested keys of `docs/INSTALL_CLIENT.md` free in both stock
+    layouts. In the game: ESC, then the hotkeys `O` → `C` → `V` open the
+    page; arrow keys + ENTER start the "press a key" capture.
     The skeleton math of the multi-region hitbox (renderer-exact bone
     lerp, `src/game/bg_vg_skel.c`) has a game-free test,
     `tests/hitbox/run_tests.sh` (also run by CI). The offline

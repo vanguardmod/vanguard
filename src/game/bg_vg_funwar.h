@@ -271,6 +271,27 @@ int vg_INS_ParseSwitch(const char *s);
 int vg_CAM_MissileBits(int serverBits, int clientBits);
 
 /**
+ * @brief New value of a player camera cvar for the bindable client
+ *        commands /vg_killercam and /vg_missilecam (v0.15.0, key
+ *        bindings menu).
+ *
+ * The cameras already had an opt-out cvar (cg_vgKillerCam,
+ * cg_vgMissileCam), but a cvar cannot be bound in the Controls menu
+ * and "toggle cg_vgMissileCam" would flip the bitmask 3 to 0 and back
+ * to 1 (rocket only), silently losing the mortar cam. The commands
+ * therefore toggle between "off" and the full default instead.
+ *
+ * @param current  the cvar's current integer value
+ * @param arg      the command argument: NULL/"" = toggle, else a switch
+ *                 word understood by vg_INS_ParseSwitch (1/0, on/off,
+ *                 an/aus, ...)
+ * @param onValue  the value for "on" (1 killer cam, 3 both missile cams)
+ * @return the value to set, or -1 when arg is not a switch word (the
+ *         caller prints the usage and changes nothing)
+ */
+int vg_CAM_ToggleValue(int current, const char *arg, int onValue);
+
+/**
  * @brief Killer-cam window: is the camera still running?
  *
  * @param deathTime  client time of the own death (0 = no death recorded)

@@ -5,6 +5,30 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Key bindings page (draft for v0.15.0)
+
+- **Options → Controls → VANGUARDMOD** (new fourth button, hotkey `V`):
+  bind every VanguardMod player command like a stock key, with the
+  stock "press a key" flow (click or ENTER, BACKSPACE clears, ESC
+  cancels, a used key moves over). Lines: Drop Ammo (Magazine)
+  (`vg_drop clip`), Drop Weapon, Drop Grenade, Give Adrenaline, Throw
+  Knife, Play Dead, Use (Activate), Active Fun Features, Dog Tags,
+  Killer Cam On/Off, Missile Cam On/Off, Admin Menu, Admin Fun Panel,
+  Admin Results, Admin Chat.
+- **Nothing is bound by default**; the Controls menu's DEFAULT leaves
+  these lines empty. Suggested keys, all free in both stock layouts:
+  `docs/INSTALL_CLIENT.md` "Key bindings".
+- Fun-mode keys work on every server: where the feature is off, the
+  server answers with a translated "... is disabled on this server".
+- **New client commands** `/vg_killercam [on|off]` and
+  `/vg_missilecam [on|off]`: switch your own killer / missile camera
+  (the `cg_vgKillerCam` / `cg_vgMissileCam` cvars) from a key, with a
+  confirmation line that also says when the server has that camera off.
+- Keyboard: ENTER on a bind line selected with the arrow keys / TAB now
+  starts the key capture in every Controls page (before, only a mouse
+  click did).
+- The fun-mode player commands complete with TAB in the console.
+
 ## v0.14.0 — Own dog tag and clip models, weapon wars, cameras and bot control (2026-12-06)
 
 > The release of VanguardMod's **own artwork**: dog tags and dropped

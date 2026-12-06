@@ -4308,6 +4308,20 @@ void Item_KeyboardActivate(itemDef_t *item)
 	{
 		Item_HandleTextFieldSelect(item);
 	}
+	else if (item->type == ITEM_TYPE_BIND && !g_waitingForKey)
+	{
+		/* VanguardMod v0.15.0: ENTER on a bind item that has the
+		 * keyboard focus (TAB / arrow keys) starts the "press a key"
+		 * capture, exactly like a mouse click on it. Stock
+		 * Item_Bind_HandleKey only starts it while the mouse cursor is
+		 * over the item, so the Controls menus (and our VANGUARDMOD key
+		 * bindings page) could be navigated but not used without a
+		 * mouse. The capture itself, BACKSPACE = clear, ESC = cancel
+		 * and the conflict handling stay the stock code path
+		 * (Menu_HandleKey -> Item_Bind_HandleKey with g_waitingForKey). */
+		g_waitingForKey = qtrue;
+		g_bindItem      = item;
+	}
 	else
 	{
 		Item_Action(item);
