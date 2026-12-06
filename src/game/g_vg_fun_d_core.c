@@ -131,11 +131,21 @@ vg_pd_state_t vg_FunDCore_PlaydeadState(int now, int startTime, int minMs, int m
 	return VG_PD_MAY_GET_UP;
 }
 
-vg_tag_outcome_t vg_FunDCore_TagOutcome(int collectorTeam, int victimTeam, int denyAllowed)
+vg_tag_outcome_t vg_FunDCore_TagOutcome(int collectorTeam, int victimTeam, int collectorIsVictim, int denyAllowed)
 {
 	if (collectorTeam <= 0 || victimTeam <= 0)
 	{
 		return VG_TAG_IGNORE;
+	}
+	/* Identity before team: the victim counts like a team mate of his
+	 * own tag (documented rule, VG_FUN_MODE.md), whatever team he is on
+	 * now. Up to v0.13.x only the teams were compared, so a player (or
+	 * bot) who switched sides after his death "confirmed" his own tag -
+	 * a free +1 and XP for a team switch. The tag stores the victim's
+	 * identity (client number + connect time), not just his team. */
+	if (collectorIsVictim)
+	{
+		return denyAllowed ? VG_TAG_DENY : VG_TAG_IGNORE;
 	}
 	if (collectorTeam == victimTeam)
 	{

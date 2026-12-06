@@ -47,6 +47,18 @@ in `docs/VG_FUN_MODE.md` ("Weapon wars, cameras, `!war` and
 
 ### New
 
+- **Own dog tag models (fun mode):** dropped dog tags are now
+  VanguardMod's own model by wahke instead of the stock mine marker:
+  grey with a red AXIS label or olive with a blue ALLIED label, shown
+  at twice the size, upright, hovering a little above the floor,
+  spinning and bobbing. Collecting a tag now plays the stock pickup
+  sound. The pickup area is unchanged.
+- **Own clip models (fun mode):** a clip dropped with `/vg_drop clip`
+  shows VanguardMod's own magazine model by wahke (MP40-style for the
+  Axis, Thompson-style for the Allies, after the dropper's team)
+  instead of the ammo pack. Pickup works as before.
+- **Credits:** new ARTWORK section in the credits menu (dog tag models
+  and clip models: wahke), also in `ACKNOWLEDGEMENTS.md` and `NOTICE`.
 - **Bot control for admins (`!bot`, BOTS panel):** admins can manage
   the Omni-bots without rcon. `!bot` shows the bots per team, minbots,
   maxbots, difficulty and the team modes; `!bot add [team] [class]`,
@@ -80,6 +92,19 @@ in `docs/VG_FUN_MODE.md` ("Weapon wars, cameras, `!war` and
 
 ### Fixes
 
+- **Dog tags (fun mode): own tag after a team switch is a deny:** a
+  player or bot who switched team after his death and then picked up
+  his own dog tag got it counted as "kill confirmed" (+1 and XP).
+  The victim now always counts like a team mate of his own tag, as
+  documented: picking it up is a deny (nothing with
+  `vg_fun_dogtags_deny 0`), whatever team he is on now. Players and
+  admins.
+- **Dog tags (fun mode): allied tag easier to see:** wahke brightened
+  the olive plates of the allied dog tag (about 15 % lighter, 15 % less
+  colourful: a lighter grey-green), so the tag stands out from the
+  chain and from dark floors in shadow. The blue ALLIED badge, the
+  stamped text and the chain are unchanged; no glow or shader effect.
+  Players.
 - **ESC menu version label:** the red version label under the logo is
   centred under the logo again; since v0.13.1 it sat about a third of
   the logo's width too far right. Players and admins.

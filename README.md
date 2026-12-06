@@ -27,6 +27,12 @@ Website: <https://vanguardmod.com>
 - **Previous:** [v0.13.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.0)
   (2026-12-06): five fun-mode feature groups for public servers, all
   off by default and ignored on cup servers.
+- **Next release (on `main`, not released yet):** `!bot` and a BOTS
+  panel in the admin menu (Omni-bot control, new permission `bot` /
+  letter `I`), the green poison vignette (`cg_vg_poisonVignette`),
+  VanguardMod's own dog tag and clip models, and a fix for the ESC
+  menu version label. Details under `## Unreleased` in
+  [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 
 ## Download
 
@@ -53,6 +59,9 @@ Website: <https://vanguardmod.com>
        downloads, server list and ban list exist only on the website's
        staging branch. Drop this note once they are deployed. -->
   It is not live yet; until then use GitHub Releases.
+- **Game server panels:** a Pterodactyl egg and Docker image
+  (`ghcr.io/vanguardmod/gameserver`) are being prepared in
+  [vanguardmod/pterodactyl](https://github.com/vanguardmod/pterodactyl).
 
 ## Features
 
@@ -87,16 +96,16 @@ features (all off / at cup values unless `vg_fun 1`):
 | Medics drag wounded teammates | `vg_fun_dragbodies` | v0.10.0 |
 | Free gravity (absolute value, e.g. moon maps) | `vg_fun_gravity` | v0.11.0 |
 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | v0.11.0 |
-| Play dead (`/vg_playdead`, stock death / revive animations) | `vg_fun_playdead`, `_classes`, `_mintime`, `_maxtime`, `_cooldown`, `_getup`, `_objective`, `_bots` | unreleased (v0.13.0) |
-| Poison syringes (cured by health packs / cabinets / adrenaline; green screen vignette while poisoned, client cvar `cg_vg_poisonVignette`) | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | unreleased (v0.13.0) |
-| Dog tags (`/vg_dogtags`, kill confirmed / denied) | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | unreleased (v0.13.0) |
-| Wounded players are slower | `vg_fun_hurtspeed`, `_start`, `_floor`, `_classes` | unreleased (v0.13.0) |
-| Drop / give items (`/vg_drop weapon\|nade\|clip`) | `vg_fun_drop`, `_weapons`, `_cooldown`, `_teamonly`, `_lifetime`, `_nades`, `_clips`, `_max`, `_perplayer` | unreleased (v0.13.0) |
-| Any class picks up any weapon | `vg_fun_pickany`, `_classes`, `_weapons` | unreleased (v0.13.0) |
-| Pack throwing (further, higher, lobs) | `vg_fun_packthrow`, `_pitch`, `_up`, `_packs` | unreleased (v0.13.0) |
-| Medics share adrenaline (`/vg_adrenother`, syringe, `+activate`) | `vg_fun_adrenshare`, `_range`, `_duration`, `_self`, `_xp` | unreleased (v0.13.0) |
-| Take over a dead teammate's class | `vg_fun_classsteal`, `_ms`, `_classes`, `_ammo`, `_keep`, `_charge`, `_limits` | unreleased (v0.13.0) |
-| Steal a uniform from behind (victim stays alive) | `vg_fun_livesteal`, `_ms`, `_range`, `_cone`, `_cooldown`, `_notify`, `_xp` | unreleased (v0.13.0) |
+| Play dead (`/vg_playdead`, stock death / revive animations) | `vg_fun_playdead`, `_classes`, `_mintime`, `_maxtime`, `_cooldown`, `_getup`, `_objective`, `_bots` | v0.13.0 |
+| Poison syringes (cured by health packs / cabinets / adrenaline); next release: green screen vignette while poisoned, client cvar `cg_vg_poisonVignette` | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | v0.13.0 |
+| Dog tags (`/vg_dogtags`, kill confirmed / denied); next release: VanguardMod's own dog tag models | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | v0.13.0 |
+| Wounded players are slower | `vg_fun_hurtspeed`, `_start`, `_floor`, `_classes` | v0.13.0 |
+| Drop / give items (`/vg_drop weapon\|nade\|clip`); next release: VanguardMod's own clip models | `vg_fun_drop`, `_weapons`, `_cooldown`, `_teamonly`, `_lifetime`, `_nades`, `_clips`, `_max`, `_perplayer` | v0.13.0 |
+| Any class picks up any weapon | `vg_fun_pickany`, `_classes`, `_weapons` | v0.13.0 |
+| Pack throwing (further, higher, lobs) | `vg_fun_packthrow`, `_pitch`, `_up`, `_packs` | v0.13.0 |
+| Medics share adrenaline (`/vg_adrenother`, syringe, `+activate`) | `vg_fun_adrenshare`, `_range`, `_duration`, `_self`, `_xp` | v0.13.0 |
+| Take over a dead teammate's class | `vg_fun_classsteal`, `_ms`, `_classes`, `_ammo`, `_keep`, `_charge`, `_limits` | v0.13.0 |
+| Steal a uniform from behind (victim stays alive) | `vg_fun_livesteal`, `_ms`, `_range`, `_cone`, `_cooldown`, `_notify`, `_xp` | v0.13.0 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
@@ -233,6 +242,10 @@ map and team controls; a name history (hashed id, names, first/last
 seen — no IPs) with `!finger` and `!seen`; admin chat (`!ac`, `/ac`);
 `!report <player> <reason>` for players; offline bans by id
 (`!ban #1a2b3c4d 7d`); `/!` tab completion.
+Next release: `!bot` (Omni-bot control: add / kick bots, min / max
+bots, difficulty, team balance, humans vs bots) and a **BOTS ...**
+panel in the admin menu, behind the new permission `bot` (letter `I`,
+by default only levels 4 and 5).
 Players are identified by `guid_sha256` (never the raw GUID); an admin
 can only act on lower levels; ambiguous names are refused, slot numbers
 are exact. First admin: `vg_admin_setlevel <slot> 5` from the server
@@ -352,13 +365,20 @@ matrix".
 `vanguard_dev` hitbox visualisation. You need the original ET paks
 (`pak0-2.pk3`); they are never committed.
 
-## Related repositories
+## Project repositories
+
+<!-- Keep this table identical in every public VanguardMod README
+     (vanguard, docs, server-tools, media, pterodactyl, org profile);
+     only public repositories, the website and the manual. -->
 
 | Repo | What |
 |---|---|
-| [vanguardmod/docs](https://github.com/vanguardmod/docs) | The VanguardMod manual (AsciiDoc → PDF/HTML). Releases: <https://github.com/vanguardmod/docs/releases> |
-| [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Config builder: generates and validates `server.cfg` from `cup` / `public` / `scrim` profiles |
-| [vanguardmod.com](https://vanguardmod.com) | Website. Downloads, public server list and WolfGuard ban list are being rolled out (live site still shows "coming soon") |
+| [vanguardmod/vanguard](https://github.com/vanguardmod/vanguard) | The mod (this repository). GPL-3.0-or-later. Releases: <https://github.com/vanguardmod/vanguard/releases> |
+| [vanguardmod/docs](https://github.com/vanguardmod/docs) | The manual, English and German (AsciiDoc → PDF/HTML). Releases: <https://github.com/vanguardmod/docs/releases> |
+| [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Tools for server operators: the config builder (GUI + CLI for `server.cfg`) and the updater `vanguard-update` |
+| [vanguardmod/pterodactyl](https://github.com/vanguardmod/pterodactyl) | Pterodactyl egg and Docker image (`ghcr.io/vanguardmod/gameserver`) for VanguardMod game servers (in preparation). MIT |
+| [vanguardmod/media](https://github.com/vanguardmod/media) | Screenshots and GIFs used by the manual and the website. All rights reserved |
+| [vanguardmod.com](https://vanguardmod.com) | Website. Downloads, online manual, public server list and WolfGuard ban list are being rolled out (the live site still shows "coming soon") |
 
 ## Contributing
 
@@ -401,4 +421,6 @@ Wolfenstein: Enemy Territory game data (`pak0-2.pk3`) is not part of
 this project.
 
 Credits for the projects VanguardMod builds on and the ideas that
-inspired it: [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md).
+inspired it: [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md). VanguardMod's
+own artwork (dog tag models, clip models, poison vignette: wahke) is
+listed there and in the in-game credits menu.
