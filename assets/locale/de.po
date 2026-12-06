@@ -2305,3 +2305,148 @@ msgstr "Erst einen Wert wählen."
 # v0.14.0: !insanity listing line of the Venom switch while its assets are missing.
 msgid "  {1} {2}^7  ({3} {4}, assets not installed)"
 msgstr "  {1} {2}^7  ({3} {4}, Assets nicht installiert)"
+
+# v0.15.0: Options -> Controls -> VANGUARDMOD (etmain/ui/options_controls_vanguard.menu).
+# Bind labels stay short: they are right-aligned in half a column.
+# "^_" marks the keyboard hotkey (V) of the Controls menu button.
+msgid "^_VANGUARDMOD"
+msgstr "^_VANGUARDMOD"
+
+msgid "CONTROLS: VANGUARDMOD"
+msgstr "STEUERUNG: VANGUARDMOD"
+
+msgid "FUN MODE: ITEMS"
+msgstr "SPASSMODUS: GEGENSTÄNDE"
+
+msgid "Drop Ammo (Magazine):"
+msgstr "Munition (Magazin):"
+
+msgid "Drops spare magazines of your weapon for teammates\n(only where the server enables vg_fun_drop)"
+msgstr "Wirft Ersatzmagazine deiner Waffe für Mitspieler ab\n(nur wo der Server vg_fun_drop einschaltet)"
+
+msgid "Drop Weapon:"
+msgstr "Waffe abwerfen:"
+
+msgid "Drops the weapon in your hand for a teammate\n(only where the server enables vg_fun_drop)"
+msgstr "Wirft die Waffe in deiner Hand für einen Mitspieler ab\n(nur wo der Server vg_fun_drop einschaltet)"
+
+msgid "Drop Grenade:"
+msgstr "Granate abwerfen:"
+
+msgid "Drops grenades as a pickup - nothing explodes\n(only where the server enables vg_fun_drop)"
+msgstr "Wirft Granaten zum Aufheben ab - nichts explodiert\n(nur wo der Server vg_fun_drop einschaltet)"
+
+msgid "Give Adrenaline:"
+msgstr "Adrenalin geben:"
+
+msgid "Medic: gives your adrenaline to the teammate you aim at\n(only where the server enables vg_fun_adrenshare)"
+msgstr "Sanitäter: gibt dein Adrenalin dem Mitspieler, auf den du zielst\n(nur wo der Server vg_fun_adrenshare einschaltet)"
+
+msgid "FUN MODE: ACTIONS"
+msgstr "SPASSMODUS: AKTIONEN"
+
+msgid "Throw Knife:"
+msgstr "Messer werfen:"
+
+msgid "Throws your knife\n(only where the server enables vg_fun_throwknives)"
+msgstr "Wirft dein Messer\n(nur wo der Server vg_fun_throwknives einschaltet)"
+
+msgid "Play Dead:"
+msgstr "Tot stellen:"
+
+msgid "Lie down and play dead; press again, jump or fire to get up\n(only where the server enables vg_fun_playdead)"
+msgstr "Hinlegen und tot stellen; erneut drücken, springen oder schießen zum Aufstehen\n(nur wo der Server vg_fun_playdead einschaltet)"
+
+msgid "The stock Use key. Fun mode also uses it to shove, kick grenades,\ndrag bodies and steal uniforms (where the server enables them)"
+msgstr "Die normale Benutzen-Taste. Der Spaßmodus schubst, kickt Granaten,\nzieht Körper und stiehlt Uniformen damit (wo der Server es einschaltet)"
+
+msgid "NOTES"
+msgstr "HINWEISE"
+
+msgid "Fun-mode keys work only on servers that switch the feature on. Elsewhere the server tells you that it is off."
+msgstr "Spaßmodus-Tasten wirken nur auf Servern, die die Funktion einschalten. Sonst meldet der Server, dass sie aus ist."
+
+msgid "Nothing here is bound by default. Click a line or select it and press ENTER, then press a key. BACKSPACE clears, ESC cancels."
+msgstr "Hier ist ab Werk nichts belegt. Zeile anklicken oder auswählen und ENTER drücken, dann eine Taste drücken. RÜCKTASTE löscht, ESC bricht ab."
+
+msgid "Suggested free keys are listed in the manual, chapter Key bindings."
+msgstr "Vorgeschlagene freie Tasten stehen im Handbuch, Kapitel Tastenbelegung."
+
+msgid "INFO AND CAMERAS"
+msgstr "INFO UND KAMERAS"
+
+msgid "Active Fun Features:"
+msgstr "Aktive Spaßfunktionen:"
+
+msgid "Lists the fun-mode features this server has switched on"
+msgstr "Listet die Spaßmodus-Funktionen, die dieser Server eingeschaltet hat"
+
+msgid "Dog Tags:"
+msgstr "Hundemarken:"
+
+msgid "Shows the dog tags collected this map\n(only where the server enables vg_fun_dogtags)"
+msgstr "Zeigt die auf dieser Karte gesammelten Hundemarken\n(nur wo der Server vg_fun_dogtags einschaltet)"
+
+msgid "Killer Cam On/Off:"
+msgstr "Killerkamera an/aus:"
+
+msgid "Switches your own killer cam on or off (cg_vgKillerCam)"
+msgstr "Schaltet deine eigene Killerkamera an oder aus (cg_vgKillerCam)"
+
+msgid "Missile Cam On/Off:"
+msgstr "Geschosskamera an/aus:"
+
+msgid "Switches your own rocket and mortar cam on or off (cg_vgMissileCam)"
+msgstr "Schaltet deine eigene Raketen- und Mörserkamera an oder aus (cg_vgMissileCam)"
+
+msgid "ADMIN (SERVER ADMINS ONLY)"
+msgstr "ADMIN (NUR FÜR SERVER-ADMINS)"
+
+msgid "Admin Menu:"
+msgstr "Admin-Menü:"
+
+msgid "Opens the admin menu (player list and actions)"
+msgstr "Öffnet das Admin-Menü (Spielerliste und Aktionen)"
+
+msgid "Admin Fun Panel:"
+msgstr "Admin-FUN-Panel:"
+
+msgid "Opens the FUN panel: fun actions, weapon wars, insanity"
+msgstr "Öffnet das FUN-Panel: Fun-Aktionen, Waffenkriege, Insanity"
+
+msgid "Admin Results:"
+msgstr "Admin-Ergebnisse:"
+
+msgid "Opens the admin panel with the latest command results"
+msgstr "Öffnet das Admin-Panel mit den letzten Befehlsergebnissen"
+
+msgid "Admin Chat:"
+msgstr "Admin-Chat:"
+
+msgid "Opens the admin panel on the admin chat"
+msgstr "Öffnet das Admin-Panel beim Admin-Chat"
+
+# v0.15.0: /vg_killercam and /vg_missilecam (cg_vg_funcams.c), bindable camera switches.
+msgid "^7Killer cam: ^2on"
+msgstr "^7Killerkamera: ^2an"
+
+msgid "^7Killer cam: ^1off"
+msgstr "^7Killerkamera: ^1aus"
+
+msgid "^7Killer cam: ^2on^7 - but this server has it switched off (vg_fun_killercam)."
+msgstr "^7Killerkamera: ^2an^7 - aber dieser Server hat sie ausgeschaltet (vg_fun_killercam)."
+
+msgid "Usage: /vg_killercam [on|off]"
+msgstr "Benutzung: /vg_killercam [on|off]"
+
+msgid "^7Missile cam: ^2on"
+msgstr "^7Geschosskamera: ^2an"
+
+msgid "^7Missile cam: ^1off"
+msgstr "^7Geschosskamera: ^1aus"
+
+msgid "^7Missile cam: ^2on^7 - but this server has it switched off (vg_fun_missilecam)."
+msgstr "^7Geschosskamera: ^2an^7 - aber dieser Server hat sie ausgeschaltet (vg_fun_missilecam)."
+
+msgid "Usage: /vg_missilecam [on|off]"
+msgstr "Benutzung: /vg_missilecam [on|off]"

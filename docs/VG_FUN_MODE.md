@@ -101,8 +101,9 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.9.0 | Throwing knives (`vg_fun_throwknives_*`) | shipped |
 | v0.10.0 | Feature pack: shove, goomba, weapon wars, headshot-only, instagib, infinite sprint, low gravity, regeneration, knockback, body dragging (see below) | shipped |
 | v0.11.0 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`, `vg_fun_mapsettings`) and free gravity (`vg_fun_gravity`), see [For mappers](#for-mappers) | shipped |
-| v0.13.0 | Play dead, poison syringes, dog tags, wounded players slower ([group D](#play-dead-poison-syringes-dog-tags-hurt-speed-v0130)) | unreleased |
-| v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | in progress |
+| v0.13.0 | Play dead, poison syringes, dog tags, wounded players slower ([group D](#play-dead-poison-syringes-dog-tags-hurt-speed-v0130)) | shipped |
+| v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | shipped |
+| v0.14.0 | Own dog tag and clip models, poison vignette, eleven more weapon wars, missile / mortar / killer cams, `!war` / `!insanity`, Venom rotary gun (once its assets are installed) | shipped |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`): skill carry-over `vg_fun_classmod_carry` done in v0.13.0; max HP per class open | backlog |
 
@@ -431,8 +432,10 @@ Out-of-range values are clamped where they are read.
   server's `CS_VG_FUN` says the feature is on for the player's class.
   On cup servers (and when the feature is off) weapalt keeps its stock
   behaviour.
-- **Own bind:** `bind f vg_throwknife`. Works with any cgame: unknown
-  console commands are forwarded to the server.
+- **Own bind:** Options → Controls → VANGUARDMOD → Throw Knife (since
+  v0.15.0), or `bind MOUSE4 vg_throwknife` (a key free in both stock
+  layouts; the old example `f` was the stock Use key). Unknown console
+  commands are forwarded to the server.
 - No engine change; works with a stock ETLegacy 2.83.2 client.
 - Every throw prints `Throwing knives: <left>/<count>` in the popup
   area; with none left: `No throwing knives left - pick one up.`
@@ -788,8 +791,9 @@ No new asset, no new `MOD_*`.
 \rcon vg_fun_hurtspeed 1
 ```
 
-Players: `bind x vg_playdead` (works with any cgame: unknown commands
-go to the server), `/vg_dogtags` for the tally.
+Players: Options → Controls → VANGUARDMOD (v0.15.0) or
+`bind KP_SLASH vg_playdead` (free in both stock layouts; the old example
+`x` was the stock prone key), `/vg_dogtags` for the tally.
 
 ### Play dead
 
@@ -1414,7 +1418,10 @@ wahke) in the dropper's team look: `models/vanguard/clip/clip_axis.md3`
 (`s.modelindex2` only swaps the drawn model), so pickup, item scale and
 highlight are unchanged. Without an argument: grenades if a grenade is
 in your hand, else the weapon. Short forms `w`, `n`/`g`, `c`/`ammo`.
-Binding example: `bind g "vg_drop nade"`.
+Binding: Options → Controls → VANGUARDMOD (v0.15.0) has Drop Ammo
+(Magazine) = `vg_drop clip`, Drop Weapon and Drop Grenade; by hand e.g.
+`bind MOUSE5 "vg_drop clip"` (the old example `g` was the stock command
+map key). Suggested keys: `docs/INSTALL_CLIENT.md`, "Key bindings".
 
 Rules: alive, on a team, weapon ready (not while firing, reloading,
 switching, on a mounted MG or with a cooked grenade); knife, tools and

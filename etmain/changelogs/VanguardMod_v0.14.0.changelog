@@ -1,0 +1,169 @@
+^7VanguardMod v0.14.0^9 - Own dog tag and clip models, weapon wars, cameras and bot
+control (2026-12-06)
+
+The release of VanguardMod's ^7own artwork^9: dog tags and dropped clips now use
+wahke's own models instead of stock placeholders, the allied dog tag is brighter
+and easier to spot, and a poisoned player sees wahke's green poison vignette.
+Fun servers get eleven more weapon wars, a missile cam, a mortar cam and a
+killer cam, the admin commands ^8!war^9 and ^8!insanity^9 with matching rows in the FUN
+panel, and the Venom rotary gun (switched on automatically once its weapon
+assets are installed; the mod does not ship them yet). Every server gets ^8!bot^9
+and a BOTS panel to manage Omni-bots without rcon. Fixed: picking up your own
+dog tag after a team switch counts as a deny again, the ESC menu version label
+is centred, and ^8/vg_funinfo^9 says "keine" in German. ^7Config:^9 nothing to change;
+the new permissions ^8war^9, ^8insanity^9 and ^8bot^9 are granted only by ^8*^9 (levels 4 and 5
+in the default file) - add them to a lower level's ^8flags^9 if its admins should
+use them. All fun features stay off by default and are ignored on cup servers.
+The bundled manual is v0.10.0 (English and German).
+
+^3Deutsch (Kurzfassung)
+
+* ^7Eigene Grafiken von wahke:^9 Dog Tags und mit ^8/vg_drop clip^9 fallen gelassene
+  Magazine haben jetzt eigene Modelle statt der Standard-Platzhalter; das
+  alliierte Dog Tag ist heller und besser zu sehen; vergiftete Spieler sehen
+  eine gruene Gift-Vignette (abschwaechen oder abschalten mit
+  ^8cg_vg_poisonVignette^9).
+
+* ^7Fun-Modus:^9 elf weitere Waffenkriege (^8vg_fun_weaponwar^9: grenade, riflenade,
+  flamethrower, poison, smoke, binoculars, pliers, mortar, smg, mg, pistol),
+  Raketen- und Moerserkamera (^8vg_fun_missilecam^9), Killer-Kamera
+  (^8vg_fun_killercam^9), die Admin-Befehle ^8!war^9 und ^8!insanity^9 mit eigenen Zeilen im
+  FUN-Panel und die Venom-Drehlaufwaffe (nur sobald ihre Waffen-Assets
+  installiert sind; die Mod liefert sie noch nicht mit). Alles ist
+  standardmaessig aus und auf Cup-Servern wirkungslos.
+
+* ^7Bots fuer Admins:^9 ^8!bot^9 und das BOTS-Panel im Admin-Menue steuern die Omni-Bots
+  ohne rcon (Bots hinzufuegen und entfernen, min/max, Schwierigkeit,
+  Teamausgleich, Menschen gegen Bots). Neue Berechtigung ^8bot^9 (Buchstabe ^8I^9).
+
+* ^7Korrekturen:^9 das eigene Dog Tag nach einem Teamwechsel zaehlt wieder als
+  "Deny", die Versionsangabe unter dem Logo im ESC-Menue ist wieder mittig,
+  ^8/vg_funinfo^9 zeigt auf Deutsch "keine" statt "none".
+
+* ^7Konfiguration:^9 nichts zu aendern. Die neuen Berechtigungen ^8war^9, ^8insanity^9 und
+  ^8bot^9 hat standardmaessig nur ^8*^9 (Level 4 und 5); wer sie einem niedrigeren Level
+  geben will, ergaenzt sie in dessen ^8flags^9. Das beiliegende Handbuch ist v0.10.0
+  (Englisch und Deutsch).
+
+^3Fun mode: weapon wars, cameras, ^8!war^3 and ^8!insanity^3
+
+All off by default, ignored on cup servers, settable by maps; details in
+^8docs/VG_FUN_MODE.md^9 ("Weapon wars, cameras, ^8!war^9 and ^8!insanity^9 (v0.14.0)") and
+^8docs/ADMIN.md^9.
+
+* ^7More weapon wars^9 (^8vg_fun_weaponwar^9): besides panzer, sniper, rifle and knife
+  now ^8grenade^9, ^8riflenade^9, ^8flamethrower^9, ^8poison^9 (syringes that poison), ^8smoke^9
+  (choking smoke: the cloud hurts enemies inside it,
+  ^8vg_fun_weaponwar_smoke_damage^9), ^8binoculars^9 (artillery for every class, faster
+  charge), ^8pliers^9 (the only melee weapon, ^8vg_fun_weaponwar_pliers_damage^9 /
+  ^8_rate^9), ^8mortar^9, ^8smg^9, ^8mg^9 and ^8pistol^9. Common names work too (^8mp40^9, ^8nades^9,
+  ^8flamer^9, ^8arty^9, ...). Grenade, rifle-grenade and poison wars refill one round
+  every 5 s (^8vg_fun_weaponwar_ammo_regen^9, now -1 = never ... 300 s);
+  ^8vg_fun_weaponwar_charge^9 scales the charge bar.
+
+* ^7Missile cam^9 (^8vg_fun_missilecam^9, bits 1 rocket, 2 mortar): the stock
+  picture-in-picture camera follows your own rocket or mortar shell. Players can
+  switch it off with ^8cg_vgMissileCam^9.
+
+* ^7Killer cam^9 (^8vg_fun_killercam^9, ^8vg_fun_killercam_time^9 1..10 s): after your death
+  the view follows your killer for a few seconds; if the killer cannot be shown,
+  a "Killed by" banner names him. Players can switch it off with ^8cg_vgKillerCam
+  ^80^9.
+
+* ^7Admin commands ^8!war [mode|off]^7 and ^8!insanity [feature] [0|1]^9 (new permissions
+  ^8war^9 / ^8X^9 and ^8insanity^9 / ^8N^9, only ^8*^9 by default): set the weapon war or switch one
+  of twelve fun features (instant spawn, unlimited ammo, no charge,
+  rocket/mortar cam, guided/homing rockets, dog tags, poison, killer health,
+  kick, killer cam). Only these whitelisted cvars can be changed; every change
+  is announced and logged; refused on cup servers. The admin menu's FUN panel
+  gets a WEAPON WAR row (one button per mode) and an INSANITY row (one toggle
+  per switch), the running mode and the switches that are on framed in green;
+  ^8/vg_adminmenu fun^9 opens the panel directly.
+
+* ^7Bots^9 play the panzer, sniper, rifle, grenade, rifle-grenade, flamethrower,
+  SMG, MG and pistol wars normally; in the poison, smoke and mortar wars they
+  only knife, in the pliers war they rarely kill (details in
+  ^8docs/VG_FUN_MODE.md^9).
+
+^3New
+
+* ^7Venom rotary gun (fun mode, available once the weapon assets are installed):^9 a
+  heavy gun with rotating barrels that spins up (0.6 s, no shot yet), fires
+  continuously (1500 rounds/min, 14 damage per bullet) and spins down after you
+  let go; a quick re-press continues from the current barrel speed. Optional
+  overheating like the mobile MG42. You get it from the weapon war ^8venom^9 or from
+  ^8vg_fun_venom^9 (1 = the soldier's mobile MG becomes the Venom, 2 = everyone gets
+  it). Never in the limbo menu, never dropped, impossible on cup servers. Every
+  number is a ^8vg_fun_venom_*^9 cvar (spin-up, spin-down, fire rate, damage,
+  spread, belt, reserve, heat on/off, heat time, cooling, lock time), settable
+  per map. ^7The mod ships no model or sound for it yet:^9 until the owner's assets
+  are in the mod pk3 the server reports ^8vg_fun_venom_available 0^9 and answers
+  "Venom assets not installed"; the client never loads the weapon, so there are
+  no missing-file warnings or placeholder boxes. Bots use it like an SMG.
+  Details and the exact file list: ^8docs/VG_FUN_MODE.md^9.
+
+* ^7Own dog tag models (fun mode):^9 dropped dog tags are now VanguardMod's own
+  model by wahke instead of the stock mine marker: grey with a red AXIS label or
+  olive with a blue ALLIED label, shown at twice the size, upright, hovering a
+  little above the floor, spinning and bobbing. Collecting a tag now plays the
+  stock pickup sound. The pickup area is unchanged.
+
+* ^7Own clip models (fun mode):^9 a clip dropped with ^8/vg_drop clip^9 shows
+  VanguardMod's own magazine model by wahke (MP40-style for the Axis,
+  Thompson-style for the Allies, after the dropper's team) instead of the ammo
+  pack. Pickup works as before.
+
+* ^7Credits:^9 new ARTWORK section in the credits menu (dog tag models and clip
+  models: wahke), also in ^8ACKNOWLEDGEMENTS.md^9 and ^8NOTICE^9.
+
+* ^7Bot control for admins (^8!bot^7, BOTS panel):^9 admins can manage the Omni-bots
+  without rcon. ^8!bot^9 shows the bots per team, minbots, maxbots, difficulty and
+  the team modes; ^8!bot add [team] [class]^9, ^8!bot kick <bot>^9, ^8!bot kickall^9, ^8!bot
+  ^8minbots|maxbots <n>^9, ^8!bot difficulty <-1..6>^9, ^8!bot moveskill <0..4>^9, ^8!bot
+  ^8balance on|off^9 and ^8!bot versus axis|allies [n] | off^9 change them. Numbers
+  outside their range are clamped and the reply says so; Omni-bot's own rules
+  (minbots never above maxbots, refilling after a kick) are explained up front.
+  Every change is announced in the chat and written to the admin log. Without
+  Omni-bot the command answers "Omni-bot is not running on this server". Also
+  allowed on cup servers (it is server administration, like ^8!map^9). New
+  permission ^8bot^9 (letter ^8I^9), by default only for levels 4 and 5 (^8*^9); add ^8bot^9 to
+  a lower level's ^8flags^9 if its admins should manage bots. The admin menu has a
+  ^7BOTS ...^9 button (hotkey B) that opens a panel with the status, add bot (team
+  and class), kick selected bot, kick all bots, min/max bots and difficulty with
+  APPLY, team balance and humans vs bots; greyed without the permission or
+  without Omni-bot. English and German.
+
+* ^7Poison vignette:^9 a poisoned player (fun mode, ^8vg_fun_poison 1^9) now sees a
+  green border around the screen while the poison runs. It fades in and out in
+  200 ms, pulses gently, sits under the HUD (ammo and health stay readable),
+  covers the full width on widescreen and is also shown to spectators who follow
+  the victim. Never in cup mode, the limbo menu, intermission or the demo free
+  cam. Players can scale or switch it off with the new archived client cvar
+  ^8cg_vg_poisonVignette^9 (0..1, default 1). Artwork: "Poison vignette: wahke". The
+  server tells the client with a new bit in the player's own playerState
+  (^8STAT_VG_POISONED^9), which other players do not receive; ^8vg_fun_poison^9 is now
+  also published in ^8CS_VG_FUN^9.
+
+^3Fixes
+
+* ^7Dog tags (fun mode): own tag after a team switch is a deny:^9 a player or bot
+  who switched team after his death and then picked up his own dog tag got it
+  counted as "kill confirmed" (+1 and XP). The victim now always counts like a
+  team mate of his own tag, as documented: picking it up is a deny (nothing with
+  ^8vg_fun_dogtags_deny 0^9), whatever team he is on now. Players and admins.
+
+* ^7Dog tags (fun mode): allied tag easier to see:^9 wahke brightened the olive
+  plates of the allied dog tag (about 15 % lighter, 15 % less colourful: a
+  lighter grey-green), so the tag stands out from the chain and from dark floors
+  in shadow. The blue ALLIED badge, the stamped text and the chain are
+  unchanged; no glow or shader effect. Players.
+
+* ^7ESC menu version label:^9 the red version label under the logo is centred under
+  the logo again; since v0.13.1 it sat about a third of the logo's width too far
+  right. Players and admins.
+
+* ^8/vg_funinfo^7 in German: "keine" instead of "none":^9 with ^8cl_lang de^9 and no fun
+  feature switched on, the line read "Aktive Funktionen: none"; the word was
+  sent for translation but missing in the catalogue. The string extractor now
+  also collects texts sent with ^8vg_TrStr("...")^9, so this cannot slip through
+  again. Players.
