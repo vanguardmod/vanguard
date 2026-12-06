@@ -1,0 +1,201 @@
+^7VanguardMod v0.16.0^9 - Hide 'n Seek, server banners, level editor and engineer
+trip mines (2026-12-06)
+
+Fun servers get ^7Hide 'n Seek^9 (^8vg_fun_hns^9, ^8!hns on^9): the seekers are frozen and
+blind while the hiders take cover, found hiders join the seekers, taunts stop
+camping and Omni-bots seek. Admins get rotating ^7server banners^9 (^8!banner^9, BANNERS
+page of the admin menu, optional German text) and an in-game ^7level editor^9
+(^8!level^9, LEVELS page) with server-side safety rules. ^7Trip mines^9 are now engineer
+only and share the landmine key (weapon bank 7, press it again to switch); the
+limbo panel tags the engineer's loadout with "+ TRIP MINE", the HUD counts the
+mines left, the mine has its own model (wall and first person), sits flush on
+the wall and the wire leaves from the igniter. The mod pk3 is now named with
+^7zero-padded numbers^9 (^8vanguard_v000.016.000.pk3^9) so the newest release always
+wins over old downloads; the version shown in game stays v0.16.0. ^7Server admins:^9
+Pterodactyl servers need ^7egg v1.3.0^9 (import it, then reinstall once) to
+auto-update to this release; keep only one mod pk3 in ^8vanguard/^9; FastDL servers
+should set ^8sv_wwwDlDisconnected 1^9. New permissions ^8banner^9 (part of ^8*^9) and
+^8leveledit^9 (not part of ^8*^9, add it to your owner level by hand). All fun features
+stay off by default and are ignored on cup servers. The bundled manual is
+v0.12.0 (English and German).
+
+^3Deutsch (Kurzfassung)
+
+* ^7Verstecken (Fun-Modus, ^8vg_fun_hns^7, ^8!hns on^7):^9 ein Team versteckt sich, die
+  Sucher sind eingefroren und blind; gefundene Verstecker wechseln zu den
+  Suchern, Spott-Signale gegen Camper, Omni-Bots suchen mit.
+
+* ^7Server-Banner:^9 wechselnde Meldungen in Chat, Mitte, Kopfzeile, Popup oder
+  Konsole, mit Bedingungen, Platzhaltern und optionalem deutschem Text;
+  bearbeitet mit ^8!banner^9 oder der Seite BANNERS im Admin-Menue (Recht ^8banner^9,
+  Teil von ^8*^9).
+
+* ^7Level-Editor:^9 ^8!level^9 und die Seite LEVELS bearbeiten Namen, Begruessungen und
+  Rechte der Admin-Level im Spiel (Recht ^8leveledit^9, nicht Teil von ^8*^9 - von Hand
+  im Owner-Level eintragen).
+
+* ^7Stolperdraht-Minen:^9 nur noch fuer Pioniere, auf derselben Taste wie die
+  Landmine (Waffenslot 7, nochmal druecken wechselt); das Limbo-Menue zeigt "+
+  STOLPERDRAHT-MINE", das HUD die Anzahl; gelegte Minen sitzen jetzt gerade an
+  der Wand, der Draht geht vom Zuender aus; eigenes Minen-Modell (an der Wand
+  und in der Hand).
+
+* ^7pk3-Name mit Nullen:^9 ^8vanguard_v000.016.000.pk3^9, damit die neueste Version
+  immer gewinnt. Alte ^8vanguard_v0.*.pk3^9 duerfen geloescht werden. Pterodactyl
+  braucht ^7Egg v1.3.0^9 (importieren, einmal neu installieren); FastDL-Server
+  sollten ^8sv_wwwDlDisconnected 1^9 setzen. Das beiliegende Handbuch ist v0.12.0
+  (Englisch und Deutsch).
+
+^3Trip mines: engineer only, in the landmine slot and the limbo loadout
+
+Details in ^8docs/VG_FUN_MODE.md^9 ("Trip mines").
+
+* ^7Engineer only:^9 only engineers get the trip mine. ^8vg_fun_tripmines_classes^9 is
+  deprecated and ignored (still accepted in configs and map settings; a value
+  other than ^84^9 logs one warning per map). Players of other classes who type
+  ^8/vg_tripmine^9 read "only engineers carry trip mines".
+
+* ^7Same key as the landmine:^9 the trip mine shares weapon bank 7 with the landmine
+  (it always did; the v0.15.0 texts wrongly said "bank 6"). Press the landmine
+  key again to switch landmine <-> trip mine; ^8/vg_tripmine^9 stays as a direct
+  shortcut. The key-binding tip in Options -> Controls -> VANGUARDMOD says so
+  (EN + DE).
+
+* ^7Limbo panel:^9 the engineer's weapon card shows a "+ TRIP MINE" tag with the
+  trip mine icon (German "+ STOLPERDRAHT-MINE") while the server hands it out -
+  not for other classes, spectators, cup servers, servers with trip mines off or
+  during a weapon war.
+
+* ^7HUD count:^9 like the landmine, the HUD shows a number next to the trip mine
+  icon: how many more mines you may place right now.
+
+* ^7Mines sit straight on the wall (fix):^9 a placed trip mine lay on its side, half
+  inside the wall, at a random tilt, and the wire left from the middle of its
+  body. The mine now stands on the wall with its base flush and its fuse
+  pointing out along the wall's normal (also on slanted walls), the fuse lever
+  up, and the wire leaves from the fuse. The server traces the wire from that
+  same point, so the wire you see is exactly the wire that triggers; the mine's
+  box for the pliers now covers the whole visible mine. Cause: the stand-in
+  landmine model's axis is its local +X, but it was drawn with +Z out of the
+  wall.
+
+* ^7Real trip mine model:^9 the trip mine now looks like a trip mine. The owner's
+  model ships in the mod pk3: a mine on a wooden mounting block with the igniter
+  and its trip prongs pointing out of the wall. It sits flush on walls in every
+  direction and on slanted walls, its levers upright, and the wire leaves from
+  the igniter tip (the server traces the wire from that very point). In first
+  person the engineer holds the new mine in the landmine hands (raise, idle,
+  placing and drop move like the landmine); Allied players see an Allied sleeve,
+  Axis players an Axis sleeve. If the model cannot be loaded, the stock landmine
+  stands in as before. Source / author of the model are still to be named by the
+  owner (credits pending).
+
+^3Newest pk3 always wins, no more drops after long downloads
+
+* ^7pk3 file name with zero-padded numbers:^9 the mod pk3 is now named
+  ^8vanguard_v000.016.000.pk3^9 (was ^8vanguard_v0.16.0.pk3^9 style). ETLegacy loads all
+  pk3s of a mod folder sorted by name and the last one wins, and players keep
+  every pk3 they ever downloaded: ^8vanguard_v0.8.0.pk3^9 (and every ^8v0.9.x^9) sorted
+  after ^8vanguard_v0.15.0.pk3^9, so outside pure servers - the main menu - an old
+  download replaced the current menus and showed e.g. "v0.8.0" in the corner.
+  The padded name sorts after every older name and in version order from now on.
+  The version shown in game stays ^8v0.16.0^9. Players who still see an old version:
+  delete the old ^8vanguard_v0.*.pk3^9 files. ^7Server admins:^9 Pterodactyl servers
+  need ^7egg v1.3.0^9 (import it and reinstall once) to auto-update to this release
+  - older start scripts look for ^8vanguard_v0.16.0.pk3^9, warn and keep v0.15.0.
+  ^8vanguard-update^9 (server-tools) and manual installs work unchanged; keep only
+  one mod pk3 in ^8vanguard/^9.
+
+* ^7FastDL: players are no longer dropped after a long download^9
+  ("CL_GetServerCommand: a reliable command was cycled out"). Cause: with
+  ^8sv_wwwDlDisconnected 0^9 a downloading player stays connected, the server sends
+  him no packets during the download but queues every broadcast and player
+  update for him (about 1.7 per second with 12 bots, measured with ETL 2.86.2;
+  no VanguardMod command spam involved). After a few minutes of downloading the
+  20+ MB pk3 either more than the engine's 256 buffered commands had piled up
+  ("cycled out" or "Server command overflow") or the client gave up after 200 s
+  without a packet ("Server connection timed out"). The Pterodactyl egg v1.3.0
+  now sets ^8sv_wwwDlDisconnected 1^9 (the player disconnects, downloads and
+  reconnects by himself); for systemd servers see the official-servers README.
+
+^3Hide 'n Seek (fun mode)
+
+* ^7Hide 'n Seek^9 (^8vg_fun_hns 1^9, also ^8!hns on^9 and ^8!insanity hns^9, German
+  "Verstecken"), as the community asked: one team hides with a knife and a
+  little more speed while the seekers are ^7frozen and blind^9 (black screen, and
+  the server does not even send them the hiders), then the seekers hunt. A found
+  hider joins the seekers (infection, ^8vg_fun_hns_infect^9) or waits for the next
+  round. The seekers win when every hider is found, the hiders when the seek
+  time runs out; the next round starts by itself, the seeking team alternates.
+  Pick mode (^8vg_fun_hns_seekers N^9, rotating) or team mode (0). Countdown and
+  status line at the top, a big round banner, the stock announcer, and ^7taunts^9
+  against camping (a rooster at the hider and / or a radar ping for the
+  seekers). XP for finds, survived time and round wins; ^8VG_HnS:^9 lines in
+  ^8games.log^9 for stats tools.
+
+* ^7Bots:^9 Omni-bots always seek by default (^8vg_fun_hns_bots 1^9), can be kicked
+  while the mode runs (0, Omni-bot's settings are restored after) or play both
+  roles (2).
+
+* Objectives cannot end the map while it runs; the timelimit or
+  ^8vg_fun_hns_maxrounds^9 does, the team with more round wins wins the map.
+  Switching it off restores the teams; no other cvar is touched. FUN panel
+  button ^7HIDE+SEEK^9, ^8!hns restart^9, map settings, 29 cvars: ^8docs/VG_FUN_MODE.md^9
+  ("Hide 'n Seek (v0.16.0)").
+
+^3Server banners and level editor in the admin menu
+
+Details in ^8docs/ADMIN.md^9 ("Server banners", "Level editor").
+
+* ^7Server banners:^9 rotating messages the server shows by itself, in the chat, as
+  a centre print, in the top banner line, as a popup or only in the console.
+  Each banner has conditions (warmup / match / intermission, cup or fun mode,
+  team, minimum and maximum players), placeholders (^8{hostname}^9, ^8{map}^9,
+  ^8{nextmap}^9, ^8{players}^9, ^8{maxplayers}^9, ^8{version}^9, ^8{time}^9) and an optional German
+  text that players with ^8cl_lang de^9 get instead. One banner every
+  ^8vg_banners_interval^9 seconds (default 90), in file order or at random
+  (^8vg_banners_order^9). New cvars ^8vg_banners^9, ^8vg_banners_interval^9,
+  ^8vg_banners_order^9, ^8vg_banners_file^9.
+
+* ^8!banner^7 and the BANNERS page:^9 list, add, edit, delete, reorder and test
+  banners with ^8!banner^9 or on the new BANNERS ... page of the admin menu
+  (^8/vg_adminmenu banners^9): edit form with colour preview, a mock screen that
+  shows where the banner appears, interval and order. Saved at once to
+  ^8vg_banners.cfg^9, which is also the import/export file. New permission ^8banner^9
+  (letter ^8d^9, part of ^8*^9).
+
+* ^7Level editor:^9 ^8!level^9 and the new LEVELS ... page (^8/vg_adminmenu levels^9) edit
+  the admin levels in the game: rename, greeting, permissions as a check list
+  with readable labels, add and delete levels, see the admins of each level and
+  change their level - also for admins who are offline (^8!setlevel #id^9). Every
+  change backs ^8vg_adminlevels.cfg^9 up, writes it safely and reloads it; a
+  read-only file gives a clear error. New permission ^8leveledit^9 (letter ^8C^9), ^7not^9
+  part of ^8*^9: only level 5 of the default file has it, owners of existing servers
+  add it by hand (^8flags = * immune leveledit^9).
+
+* ^7Safety rules (server-side):^9 an admin edits only levels below his own and
+  cannot grant a permission he lacks; the owner level cannot be deleted or lose
+  permissions while an admin holds it; level 0 and levels still in use cannot be
+  deleted. Every change and every refused attempt is in the admin log with who
+  did what.
+
+* ^7Key bindings:^9 "Admin Banners" and "Admin Levels" in Options -> Controls ->
+  VANGUARDMOD.
+
+* ^7German:^9 all new replies, menu texts and permission labels.
+
+^3FastDL upload on hosts with a broken SFTP subsystem
+
+* ^7FastDL workflows (maintainers):^9 new ^8shell^9 transport (plain ^8ssh^9 commands) with
+  ^8auto^9 fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot
+  with a stale ^8sftp-server^9; repository variable ^8FASTDL_TRANSPORT^9, details in
+  ^8docs/FASTDL.md^9 ("Transports").
+
+^3Discord link that never goes stale
+
+* ^7Discord link:^9 the "JOIN OUR DISCORD" button in the main menu and the
+  VanguardMod credits now use ^8vanguardmod.com/discord^9, which always forwards to
+  the current community invite, so a new invite no longer needs a mod update
+  (Deutsch: der Discord-Knopf im Hauptmenue und die Credits nutzen
+  ^8vanguardmod.com/discord^9, das immer zur aktuellen Einladung weiterleitet). The
+  ETLegacy Discord in the ETLegacy credits is unchanged.

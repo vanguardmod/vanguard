@@ -5,7 +5,58 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
-### Trip mines: engineer only, in the landmine slot and the limbo loadout (planned for v0.16.0)
+## v0.16.0 — Hide 'n Seek, server banners, level editor and engineer trip mines (2026-12-06)
+
+> Fun servers get **Hide 'n Seek** (`vg_fun_hns`, `!hns on`): the
+> seekers are frozen and blind while the hiders take cover, found
+> hiders join the seekers, taunts stop camping and Omni-bots seek.
+> Admins get rotating **server banners** (`!banner`, BANNERS page of the
+> admin menu, optional German text) and an in-game **level editor**
+> (`!level`, LEVELS page) with server-side safety rules. **Trip mines**
+> are now engineer only and share the landmine key (weapon bank 7, press
+> it again to switch); the limbo panel tags the engineer's loadout with
+> "+ TRIP MINE", the HUD counts the mines left, the mine has its own
+> model (wall and first person), sits flush on the wall and the wire
+> leaves from the igniter. The mod pk3 is now
+> named with **zero-padded numbers** (`vanguard_v000.016.000.pk3`) so
+> the newest release always wins over old downloads; the version shown
+> in game stays v0.16.0. **Server admins:** Pterodactyl servers need
+> **egg v1.3.0** (import it, then reinstall once) to auto-update to this
+> release; keep only one mod pk3 in `vanguard/`; FastDL servers should
+> set `sv_wwwDlDisconnected 1`. New permissions `banner` (part of `*`)
+> and `leveledit` (not part of `*`, add it to your owner level by hand).
+> All fun features stay off by default and are ignored on cup servers.
+> The bundled manual is v0.12.0 (English and German).
+
+### Deutsch (Kurzfassung)
+
+<!-- Why a German summary inside the English notes: this section is the GitHub release text (release.yml) -->
+<!-- and the in-game CHANGELOG (tools/gen_changelogs.py), both read by German players and admins too. -->
+<!-- One comment per line: gen_changelogs.py drops only lines that start with "<!--". -->
+
+- **Verstecken (Fun-Modus, `vg_fun_hns`, `!hns on`):** ein Team
+  versteckt sich, die Sucher sind eingefroren und blind; gefundene
+  Verstecker wechseln zu den Suchern, Spott-Signale gegen Camper,
+  Omni-Bots suchen mit.
+- **Server-Banner:** wechselnde Meldungen in Chat, Mitte, Kopfzeile,
+  Popup oder Konsole, mit Bedingungen, Platzhaltern und optionalem
+  deutschem Text; bearbeitet mit `!banner` oder der Seite BANNERS im
+  Admin-Menü (Recht `banner`, Teil von `*`).
+- **Level-Editor:** `!level` und die Seite LEVELS bearbeiten Namen,
+  Begrüßungen und Rechte der Admin-Level im Spiel (Recht `leveledit`,
+  nicht Teil von `*` - von Hand im Owner-Level eintragen).
+- **Stolperdraht-Minen:** nur noch für Pioniere, auf derselben Taste wie
+  die Landmine (Waffenslot 7, nochmal drücken wechselt); das Limbo-Menü
+  zeigt „+ STOLPERDRAHT-MINE“, das HUD die Anzahl; gelegte Minen sitzen
+  jetzt gerade an der Wand, der Draht geht vom Zünder aus; eigenes
+  Minen-Modell (an der Wand und in der Hand).
+- **pk3-Name mit Nullen:** `vanguard_v000.016.000.pk3`, damit die neueste
+  Version immer gewinnt. Alte `vanguard_v0.*.pk3` dürfen gelöscht
+  werden. Pterodactyl braucht **Egg v1.3.0** (importieren, einmal neu
+  installieren); FastDL-Server sollten `sv_wwwDlDisconnected 1` setzen.
+  Das beiliegende Handbuch ist v0.12.0 (Englisch und Deutsch).
+
+### Trip mines: engineer only, in the landmine slot and the limbo loadout
 
 Details in `docs/VG_FUN_MODE.md` ("Trip mines").
 
@@ -48,7 +99,7 @@ Details in `docs/VG_FUN_MODE.md` ("Trip mines").
 
 ### Newest pk3 always wins, no more drops after long downloads
 
-- **pk3 file name with zero-padded numbers:** the mod pk3 is now named `vanguard_v000.015.001.pk3` (was `vanguard_v0.15.1.pk3` style). ETLegacy loads all pk3s of a mod folder sorted by name and the last one wins, and players keep every pk3 they ever downloaded: `vanguard_v0.8.0.pk3` (and every `v0.9.x`) sorted after `vanguard_v0.15.0.pk3`, so outside pure servers - the main menu - an old download replaced the current menus and showed e.g. "v0.8.0" in the corner. The padded name sorts after every older name and in version order from now on. The version shown in game stays `v0.15.1`. Players who still see an old version: delete the old `vanguard_v0.*.pk3` files. **Server admins:** Pterodactyl servers need **egg v1.3.0** (import it and reinstall once) to auto-update to this release - older start scripts look for `vanguard_v0.15.1.pk3`, warn and keep v0.15.0. `vanguard-update` (server-tools) and manual installs work unchanged; keep only one mod pk3 in `vanguard/`.
+- **pk3 file name with zero-padded numbers:** the mod pk3 is now named `vanguard_v000.016.000.pk3` (was `vanguard_v0.16.0.pk3` style). ETLegacy loads all pk3s of a mod folder sorted by name and the last one wins, and players keep every pk3 they ever downloaded: `vanguard_v0.8.0.pk3` (and every `v0.9.x`) sorted after `vanguard_v0.15.0.pk3`, so outside pure servers - the main menu - an old download replaced the current menus and showed e.g. "v0.8.0" in the corner. The padded name sorts after every older name and in version order from now on. The version shown in game stays `v0.16.0`. Players who still see an old version: delete the old `vanguard_v0.*.pk3` files. **Server admins:** Pterodactyl servers need **egg v1.3.0** (import it and reinstall once) to auto-update to this release - older start scripts look for `vanguard_v0.16.0.pk3`, warn and keep v0.15.0. `vanguard-update` (server-tools) and manual installs work unchanged; keep only one mod pk3 in `vanguard/`.
 - **FastDL: players are no longer dropped after a long download** ("CL_GetServerCommand: a reliable command was cycled out"). Cause: with `sv_wwwDlDisconnected 0` a downloading player stays connected, the server sends him no packets during the download but queues every broadcast and player update for him (about 1.7 per second with 12 bots, measured with ETL 2.86.2; no VanguardMod command spam involved). After a few minutes of downloading the 20+ MB pk3 either more than the engine's 256 buffered commands had piled up ("cycled out" or "Server command overflow") or the client gave up after 200 s without a packet ("Server connection timed out"). The Pterodactyl egg v1.3.0 now sets `sv_wwwDlDisconnected 1` (the player disconnects, downloads and reconnects by himself); for systemd servers see the official-servers README.
 
 ### Hide 'n Seek (fun mode)
@@ -75,7 +126,7 @@ Details in `docs/VG_FUN_MODE.md` ("Trip mines").
   FUN panel button **HIDE+SEEK**, `!hns restart`, map settings,
   29 cvars: `docs/VG_FUN_MODE.md` ("Hide 'n Seek (v0.16.0)").
 
-### Server banners and level editor in the admin menu (planned for v0.16.0)
+### Server banners and level editor in the admin menu
 
 Details in `docs/ADMIN.md` ("Server banners", "Level editor").
 

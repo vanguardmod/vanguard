@@ -147,7 +147,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | shipped |
 | v0.14.0 | Own dog tag and clip models, poison vignette, eleven more weapon wars, missile / mortar / killer cams, `!war` / `!insanity`, Venom rotary gun (once its assets are installed) | shipped |
 | v0.15.0 | Trip mines (`vg_fun_tripmines*`): engineers mount a mine on a wall, a wire spans the corridor, enemies set it off, see [Trip mines](#trip-mines-v0150); dog tags in the scoreboard, +stats and awards | shipped |
-| v0.16.0 | Hide 'n Seek (`vg_fun_hns*`): rounds of hiding and seeking, blind seekers, infection, taunts, see [Hide 'n Seek](#hide-n-seek-v0160) | in progress |
+| v0.16.0 | Hide 'n Seek (`vg_fun_hns*`): rounds of hiding and seeking, blind seekers, infection, taunts, see [Hide 'n Seek](#hide-n-seek-v0160); trip mines engineer only, landmine key and limbo tag | shipped |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`): superseded in v0.15.0 by ETLegacy's own `g_xpSaver`, which the release builds now carry (README "XP save, prestige, skill rating and Lua") | dropped |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`): skill carry-over `vg_fun_classmod_carry` done in v0.13.0; max HP per class open | backlog |
 

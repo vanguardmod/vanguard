@@ -388,9 +388,9 @@ To get the same files as CI locally:
 
 ### Version string
 
-- Tagged commit: `vX.Y.Z` → `vanguard_vXXX.YYY.ZZZ.pk3` since v0.15.1,
-  every number zero-padded to three digits (`v0.15.1` →
-  `vanguard_v000.015.001.pk3`); up to v0.15.0 `vanguard_vX.Y.Z.pk3`.
+- Tagged commit: `vX.Y.Z` → `vanguard_vXXX.YYY.ZZZ.pk3` since v0.16.0,
+  every number zero-padded to three digits (`v0.16.0` →
+  `vanguard_v000.016.000.pk3`); up to v0.15.0 `vanguard_vX.Y.Z.pk3`.
   Why: ETLegacy loads the pk3s of a mod folder sorted by name and the
   last one wins, so with plain numbers an old `vanguard_v0.8.0.pk3` in a
   player's folder sorted after (and shadowed) `vanguard_v0.15.0.pk3`

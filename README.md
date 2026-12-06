@@ -19,21 +19,17 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.15.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.15.0)**
-  (2026-12-06): key bindings for every mod command (Options → Controls
-  → VANGUARDMOD), XP save, prestige, skill rating and Lua scripts in the
-  release builds (own database `vg_progress.db`), dog tags in the
-  scoreboard, +stats and a "Soul Collector" award, trip mines for
-  engineers on fun servers. Config: `g_prestige` / `g_skillRating` are
-  on by default and now work - set them to 0 to opt out.
-- **Previous:** [v0.14.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.14.0)
-  (2026-12-06): VanguardMod's own artwork by wahke, eleven more weapon
-  wars, missile / mortar / killer cams, `!war`, `!insanity`, `!bot`.
-- **Next release:** the fun mode **Hide 'n Seek** (`vg_fun_hns`,
-  `!hns`), rotating **server banners** (`!banner`) and an in-game
-  **level editor** (`!level`) in the admin menu; for maintainers a
-  plain-`ssh` fallback in the FastDL upload workflows (see
-  `## Unreleased` in [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)).
+- **Latest release: [v0.16.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.16.0)**
+  (2026-12-06): the fun mode **Hide 'n Seek** (`vg_fun_hns`, `!hns`),
+  rotating **server banners** (`!banner`) and an in-game **level
+  editor** (`!level`) in the admin menu, trip mines engineer only on the
+  landmine key with a limbo tag, and zero-padded pk3 names
+  (`vanguard_v000.016.000.pk3`) so the newest release always wins.
+  Config: Pterodactyl needs egg v1.3.0; add `leveledit` to your owner
+  level by hand.
+- **Previous:** [v0.15.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.15.0)
+  (2026-12-06): key bindings for every mod command, XP save, prestige,
+  skill rating and Lua in the release builds, dog tag stats, trip mines.
 
 ## Screenshots
 
@@ -147,7 +143,7 @@ features (all off / at cup values unless `vg_fun 1`):
 | Killer cam (view follows your killer after death, `cg_vgKillerCam 0` opts out) | `vg_fun_killercam`, `_time` | v0.14.0 |
 | Venom rotary gun (available only once its weapon assets are installed; the mod does not ship them yet) | `vg_fun_venom`, `_spinup`, `_spindown`, `_firerate`, `_damage`, `_spread`, `_clip`, `_ammo`, `_heat`, `_heat_time`, `_heat_recovery`, `_cooldown` | v0.14.0 |
 | Trip mines: engineers mount a mine on a wall, a wire spans the corridor, enemies set it off; owner / enemy engineers defuse with pliers; own mine model (first and third person) since v0.16.0, stock W:ET stand-ins for the sounds | `vg_fun_tripmines` (engineers only, landmine key 7, limbo loadout tag since v0.16.0), `_classes` (deprecated), `_arm`, `_wire`, `_damage`, `_radius`, `_delay`, `_per_player`, `_per_team`, `_wire_visible`, `_charge` | v0.15.0 |
-| Hide 'n Seek: rounds of hiding (seekers frozen and blind, the server does not even send them the hiders) and seeking; found hiders join the seekers; taunts (sound / radar ping) against camping; XP and `VG_HnS` log lines; Omni-bots seek; `!hns on\|off\|restart` | `vg_fun_hns`, `_hidetime`, `_seektime`, `_seekers`, `_infect`, `_blind`, `_taunt`, `_bots`, ... (29 cvars, see `docs/VG_FUN_MODE.md`) | next release |
+| Hide 'n Seek: rounds of hiding (seekers frozen and blind, the server does not even send them the hiders) and seeking; found hiders join the seekers; taunts (sound / radar ping) against camping; XP and `VG_HnS` log lines; Omni-bots seek; `!hns on\|off\|restart` | `vg_fun_hns`, `_hidetime`, `_seektime`, `_seekers`, `_infect`, `_blind`, `_taunt`, `_bots`, ... (29 cvars, see `docs/VG_FUN_MODE.md`) | v0.16.0 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
@@ -313,9 +309,9 @@ bots, difficulty, team balance, humans vs bots) and a **BOTS ...**
 panel in the admin menu, behind the permission `bot` (letter `I`, by
 default only levels 4 and 5), and `!war` / `!insanity` for fun servers
 (permissions `war` / `X` and `insanity` / `N`, by default only `*`);
-in the next release also `!hns` for Hide 'n Seek (permission
+since v0.16.0 also `!hns` for Hide 'n Seek (permission
 `insanity`).
-In the next release: **server banners** — rotating messages in chat, centre,
+Since v0.16.0: **server banners** — rotating messages in chat, centre,
 top line, popup or console, each with its own conditions (game phase,
 cup/fun mode, team, player count), placeholders (`{hostname}`, `{map}`,
 `{nextmap}`, `{players}`, `{maxplayers}`, `{version}`, `{time}`) and an
