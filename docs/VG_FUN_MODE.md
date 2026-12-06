@@ -763,7 +763,7 @@ No new asset, no new `MOD_*`.
 | `vg_fun_dogtags_lifetime` | 30 | 5..300 | s a tag lies around |
 | `vg_fun_dogtags_max` | 64 | 1..128 | Tags on the map at once; the oldest goes first |
 | `vg_fun_dogtags_xp` | 1 | 0..20 | Battle-sense XP per collected tag |
-| `vg_fun_dogtags_deny` | 1 | 0/1 | Team mates of the victim can take the tag away ("denied") |
+| `vg_fun_dogtags_deny` | 1 | 0/1 | Team mates of the victim (and the victim himself) can take the tag away ("denied") |
 | `vg_fun_dogtags_revive` | 1 | 0/1 | Reviving the victim removes his tag |
 | `vg_fun_dogtags_announce` | 3 | bitmask | 1 collector, 2 victim, 4 everybody |
 | `vg_fun_dogtags_anydeath` | 0 | 0/1 | 1 = also drop on suicide, team kill, world death |
@@ -860,11 +860,14 @@ go to the server), `/vg_dogtags` for the tally.
   fell (not on suicides, team kills or world deaths unless `_anydeath
   1`). The tag is the stock mine marker of the **victim's** team
   (`models/multiplayer/mine_marker/axis_marker.md3` /
-  `allied_marker.md3` from W:ET pak0), spinning so it reads as a pickup.
+  `allied_marker.md3` from W:ET pak0), standing upright and spinning so
+  it reads as a pickup.
 - An enemy of the victim who walks over it **collects** it ("kill
   confirmed": +1 on his tally, `_xp` battle-sense XP); a team mate of
-  the victim **denies** it (tag removed, counted as "denied"). Corpses,
-  spectators and play-dead players do not pick tags up.
+  the victim **denies** it (tag removed, counted as "denied"). The
+  victim himself counts like a team mate: after his respawn he can deny
+  his own tag (intended - walking back to it is the counter-play).
+  Corpses, spectators and play-dead players do not pick tags up.
 - Tags vanish after `_lifetime` s; at most `_max` lie on the map (the
   oldest goes). A revive removes the revived player's newest tag
   (`_revive 1`). Switching the feature off removes all tags.

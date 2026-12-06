@@ -128,6 +128,9 @@ static void test_tags(void)
 	check(vg_FunDCore_TagOutcome(1, 2, 0) == VG_TAG_CONFIRM, "axis picks allied tag: confirm (deny off)");
 	check(vg_FunDCore_TagOutcome(1, 1, 1) == VG_TAG_DENY, "team mate: deny");
 	check(vg_FunDCore_TagOutcome(1, 1, 0) == VG_TAG_IGNORE, "team mate, deny off: ignore");
+	/* v0.13.0 decision: the victim himself counts like a team mate (his
+	 * team equals the tag team), so he denies his own tag after respawn. */
+	check(vg_FunDCore_TagOutcome(2, 2, 1) == VG_TAG_DENY, "victim himself (same team): deny");
 	check(vg_FunDCore_TagOutcome(0, 1, 1) == VG_TAG_IGNORE, "no team: ignore");
 	check(vg_FunDCore_TagOutcome(1, 0, 1) == VG_TAG_IGNORE, "tag without team: ignore");
 	check(vg_FunDCore_TagOutcome(-1, 2, 1) == VG_TAG_IGNORE, "negative team: ignore");
