@@ -9,7 +9,10 @@
 # flag syntax, protection and !setlevel rules, durations, sanitising,
 # targeting, file/map name checks, tokenizer, rate limiter and the
 # database text format; phase 2: name history, offline id lookup,
-# name search and the admin menu wire protocol (bg_vg_admin_proto.c).
+# name search and the admin menu wire protocol (bg_vg_admin_proto.c);
+# v0.14.0: !bot (Omni-bot control) - subcommand whitelist, number
+# clamping, the exact console text, the bot-only kick rule, the Omni-bot
+# state line and the vgadm_bot message.
 #
 # Built as C90 with -pedantic -Werror, like tests/vg_link, because
 # qagame compiles the same file as C90. Needs only cc. Run from

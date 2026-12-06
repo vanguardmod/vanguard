@@ -3100,6 +3100,10 @@ void CG_DrawUpperRight(void);
 void CG_SetHud(void);
 void CG_DrawActiveHud(void);
 
+// cg_vg_poison.c — VanguardMod fun mode: poison screen vignette
+void CG_VG_PoisonInit(void);          ///< register the shader, reset the fade (CG_RegisterGraphics)
+void CG_VG_DrawPoisonVignette(void);  ///< draw it if the viewed player is poisoned (CG_DrawFlashBlendBehindHUD)
+
 void CG_Text_PaintChar_Ext(float x, float y, float w, float h, float scalex, float scaley, float s, float t, float s2, float t2, qhandle_t hShader);
 void CG_Text_PaintChar(float x, float y, float width, float height, float scale, float s, float t, float s2, float t2, qhandle_t hShader);
 

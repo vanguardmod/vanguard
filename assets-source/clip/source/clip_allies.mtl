@@ -1,0 +1,3 @@
+newmtl clip
+Kd 1 1 1
+map_Kd clip_allies.tga

@@ -28,6 +28,7 @@ VanguardMod's own and do **not** match any other mod one to one.
 - [Targeting players](#targeting-players)
 - [Commands (phase 1)](#commands-phase-1)
 - [Commands (phase 2)](#commands-phase-2)
+- [Bot control (v0.14.0)](#bot-control-v0140)
 - [In-game admin menu](#in-game-admin-menu)
 - [Admin panel](#admin-panel)
 - [Admin menu protocol](#admin-menu-protocol)
@@ -134,6 +135,7 @@ to letter strings (key `letters`, see below).
 | `pop` | `O` | `!pop` (v0.13.0, fun mode only) |
 | `burn` | `U` | `!burn` (v0.13.0, fun mode only) |
 | `lol` | `D` | `!lol` (v0.13.0, fun mode only) |
+| `bot` | `I` | `!bot` (v0.14.0, Omni-bot control, see [Bot control](#bot-control-v0140)) |
 | `immune` | `!` | cannot be targeted by anyone but the console |
 
 Two keys hold the permissions of a level; both are optional and they
@@ -193,6 +195,11 @@ players can call an admin.
 throw pip pop burn lol`) are granted only by `*` (levels 4 and 5 of the
 default file). Give them to lower levels by name (`flags = ... pip pop`)
 if you want; they also need `vg_fun 1` and `vg_fun_tyranny 1`.
+
+**Upgrading to v0.14.0:** `bot` (`!bot`, letter `I`) is granted only by
+`*` as well, so after the update only levels 4 and 5 of the default
+file can change the bots. Add `bot` to a lower level's `flags` if your
+admins should manage bots, or remove it with `*-I` / `* -bot`.
 
 ## Issuing commands
 
@@ -351,6 +358,110 @@ They work typed (`!slap name`), from the console (`vg_adm slap 3`) and
 from the **FUN panel** of the admin menu (FUN ... button, see
 [FUN panel](#fun-panel-v0130)).
 
+## Bot control (v0.14.0)
+
+Code: `src/game/g_vg_admin_bot.c` (command, state cache), the parser in
+`src/game/g_vg_admin_core.c` (`vg_Admin_BotParse`,
+`vg_Admin_BotConsole`) and the Omni-bot glue in
+`src/game/etbot/g_etbot_interface.cpp`. `!bot` lets an admin control
+the Omni-bots without rcon: one permission, `bot` (letter `I`), for all
+subcommands - a level that may change the bot count may also look at
+it. Default only for levels 4 and 5 (`*`): the bot population changes
+the game for everybody, and Omni-bot keeps it across map changes (it
+saves its settings to `omni-bot.cfg`).
+
+| Subcommand | Syntax | What it does |
+|------------|--------|--------------|
+| `status` | `!bot` or `!bot status` | bots (Axis/Allies), human players, slots; minbots, maxbots, difficulty, move skill; team balance and humans vs bots. Not logged |
+| `add` | `!bot add [auto\|axis\|allies] [any\|soldier\|medic\|engineer\|fieldops\|covertops]` | one more bot; without team and class Omni-bot chooses both. Short forms `r`/`b`, `s`/`m`/`e`/`f`/`c` and the numbers 0..2 / 0..5 also work |
+| `kick` | `!bot kick <slot\|name>` | kicks one **bot**; a human is refused ("use !kick for players", which has the protection rule, reason and ban options) |
+| `kickall` | `!bot kickall` | sets minbots and maxbots to off (-1) and kicks every bot - without the first two Omni-bot would add bots again within seconds (the stock vote menu does the same) |
+| `minbots`, `maxbots` | `!bot minbots <n>`, `!bot maxbots <n>` (`min`/`max`) | Omni-bot keeps at least `minbots` bots and fills the server up to `maxbots` players (humans count); `-1` = off. Clamped to -1..sv_maxclients-1 |
+| `difficulty` | `!bot difficulty <-1..6>` (`diff`) | aim and reaction; -1 = random per bot. Clamped |
+| `moveskill` | `!bot moveskill <0..4>` | combat movement; 4 = random per bot. Clamped |
+| `balance` | `!bot balance <on\|off>` | Omni-bot moves bots to keep the teams even |
+| `versus` | `!bot versus <axis\|allies> [1..10]`, `!bot versus off` (`vs`) | humans vs bots: all bots on one team, the humans on the other, `n` bots per human (default 3) |
+
+**Security.** Only the subcommands above exist; anything else is
+"unknown subcommand" plus the usage, and nothing reaches the server
+console. Every number is a strict decimal (no `+`, no `6;quit`, no
+overflow) and is **clamped** into its range rather than refused - the
+reply says so ("9 is outside -1..6, using 6"). The console text is
+assembled by `vg_Admin_BotConsole` only from fixed words and the
+parsed integers; `!bot kick` resolves the target with the normal
+matcher and sends the **slot number**, never the typed text.
+`tests/admin` pins the exact console text of every subcommand and the
+refusal of out-of-range values even when they do not come from the
+parser.
+
+**Omni-bot's own rules, said up front.** Omni-bot ties minbots and
+maxbots together (`minbots` cannot exceed the current `maxbots`, which
+also means "maxbots off forces minbots off"; `maxbots` cannot go below
+`minbots`). The command applies the same rule before sending, so
+announcement, admin log and reply name the value that takes effect and
+explain why. `!bot add` with maxbots set warns that Omni-bot may remove
+the extra bot again; `!bot kick` warns that Omni-bot may refill;
+`!bot versus` warns when `g_teamForceBalance` would keep bots out of
+their team. Humans vs bots uses Omni-bot's `botwar` command, not
+`humanteam` (the stock `humanteam` sets the BOT team).
+
+**Announce and log.** Every change is announced to everybody in the
+chat ("bot: maxbots set to 6 by Name") and written to the admin log
+(`bot ok ... args="maxbots 6"`, `bot ok ... target="Name" args="kick"`;
+parse errors as `bot usage`, a human target as `bot denied`). `status`
+is neither announced nor logged.
+
+**Without Omni-bot** (`omnibot_enable 0`, or the library failed to
+load) every subcommand answers "Omni-bot is not running on this server"
+(German: "Omni-bot läuft auf diesem Server nicht.") and logs
+`bot failed`; the BOTS button of the admin menu is greyed.
+
+**Cup mode: allowed.** `!bot` works on cup servers as well (`vg_fun 0`
+does not switch it off, unlike the fun commands): it is server
+administration, like `!map` - leagues that play with bots, or warm up
+with them, need it, and leagues without bots do not run Omni-bot at
+all (then the command only says it is not running). Who may use it is
+decided by the levels file, as for every admin command.
+
+**How the state is read.** Omni-bot answers its console commands one
+frame later, so their output cannot be captured. The glue instead runs
+a short read-only gm snippet through Omni-bot's `script_run` (called
+directly with an argument array, so no console tokenizer touches the
+quotes), which prints one tagged line with the eight values; the glue
+takes that line out of the console and `vg_Admin_BotParseState`
+accepts exactly eight integers. The server reads it every 2 s and
+0.3 s after every change, keeps the bot and human counts itself, and
+pushes `vgadm_bot` to panel clients only when something changed.
+
+### BOTS panel
+
+The **BOTS ...** button of the admin menu (MATCH column, hotkey B) opens
+`etmain/ui/vg_adminbots.menu`. It takes the admin menu's place on
+screen like the FUN panel; BACK or ESC return. It is live only if the
+admin's level holds `bot` **and** Omni-bot runs; otherwise it is
+greyed, and Enter, a click or the hotkey only say which of the two is
+missing.
+
+- **Status:** two lines, refreshed live: bots per team, human players,
+  slots; minbots, maxbots, difficulty, team balance, humans vs bots.
+- **Add a bot:** team (auto, Axis, Allies) and class (any, soldier ...
+  covert ops) selectors and ADD BOT (hotkey A; German BOT HINZUFÜGEN,
+  H).
+- **Kick:** KICK SELECTED BOT (hotkey K; German G) kicks the player
+  selected in the admin menu's list if it is a bot ("The selected
+  player is not a bot." otherwise); KICK ALL BOTS (hotkey L; German A)
+  sends `!bot kickall`.
+- **Settings:** min bots, max bots and difficulty selectors, preset
+  from the server's values when the panel opens, each with APPLY; team
+  balance ON / OFF; humans vs bots BOTS ON AXIS / BOTS ON ALLIES / OFF.
+- **Last results:** the sent line (`> !bot maxbots 6`) and the
+  server's replies; the change itself is announced in the chat.
+
+The hotkeys are the `^_`-underlined letters of the labels: ETL
+registers them when a menu opens, from the translated text, so German
+has its own letters. The buttons only send `!bot ...` with fixed words
+and the selector values; the server checks everything again.
+
 ## In-game admin menu
 
 `/vg_adminmenu` (bind it: `bind F9 vg_adminmenu`) opens the admin menu
@@ -378,7 +489,8 @@ it prints "You have no admin level on this server". The menu
   instead of being cut at the right edge.
 - **Match buttons:** RESTART THIS MAP, LOAD NEXT MAP, LOCK / UNLOCK
   BOTH TEAMS, SHUFFLE TEAMS, SWAP SIDES, CANCEL VOTE, PASS VOTE,
-  SPEC 999, and the MAP LIST of installed maps with CHANGE MAP.
+  SPEC 999, BOTS ... (v0.14.0, opens the [BOTS panel](#bots-panel),
+  hotkey B), and the MAP LIST of installed maps with CHANGE MAP.
 - **Permission state (v0.11.1):** a button whose command is not in the
   admin's own `vgadm_perms` list is greyed out; hovering it shows "Not
   allowed at your admin level", clicking it only prints that line.
@@ -502,7 +614,8 @@ into qagame and cgame, and into the unit tests).
 |-----------|---------|---------|
 | server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0`. cgame passes level and validated names on to the UI as `vgadm_ui_perms` (tab completion, button state) |
 | server → client | `vgadm_fun <tyranny> <all>` | v0.13.0, only to admins (level > 0) with a panel client, right after `vgadm_perms`: `tyranny` 1 if the fun commands can run (`vg_fun 1` and `vg_fun_tyranny 1`), `all` 1 if they accept `all` (`vg_fun_tyranny_all 1`); each 0 or 1, anything else counts as 0. cgame passes them on as `vgadm_ui_fun` (FUN panel) |
-| client → server | `vgadm_perms` | ask for `vgadm_perms` (and `vgadm_fun`) again; sent by cgame at start and by the admin menu / FUN panel when they open; one answer per second |
+| server → client | `vgadm_bot <on> <bots> <axis> <allies> <humans> <maxclients> <minbots> <maxbots> <difficulty> <moveskill> <balance> <versus> <ratio>` | v0.14.0, only to admins whose level holds `bot`, with a panel client: right after `vgadm_fun`, and again whenever the state changes. `on` 0 = Omni-bot not running, 1 = running but settings not read yet, 2 = all fields valid; `versus` 0 off, 1/2 = bots on Axis/Allies. 13 integers, each range-checked by `vg_AdmProto_ParseBot` (counts 0..64, min/max -1..64, difficulty -1..6, moveskill 0..4); cgame passes them on as `vgadm_ui_bot` (BOTS panel), the UI checks them again |
+| client → server | `vgadm_perms` | ask for `vgadm_perms` (and `vgadm_fun`, `vgadm_bot`) again; sent by cgame at start and by the admin menu / FUN panel when they open; one answer per second |
 | client → server | `vgadm_list` | request the player list (permission `listplayers`, one answer per second) |
 | server → client | `vgadm_list <first> <slot>:<level>:<shortid>:<marks> ...` | one entry per connected player, 16 per command, `first` = 1 on the first chunk; `-` for no short id / no marks |
 | server → client | `vgadm_out <command> "<text>"` | v0.12.0, only to panel clients: the reply to a command THIS client issued, the same chunk (with `vg_Tr` segments, lines split by `\n`) as the `print` it also gets; `<command>` = `[a-z0-9]` name or `-` |
@@ -761,10 +874,11 @@ Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 | `src/game/g_vg_admin_core.{c,h}` | SDK-free core: permissions, flags/letters parser, duration parser/formatter, text sanitiser, name cleaning, player matching, protection rule, file-name check, map-name check, tokenizer, database model + text format (parse/write), prune |
 | `src/game/g_vg_admin.c` | game glue: cvars, file I/O, chat/console dispatch, rate limit, connect check, greeting, mute expiry, log, core commands |
 | `src/game/g_vg_admin_cmds.c` | moderation and match commands; phase 2: `!finger`, `!seen`, `!ac`, `!report`, offline `!ban` |
+| `src/game/g_vg_admin_bot.c` | v0.14.0: `!bot` (Omni-bot control): command, Omni-bot state cache, `vgadm_bot`; the Omni-bot side (`Bot_Vg_Loaded`, `Bot_Vg_QueryState`) is in `src/game/etbot/g_etbot_interface.cpp` |
 | `src/game/bg_vg_admin_proto.{c,h}` | phase 2: admin menu wire protocol (format + validators), shared by qagame and cgame |
 | `src/cgame/cg_vg_admin.{c,h}` | phase 2: receives `vgadm_perms`/`vgadm_list`, registers `!commands` for tab completion, completes player names, hands validated data to the UI |
-| `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu`, `etmain/ui/vg_adminpanel.menu`, `etmain/ui/vg_adminfun.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`); v0.12.0: the admin panel (`/vg_adminpanel`, feeders `FEEDER_VG_ADMINOUT`/`FEEDER_VG_ADMINCHAT`/`FEEDER_VG_ADMINBANS`), the ESC-menu ADMIN entry (`etmain/ui/ingame_main.menu`); v0.13.0: the FUN panel (`vgadm_ui_fun`, `uiScript vgAdmin funopen / fun <command> / fundenied`) |
-| `tests/admin/` | unit tests of the core and the protocol (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27993 with a throw-away homepath, Omni-bots, a seeded name history, every phase 1 and phase 2 command over rcon; run by hand) |
+| `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu`, `etmain/ui/vg_adminpanel.menu`, `etmain/ui/vg_adminfun.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`); v0.12.0: the admin panel (`/vg_adminpanel`, feeders `FEEDER_VG_ADMINOUT`/`FEEDER_VG_ADMINCHAT`/`FEEDER_VG_ADMINBANS`), the ESC-menu ADMIN entry (`etmain/ui/ingame_main.menu`); v0.13.0: the FUN panel (`vgadm_ui_fun`, `uiScript vgAdmin funopen / fun <command> / fundenied`); v0.14.0: the BOTS panel (`etmain/ui/vg_adminbots.menu`, `vgadm_ui_bot`, `uiScript vgAdmin botsopen / bot <action> / botsdenied`) |
+| `tests/admin/` | unit tests of the core and the protocol (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27993 with a throw-away homepath, Omni-bots, a seeded name history, every phase 1 and phase 2 command and `!bot` over rcon; run by hand) |
 
 What the smoke test cannot cover headless: commands issued by a real
 player (chat and `/!cmd`, permission refusals, rate limit, greeting) and

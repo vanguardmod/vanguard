@@ -163,13 +163,15 @@ jobs:
           set -euo pipefail
           tests/funmap/run_tests.sh
 
-      - name: Fun group D core tests (play dead, poison, dog tags, hurt speed)
+      - name: Fun group D core tests (play dead, poison, dog tags, hurt speed, poison vignette)
         run: |
           # The rules of the fun-mode group D (hurt-speed formula, poison
           # tick damage and expiry, play-dead get-up timing, dog tag
           # outcome and ranking, class bitmask) live in the SDK-free
           # src/game/g_vg_fun_d_core.c and are pinned here (C90,
-          # -pedantic -Werror). The game smoke test with Omni-bots
+          # -pedantic -Werror). The same script also runs the client-side
+          # poison vignette rules (src/cgame/cg_vg_poison_core.c: cup
+          # gate, 200 ms fade, alpha). The game smoke test with Omni-bots
           # (tests/fun_d/smoke.sh) needs a server build, the WET assets
           # and Omni-bot and is run by hand.
           set -euo pipefail

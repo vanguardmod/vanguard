@@ -327,6 +327,7 @@ static gentity_t *vg_FD_ArgClient(int argn)
  *   kill <attacker> <victim>  1000 damage, knife (dog tag test)
  *   goto <cl> <entnum>        move the client onto an entity (tag pickup)
  *   state <cl>                print play dead / poison / speed / tags
+ *                             (+ vgflag: the client signal of the poison)
  *   tags                      list the lying dog tags
  */
 void vg_FunD_TestCmd(void)
@@ -410,11 +411,16 @@ void vg_FunD_TestCmd(void)
 	{
 		if ((a = vg_FD_ArgClient(2)) != NULL)
 		{
-			G_Printf("vg_fund_test: state client=%d team=%d class=%d health=%d speed=%d playdead=%d poisoned=%d tags=%d denied=%d\n",
+			/* vgflag = STAT_VG_POISONED in the networked playerState
+			 * (what the client's poison vignette reads). Printed last,
+			 * so the smoke test's older sed patterns still match; it
+			 * must always equal "poisoned". */
+			G_Printf("vg_fund_test: state client=%d team=%d class=%d health=%d speed=%d playdead=%d poisoned=%d tags=%d denied=%d vgflag=%d\n",
 			         a->s.number, a->client->sess.sessionTeam, a->client->sess.playerType, a->health, a->client->ps.speed,
 			         (a->client->ps.eFlags & EF_VG_PLAYDEAD) ? 1 : 0,
 			         a->client->vgPoisonAttacker ? 1 : 0,
-			         a->client->pers.vgDogTags, a->client->pers.vgDogTagsDenied);
+			         a->client->pers.vgDogTags, a->client->pers.vgDogTagsDenied,
+			         (a->client->ps.stats[STAT_PS_FLAGS] & STAT_VG_POISONED) ? 1 : 0);
 		}
 	}
 	else if (!Q_stricmp(sub, "tags"))

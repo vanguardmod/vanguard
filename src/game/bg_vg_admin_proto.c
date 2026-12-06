@@ -433,3 +433,35 @@ int vg_AdmProto_HexDecode(const char *in, char *out, int size)
 	out[n] = '\0';
 	return 0;
 }
+
+/* v0.14.0: vgadm_bot. One {min, max} pair per field, protocol order. */
+static const int vg_admproto_botRange[VG_ADMPROTO_BOT_FIELDS][2] =
+{
+	{ 0, 2 },     /* on                                   */
+	{ 0, 64 },    /* bots                                 */
+	{ 0, 64 },    /* axis bots                            */
+	{ 0, 64 },    /* allies bots                          */
+	{ 0, 64 },    /* humans                               */
+	{ 1, 64 },    /* sv_maxclients                        */
+	{ -1, 64 },   /* minbots (-1 off)                     */
+	{ -1, 64 },   /* maxbots (-1 off)                     */
+	{ -1, 6 },    /* difficulty (-1 random)               */
+	{ 0, 4 },     /* moveskill (4 random)                 */
+	{ 0, 1 },     /* balance                              */
+	{ 0, 2 },     /* versus: bot team, 0 off              */
+	{ 0, 99 }     /* versus: bots per human               */
+};
+
+int vg_AdmProto_ParseBot(const char *const fields[VG_ADMPROTO_BOT_FIELDS], int vals[VG_ADMPROTO_BOT_FIELDS])
+{
+	int i;
+
+	for (i = 0; i < VG_ADMPROTO_BOT_FIELDS; i++)
+	{
+		if (!fields[i] || vg_AdmProto_ParseInt(fields[i], vg_admproto_botRange[i][0], vg_admproto_botRange[i][1], &vals[i]) != 0)
+		{
+			return -1;
+		}
+	}
+	return 0;
+}

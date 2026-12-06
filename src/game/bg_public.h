@@ -698,6 +698,26 @@ void PmovePredict(pmove_t *pmove, float frametime);
 // leaning flags..
 #define STAT_LEAN_LEFT          0x00000001
 #define STAT_LEAN_RIGHT         0x00000002
+/*
+ * VanguardMod fun mode (poison syringes, g_vg_fun_poison.c): set by the
+ * server while this player is poisoned, so cgame can draw the green
+ * poison vignette (cg_vg_poison.c). Nothing else told the client about
+ * the poison: the ticks are plain G_Damage calls and the hint texts are
+ * optional (vg_fun_poison_effects).
+ *
+ * Why this slot: stats[STAT_PS_FLAGS] only carries the two lean bits
+ * above, so bit 2 is free. playerState stats travel as 16-bit shorts
+ * (MSG_WriteDeltaPlayerstate), the bit fits. Spectators following the
+ * victim get it for free, because SpectatorClientEndFrame copies the
+ * whole playerState. Prediction keeps it: cgame starts every predicted
+ * frame from the snapshot's playerState, and Pmove only touches the
+ * lean bits (bg_pmove.c PM_UpdateLean clears only LEAN_LEFT|RIGHT).
+ * BG_PlayerStateToEntityState masks it out of entityState.constantLight
+ * (bg_misc.c), so other clients do not learn who is poisoned and the
+ * entity stream stays as in stock ET. Never set in cup mode: the
+ * server sets it only while vg_fun_poison is on.
+ */
+#define STAT_VG_POISONED        0x00000004
 
 /**
  * @enum statIndex_t

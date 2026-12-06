@@ -63,7 +63,10 @@
  * vg_fun_instagib the first tick kills.
  *
  * Effects: the stock pain feedback (pain sound, red screen flash, view
- * kick) comes with every tick's G_Damage by itself. On top, optional
+ * kick) comes with every tick's G_Damage by itself. While the poison
+ * runs, the victim's playerState carries STAT_VG_POISONED (bg_public.h)
+ * and cgame draws a green screen-edge vignette (cg_vg_poison.c, client
+ * cvar cg_vg_poisonVignette; artwork "Poison vignette: wahke"). On top, optional
  * texts (vg_fun_poison_effects) and a slowdown (vg_fun_poison_slow,
  * through ps.speed like hurt speed). Skipped on purpose (catalogue
  * notes): screen turning upside down and "no attack" — frustrating, and
@@ -100,6 +103,11 @@ static void vg_PO_Clear(gentity_t *ent, const char *why)
 	cl->vgPoisonAttacker = 0;
 	cl->vgPoisonEnd      = 0;
 	cl->vgPoisonNextTick = 0;
+	/* Tell cgame the poison is over: it fades the vignette out
+	 * (cg_vg_poison.c). Every end of the poison passes through here
+	 * (expiry, cure, death, feature off); ClientSpawn's memset covers
+	 * respawn and revive. */
+	cl->ps.stats[STAT_PS_FLAGS] &= ~STAT_VG_POISONED;
 }
 
 qboolean vg_FunPO_Inject(gentity_t *medic, gentity_t *victim)
@@ -140,6 +148,10 @@ qboolean vg_FunPO_Inject(gentity_t *medic, gentity_t *victim)
 	vc->vgPoisonAttackerTeam    = medic->client->sess.sessionTeam;
 	vc->vgPoisonEnd      = cfg->poDurationSec > 0 ? level.time + cfg->poDurationSec * 1000 : 0;
 	vc->vgPoisonNextTick = level.time + cfg->poIntervalMs;
+	/* Client signal for the poison screen vignette (bg_public.h
+	 * STAT_VG_POISONED): the victim's cgame fades it in, and so does
+	 * the cgame of everybody spectating him. Cleared in vg_PO_Clear. */
+	vc->ps.stats[STAT_PS_FLAGS] |= STAT_VG_POISONED;
 
 	/* Syringe accuracy: an injection is a hit, like a revive. */
 	if (g_gamestate.integer == GS_PLAYING)

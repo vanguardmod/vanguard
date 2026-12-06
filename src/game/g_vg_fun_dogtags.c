@@ -32,23 +32,36 @@
  * revive removes the tag of the revived player (vg_fun_dogtags_revive).
  * The tally is shown by /vg_dogtags and as a top-3 line at intermission.
  *
- * Model: the stock mine markers from W:ET pak0,
- * models/multiplayer/mine_marker/axis_marker.md3 and allied_marker.md3 —
- * small team-coloured pennants on a stand with their texture embedded in
- * the model (no skin needed, which an ET_GENERAL entity can not carry).
- * The model's pole lies along +X, so the tag is pitched -90 to stand
- * upright with the pennant on top (v0.13.0 QA fix; it lay flat before).
- * The tag shows the VICTIM's team flag: an Axis tag is what the Allies
- * hunt. It spins (s.apos TR_LINEAR, interpolated by cgame) so it reads
- * as a pickup and not as a spotted mine. Referenced by path only;
- * VanguardMod ships no asset for this. A real dog-tag model is a listed
- * follow-up (NoQuarter's model must not be reused, licence).
+ * Model: VanguardMod's own dog tags (made by wahke after v0.13.1,
+ * shipped in the mod pk3 under etmain/models/vanguard/dogtag/; Blender
+ * sources in assets-source/dogtag/): two oval plates on a short chain,
+ * one MD3 per team - dogtag_axis.md3 (grey plates, red AXIS label) and
+ * dogtag_allies.md3 (olive plates, blue ALLIED label). Each MD3 names
+ * its own TGA as the surface shader, so no skin is needed (the entity
+ * sets no modelindex2, so CG_General uses none) and no shader script
+ * either: the renderer builds its default image shader from the TGA
+ * path. The tag shows the VICTIM's team: an Axis tag is what the Allies
+ * hunt, and the victim's team mates see whose tag they must save. Up to
+ * v0.13.1 the stock W:ET mine markers stood in (pitched -90 and raised
+ * to stand them up, vanguard#82); the own model needs no such hack.
  *
- * Why ET_GENERAL with CONTENTS_TRIGGER and not an ET_ITEM: items need a
- * bg_itemlist entry, which is mirrored in cgame and would change the
- * item indices every client and demo relies on. G_TouchTriggers calls
- * the touch function of any CONTENTS_TRIGGER entity; the same pattern
- * as the thrown knife (g_vg_throwknife.c).
+ * Presentation: the plates are modelled flat in the model's XY plane
+ * (7.5 x 6.4 units, 1.4 thick, origin in the centre, chain along +Y).
+ * Lying flat they vanish into the floor texture a few metres away, so
+ * the tag is drawn at VG_DT_SCALE, rolled +90 to stand upright with the
+ * chain on top, hovers a little above the floor, spins around the
+ * vertical axis (s.apos TR_LINEAR) and bobs (s.pos TR_SINE) - the
+ * classic "collectible" look. Both motions are plain trajectories that
+ * cgame evaluates itself (BG_EvaluateTrajectory): no bandwidth after
+ * the spawn and no cgame change. Rig-checked on oasis.
+ *
+ * Why ET_GAMEMODEL (ET_GENERAL up to v0.13.1) with CONTENTS_TRIGGER and
+ * not an ET_ITEM: items need a bg_itemlist entry, which is mirrored in
+ * cgame and would change the item indices every client and demo relies
+ * on. G_TouchTriggers calls the touch function of any CONTENTS_TRIGGER
+ * entity; the same pattern as the thrown knife (g_vg_throwknife.c).
+ * ET_GAMEMODEL rather than ET_GENERAL only for the scale (s.angles2,
+ * see VG_DT_SCALE); cgame draws both through CG_General.
  *
  * Entity budget: one entity per tag, hard cap 128 (vg_fun_dogtags_max),
  * each frees itself after its lifetime; a map change frees them all.
@@ -69,19 +82,43 @@
 #include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
 
 #define VG_DT_CLASSNAME     "vg_dogtag"
-#define VG_DT_MODEL_AXIS    "models/multiplayer/mine_marker/axis_marker.md3"
-#define VG_DT_MODEL_ALLIES  "models/multiplayer/mine_marker/allied_marker.md3"
-/* Spin speed of a lying tag in degrees per second (yaw). */
+/* Team models, the VICTIM's team (see the file comment). The paths are
+ * baked into the client pk3 (etmain/models/vanguard/dogtag/), so every
+ * client that joined a VanguardMod server has them; pure servers check
+ * the pk3 as a whole. */
+#define VG_DT_MODEL_AXIS    "models/vanguard/dogtag/dogtag_axis.md3"
+#define VG_DT_MODEL_ALLIES  "models/vanguard/dogtag/dogtag_allies.md3"
+/* Pickup sound for collector and denier alike. A stock W:ET sound (the
+ * weapon pickup click, pak0) until an own "dog tag jingle" exists; the
+ * asset wishlist names sound/vanguard/fun/dogtag_pickup.wav for it. */
+#define VG_DT_SOUND         "sound/misc/w_pkup.wav"
+/* Spin speed of a tag in degrees per second (yaw). */
 #define VG_DT_SPIN          120.0f
-/* Upright marker: the model's pole runs along +X (surface "pole" x
- * -6.3..28.5) and the pennant hangs on its far end (surface "flag" x
- * 10..28). Pitch -90 points +X straight UP, so the pole stands with the
- * pennant on top (rig-checked: +90 puts it under the floor, 0 lays it
- * flat). The pole's foot is 6.3 units behind the origin, so the origin
- * is raised by VG_DT_POLE_BASE to put the foot on the floor. See
- * vg_FunDT_PlayerDie. */
-#define VG_DT_PITCH_UPRIGHT -90.0f
-#define VG_DT_POLE_BASE     6.5f
+/* Stand the flat plates up: roll +90 turns the model's +Y axis (the
+ * chain side) to world up, so the plates face sideways and the yaw spin
+ * shows front and back in turn. Rig-checked: -90 hangs the chain at the
+ * bottom, 0 lays the plates flat on the floor. */
+#define VG_DT_ROLL_UPRIGHT  90.0f
+/* Drawn size: the model is built to the wishlist's "hand size" (7.5 x
+ * 6.4 units), which in game is 16 cm - at 1280x720 a lying tag is
+ * ~75 px tall from 40 units and a few pixels from across a courtyard,
+ * so players walked past it (rig check). Drawn at 2x it is
+ * about as big as an ammo pack, still clearly a small trinket next to
+ * a player (72 units), and the 128x128 texture holds up at that size.
+ * The scale is s.angles2 of an ET_GAMEMODEL entity, which stock cgame
+ * applies in CG_General (the misc_gamemodel "modelscale" path), so no
+ * cgame change is needed. */
+#define VG_DT_SCALE         2.0f
+/* Height of the model's centre above the floor. The upright plates
+ * reach 3.2 * VG_DT_SCALE = 6.4 units below the centre, so 11 leaves a
+ * gap of about 3 units under the lowest point of the bob
+ * (VG_DT_BOB_AMP): the tag clearly hovers and does not clip into
+ * uneven floors. */
+#define VG_DT_HOVER         11.0f
+/* Bob: +-VG_DT_BOB_AMP units over VG_DT_BOB_MS milliseconds. Slow and
+ * small on purpose - it only has to say "pick me up". */
+#define VG_DT_BOB_AMP       1.5f
+#define VG_DT_BOB_MS        2000
 
 /** Was the feature on in the previous frame (to clean up on switch-off). */
 static qboolean s_dtPrevOn;
@@ -214,6 +251,11 @@ static void vg_DT_Touch(gentity_t *tag, gentity_t *other, trace_t *trace)
 		            other->s.number, tag->s.otherEntityNum, other->client->pers.netname, owner ? owner : "<gone>");
 	}
 
+	/* Audible feedback for both outcomes: a temp entity at the player
+	 * (G_Sound), so the collector and players close by hear the pickup -
+	 * the same way the engine plays an item pickup sound. */
+	G_Sound(other, G_SoundIndex(VG_DT_SOUND));
+
 	vg_DT_Free(tag, outcome == VG_TAG_CONFIRM ? "confirmed" : "denied");
 }
 
@@ -306,36 +348,47 @@ void vg_FunDT_PlayerDie(gentity_t *self, gentity_t *attacker, int mod)
 
 	tag            = G_Spawn();
 	tag->classname = VG_DT_CLASSNAME;
-	tag->s.eType   = ET_GENERAL;
+	/* ET_GAMEMODEL, not ET_GENERAL: both are drawn by CG_General, but
+	 * only ET_GAMEMODEL honours a per-axis scale in s.angles2 (see
+	 * VG_DT_SCALE). No frames, skin or animation fields are set, so the
+	 * misc_gamemodel animation code in CG_General stays idle. */
+	tag->s.eType   = ET_GAMEMODEL;
+	VectorSet(tag->s.angles2, VG_DT_SCALE, VG_DT_SCALE, VG_DT_SCALE);
 	tag->s.modelindex = G_ModelIndex(team == TEAM_AXIS ? VG_DT_MODEL_AXIS : VG_DT_MODEL_ALLIES);
 	tag->count            = team;
 	tag->count2           = self->client->pers.connectTime;
 	tag->s.otherEntityNum = self->s.number;
 	tag->s.time           = level.time;
 
-	/* Stand the marker up (v0.13.0 QA: it lay flat). The mine marker's
-	 * pole runs along the model's +X axis with the pennant on its far
-	 * end: unpitched it lies on the ground. Pitch -90 turns +X straight
-	 * up, so the pole stands with the pennant on top; the yaw spin then
-	 * turns the pennant around the vertical pole (with pitch -90 the
-	 * forward axis stays vertical and only right/up rotate with yaw).
-	 * The origin is raised so the pole's foot is on the floor. */
-	tr.endpos[2] += VG_DT_POLE_BASE;
+	/* Hover above the floor, upright, spinning and bobbing (see the file
+	 * comment and the VG_DT_* constants). G_SetOrigin sets s.pos to
+	 * TR_STATIONARY and r.currentOrigin to the hover point; s.pos is then
+	 * turned into a sine bob around that point. The server never evaluates
+	 * s.pos for an ET_GAMEMODEL entity, so r.currentOrigin - and with it the
+	 * pick-up box below - stays fixed while only the drawn model moves. */
+	tr.endpos[2] += VG_DT_HOVER;
 	G_SetOrigin(tag, tr.endpos);
-	/* Spin around the yaw axis; cgame interpolates s.apos itself. */
+	tag->s.pos.trType     = TR_SINE;
+	tag->s.pos.trTime     = level.time;
+	tag->s.pos.trDuration = VG_DT_BOB_MS;
+	VectorSet(tag->s.pos.trDelta, 0.0f, 0.0f, VG_DT_BOB_AMP);
+	/* Spin around the yaw axis; cgame interpolates s.apos itself. With
+	 * pitch 0 the roll is applied in the yawed frame, so the plates stay
+	 * upright while the yaw turns them. Random start yaw: several tags
+	 * on one spot do not spin in lockstep. */
 	tag->s.apos.trType = TR_LINEAR;
 	tag->s.apos.trTime = level.time;
-	VectorSet(tag->s.apos.trBase, VG_DT_PITCH_UPRIGHT, (float)(rand() % 360), 0.0f);
+	VectorSet(tag->s.apos.trBase, 0.0f, (float)(rand() % 360), VG_DT_ROLL_UPRIGHT);
 	VectorSet(tag->s.apos.trDelta, 0.0f, VG_DT_SPIN, 0.0f);
 	VectorCopy(tag->s.apos.trBase, tag->r.currentAngles);
 
 	/* Pick-up box: a little larger than the model, so walking over it
-	 * always counts. CONTENTS_TRIGGER only — not solid, not shootable. */
-	/* The origin sits VG_DT_POLE_BASE above the floor (upright marker),
-	 * so the box is shifted down by that much: it spans the same floor
-	 * -8 .. floor +24 as before the fix. */
-	VectorSet(tag->r.mins, -16.0f, -16.0f, -8.0f - VG_DT_POLE_BASE);
-	VectorSet(tag->r.maxs, 16.0f, 16.0f, 24.0f - VG_DT_POLE_BASE);
+	 * always counts. CONTENTS_TRIGGER only - not solid, not shootable.
+	 * The box is relative to the origin, which sits VG_DT_HOVER above
+	 * the floor, so it is shifted down by that much: it spans the same
+	 * floor -8 .. floor +24 (32 x 32 wide) as in every release before. */
+	VectorSet(tag->r.mins, -16.0f, -16.0f, -8.0f - VG_DT_HOVER);
+	VectorSet(tag->r.maxs, 16.0f, 16.0f, 24.0f - VG_DT_HOVER);
 	tag->r.contents = CONTENTS_TRIGGER;
 	tag->touch      = vg_DT_Touch;
 	tag->think      = vg_DT_Expire;
