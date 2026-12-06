@@ -27,6 +27,12 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   and humans vs bots; greyed without the permission or without
   Omni-bot. English and German.
 
+### Fixes
+
+- **ESC menu version label:** the red version label under the logo is
+  centred under the logo again; since v0.13.1 it sat about a third of
+  the logo's width too far right. Players and admins.
+
 ## v0.13.1 — ESC menu and admin menu fixes (2026-12-06)
 
 > A bug-fix release. The **ADMIN** entry of the ESC menu works with a

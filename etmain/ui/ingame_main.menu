@@ -208,9 +208,20 @@ menuDef {
 /* The label is wider than the logo but centred on it: LABEL is
  * autowrapped, and a development build's version string
  * ("v0.13.0-2-ge430253") wrapped its tail onto a second line at the
- * logo's width. 140 holds such a string on one line. */
-#define VG_LABEL_W		140
-#define VG_LABEL_X		VG_LOGO_X+VG_LOGO_SIZE/2-VG_LABEL_W/2
+ * logo's width. 110 holds such a string on one line (18 characters of
+ * ~6 units at scale .2).
+ *
+ * v0.14.0: plain constants, rect x 0 and width 110, so the rect's
+ * centre (55) is the logo's centre (VG_LOGO_X + VG_LOGO_SIZE/2 = 55).
+ * v0.13.1 computed the x as VG_LOGO_X+VG_LOGO_SIZE/2-VG_LABEL_W/2,
+ * which is NEGATIVE (-15) for the 140-wide label; the label was drawn
+ * about 30 units right of the logo centre on the rig (1280x720: logo
+ * centre x~106 px, label centre x~152 px). With a non-negative rect it
+ * is centred (both ~106 px, checked on the rig for the player and the
+ * admin variant). Keep VG_LABEL_X >= 0 and VG_LABEL_X + VG_LABEL_W/2
+ * equal to the logo centre if either size changes. */
+#define VG_LABEL_W		110
+#define VG_LABEL_X		0
 #ifdef OLD_CLIENT
 	itemDef {
 		name        "legacy_logo"
