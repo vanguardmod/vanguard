@@ -269,6 +269,17 @@ jobs:
           set -euo pipefail
           tests/tripmine/run_tests.sh
 
+      - name: Hide 'n Seek core tests (rounds, teams, infection, respawn, damage, timers, configstring)
+        run: |
+          # Fun-mode Hide 'n Seek (v0.16.0) keeps its rules in the SDK-free
+          # src/game/bg_vg_hns.c, used by qagame (round state machine,
+          # team assignment, respawn and damage rules, XP / taunt ticks,
+          # map winner) and cgame (it unpacks the round state the server
+          # packs into CS_VG_FUN). Pinned as C90, -pedantic -Werror.
+          # In-game behaviour: docs/VG_FUN_MODE.md, "Hide 'n Seek".
+          set -euo pipefail
+          tests/hns/run_tests.sh
+
       - name: Admin system core tests (permissions, durations, targeting, file format)
         run: |
           # The admin system's decisions (who may do what to whom,
@@ -665,7 +676,8 @@ jobs:
           fi
 
   # -------------------------------------------------------------------
-  # fastdl — scripts/ci/fastdl.sh (FastDL upload + maps manifest) against
+  # fastdl — scripts/ci/fastdl.sh (FastDL upload + maps manifest) and
+  # the pk3 naming (tests/pk3name/run_tests.sh), the former against
   # two real OpenSSH servers started as the runner user on 127.0.0.1
   # (tests/fastdl/run_tests.sh), plus shellcheck. One server is normal,
   # the other has "Subsystem sftp /bin/false" like a Plesk chroot with a
@@ -686,9 +698,14 @@ jobs:
             sudo apt-get install -y --no-install-recommends openssh-server
           fi
       - name: shellcheck
-        run: shellcheck -S warning scripts/ci/fastdl.sh tests/fastdl/run_tests.sh
+        run: shellcheck -S warning scripts/ci/fastdl.sh scripts/ci/pk3-name.sh scripts/ci/backfill-macos.sh tests/fastdl/run_tests.sh tests/pk3name/run_tests.sh
       - name: SFTP + shell transport tests (upload, prune, host key pinning, manifest, auto fallback)
         run: tests/fastdl/run_tests.sh
+      # pk3 naming of v0.15.1+ (scripts/ci/pk3-name.sh, cmake/VanguardPk3Name.cmake):
+      # shell == cmake, round trip, and the newest release wins under the
+      # engine's own pk3 order (FS_PathCmp compiled from src/qcommon/files.c).
+      - name: pk3 naming tests
+        run: tests/pk3name/run_tests.sh
 
   # -------------------------------------------------------------------
   # all-platforms — the full release build (all platforms + pk3 + ZIPs

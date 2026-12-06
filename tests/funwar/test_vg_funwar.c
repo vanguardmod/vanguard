@@ -242,7 +242,7 @@ static void testInsanity(void)
 	int i, n = vg_INS_Count();
 	const vg_ins_feature_t *f;
 
-	check(n == 14, "14 insanity features (venom since v0.14.0, tripmines since v0.15.0)");
+	check(n == 15, "15 insanity features (venom since v0.14.0, tripmines since v0.15.0, hns since v0.16.0)");
 	check(vg_INS_Get(-1) == NULL && vg_INS_Get(n) == NULL, "Get bounds");
 
 	/* Whitelist boundary: every feature sets a vg_fun_* cvar, nothing
@@ -277,6 +277,11 @@ static void testInsanity(void)
 	      && vg_INS_Get(vg_INS_Find("tripmines"))->kind == VG_INS_BOOL
 	      && vg_INS_Get(vg_INS_Find("tripmines"))->value == 1, "tripmines switches vg_fun_tripmines 1");
 	check(vg_INS_Find("TripMine") == vg_INS_Find("tripmines") && vg_INS_Find("mines") == vg_INS_Find("tripmines"), "aliases tripmine / mines");
+	/* v0.16.0: the Hide 'n Seek switch (also !hns on|off) and aliases. */
+	check(vg_INS_Find("hns") >= 0 && !strcmp(vg_INS_Get(vg_INS_Find("hns"))->cvar, "vg_fun_hns")
+	      && vg_INS_Get(vg_INS_Find("hns"))->kind == VG_INS_BOOL
+	      && vg_INS_Get(vg_INS_Find("hns"))->value == 1, "hns switches vg_fun_hns 1");
+	check(vg_INS_Find("HideAndSeek") == vg_INS_Find("hns") && vg_INS_Find("hidenseek") == vg_INS_Find("hns"), "aliases hideandseek / hidenseek");
 	/* Aliases and case. */
 	check(vg_INS_Find("UnlimitedAmmo") == vg_INS_Find("ammo"), "alias unlimitedammo");
 	check(vg_INS_Find("attackerhealth") == vg_INS_Find("killerhp"), "alias attackerhealth");

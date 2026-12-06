@@ -201,6 +201,30 @@ static void vg_abot_query(void)
 	vg_abot_build(&vg_abot);
 }
 
+/*
+ * v0.16.0, for Hide 'n Seek (g_vg_fun_hns.c), which switches Omni-bot's
+ * bot count and team balancing off while it runs and has to put them
+ * back afterwards. Reads the current values with the same synchronous
+ * query as the BOTS panel. Returns -1 when Omni-bot is not running, 0
+ * when it runs but did not answer (values untouched), 1 when read.
+ */
+int vg_AdminBot_ReadCounts(int *minBots, int *maxBots, int *balance)
+{
+	if (!vg_abot_loaded())
+	{
+		return -1;
+	}
+	vg_abot_query();
+	if (!vg_abotRawValid)
+	{
+		return 0;
+	}
+	*minBots = vg_abotRaw[0];
+	*maxBots = vg_abotRaw[1];
+	*balance = vg_abotRaw[2] ? 1 : 0;
+	return 1;
+}
+
 /* ------------------------------------------------------------------ */
 /* vgadm_bot: the BOTS panel's data (bg_vg_admin_proto.h)              */
 /* ------------------------------------------------------------------ */

@@ -2550,6 +2550,187 @@ msgstr "Stolperdraht-Minen"
 msgid "TRIP MINE"
 msgstr "STOLPERDRAHT-MINE"
 
+# v0.16.0: fun-mode Hide 'n Seek (German name: Verstecken; the English
+# name stays in brackets where players look for it). Hiders =
+# "Versteckte", seekers = "Sucher". Server texts (g_vg_fun_hns.c,
+# g_vg_fun_warcmds.c), the HUD (cgame cg_vg_hns.c), the FUN panel button.
+msgid "Hide 'n Seek"
+msgstr "Verstecken (Hide 'n Seek)"
+
+msgid "fun mode: Hide 'n Seek status, switch it on or off, or restart the round"
+msgstr "Fun-Modus: Status von Verstecken (Hide 'n Seek), ein- oder ausschalten oder die Runde neu starten"
+
+msgid "^3Hide 'n Seek^7 is on: the first round starts soon"
+msgstr "^3Verstecken (Hide 'n Seek)^7 ist an: die erste Runde beginnt gleich"
+
+msgid "^3Hide 'n Seek^7 is over: normal game rules again"
+msgstr "^3Verstecken^7 ist vorbei: wieder normale Spielregeln"
+
+msgid "You ^1SEEK^7. Wait {1} seconds, then find them all!"
+msgstr "Du ^1SUCHST^7. Warte {1} Sekunden, dann finde sie alle!"
+
+msgid "You ^2HIDE^7. The seekers come in {1} seconds!"
+msgstr "Du ^2VERSTECKST^7 dich. Die Sucher kommen in {1} Sekunden!"
+
+msgid "^3Hide 'n Seek:^7 round {1}, {2} seekers against {3} hiders"
+msgstr "^3Verstecken:^7 Runde {1}, {2} Sucher gegen {3} Versteckte"
+
+msgid "^1GO!^7 Find the hiders!"
+msgstr "^1LOS!^7 Finde die Versteckten!"
+
+msgid "^1The seekers are coming!"
+msgstr "^1Die Sucher kommen!"
+
+msgid "^3Hide 'n Seek:^7 round {1} goes to the ^2hiders^7, {2} of {3} survived"
+msgstr "^3Verstecken:^7 Runde {1} geht an die ^2Versteckten^7, {2} von {3} haben überlebt"
+
+msgid "^3Hide 'n Seek:^7 survivors: {1}"
+msgstr "^3Verstecken:^7 Überlebende: {1}"
+
+msgid "^3Hide 'n Seek:^7 round {1} goes to the ^1seekers^7, all {2} hiders found in {3}:{4}"
+msgstr "^3Verstecken:^7 Runde {1} geht an die ^1Sucher^7, alle {2} Versteckten in {3}:{4} gefunden"
+
+msgid "^3Hide 'n Seek:^7 round {1} was cancelled"
+msgstr "^3Verstecken:^7 Runde {1} wurde abgebrochen"
+
+msgid "^3Hide 'n Seek:^7 best seeker {1}^7 with {2} found"
+msgstr "^3Verstecken:^7 bester Sucher {1}^7 mit {2} gefunden"
+
+msgid "^3Hide 'n Seek:^7 {1}^7 was found by {2}"
+msgstr "^3Verstecken:^7 {1}^7 wurde von {2} gefunden"
+
+msgid "^3Hide 'n Seek:^7 {1}^7 is out"
+msgstr "^3Verstecken:^7 {1}^7 ist raus"
+
+msgid "You were found. Now you ^1SEEK^7!"
+msgstr "Du wurdest gefunden. Jetzt ^1SUCHST^7 du!"
+
+msgid "You were found. Wait for the next round."
+msgstr "Du wurdest gefunden. Warte auf die nächste Runde."
+
+msgid "^3Taunt:^7 the seekers heard you"
+msgstr "^3Lockruf:^7 die Sucher haben dich gehört"
+
+msgid "^3Hide 'n Seek:^7 all {1} rounds played"
+msgstr "^3Verstecken:^7 alle {1} Runden gespielt"
+
+msgid "^3Hide 'n Seek:^7 waiting for players (at least {1}, one hider and one seeker)"
+msgstr "^3Verstecken:^7 warte auf Spieler (mindestens {1}, ein Versteckter und ein Sucher)"
+
+msgid "^3Hide 'n Seek:^7 no team switching during a round"
+msgstr "^3Verstecken:^7 kein Teamwechsel während einer Runde"
+
+msgid "Hide 'n Seek ({1} seekers, {2} s to hide)"
+msgstr "Verstecken ({1} Sucher, {2} s zum Verstecken)"
+
+msgid "Hide 'n Seek (team against team, {1} s to hide)"
+msgstr "Verstecken (Team gegen Team, {1} s zum Verstecken)"
+
+# v0.16.0: phase words of !hns status.
+msgid "waiting"
+msgstr "wartet"
+
+msgid "starting"
+msgstr "startet"
+
+msgid "hide"
+msgstr "Verstecken"
+
+msgid "seek"
+msgstr "Suchen"
+
+msgid "round over"
+msgstr "Runde vorbei"
+
+msgid "Hide 'n Seek: {1}, round {2}, phase {3} ({4} s left)"
+msgstr "Verstecken: {1}, Runde {2}, Phase {3} (noch {4} s)"
+
+msgid "seekers: {1}, hiders left: {2} of {3}, round wins Axis {4} / Allies {5}"
+msgstr "Sucher: {1}, Versteckte übrig: {2} von {3}, Rundensiege Achse {4} / Alliierte {5}"
+
+msgid "Allies"
+msgstr "Alliierte"
+
+msgid "Axis"
+msgstr "Achse"
+
+msgid "^3!hns:^7 {1}"
+msgstr "^3!hns:^7 {1}"
+
+msgid "^3usage:^7 !hns [on|off|restart]"
+msgstr "^3Benutzung:^7 !hns [on|off|restart]"
+
+msgid "^3!{1}:^7 Hide 'n Seek is off (!hns on)"
+msgstr "^3!{1}:^7 Verstecken ist aus (!hns on)"
+
+msgid "^3!{1}:^7 no round to restart yet (waiting for players or the match)"
+msgstr "^3!{1}:^7 noch keine Runde zum Neustarten (warte auf Spieler oder das Match)"
+
+msgid "^3hns:^7 {1}^7 restarted the Hide 'n Seek round"
+msgstr "^3hns:^7 {1}^7 hat die Verstecken-Runde neu gestartet"
+
+msgid "^3!{1}:^7 Hide 'n Seek does not run in Last Man Standing"
+msgstr "^3!{1}:^7 Verstecken läuft nicht in Last Man Standing"
+
+# v0.16.0: Hide 'n Seek button of the admin FUN panel (8 characters max).
+msgid "HIDE+SEEK"
+msgstr "VERSTECK"
+
+msgid "!hns on/off: Hide 'n Seek rounds (seekers frozen and blind while the hiders hide)"
+msgstr "!hns on/off: Verstecken-Runden (Sucher eingefroren und blind, während sich die anderen verstecken)"
+
+# v0.16.0: Hide 'n Seek HUD (cgame).
+msgid "HIDE 'N SEEK"
+msgstr "VERSTECKEN"
+
+msgid "waiting for players"
+msgstr "warte auf Spieler"
+
+msgid "round %d starts in %d"
+msgstr "Runde %d beginnt in %d"
+
+msgid "YOU SEEK"
+msgstr "DU SUCHST"
+
+msgid "You are released in %d:%02d"
+msgstr "Du wirst freigelassen in %d:%02d"
+
+msgid "%d hiders are hiding"
+msgstr "%d Spieler verstecken sich"
+
+msgid "HIDE!"
+msgstr "VERSTECK DICH!"
+
+msgid "The seekers come in %d:%02d"
+msgstr "Die Sucher kommen in %d:%02d"
+
+msgid "hide phase %d:%02d"
+msgstr "Versteckphase %d:%02d"
+
+msgid "SEEK!"
+msgstr "SUCHE!"
+
+msgid "%d:%02d left, %d of %d hiders left"
+msgstr "noch %d:%02d, %d von %d Versteckten übrig"
+
+msgid "THE HIDERS WIN"
+msgstr "DIE VERSTECKTEN GEWINNEN"
+
+msgid "%d of %d hiders survived"
+msgstr "%d von %d Versteckten haben überlebt"
+
+msgid "THE SEEKERS WIN"
+msgstr "DIE SUCHER GEWINNEN"
+
+msgid "all %d hiders found"
+msgstr "alle %d Versteckten gefunden"
+
+msgid "ROUND CANCELLED"
+msgstr "RUNDE ABGEBROCHEN"
+
+msgid "next round in %d"
+msgstr "nächste Runde in %d"
+
 # v0.16.0: server banners (!banner, BANNERS page ui/vg_adminbanners.menu),
 # level editor (!level, LEVELS page ui/vg_adminlevels.menu, permission
 # labels of src/ui/ui_vg_admin_pages.c) and !setlevel for offline admins.

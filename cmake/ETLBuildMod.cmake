@@ -357,6 +357,17 @@ endif()
 # mod pk3
 #
 if(BUILD_MOD_PK3)
+	# Vanguard (v0.15.1): the pk3 is named vanguard_<padded version>.pk3,
+	# e.g. vanguard_v000.015.001.pk3, so that name order = version order.
+	# ETLegacy loads the pk3s of a mod folder sorted by name and the last
+	# one wins; with plain numbers an old vanguard_v0.8.0.pk3 in a
+	# player's folder shadowed every newer release outside sv_pure. Full
+	# reasoning: cmake/VanguardPk3Name.cmake and scripts/ci/pk3-name.sh.
+	include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/VanguardPk3Name.cmake")
+	vg_pk3_token(VANGUARD_PK3_TOKEN "${ETL_CMAKE_VERSION_SHORT}")
+	set(VANGUARD_PK3_FILE "${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${VANGUARD_PK3_TOKEN}.pk3")
+	message(STATUS "Vanguard: mod pk3 ${MODNAME}_${VANGUARD_PK3_TOKEN}.pk3 (version ${ETL_CMAKE_VERSION_SHORT})")
+
 	# etmain
 	file(GLOB_RECURSE	ETMAIN_FILES			CONFIGURE_DEPENDS	"${CMAKE_CURRENT_SOURCE_DIR}/etmain/*")
 	file(GLOB			ETMAIN_FILES_SHALLOW	CONFIGURE_DEPENDS	"${CMAKE_CURRENT_SOURCE_DIR}/etmain/*")
@@ -475,7 +486,7 @@ if(BUILD_MOD_PK3)
 
 	# Remove old legacy mod pk3 files from the build directory (useful for the development)
 	file(GLOB OLD_LEGACY_PK3_FILES "${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_*.pk3")
-	list(REMOVE_ITEM OLD_LEGACY_PK3_FILES "${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3")
+	list(REMOVE_ITEM OLD_LEGACY_PK3_FILES "${VANGUARD_PK3_FILE}")
 	add_custom_target(remove_old_pk3_files
 		COMMAND ${CMAKE_COMMAND} -E remove -f "${OLD_LEGACY_PK3_FILES}"
 		COMMAND_EXPAND_LISTS
@@ -519,7 +530,7 @@ if(BUILD_MOD_PK3)
 	file(GLOB VANGUARD_LOCALE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/locale/*.po")
 
 	add_custom_command(
-		OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3
+		OUTPUT ${VANGUARD_PK3_FILE}
 		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/etmain ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}
 		# Vanguard: copy_directory above also stages the WET paydata a dev may
 		# keep in etmain/ (same files the ETMAIN_FILES filter keeps out of the
@@ -544,15 +555,15 @@ if(BUILD_MOD_PK3)
 		${VANGUARD_EXTRA_MOD_STAGE_CMD}
 		# Vanguard: tar list extended with the other platforms' cgame/ui
 		# basenames (no qagame/tvgame, see above).
-		COMMAND ${CMAKE_COMMAND} -E tar c ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3 --format=zip $<TARGET_FILE_NAME:cgame> $<TARGET_FILE_NAME:ui> ${VANGUARD_EXTRA_MOD_NAMES} ${ETMAIN_FILES_SHALLOW_REL} ui/version_generated.h
+		COMMAND ${CMAKE_COMMAND} -E tar c ${VANGUARD_PK3_FILE} --format=zip $<TARGET_FILE_NAME:cgame> $<TARGET_FILE_NAME:ui> ${VANGUARD_EXTRA_MOD_NAMES} ${ETMAIN_FILES_SHALLOW_REL} ui/version_generated.h
 		DEPENDS cgame ui ${VANGUARD_EXTRA_MOD_FILES} ${ETMAIN_FILES} ${VANGUARD_LOCALE_FILES} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/VanguardLocale.cmake ${CMAKE_CURRENT_BINARY_DIR}/etmain/ui/version_generated.h ${CMAKE_CURRENT_SOURCE_DIR}/misc/description.txt remove_old_pk3_files "${ETMAIN_STAGE_STAMP}"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/
 		VERBATIM
 	)
 
-	add_custom_target(mod_pk3 ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3)
+	add_custom_target(mod_pk3 ALL DEPENDS ${VANGUARD_PK3_FILE})
 
-	install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${MODNAME}/${MODNAME}_${ETL_CMAKE_VERSION_SHORT}.pk3
+	install(FILES ${VANGUARD_PK3_FILE}
 		DESTINATION "${INSTALL_DEFAULT_MODDIR}/${MODNAME}"
 	)
 endif()

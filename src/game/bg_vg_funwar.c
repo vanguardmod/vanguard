@@ -303,6 +303,12 @@ int vg_WW_ChargeShift(int percent, int frameMs, int *carry)
  *               mine at once; 0 takes it away and clears the live
  *               mines. Works without the owner's assets (stock
  *               stand-ins), so no refusal like the Venom's.
+ *
+ *   hns         vg_fun_hns 1 (v0.16.0): Hide 'n Seek rounds start after
+ *               a short countdown; 0 ends the running round and restores
+ *               the teams (g_vg_fun_hns.c). Also reachable as !hns
+ *               on|off, which uses the same "insanity" permission: one
+ *               switch, one permission.
  */
 /*
  * Labels (last column, v0.15.0): what players read in the announcement.
@@ -328,7 +334,8 @@ static const vg_ins_feature_t vg_ins_features[] =
 	{ "kick",         "vg_fun_kick",         VG_INS_BITS,  16 | 64, VG_N_("kickable dynamite") },
 	{ "killercam",    "vg_fun_killercam",    VG_INS_BOOL,  1, VG_N_("killer cam") },
 	{ "venom",        "vg_fun_venom",        VG_INS_BOOL,  1, VG_N_("Venom replaces the soldier MG") },
-	{ "tripmines",    "vg_fun_tripmines",    VG_INS_BOOL,  1, VG_N_("trip mines") }
+	{ "tripmines",    "vg_fun_tripmines",    VG_INS_BOOL,  1, VG_N_("trip mines") },
+	{ "hns",          "vg_fun_hns",          VG_INS_BOOL,  1, VG_N_("Hide 'n Seek") }
 };
 
 #define VG_INS_N ((int)(sizeof(vg_ins_features) / sizeof(vg_ins_features[0])))
@@ -354,6 +361,8 @@ static const struct
 	{ "panzercam",      "rocketcam"    },
 	{ "tripmine",       "tripmines"    },
 	{ "mines",          "tripmines"    },
+	{ "hideandseek",    "hns"          },
+	{ "hidenseek",      "hns"          },
 	{ NULL,             NULL           }
 };
 

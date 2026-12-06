@@ -69,7 +69,8 @@ on:
         description: >-
           Release tag (vX.Y.Z). Empty for CI runs: the version then comes
           from `git describe` (cmake/ETLVersion.cmake), e.g.
-          vanguard_v0.7.4-3-gabcdef.pk3.
+          vanguard_v000.015.001-3-gabcdef.pk3 (numbers zero-padded since
+          v0.15.1, see scripts/ci/pk3-name.sh).
         type: string
         required: false
         default: ""
@@ -482,10 +483,22 @@ jobs:
             exit 1
           fi
           PK3="${PK3S[0]}"
-          VERSION="$(basename "${PK3}" .pk3)"
-          VERSION="${VERSION#vanguard_}"
+          # Since v0.15.1 the pk3 name carries the zero-padded version
+          # (vanguard_v000.015.001.pk3, so name order = version order for
+          # the engine's pk3 search order, see scripts/ci/pk3-name.sh).
+          # The version used for the ZIP names and the release stays the
+          # plain tag: undo the padding here.
+          TOKEN="$(basename "${PK3}" .pk3)"
+          TOKEN="${TOKEN#vanguard_}"
+          VERSION="$(scripts/ci/pk3-name.sh tag "${TOKEN}")"
           if [ -n "${TAG}" ] && [ "${VERSION}" != "${TAG}" ]; then
             echo "::error::pk3 version '${VERSION}' does not match tag '${TAG}'"
+            exit 1
+          fi
+          # Round trip: the pk3 must carry exactly the name the release
+          # tooling (fastdl.yml, backfill-macos.sh, the egg) expects.
+          if [ "$(basename "${PK3}")" != "$(scripts/ci/pk3-name.sh main "${VERSION}")" ]; then
+            echo "::error::pk3 '$(basename "${PK3}")' is not named $(scripts/ci/pk3-name.sh main "${VERSION}")"
             exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"

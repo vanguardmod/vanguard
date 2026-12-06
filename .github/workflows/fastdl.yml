@@ -4,7 +4,8 @@
 # fastdl — put the mod pk3 of a release on the FastDL web space.
 #
 # Game servers with sv_wwwDownload 1 send players who miss the mod pk3 to
-# <sv_wwwBaseURL>/vanguard/vanguard_<tag>.pk3. This workflow puts that file
+# <sv_wwwBaseURL>/vanguard/<mod pk3> (vanguard_v000.015.001.pk3 since
+# v0.15.1, vanguard_<tag>.pk3 before; scripts/ci/pk3-name.sh). This workflow puts that file
 # there (plus zzz_vanguard_modules_<tag>.pk3 after a macOS backfill) and
 # keeps the pk3s of the newest FASTDL_KEEP published releases (repository
 # variable, default 3): a server that has not restarted into the new
@@ -124,8 +125,13 @@ jobs:
           gh release download "${TAG}" -R "${GITHUB_REPOSITORY}" \
             -p "vanguard-${TAG}-client.zip" -D "${RUNNER_TEMP}/rel"
           unzip -q -j "${RUNNER_TEMP}/rel/vanguard-${TAG}-client.zip" 'vanguard/*.pk3' -d "${RUNNER_TEMP}/pk3"
-          test -f "${RUNNER_TEMP}/pk3/vanguard_${TAG}.pk3" \
-            || { echo "::error::vanguard_${TAG}.pk3 not in the client ZIP"; exit 1; }
+          # Main pk3 name: zero-padded since v0.15.1, plain before
+          # (scripts/ci/pk3-name.sh). Either is fine; this workflow also
+          # re-syncs older releases.
+          main="$(scripts/ci/pk3-name.sh main "${TAG}")"
+          legacy="$(scripts/ci/pk3-name.sh legacy "${TAG}")"
+          test -f "${RUNNER_TEMP}/pk3/${main}" || test -f "${RUNNER_TEMP}/pk3/${legacy}" \
+            || { echo "::error::neither ${main} nor ${legacy} in the client ZIP"; exit 1; }
           ls -l "${RUNNER_TEMP}/pk3"
 
       - name: Upload to the web space

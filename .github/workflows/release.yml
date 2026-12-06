@@ -7,9 +7,12 @@
 # Pushing a tag matching `v*` (e.g. v0.8.0, v0.8.0-rc1) builds the mod
 # for every platform and publishes a GitHub Release with two ZIP assets:
 #   * vanguard-vX.Y.Z-server.zip — loose qagame + tvgame for every
-#     platform, the multi-platform vanguard_vX.Y.Z.pk3, description.txt,
+#     platform, the multi-platform mod pk3, description.txt,
 #     the Omni-bot runtime
 #   * vanguard-vX.Y.Z-client.zip — the pk3 + description.txt
+# The pk3 is vanguard_vXXX.YYY.ZZZ.pk3 since v0.15.1 (numbers zero-padded
+# so the engine's name-ordered pk3 search picks the newest release, see
+# scripts/ci/pk3-name.sh); up to v0.15.0 it was vanguard_vX.Y.Z.pk3.
 # The SERVER ZIP carries manual/ (the English + German PDF of the manual release pinned in
 # docs/MANUAL_VERSION; PDF only, no HTML, none in the client ZIP), and
 # the same PDFs are attached
@@ -49,9 +52,9 @@
 #     tag = vX.Y.Z (or: gh workflow run release.yml -f tag=vX.Y.Z). It
 #     builds macOS AT THAT TAG and completes the release the same way.
 # "Completes" = scripts/ci/backfill-macos.sh: it adds
-# zzz_vanguard_modules_<tag>.pk3 (cgame + ui for all platforms) and
+# zzz_vanguard_modules_<padded tag>.pk3 (cgame + ui for all platforms) and
 # qagame_mac/tvgame_mac to the ZIPs and never changes the published
-# vanguard_<tag>.pk3 (its checksum stays valid on every server). Why a
+# main pk3 (its checksum stays valid on every server). Why a
 # second pk3 and not a rebuilt main pk3 (sv_pure + client re-download
 # analysis): script header and docs/RELEASE_PROCESS.md "macOS backfill".
 #
@@ -142,7 +145,8 @@ jobs:
   # -------------------------------------------------------------------
   # build — required platforms + pk3 + ZIPs, version pinned to the tag
   # (CI_ETL_TAG / CI_ETL_DESCRIBE inside build-all.yml), so the files
-  # are named vanguard_<tag>.pk3 / vanguard-<tag>-{server,client}.zip.
+  # are named vanguard_<padded tag>.pk3 (scripts/ci/pk3-name.sh main)
+  # and vanguard-<tag>-{server,client}.zip.
   # Tag pushes only.
   # -------------------------------------------------------------------
   build:
@@ -292,7 +296,7 @@ jobs:
             if [ "${MACOS}" = included ]; then
               printf '**macOS:** included.\n'
             else
-              printf '**macOS: not included yet.** The optional macOS build did not finish in time for packaging, so this release carries the six required platforms only; Mac players cannot join until it is completed. The macOS modules are added to this release later as an extra `zzz_vanguard_modules_%s.pk3` (the main pk3 and its checksum stay unchanged), and this note is updated then.\n' "${TAG}"
+              printf '**macOS: not included yet.** The optional macOS build did not finish in time for packaging, so this release carries the six required platforms only; Mac players cannot join until it is completed. The macOS modules are added to this release later as an extra `%s` (the main pk3 and its checksum stay unchanged), and this note is updated then.\n' "$(scripts/ci/pk3-name.sh modules "${TAG}")"
             fi
             printf '<!-- /vg-macos -->\n\n'
             printf 'Install instructions: see `INSTALL.md` inside each archive.\n'

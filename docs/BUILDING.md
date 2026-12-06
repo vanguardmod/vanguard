@@ -388,7 +388,16 @@ To get the same files as CI locally:
 
 ### Version string
 
-- Tagged commit: `vX.Y.Z` → `vanguard_vX.Y.Z.pk3`.
+- Tagged commit: `vX.Y.Z` → `vanguard_vXXX.YYY.ZZZ.pk3` since v0.15.1,
+  every number zero-padded to three digits (`v0.15.1` →
+  `vanguard_v000.015.001.pk3`); up to v0.15.0 `vanguard_vX.Y.Z.pk3`.
+  Why: ETLegacy loads the pk3s of a mod folder sorted by name and the
+  last one wins, so with plain numbers an old `vanguard_v0.8.0.pk3` in a
+  player's folder sorted after (and shadowed) `vanguard_v0.15.0.pk3`
+  outside `sv_pure`. Rule and reasoning: `cmake/VanguardPk3Name.cmake`
+  and its shell twin `scripts/ci/pk3-name.sh` (`pk3-name.sh main vX.Y.Z`
+  prints the name, `pk3-name.sh tag` undoes the padding); tests in
+  `tests/pk3name/run_tests.sh`. The version shown in game is unchanged.
 - Untagged local commit: `<last tag>_dirty` (CI: the full
   `git describe` string). This is expected for dev builds.
 - No `.git/` at all (tarball): the `VANGUARD_VERSION` file is used.
