@@ -582,7 +582,9 @@ void vg_FunDrop_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 
 	/* Alive, playing, not in limbo, nothing in the way. */
 	if ((client->sess.sessionTeam != TEAM_AXIS && client->sess.sessionTeam != TEAM_ALLIES)
-	    || ent->health <= 0 || client->ps.pm_type != PM_NORMAL || (client->ps.pm_flags & PMF_LIMBO))
+	    || ent->health <= 0 || client->ps.pm_type != PM_NORMAL || (client->ps.pm_flags & PMF_LIMBO)
+	    /* playing dead = lying still, hands off the gear (QA v0.13.0) */
+	    || vg_FunPD_IsDown(ent))
 	{
 		return;
 	}

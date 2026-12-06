@@ -372,6 +372,14 @@ void vg_FunPD_FeatureOff(void)
 	}
 }
 
+qboolean vg_FunPD_IsDown(gentity_t *ent)
+{
+	/* Only the flag: it is set exclusively by vg_PD_LieDown (fun mode,
+	 * feature on) and cleared on get-up, death, spawn and feature-off, so
+	 * no cvar check is needed here and cup mode always gets qfalse. */
+	return (ent && ent->client && (ent->client->ps.eFlags & EF_VG_PLAYDEAD)) ? qtrue : qfalse;
+}
+
 qboolean vg_FunD_LooksDead(gentity_t *ent)
 {
 	/* Omni-bot interface (GetEntityFlags): a play-dead enemy is reported

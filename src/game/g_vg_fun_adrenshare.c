@@ -159,7 +159,10 @@ static qboolean vg_Adren_CanShareNow(gentity_t *ent)
 {
 	gclient_t *cl = ent->client;
 
+	/* Not while playing dead (vg_FunPD_IsDown): a "corpse" cannot jab a
+	 * teammate (QA v0.13.0). */
 	return (cl && ent->health > 0 && cl->ps.pm_type == PM_NORMAL && !(cl->ps.pm_flags & PMF_LIMBO)
+	        && !vg_FunPD_IsDown(ent)
 	        && (cl->sess.sessionTeam == TEAM_AXIS || cl->sess.sessionTeam == TEAM_ALLIES)
 	        && COM_BitCheck(cl->ps.weapons, WP_MEDIC_ADRENALINE)) ? qtrue : qfalse;
 }

@@ -4346,6 +4346,17 @@ void Cmd_Activate_f(gentity_t *ent)
 		return;
 	}
 
+	/* VanguardMod fun mode: a player playing dead (vg_fun_playdead) is a
+	 * "corpse": no shove, grenade kick, uniform / class steal, adrenaline
+	 * sharing, doors or pickups. pmove clears BUTTON_ACTIVATE only in its
+	 * own copy of the command; these handlers read the raw buttons, so
+	 * they need their own check (found by the v0.13.0 QA review). Never
+	 * true in cup mode. */
+	if (vg_FunPD_IsDown(ent))
+	{
+		return;
+	}
+
 	if (GetWeaponTableData(ent->s.weapon)->type & WEAPON_TYPE_SET)
 	{
 		return;
@@ -4547,6 +4558,17 @@ void Cmd_Activate2_f(gentity_t *ent)
 	vec3_t  forward, right, up, offset;
 
 	if (ent->health <= 0)
+	{
+		return;
+	}
+
+	/* VanguardMod fun mode: a player playing dead (vg_fun_playdead) is a
+	 * "corpse": no shove, grenade kick, uniform / class steal, adrenaline
+	 * sharing, doors or pickups. pmove clears BUTTON_ACTIVATE only in its
+	 * own copy of the command; these handlers read the raw buttons, so
+	 * they need their own check (found by the v0.13.0 QA review). Never
+	 * true in cup mode. */
+	if (vg_FunPD_IsDown(ent))
 	{
 		return;
 	}
