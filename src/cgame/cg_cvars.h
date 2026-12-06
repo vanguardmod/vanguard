@@ -270,6 +270,7 @@ extern vmCvar_t cg_debugBullets;
 extern vmCvar_t cg_vanguardDevHitboxes;  ///< 0 off, 1 boxes only, 2 boxes + bullet lines
 extern vmCvar_t cg_vanguardDevAlpha;     ///< 0.0..1.0 alpha for railtrail rendering
 extern vmCvar_t cg_vanguardDevMultibox;  ///< 0 off, 1 render the 10 multi-region capsules
+extern vmCvar_t cg_vg_poisonVignette;    ///< VanguardMod fun: poison vignette strength 0..1 (0 = off)
 
 // scoreboard
 extern vmCvar_t cg_scoreboard;

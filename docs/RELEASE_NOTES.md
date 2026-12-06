@@ -26,6 +26,17 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   kick all bots, min/max bots and difficulty with APPLY, team balance
   and humans vs bots; greyed without the permission or without
   Omni-bot. English and German.
+- **Poison vignette:** a poisoned player (fun mode, `vg_fun_poison 1`)
+  now sees a green border around the screen while the poison runs. It
+  fades in and out in 200 ms, pulses gently, sits under the HUD (ammo
+  and health stay readable), covers the full width on widescreen and is
+  also shown to spectators who follow the victim. Never in cup mode,
+  the limbo menu, intermission or the demo free cam. Players can scale
+  or switch it off with the new archived client cvar
+  `cg_vg_poisonVignette` (0..1, default 1). Artwork: "Poison vignette:
+  wahke". The server tells the client with a new bit in the player's
+  own playerState (`STAT_VG_POISONED`), which other players do not
+  receive; `vg_fun_poison` is now also published in `CS_VG_FUN`.
 
 ### Fixes
 

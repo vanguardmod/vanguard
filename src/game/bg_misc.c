@@ -3814,7 +3814,11 @@ void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *s, int time, 
 	if (ps->pm_type != PM_SPECTATOR)
 	{
 		// abusing entity state constantLight for STAT_PS_FLAGS flags
-		s->constantLight = ps->stats[STAT_PS_FLAGS];
+		/* VanguardMod: only the lean bits, which is all cgame reads from
+		 * here (cg_players.c). STAT_VG_POISONED stays in the owner's own
+		 * playerState (bg_public.h), so other players can not see who is
+		 * poisoned and this field is networked exactly as before. */
+		s->constantLight = ps->stats[STAT_PS_FLAGS] & (STAT_LEAN_LEFT | STAT_LEAN_RIGHT);
 	}
 }
 
