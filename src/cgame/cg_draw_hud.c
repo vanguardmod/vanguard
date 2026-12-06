@@ -706,6 +706,18 @@ void CG_PlayerAmmoValue(int *ammo, int *clips, int *akimboammo, int *maxammo, ve
 		return;
 	}
 
+	/* VanguardMod: the fun-mode trip mine uses no ammo (useAmmo qfalse),
+	 * but like the landmine it shows a count: how many more mines the
+	 * player may place right now, written by qagame into
+	 * ps.ammo[WP_VG_TRIPMINE] (g_vg_fun_tripmine.c, vg_TM_Remaining). No
+	 * clip / max value: the limits are server settings, and without a
+	 * max the clip bar stays hidden, as for the landmine. */
+	if (weap == WP_VG_TRIPMINE)
+	{
+		*ammo = ps->ammo[WP_VG_TRIPMINE];
+		return;
+	}
+
 	// some weapons don't draw ammo count
 	if (!GetWeaponTableData(weap)->useAmmo)
 	{

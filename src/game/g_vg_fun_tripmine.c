@@ -187,6 +187,19 @@ void vg_FunTripmine_Init(void)
 	trap_Cvar_Set("vg_fun_tripmines_assets", va("%d/%d", rh, rt));
 	trap_Cvar_Update(&vg_fun_tripmines_assets);
 
+	/* vg_fun_tripmines_classes is deprecated and ignored (engineer
+	 * only). Read through the fun helper like every other setting, so a
+	 * .vgfun map file that still sets it is noticed as well. Printed
+	 * with G_Printf (not developer-only) once per map, and only while
+	 * the feature is on: an operator who asked for "all classes" must
+	 * be able to find out why soldiers no longer get the mine, and the
+	 * old default 4 stays silent. */
+	if (vg_Fun_IsActive() && vg_TM_Get(VG_TM_ON) && vg_TM_ClassesDeprecatedWarn(vg_TM_Get(VG_TM_CLASSES)))
+	{
+		G_Printf("VG_Tripmine: vg_fun_tripmines_classes %d is deprecated and ignored - trip mines are engineer-only\n",
+		         vg_TM_Get(VG_TM_CLASSES));
+	}
+
 	if (vg_Fun_IsActive())
 	{
 		G_DPrintf("VG_Tripmine: own assets %d/%d required, %d/%d optional (missing pieces use stock ET stand-ins)\n", rh, rt, oh, ot);
@@ -198,7 +211,9 @@ void vg_FunTripmine_Init(void)
  */
 static int vg_TM_GateFor(gentity_t *ent)
 {
-	return vg_TM_Gate(vg_Fun_IsActive() ? 1 : 0, vg_TM_Get(VG_TM_ON), vg_TM_Get(VG_TM_CLASSES),
+	/* No class mask any more: vg_TM_Gate only lets the engineer through
+	 * (deprecated vg_fun_tripmines_classes, see bg_vg_tripmine.h). */
+	return vg_TM_Gate(vg_Fun_IsActive() ? 1 : 0, vg_TM_Get(VG_TM_ON),
 	                  ent->client->sess.playerType, vg_FunWeaponWar_Mode() != VG_WW_NONE ? 1 : 0);
 }
 
@@ -220,6 +235,56 @@ static void vg_TM_Strip(gentity_t *ent)
 	{
 		client->ps.weapon = 0;
 		G_AddEvent(ent, EV_WEAPONSWITCHED, 0);
+	}
+}
+
+/* Defined in the placement section below. */
+static void vg_TM_Count(int clientNum, int team, int *mine, int *teamCount);
+
+/*
+ * Live mine counts for the HUD count, computed once per server frame for
+ * all clients and both teams (one pass over the entities) instead of one
+ * entity walk per holder per frame. `frame` is level.framenum of the
+ * pass; -1 = never.
+ */
+static struct
+{
+	int frame;
+	int own[MAX_CLIENTS];
+	int team[TEAM_NUM_TEAMS];
+} s_vg_tm_live = { -1, { 0 }, { 0 } };
+
+/**
+ * @brief Refresh s_vg_tm_live when the frame changed.
+ */
+static void vg_TM_LiveCounts(void)
+{
+	gentity_t *e;
+	int       i;
+
+	if (s_vg_tm_live.frame == level.framenum)
+	{
+		return;
+	}
+	s_vg_tm_live.frame = level.framenum;
+	Com_Memset(s_vg_tm_live.own, 0, sizeof(s_vg_tm_live.own));
+	Com_Memset(s_vg_tm_live.team, 0, sizeof(s_vg_tm_live.team));
+	/* Same filter as vg_TM_Count (live = arming or armed, not defused),
+	 * so the HUD count and the placement check never disagree. */
+	for (i = MAX_CLIENTS, e = &g_entities[MAX_CLIENTS]; i < level.num_entities; i++, e++)
+	{
+		if (!e->inuse || e->s.eType != ET_MISSILE || e->methodOfDeath != MOD_VG_TRIPMINE || e->s.effect3Time)
+		{
+			continue;
+		}
+		if (e->s.clientNum >= 0 && e->s.clientNum < MAX_CLIENTS)
+		{
+			s_vg_tm_live.own[e->s.clientNum]++;
+		}
+		if (e->s.teamNum >= 0 && e->s.teamNum < TEAM_NUM_TEAMS)
+		{
+			s_vg_tm_live.team[e->s.teamNum]++;
+		}
 	}
 }
 
@@ -269,6 +334,17 @@ void vg_FunTripmine_ClientThink(gentity_t *ent)
 			 * animation and let cgame treat the item as empty. */
 			AddWeaponToPlayer(client, WP_VG_TRIPMINE, 1, 1, qfalse);
 		}
+		/* HUD count like the landmine's: ps.ammo holds how many more
+		 * mines he may place (vg_TM_Remaining), ps.ammoclip stays 1
+		 * (see above). The weapon has useAmmo qfalse, so pmove never
+		 * spends or checks ps.ammo for it, cgame's CG_WeaponHasAmmo
+		 * still sees the clip, and the stock ammo code (packs, fun
+		 * infinite ammo, class steal, drops) skips it. Rewritten every
+		 * frame, so nothing else can leave a wrong number behind. */
+		vg_TM_LiveCounts();
+		client->ps.ammo[WP_VG_TRIPMINE] = vg_TM_Remaining(s_vg_tm_live.own[ent->s.number],
+		                                                  s_vg_tm_live.team[client->sess.sessionTeam],
+		                                                  vg_TM_Get(VG_TM_PER_PLAYER), vg_TM_Get(VG_TM_PER_TEAM));
 	}
 	else if (has)
 	{
@@ -796,12 +872,17 @@ void vg_FunTripmine_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 		msg = vg_Tr("^3Trip mine:^7 not available during a weapon war.");
 		break;
 	case VG_TM_NO_CLASS:
-		msg = vg_Tr("^3Trip mine:^7 your class cannot carry trip mines on this server.");
+		/* Engineer only (the old class mask is deprecated): name the
+		 * class so the player knows what to switch to. */
+		msg = vg_Tr("^3Trip mine:^7 only engineers carry trip mines.");
 		break;
 	default:
 		if (COM_BitCheck(ent->client->ps.weapons, WP_VG_TRIPMINE))
 		{
-			msg = vg_Tr("^3Trip mine:^7 select it in weapon bank 6 and place it on a wall with fire.");
+			/* Weapon bank 7 = the landmine key (cg_weapons.c
+			 * weapBanksMultiPlayer): pressing it again switches
+			 * landmine <-> trip mine. */
+			msg = vg_Tr("^3Trip mine:^7 press your landmine key (weapon bank 7) again to switch to it, then place it on a wall with fire.");
 		}
 		else
 		{

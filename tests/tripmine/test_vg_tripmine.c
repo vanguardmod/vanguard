@@ -54,7 +54,12 @@ static void test_settings(void)
 		check(vg_TM_Clamp(i, d->max + 1) == d->max, "settings: above max clamps to max");
 	}
 	check(strcmp(vg_TM_Setting(VG_TM_ON)->def, "0") == 0, "settings: feature is off by default");
-	check(strcmp(vg_TM_Setting(VG_TM_CLASSES)->def, "4") == 0, "settings: engineers only by default");
+	/* Deprecated but still registered with its old default and range, so
+	 * old configs keep loading without warnings from the engine. */
+	check(strcmp(vg_TM_Setting(VG_TM_CLASSES)->def, "4") == 0, "settings: deprecated classes keeps its old default 4");
+	check(strcmp(vg_TM_Setting(VG_TM_CLASSES)->cvar, "vg_fun_tripmines_classes") == 0
+	      && vg_TM_Setting(VG_TM_CLASSES)->min == 0 && vg_TM_Setting(VG_TM_CLASSES)->max == 31,
+	      "settings: deprecated classes keeps its name and range 0..31");
 	check(strcmp(vg_TM_Setting(VG_TM_ARM)->def, "2000") == 0, "settings: arms after 2 s");
 	check(strcmp(vg_TM_Setting(VG_TM_WIRE)->def, "512") == 0, "settings: wire up to 512 units");
 	check(strcmp(vg_TM_Setting(VG_TM_DAMAGE)->def, "250") == 0, "settings: landmine damage");
@@ -65,21 +70,71 @@ static void test_settings(void)
 
 static void test_gate(void)
 {
-	check(vg_TM_ClassAllowed(0, 0) && vg_TM_ClassAllowed(0, 4), "class: mask 0 = all classes");
-	check(vg_TM_ClassAllowed(4, 2), "class: bit 4 = engineer (PC_ENGINEER 2)");
-	check(!vg_TM_ClassAllowed(4, 0), "class: soldier not in mask 4");
-	check(vg_TM_ClassAllowed(5, 0) && vg_TM_ClassAllowed(5, 2) && !vg_TM_ClassAllowed(5, 1), "class: mask 5 = soldier + engineer");
-	check(!vg_TM_ClassAllowed(0, 5) && !vg_TM_ClassAllowed(0, -1), "class: out-of-range class never allowed");
+	int cls, mask;
 
-	check(vg_TM_Gate(0, 1, 0, 2, 0) == VG_TM_NO_FUN, "gate: cup mode wins over everything");
-	check(vg_TM_Gate(1, 0, 0, 2, 0) == VG_TM_OFF, "gate: switch off");
-	check(vg_TM_Gate(1, 1, 4, 2, 1) == VG_TM_WAR, "gate: a weapon war removes it");
-	check(vg_TM_Gate(1, 1, 4, 0, 0) == VG_TM_NO_CLASS, "gate: wrong class");
-	check(vg_TM_Gate(1, 1, 4, 2, 0) == VG_TM_OK, "gate: engineer in fun mode ok");
+	check(VG_TM_CLASS == 2 && VG_TM_CLASS_BIT == 4, "class: the engineer is PC_ENGINEER 2, bit 4");
+
+	check(vg_TM_Gate(0, 1, 2, 0) == VG_TM_NO_FUN, "gate: cup mode wins over everything");
+	check(vg_TM_Gate(1, 0, 2, 0) == VG_TM_OFF, "gate: switch off");
+	check(vg_TM_Gate(1, 1, 2, 1) == VG_TM_WAR, "gate: a weapon war removes it");
+	check(vg_TM_Gate(1, 1, 2, 0) == VG_TM_OK, "gate: engineer in fun mode ok");
+	/* Engineer only: every other class, and every out-of-range value, is
+	 * refused - there is no setting left that could widen it. */
+	for (cls = -1; cls <= 6; cls++)
+	{
+		if (cls == 2)
+		{
+			continue;
+		}
+		check(vg_TM_Gate(1, 1, cls, 0) == VG_TM_NO_CLASS, "gate: only the engineer, every other class refused");
+	}
+	check(vg_TM_Gate(1, 1, 0, 1) == VG_TM_WAR, "gate: the war reason comes before the class reason");
+
+	/* Deprecation warning: silent only for the old default (engineer
+	 * bit alone), loud for every other value of the old mask. */
+	check(!vg_TM_ClassesDeprecatedWarn(4), "deprecated: old default 4 stays silent");
+	check(vg_TM_ClassesDeprecatedWarn(0), "deprecated: 0 (= all classes before) warns");
+	check(vg_TM_ClassesDeprecatedWarn(1) && vg_TM_ClassesDeprecatedWarn(5) && vg_TM_ClassesDeprecatedWarn(31),
+	      "deprecated: any other class bit warns");
+	for (mask = 0; mask <= 31; mask++)
+	{
+		check(vg_TM_ClassesDeprecatedWarn(mask) == (mask != 4), "deprecated: warns for every mask except 4");
+	}
+
+	/* Limbo loadout: playing teams only, same gate as the server. */
+	check(vg_TM_LimboShows(1, 1, 1, 2, 0) && vg_TM_LimboShows(1, 1, 2, 2, 0), "limbo: engineer of axis / allies sees it");
+	check(!vg_TM_LimboShows(1, 1, 3, 2, 0) && !vg_TM_LimboShows(1, 1, 0, 2, 0), "limbo: spectator / free team never");
+	for (cls = 0; cls <= 4; cls++)
+	{
+		check(vg_TM_LimboShows(1, 1, 1, cls, 0) == (cls == 2), "limbo: only the engineer card gets the trip mine");
+		check(!vg_TM_LimboShows(1, 0, 1, cls, 0), "limbo: trip mines off - no class sees it");
+		check(!vg_TM_LimboShows(0, 1, 1, cls, 0), "limbo: cup mode - no class sees it");
+		check(!vg_TM_LimboShows(1, 1, 2, cls, 1), "limbo: weapon war - no class sees it");
+	}
 }
 
 static void test_place(void)
 {
+	/* HUD count (ps.ammo of the trip mine): the smaller free slot count,
+	 * never negative, 0 exactly when vg_TM_JudgeLimits refuses. */
+	check(vg_TM_Remaining(0, 0, 2, 6) == 2, "remaining: fresh player, player limit 2");
+	check(vg_TM_Remaining(1, 1, 2, 6) == 1, "remaining: one placed");
+	check(vg_TM_Remaining(0, 5, 2, 6) == 1, "remaining: team limit is the smaller one");
+	check(vg_TM_Remaining(2, 2, 2, 6) == 0, "remaining: player limit reached");
+	check(vg_TM_Remaining(3, 9, 2, 6) == 0, "remaining: limit lowered below the placed mines - 0, not negative");
+	{
+		int own, team;
+
+		for (own = 0; own <= 4; own++)
+		{
+			for (team = 0; team <= 8; team++)
+			{
+				check((vg_TM_Remaining(own, team, 2, 6) == 0) == (vg_TM_JudgeLimits(own, team, 2, 6) != VG_TM_PLACE_OK),
+				      "remaining: 0 exactly when the placement is refused");
+			}
+		}
+	}
+
 	check(vg_TM_JudgeWall(1.f, 0.f, 1, 0) == VG_TM_PLACE_NO_WALL, "wall: nothing in reach");
 	check(vg_TM_JudgeWall(0.5f, 0.f, 1, 0) == VG_TM_PLACE_OK, "wall: vertical world wall ok");
 	check(vg_TM_JudgeWall(0.5f, 0.7f, 1, 0) == VG_TM_PLACE_OK, "wall: 45 deg slope still a wall (inclusive)");

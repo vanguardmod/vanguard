@@ -14,8 +14,9 @@
  *
  * What the trip mine is
  * ---------------------
- * An engineer (by default; vg_fun_tripmines_classes) holds the trip mine
- * as an extra item in weapon bank 6, next to the landmine, and places
+ * An engineer (only the engineer, see "Engineer only" below) holds the
+ * trip mine as an extra item in weapon bank 7, together with the
+ * landmine (the landmine key cycles landmine <-> trip mine), and places
  * it with fire on the wall he is looking at (short reach). After
  * vg_fun_tripmines_arm ms of beeping it arms and a thin wire spans along
  * the wall normal to the opposite wall (traced, at most
@@ -106,7 +107,7 @@
 typedef enum
 {
 	VG_TM_ON = 0,       /* vg_fun_tripmines: 0 off, 1 on                          */
-	VG_TM_CLASSES,      /* vg_fun_tripmines_classes: class bitmask, 0 = all       */
+	VG_TM_CLASSES,      /* vg_fun_tripmines_classes: DEPRECATED, ignored (engineer only) */
 	VG_TM_ARM,          /* vg_fun_tripmines_arm: ms until armed                    */
 	VG_TM_WIRE,         /* vg_fun_tripmines_wire: max wire length, units           */
 	VG_TM_DAMAGE,       /* vg_fun_tripmines_damage: explosion damage               */
@@ -143,32 +144,53 @@ int vg_TM_Clamp(int i, int value);
 /* Gate                                                               */
 /* ------------------------------------------------------------------ */
 
+/* The one class that carries trip mines: PC_ENGINEER (bg_public.h;
+ * repeated here so the SDK-free unit test needs no game header). */
+#define VG_TM_CLASS          2
+
+/* The class bit an operator may still have in the deprecated
+ * vg_fun_tripmines_classes without getting the deprecation warning
+ * (1 << VG_TM_CLASS = 4, the old default). */
+#define VG_TM_CLASS_BIT      (1 << VG_TM_CLASS)
+
 /** Why a player may (not) carry a trip mine right now. */
 typedef enum
 {
 	VG_TM_OK = 0,
 	VG_TM_NO_FUN,       /* vg_fun 0: cup mode never has trip mines         */
 	VG_TM_OFF,          /* vg_fun_tripmines 0                              */
-	VG_TM_NO_CLASS,     /* class not in vg_fun_tripmines_classes           */
+	VG_TM_NO_CLASS,     /* not an engineer (VG_TM_CLASS)                   */
 	VG_TM_WAR           /* a weapon war runs: wars hand out one weapon only */
 } vg_tm_gate_t;
 
 /**
  * @brief May a player of class `cls` (PC_SOLDIER 0 .. PC_COVERTOPS 4)
- *        carry a trip mine?
+ *        carry a trip mine? Only VG_TM_CLASS (the engineer) ever may.
+ *        Shared by qagame (give / strip / fire / vg_tripmine answer)
+ *        and cgame (limbo panel loadout), so the panel shows the mine
+ *        exactly when the server will hand it out.
  * @param funOn   vg_fun is 1
  * @param on      vg_fun_tripmines (clamped)
- * @param classes vg_fun_tripmines_classes (bit 1 << cls; 0 = all)
+ * @param cls     the player's (or the limbo panel's selected) class
  * @param war     a weapon war is running
  */
-int vg_TM_Gate(int funOn, int on, int classes, int cls, int war);
+int vg_TM_Gate(int funOn, int on, int cls, int war);
 
 /**
- * @brief Class bit test: mask 0 = every class, otherwise bit (1 << cls).
- *        Same bits as vg_fun_doublejump_classes (1 soldier, 2 medic,
- *        4 engineer, 8 field ops, 16 covert ops).
+ * @brief Does the deprecated vg_fun_tripmines_classes value deserve the
+ *        "ignored" warning? 1 for every value except the old default
+ *        (VG_TM_CLASS_BIT, engineer only), i.e. whenever the operator
+ *        asked for something the mod no longer does.
  */
-int vg_TM_ClassAllowed(int classes, int cls);
+int vg_TM_ClassesDeprecatedWarn(int classes);
+
+/**
+ * @brief Should the limbo panel list the trip mine in the loadout of
+ *        the class it shows? Only for a playing team (1 axis, 2 allies)
+ *        and only when vg_TM_Gate says the server will give it.
+ *        Spectators see no loadout at all.
+ */
+int vg_TM_LimboShows(int funOn, int on, int team, int cls, int war);
 
 /* ------------------------------------------------------------------ */
 /* Placement                                                          */
@@ -209,6 +231,16 @@ int vg_TM_JudgeWire(int hit, float length, int startSolid);
  *        is reported first (it is the one the player can fix himself).
  */
 int vg_TM_JudgeLimits(int playerCount, int teamCount, int perPlayer, int perTeam);
+
+/**
+ * @brief How many more mines this player may place right now: the
+ *        smaller of the player's and the team's free slots, never
+ *        below 0. qagame writes it into ps.ammo[WP_VG_TRIPMINE] so the
+ *        HUD shows a count next to the trip mine icon, like the
+ *        landmine's count (cg_draw_hud.c). Same limits as
+ *        vg_TM_JudgeLimits: 0 here means the next placement is refused.
+ */
+int vg_TM_Remaining(int playerCount, int teamCount, int perPlayer, int perTeam);
 
 /* ------------------------------------------------------------------ */
 /* Trigger                                                            */

@@ -1979,9 +1979,26 @@ Y's trip mine", German "X stolperte über Ys Stolperdraht-Mine").
 cursor and progress bar; the enemy gets the landmine's 4 XP). Once
 triggered it can no longer be defused.
 
-- **How to place:** the trip mine sits in **weapon bank 6** (with the
-  landmine) and has its own bindable command **`vg_tripmine`**
-  (selects it; again switches back; without it the server answers why).
+- **How to select:** the trip mine shares **weapon bank 7** with the
+  landmine (the landmine key `7`; the old text here said "bank 6",
+  which was never right): the key brings up the mine you used last in
+  that bank, pressing it again switches landmine <-> trip mine (stock
+  ETL bank cycling, `CG_WeaponBank_f`). Next / previous weapon passes
+  landmine -> trip mine in that order. The bindable command
+  **`vg_tripmine`** jumps to it directly (again switches back; without
+  it the server answers why).
+- **Limbo panel (v0.16.0):** the engineer's weapon card shows a small
+  "+ TRIP MINE" tag (German "+ STOLPERDRAHT-MINE") with the trip mine's
+  selection icon while the server hands it out. cgame decides with the
+  same `vg_TM_Gate` as qagame, fed from `CS_VG_FUN` (`vg_fun`,
+  `vg_fun_tripmines`, `vg_fun_weaponwar`), so it is shown exactly for
+  the class and team the panel shows. It is a tag, not a third weapon
+  slot: there is nothing to choose (cg_vg_tripmine.c explains why).
+- **HUD (v0.16.0):** next to the trip mine icon the HUD shows how many
+  more mines you may place right now (the smaller of the player and
+  team limits left), like the landmine's count; qagame writes it into
+  `ps.ammo[WP_VG_TRIPMINE]` (the weapon uses no ammo, the clip stays 1).
+- **How to place:**
   Aim at a wall and fire. The class charge bar pays for it
   (`vg_fun_tripmines_charge` percent of a full bar, default 50; the
   engineer's level-2 skill makes it cheaper like the landmine). A
@@ -2003,9 +2020,12 @@ triggered it can no longer be defused.
   switched off (`vg_fun_tripmines 0` / `!insanity tripmines 0`), the
   map ends. Doors: the wire is re-traced four times a second, a closing
   door shortens it.
-- **Who gets it:** living engineers in a team (class bitmask
-  `vg_fun_tripmines_classes`, default 4 = engineer, same bits as
-  `vg_fun_doublejump_classes`). Not during a weapon war, never on a cup
+- **Who gets it:** living **engineers** in a team, and only engineers
+  (owner decision 2026-12-06, v0.16.0). `vg_fun_tripmines_classes` is
+  deprecated and ignored: it stays registered (old configs and .vgfun
+  files load silently), and a value other than 4 logs
+  `VG_Tripmine: vg_fun_tripmines_classes N is deprecated and ignored -
+  trip mines are engineer-only` once per map while the feature is on. Not during a weapon war, never on a cup
   server, never bots (Omni-bot ignores the mine, it does not know it).
 - **Seeing the wire:** the own team and spectators always see the wire
   (after arming); enemies only with `vg_fun_tripmines_wire_visible 1`
@@ -2022,7 +2042,7 @@ file or asset of another mod.
 | Cvar | Default | Range | What |
 |---|---|---|---|
 | `vg_fun_tripmines` | 0 | 0/1 | master switch (needs `vg_fun 1`); `!insanity tripmines` |
-| `vg_fun_tripmines_classes` | 4 | 0..31 | classes that get a trip mine (bitmask: 1 soldier, 2 medic, 4 engineer, 8 field ops, 16 covert ops; 0 = all) |
+| `vg_fun_tripmines_classes` | 4 | 0..31 | **deprecated since v0.16.0, ignored**: trip mines are engineer-only (was the class bitmask) |
 | `vg_fun_tripmines_arm` | 2000 | 0..10000 | ms from placing to armed (beeping meanwhile) |
 | `vg_fun_tripmines_wire` | 512 | 16..2048 | longest wire in units (the opposite wall must be closer) |
 | `vg_fun_tripmines_damage` | 250 | 1..1000 | blast damage at the mine (landmine: 250) |

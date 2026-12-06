@@ -26,8 +26,11 @@
 /*
  * Defaults and why:
  *   on 0           every fun feature is off until an operator wants it.
- *   classes 4      engineers: the design says "ein Pionier", and only
- *                  engineers carry the pliers to take a mine back.
+ *   classes 4      DEPRECATED and ignored (engineer only, see the header):
+ *                  the row stays so old configs and .vgfun files that
+ *                  set it still load silently and the table order
+ *                  (vg_funinfo, docs) does not shift. Default and range
+ *                  unchanged for the same reason.
  *   arm 2000       "nach ~2 s" of the design; long enough that the
  *                  placer can step away, short enough to set a trap
  *                  behind you while retreating.
@@ -90,24 +93,13 @@ int vg_TM_Clamp(int i, int value)
 /* Gate                                                               */
 /* ------------------------------------------------------------------ */
 
-int vg_TM_ClassAllowed(int classes, int cls)
-{
-	if (cls < 0 || cls > 4)
-	{
-		return 0;
-	}
-	if (classes == 0)
-	{
-		return 1;
-	}
-	return (classes & (1 << cls)) ? 1 : 0;
-}
-
-int vg_TM_Gate(int funOn, int on, int classes, int cls, int war)
+int vg_TM_Gate(int funOn, int on, int cls, int war)
 {
 	/* Order = the order of the reasons a player would want to hear:
 	 * cup mode first (nothing else matters), then the switch, then the
-	 * war (it overrides every loadout), then the class. */
+	 * war (it overrides every loadout), then the class. The class is no
+	 * setting any more: only the engineer (VG_TM_CLASS) carries it, see
+	 * "Engineer only" in bg_vg_tripmine.h. */
 	if (!funOn)
 	{
 		return VG_TM_NO_FUN;
@@ -120,11 +112,30 @@ int vg_TM_Gate(int funOn, int on, int classes, int cls, int war)
 	{
 		return VG_TM_WAR;
 	}
-	if (!vg_TM_ClassAllowed(classes, cls))
+	if (cls != VG_TM_CLASS)
 	{
 		return VG_TM_NO_CLASS;
 	}
 	return VG_TM_OK;
+}
+
+int vg_TM_ClassesDeprecatedWarn(int classes)
+{
+	/* The old default (engineer bit only) is exactly what the mod does
+	 * now: no reason to nag. Everything else (0 = "all", soldier bits,
+	 * engineer plus others) asked for more than engineers. */
+	return classes != VG_TM_CLASS_BIT ? 1 : 0;
+}
+
+int vg_TM_LimboShows(int funOn, int on, int team, int cls, int war)
+{
+	/* 1 = TEAM_AXIS, 2 = TEAM_ALLIES (bg_public.h team_t): the limbo
+	 * panel draws no loadout for spectators, so neither does this. */
+	if (team != 1 && team != 2)
+	{
+		return 0;
+	}
+	return vg_TM_Gate(funOn, on, cls, war) == VG_TM_OK ? 1 : 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -185,6 +196,17 @@ int vg_TM_JudgeLimits(int playerCount, int teamCount, int perPlayer, int perTeam
 		return VG_TM_PLACE_TEAM_LIMIT;
 	}
 	return VG_TM_PLACE_OK;
+}
+
+int vg_TM_Remaining(int playerCount, int teamCount, int perPlayer, int perTeam)
+{
+	int own  = perPlayer - playerCount;
+	int team = perTeam - teamCount;
+	int left = own < team ? own : team;
+
+	/* Negative when an admin lowered a limit below the mines already on
+	 * the map (they stay until used / defused): nothing left, not -2. */
+	return left > 0 ? left : 0;
 }
 
 /* ------------------------------------------------------------------ */

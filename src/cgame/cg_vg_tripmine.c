@@ -53,6 +53,7 @@
 #include "cg_local.h"
 #include "cg_vg_tripmine.h"
 #include "../game/bg_vg_tripmine.h"
+#include "../game/bg_vg_funwar.h"   /* vg_WW_Parse: no trip mine during a weapon war (limbo loadout) */
 
 /* cg_weapons.c, not in cg_local.h. */
 qboolean CG_CheckCanSwitch(void);
@@ -452,4 +453,111 @@ void vg_CG_Tripmine_f(void)
 	/* Not carrying one (feature off, other class, cup mode, dead, ...):
 	 * the server knows why and answers in the player's language. */
 	trap_SendClientCommand("vg_tripmine");
+}
+
+/* ------------------------------------------------------------------ */
+/* Limbo panel: the trip mine in the engineer's loadout               */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Why a tag on the weapon card (and not a third weapon slot)
+ * ---------------------------------------------------------
+ * The limbo panel only lets the player CHOOSE things: the primary and
+ * the secondary weapon (lights "1" / "2", cgs.ccSelectedWeaponSlot is
+ * 0 or 1 everywhere in cg_limbopanel.c and in the "team"/"class"
+ * commands sent to the server). The engineer's fixed tools (pliers,
+ * dynamite, landmine) are not listed at all in stock ET. The trip mine
+ * is also fixed equipment: there is nothing to choose, the server
+ * hands it to every engineer while vg_fun_tripmines is on. A third
+ * selectable slot would therefore be a button that does nothing, and
+ * would have to touch the weapon-choice protocol.
+ *
+ * So the panel SHOWS it instead: a small tag "[icon] + TRIP MINE" in the
+ * free lower-left corner of the weapon card, i.e. right where the
+ * player looks when he picks the engineer's weapons. It appears exactly
+ * when the server will give the mine to the class and team the panel
+ * shows (same vg_TM_Gate as qagame), so a soldier, a spectator, a cup
+ * server or a server with trip mines off sees the stock card.
+ *
+ * Clean-room: own code on top of ETLegacy's limbo panel drawing helpers.
+ */
+
+/* Tag geometry in 640x480 virtual units: icon square, gap, text scale.
+ * Sized to the card's free corner (the stock card is 140 x 56, the
+ * "1of2" counter sits in the lower RIGHT corner). */
+#define VG_CG_TM_TAG_ICON   12.f
+#define VG_CG_TM_TAG_PAD    2.f
+#define VG_CG_TM_TAG_SCALE  0.16f
+/* Room kept free for the "NofM" counter at the right of the card
+ * (CG_LimboPanel_WeaponPanel_DrawWeapon draws it there, ~25 units). */
+#define VG_CG_TM_TAG_KEEP   34.f
+
+qboolean vg_CG_TripmineInLimboLoadout(void)
+{
+	const char *cs = CG_ConfigString(CS_VG_FUN);
+	int        war;
+
+	/* Empty CS_VG_FUN: cup server or a server older than the key. */
+	if (!cs || !cs[0])
+	{
+		return qfalse;
+	}
+	/* vg_WW_Parse: "", "off", "none", "0" and typos are VG_WW_NONE, the
+	 * same reading qagame's vg_FunWeaponWar_Mode starts from. */
+	war = vg_WW_Parse(Info_ValueForKey(cs, "vg_fun_weaponwar"), NULL) != VG_WW_NONE ? 1 : 0;
+
+	return vg_TM_LimboShows(atoi(Info_ValueForKey(cs, "vg_fun")) ? 1 : 0,
+	                        atoi(Info_ValueForKey(cs, "vg_fun_tripmines")) ? 1 : 0,
+	                        CG_LimboPanel_GetTeam(), CG_LimboPanel_GetClass(), war) ? qtrue : qfalse;
+}
+
+void vg_CG_TripmineLimboDraw(const rectDef_t *card)
+{
+	static vec4_t back = { 0.f, 0.f, 0.f, 0.55f };   /* dark plate: readable over any gun picture */
+	const char    *label;
+	float         x, y, w, h, scale, maxW;
+	int           textW;
+	qhandle_t     icon;
+
+	if (!card || !vg_CG_TripmineInLimboLoadout())
+	{
+		return;
+	}
+
+	/* weaponIcon[1] is the selection icon: the owner's
+	 * iconw_tripmine_1_select when shipped, else the stock landmine
+	 * icon from tripmine.weap (vg_CG_TripmineRegister). Registered for
+	 * every weapon at cgame start (CG_RegisterGraphics), so it exists
+	 * before the first limbo frame. */
+	icon  = cg_weapons[WP_VG_TRIPMINE].weaponIcon[1];
+	label = va("+ %s", __("TRIP MINE"));   /* __() = CG_TranslateString, extractor form */
+
+	/* Long translations ("+ STOLPERDRAHT-MINE") must not run into the
+	 * "1of2" counter in the card's lower right corner: the tag may use
+	 * the card width minus VG_CG_TM_TAG_KEEP; a longer label is drawn
+	 * with a proportionally smaller font instead. */
+	scale = VG_CG_TM_TAG_SCALE;
+	textW = CG_Text_Width_Ext(label, scale, 0, &cgs.media.limboFont2);
+	maxW  = card->w - VG_CG_TM_TAG_KEEP - VG_CG_TM_TAG_ICON - 3 * VG_CG_TM_TAG_PAD - 3;
+	if (textW > maxW && textW > 0)
+	{
+		scale *= maxW / (float)textW;
+		textW  = CG_Text_Width_Ext(label, scale, 0, &cgs.media.limboFont2);
+	}
+
+	h = VG_CG_TM_TAG_ICON + 2 * VG_CG_TM_TAG_PAD;
+	w = VG_CG_TM_TAG_ICON + 3 * VG_CG_TM_TAG_PAD + textW;
+	x = card->x + 3;
+	y = card->y + card->h - h - 3;
+
+	CG_FillRect(x, y, w, h, back);
+	if (icon)
+	{
+		trap_R_SetColor(NULL);
+		CG_DrawPic(x + VG_CG_TM_TAG_PAD, y + VG_CG_TM_TAG_PAD, VG_CG_TM_TAG_ICON, VG_CG_TM_TAG_ICON, icon);
+	}
+	/* Text baseline: vertically centred on the icon (limboFont2 at 0.16
+	 * is ~7 units tall). */
+	CG_Text_Paint_Ext(x + VG_CG_TM_TAG_ICON + 2 * VG_CG_TM_TAG_PAD, y + h * .5f + 3.5f,
+	                  scale, scale, colorWhite, label, 0, 0, 0, &cgs.media.limboFont2);
 }

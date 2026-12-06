@@ -33,6 +33,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_tripmine.h"   /* VanguardMod: trip mine tag in the engineer loadout */
 
 #define SOUNDEVENT(sound) trap_S_StartLocalSound(sound, CHAN_LOCAL_SOUND)
 
@@ -2853,6 +2854,13 @@ void CG_LimboPanel_WeaponPanel(panel_button_t *button)
 			}
 		}
 	}
+
+	/* VanguardMod: the fun-mode trip mine is part of the engineer's
+	 * loadout while the server hands it out; show it as a tag on the
+	 * weapon card (cg_vg_tripmine.c explains why a tag and not a third
+	 * slot). Draws nothing on cup servers / with trip mines off / for
+	 * other classes, so the stock card is unchanged there. */
+	vg_CG_TripmineLimboDraw(&button->rect);
 
 	// render in expanded mode ^
 	if (BG_PanelButtons_GetFocusButton() == button && totalCnt > 1)
