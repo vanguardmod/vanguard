@@ -96,7 +96,10 @@
  * wall", so ONE convention now serves both models:
  *
  *   local +X  = the wall normal (out of the surface); the model's
- *               origin is its base, which sits on the surface
+ *               base (the face that touches the wall) lies on the
+ *               surface: the landmine's base is its origin, the
+ *               delivered model's lies 1.17 units behind its origin
+ *               (VG_TM_OWN_BASE_X, since v0.16.0)
  *   local +Z  = "up" along the surface (world up projected into the
  *               wall plane; on floors/ceilings world +X, see below)
  *   local +Y  = Z x X, so the frame is right-handed like AnglesToAxis
@@ -107,20 +110,68 @@
  * one line.
  */
 
-/* The emitter: where the wire leaves the stand-in model, in model
- * coordinates (x out of the wall, y left, z up along the wall). This is
- * the landmine fuse between its prongs (fuse axis y = 0, z = 1.5; the
- * prongs start at x ~ 14). The owner's own model provides tag_wire
- * instead; cgame then draws from that tag along the normal. */
-#define VG_TM_EMIT_X         14.0f
-#define VG_TM_EMIT_Y         0.0f
-#define VG_TM_EMIT_Z         1.5f
+/*
+ * The real model (v0.16.0)
+ * ------------------------
+ * The owner delivered the trip mine model on 2026-12-06
+ * (models/vanguard/tripmine/tripmine.md3, one frame, one surface
+ * "s-mine", no tags). Measured from its vertices (a small md3 reader,
+ * see docs/VG_FUN_MODE.md "Model frame"): it was built for the same
+ * frame as the stock landmine, cylinder axis on local +X, centred on
+ * y = z = 0:
+ *
+ *   x -1.17 .. 2.69  a square mounting block, y/z +-4.4 (its back face
+ *                    at x = -1.17 is the face that touches the wall)
+ *   x  2.69 .. 8.56  the mine's body, a cylinder of radius ~3.5
+ *   x  8.6 .. 14     the fuse neck with two flat side levers in the
+ *                    model's x/z plane (z +-3.9): "up" on the wall
+ *   x 14 .. 16.97    the igniter: a rod whose tip at x ~16 carries
+ *                    three thin trip prongs (to x = 16.97)
+ *
+ * So the frame of vg_TM_AxisFromNormal needs no change: +X out of the
+ * wall puts the igniter in front, +Z up along the wall stands the
+ * levers upright, and the model's back face only has to be moved onto
+ * the wall: it lies 1.17 units BEHIND the model origin, so cgame draws
+ * the model VG_TM_OWN_BASE_X units further out (vg_TM_ModelOrigin).
+ *
+ * The constants below are wall-relative ("mine coordinates"): x is
+ * measured from the wall point (s.pos.trBase) along the normal, y and
+ * z along axis[1] / axis[2]. qagame traces the wire from the emitter,
+ * cgame draws it from the same point, and the box covers the drawn
+ * model; all three use these numbers, so a client can never draw a
+ * wire that is not the wire that triggers.
+ */
 
-/* The model's extent in model coordinates: x 0..VG_TM_MODEL_DEPTH out of
- * the wall, y/z within +-VG_TM_MODEL_RADIUS (landmine.md3: x 0..15.31,
- * y -4.09..4.38, z -4.34..4.61, rounded up). Used for the entity box
- * so the pliers find the mine where it is drawn. */
-#define VG_TM_MODEL_DEPTH    15.5f
+/* How far the own model's origin sits in front of the wall: minus its
+ * back face (md3 x = -1.17). Without it the mounting block would sink
+ * 1.17 units into the wall. */
+#define VG_TM_OWN_BASE_X     1.17f
+
+/* The emitter: where the wire leaves the drawn model, in mine
+ * coordinates. The own model's igniter tip (md3 x = 16.0, y = z = 0,
+ * where the three trip prongs fan out) plus VG_TM_OWN_BASE_X. The
+ * server traces the wire from here; it is the line the player sees. */
+#define VG_TM_EMIT_X         17.17f
+#define VG_TM_EMIT_Y         0.0f
+#define VG_TM_EMIT_Z         0.0f
+
+/* The stand-in's emitter, used only by cgame when the own model failed
+ * to load (vg_CG_TripmineRegister falls back to the stock landmine.md3,
+ * drawn with its base on the wall: x 0..15.31, fuse axis y = 0,
+ * z = 1.5, prongs from x ~14). The wire then starts at the landmine's
+ * fuse and runs parallel to the server's line (vg_TM_WireEnd), 1.5
+ * units above it: the server never knows which model a client drew. */
+#define VG_TM_STANDIN_EMIT_X 14.0f
+#define VG_TM_STANDIN_EMIT_Y 0.0f
+#define VG_TM_STANDIN_EMIT_Z 1.5f
+
+/* The drawn model's extent in mine coordinates: x 0..VG_TM_MODEL_DEPTH
+ * out of the wall, y/z within +-VG_TM_MODEL_RADIUS. The own model spans
+ * x 0..18.14 (16.97 + 1.17) and y -4.23..4.39, z -4.28..4.34 (the
+ * mounting block), the stand-in landmine x 0..15.31, y/z +-4.6; both
+ * rounded up. The entity box (vg_TM_Bounds) is built from them so the
+ * pliers find the mine where it is drawn. */
+#define VG_TM_MODEL_DEPTH    18.5f
 #define VG_TM_MODEL_RADIUS   5.0f
 
 /* Shortest wire that is worth placing (units): below that the "wire"
@@ -314,13 +365,39 @@ int vg_TM_AxisFromNormal(const float normal[3], float axis[3][3]);
 void vg_TM_LocalToWorld(const float origin[3], float axis[3][3], const float local[3], float out[3]);
 
 /**
- * @brief World point of the stand-in model's emitter (VG_TM_EMIT_*) for
- *        a mine at `origin` on a surface with `normal`. qagame traces
- *        the wire from here and cgame draws it from here (when the own
- *        model has no tag_wire), so both use the same line.
+ * @brief World point of a point given in mine coordinates (x out of the
+ *        wall from the wall point `origin`, y / z along axis[1] /
+ *        axis[2] of vg_TM_AxisFromNormal). The one conversion behind
+ *        the emitter, the stand-in's emitter and the model origin.
+ * @return 1, or 0 for a zero normal (out = origin then).
+ */
+int vg_TM_MinePoint(const float origin[3], const float normal[3], float x, float y, float z, float out[3]);
+
+/**
+ * @brief World point of the emitter (VG_TM_EMIT_*: the own model's
+ *        igniter tip) for a mine at `origin` on a surface with
+ *        `normal`. qagame traces the wire from here and cgame draws it
+ *        from here, so both use the same line.
  * @return 1, or 0 for a zero normal (out = origin then).
  */
 int vg_TM_Emitter(const float origin[3], const float normal[3], float out[3]);
+
+/**
+ * @brief World point of the stand-in landmine's fuse
+ *        (VG_TM_STANDIN_EMIT_*), where cgame starts the drawn wire when
+ *        the own model could not be loaded.
+ * @return 1, or 0 for a zero normal (out = origin then).
+ */
+int vg_TM_StandinEmitter(const float origin[3], const float normal[3], float out[3]);
+
+/**
+ * @brief Where cgame puts the refEntity origin of the model it draws:
+ *        `ownModel` 1 = the delivered model, moved VG_TM_OWN_BASE_X out
+ *        of the wall so its back face touches the wall; 0 = the stand-in
+ *        landmine, whose base is its origin (out = origin).
+ * @return 1, or 0 for a zero normal (out = origin then).
+ */
+int vg_TM_ModelOrigin(const float origin[3], const float normal[3], int ownModel, float out[3]);
 
 /**
  * @brief Axis-aligned box (relative to the mine's origin) around the
@@ -333,11 +410,12 @@ void vg_TM_Bounds(const float normal[3], float mins[3], float maxs[3]);
 /**
  * @brief The drawn wire's far end: from `start` straight along `normal`
  *        up to the plane through the server's wire end `serverEnd`
- *        (perpendicular to the normal). For the stand-in model start is
- *        the server's own emitter, so the result IS serverEnd; for an
- *        own model whose tag_wire sits a little off the server's line
- *        the wire stays parallel to the normal instead of slanting
- *        towards the server's end point.
+ *        (perpendicular to the normal). For the delivered model start
+ *        is the server's own emitter, so the result IS serverEnd; for
+ *        the stand-in landmine (fuse 1.5 units higher) or a later model
+ *        whose tag_wire sits a little off the server's line the wire
+ *        stays parallel to the normal instead of slanting towards the
+ *        server's end point.
  */
 void vg_TM_WireEnd(const float start[3], const float normal[3], const float serverEnd[3], float out[3]);
 
@@ -405,8 +483,9 @@ float vg_TM_ChargeCoeff(int percent, int upgraded);
  * delivered files unused until the very last one arrives.
  *
  *   piece            own file(s), first match wins          stand-in
- *   world model      VG_TM_MODEL                            landmine.md3 (stock)
- *   view model       VG_TM_MODEL_VIEW                       v_landmine.md3 (stock)
+ *   world model      VG_TM_MODEL (shipped since v0.16.0)    landmine.md3 (stock)
+ *   view model       VG_TM_MODEL_VIEW (shipped, + team      v_landmine.md3 (stock)
+ *                    skins VG_TM_SKIN_VIEW_*)
  *   wire             VG_TM_WIRE_TEX, else the team pair     stock thin beam
  *                    VG_TM_WIRE_TEX_AXIS/_ALLIES
  *   place sound      VG_TM_SND_PLACE                        VG_TM_STOCK_PLACE
@@ -431,9 +510,21 @@ typedef struct
 
 /* The paths (fixed by the wishlist; cgame registers them by name). */
 #define VG_TM_MODEL          "models/vanguard/tripmine/tripmine.md3"
-#define VG_TM_MODEL_TEX      "models/vanguard/tripmine/tripmine.tga"
-#define VG_TM_MODEL_LED      "models/vanguard/tripmine/tripmine_led.tga"
+/* The models' texture as delivered (2026-12-06). The md3 files name it
+ * "models/weapons2/tripmine/s-mine.jpg"; the shader of that name in
+ * etmain/scripts/vanguard_tripmine.shader maps it to this file (why:
+ * see there). Until v0.16.0 the wishlist's planned names were listed
+ * here (tripmine.tga and an optional tripmine_led.tga); the delivered
+ * model has one texture and no LED surface, so the contract now names
+ * the file that really exists. */
+#define VG_TM_MODEL_TEX      "models/vanguard/tripmine/s-mine.jpg"
 #define VG_TM_MODEL_VIEW     "models/vanguard/tripmine/v_tripmine.md3"
+/* The first-person model's team skins (v0.16.0, VanguardMod's own text
+ * files): the delivered v_tripmine.md3 names the Axis sleeve for its
+ * hand, stock ET dresses each team's first-person arms by skin (see the
+ * skin files). Registered only together with VG_TM_MODEL_VIEW. */
+#define VG_TM_SKIN_VIEW_AXIS   "models/vanguard/tripmine/tripmine_axis.skin"
+#define VG_TM_SKIN_VIEW_ALLIES "models/vanguard/tripmine/tripmine_allied.skin"
 #define VG_TM_WIRE_TEX       "gfx/vanguard/tripwire.tga"
 /* Team-coloured wire (delivered 2026-12-06 as wire_red / wire_blue,
  * 64x64, a rope band across the middle that tiles along x): red for

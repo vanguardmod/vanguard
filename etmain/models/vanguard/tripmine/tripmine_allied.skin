@@ -1,0 +1,6 @@
+// VanguardMod v0.16.0: first-person trip mine (v_tripmine.md3), Allied
+// look. The Allied counterpart of tripmine_axis.skin (see there for why
+// the skins exist): the stock Allied sleeve on the "hand" surface, the
+// way the stock pliers / knife / syringe skins dress the Allies.
+hand,"models/weapons2/arms/arm_allied.tga"
+s-mine,"models/weapons2/tripmine/s-mine"

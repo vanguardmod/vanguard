@@ -75,7 +75,7 @@ static struct
 {
 	qboolean registered;
 	qhandle_t model;          /* world model: own or the stock landmine     */
-	qboolean ownModel;        /* own model: may carry tag_wire (frame: bg)   */
+	qboolean ownModel;        /* delivered model loaded (else the landmine)  */
 	int wireChoice;           /* vg_TM_WireChoice: 0 stock, 1 single, 2 team */
 	qhandle_t wire[3];        /* [0] single or stock, [1] axis, [2] allies   */
 	sfxHandle_t sndPlace;
@@ -143,23 +143,53 @@ void vg_CG_TripmineRegister(weaponInfo_t *weaponInfo)
 	int have, rh, rt, oh, ot;
 
 	/* World model (drawn by vg_CG_TripmineDraw and as the third-person
-	 * weapon in the hand). */
-	s_vg_tm.ownModel = vg_CG_TM_Exists(VG_TM_MODEL) ? qtrue : qfalse;
-	if (s_vg_tm.ownModel)
+	 * weapon in the hand). Shipped in the mod pk3 since v0.16.0; the
+	 * stock landmine from tripmine.weap stays the fallback, also when
+	 * the file is there but the renderer cannot load it (handle 0, e.g.
+	 * a damaged pk3): an invisible mine on the wall would be worse than
+	 * a landmine-shaped one. */
+	s_vg_tm.ownModel = qfalse;
+	if (vg_CG_TM_Exists(VG_TM_MODEL))
 	{
-		s_vg_tm.model                             = trap_R_RegisterModel(VG_TM_MODEL);
-		weaponInfo->weaponModel[W_TP_MODEL].model = s_vg_tm.model;
-		weaponInfo->missileModel                  = s_vg_tm.model;
+		qhandle_t h = trap_R_RegisterModel(VG_TM_MODEL);
+
+		if (h)
+		{
+			s_vg_tm.ownModel                          = qtrue;
+			s_vg_tm.model                             = h;
+			weaponInfo->weaponModel[W_TP_MODEL].model = h;
+			weaponInfo->missileModel                  = h;
+		}
 	}
-	else
+	if (!s_vg_tm.ownModel)
 	{
 		s_vg_tm.model = weaponInfo->missileModel;   /* the stock landmine from tripmine.weap */
 	}
 
-	/* First-person model: own one on the stock landmine hands. */
+	/* First-person model: the delivered v_tripmine.md3 is the stock
+	 * v_landmine.md3 with the mine swapped (same hand mesh, one static
+	 * frame, no tags), so it hangs on tag_weapon of the stock landmine
+	 * hands exactly like v_landmine does, and the hands play ETLegacy's
+	 * landmine weapon.cfg (raise, idle, place, drop; why not the
+	 * delivered weapon.cfg: see weapons/tripmine.weap). Its "hand"
+	 * surface names the Axis sleeve:
+	 * the team skins dress it per team like the stock pliers / knife
+	 * (cgame draws the gun with skin[team], CG_AddWeaponWithPowerups).
+	 * The skins are set only with this model: v_landmine's surfaces
+	 * have other names and would turn into the default shader. */
 	if (vg_CG_TM_Exists(VG_TM_MODEL_VIEW))
 	{
-		weaponInfo->weaponModel[W_FP_MODEL].model = trap_R_RegisterModel(VG_TM_MODEL_VIEW);
+		qhandle_t h = trap_R_RegisterModel(VG_TM_MODEL_VIEW);
+
+		if (h)
+		{
+			weaponInfo->weaponModel[W_FP_MODEL].model = h;
+			if (vg_CG_TM_Exists(VG_TM_SKIN_VIEW_AXIS) && vg_CG_TM_Exists(VG_TM_SKIN_VIEW_ALLIES))
+			{
+				weaponInfo->weaponModel[W_FP_MODEL].skin[TEAM_AXIS]   = trap_R_RegisterSkin(VG_TM_SKIN_VIEW_AXIS);
+				weaponInfo->weaponModel[W_FP_MODEL].skin[TEAM_ALLIES] = trap_R_RegisterSkin(VG_TM_SKIN_VIEW_ALLIES);
+			}
+		}
 	}
 
 	/* Icons: the selection icon is used for the kill feed too while
@@ -350,11 +380,12 @@ void vg_CG_TripmineDraw(centity_t *cent)
 	}
 
 	/* The mine. Both models use one frame (bg_vg_tripmine.h, "Why the
-	 * model frame lives here"): local +X out of the wall, the origin =
-	 * the model's base on the wall, local +Z up along the wall. Until
-	 * v0.16.0 the stock landmine (its cylinder axis is local +X too)
-	 * got +Z out of the wall and lay sideways, half inside the brush,
-	 * at a random roll: the misalignment the owner reported. */
+	 * model frame lives here"): local +X out of the wall, local +Z up
+	 * along the wall. The delivered model's back face lies 1.17 units
+	 * behind its origin, so its origin goes that far out of the wall
+	 * (vg_TM_ModelOrigin); the landmine's base is its origin. Until
+	 * v0.16.0 the stock landmine got +Z out of the wall and lay
+	 * sideways, half inside the brush, at a random roll. */
 	VectorCopy(s->angles2, n);
 	if (VectorNormalize(n) == 0.f)
 	{
@@ -362,9 +393,12 @@ void vg_CG_TripmineDraw(centity_t *cent)
 	}
 	Com_Memset(&re, 0, sizeof(re));
 	re.hModel = s_vg_tm.model;
-	VectorCopy(s->pos.trBase, re.origin);
+	vg_TM_ModelOrigin(s->pos.trBase, n, s_vg_tm.ownModel ? 1 : 0, re.origin);
 	VectorCopy(re.origin, re.oldorigin);
-	VectorCopy(re.origin, re.lightingOrigin);
+	/* Light it from the wall point: the origin of the delivered model is
+	 * only 1.17 units further out, and the wall point is the same for
+	 * both models, so a fallback client sees the same brightness. */
+	VectorCopy(s->pos.trBase, re.lightingOrigin);
 	re.renderfx = RF_MINLIGHT;
 	vg_TM_AxisFromNormal(n, re.axis);
 	if (re.hModel)
@@ -377,25 +411,33 @@ void vg_CG_TripmineDraw(centity_t *cent)
 	{
 		return;
 	}
-	/* From the emitter: the same point qagame traced the wire from
-	 * (vg_TM_Emitter, the landmine's fuse), so the drawn wire IS the
-	 * wire that triggers. */
-	vg_TM_Emitter(s->pos.trBase, n, wireStart);
 	if (s_vg_tm.ownModel)
 	{
 		orientation_t tag;
 
-		/* tag_wire of the owner's model, when it has one: the wire then
-		 * leaves from the tag. The tag origin is in model coordinates,
-		 * so the same frame turns it into the world. */
+		/* From the emitter: the delivered model's igniter tip, the same
+		 * point qagame traced the wire from (vg_TM_Emitter), so the
+		 * drawn wire IS the wire that triggers. */
+		vg_TM_Emitter(s->pos.trBase, n, wireStart);
+		/* A later model may carry tag_wire (the delivered one has no
+		 * tags; R_LerpTag then returns -1 without a warning): the wire
+		 * then leaves from the tag. The tag origin is in model
+		 * coordinates, so the refEntity's own frame and origin turn it
+		 * into the world. */
 		if (trap_R_LerpTag(&tag, &re, "tag_wire", 0) >= 0)
 		{
 			vg_TM_LocalToWorld(re.origin, re.axis, tag.origin, wireStart);
 		}
 	}
+	else
+	{
+		/* Fallback model: from the landmine's fuse, parallel to the
+		 * server's line (1.5 units above it, see VG_TM_STANDIN_EMIT_*). */
+		vg_TM_StandinEmitter(s->pos.trBase, n, wireStart);
+	}
 	/* Straight along the normal to the plane of the server's end point:
-	 * for the stand-in model this is exactly s->origin2; an off-line
-	 * tag_wire gets a parallel wire instead of a slanted one. */
+	 * from the emitter this is exactly s->origin2; the stand-in's fuse or
+	 * an off-line tag_wire gets a parallel wire instead of a slanted one. */
 	vg_TM_WireEnd(wireStart, n, s->origin2, wireEnd);
 
 	{
