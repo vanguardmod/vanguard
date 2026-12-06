@@ -2446,6 +2446,7 @@ void G_statsPrint(gentity_t *ent, int nType);
 #ifdef FEATURE_DBMS
 int G_DB_Init(void);
 int G_DB_DeInit(void);
+qboolean G_DB_GuidUsable(const char *guid); // VANGUARDMOD v0.15.0, g_db.c
 #endif
 
 #ifdef FEATURE_RATING
@@ -2510,6 +2511,9 @@ void G_XPSaver_Load(gclient_t *cl);
 void G_XPSaver_Store(gclient_t *cl);
 int G_XPSaver_Clear();
 void G_XPSaver_Convert();
+#ifdef FEATURE_DBMS
+void G_XPSaver_Prune(void); // VANGUARDMOD v0.15.0: g_xpSaverMaxAge, g_xp_saver.c
+#endif
 
 // g_stats.c
 void G_UpgradeSkill(gentity_t *ent, skillType_t skill);

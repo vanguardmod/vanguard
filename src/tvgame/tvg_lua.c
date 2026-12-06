@@ -1,3 +1,11 @@
+/*
+ * Modifications for VanguardMod:
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * v0.15.0: native Lua C modules disabled (G_LuaStartVM, search
+ * "VANGUARDMOD v0.15.0").
+ */
 /**
  * @file tvg_lua.c
  * @brief ET <-> *Lua* interface source file.
@@ -2945,6 +2953,27 @@ qboolean TVG_LuaStartVM(lua_vm_t *vm)
 		lua_setfield(vm->L, -2, "path");
 		lua_pushstring(vm->L, luaCPath);
 		lua_setfield(vm->L, -2, "cpath");
+
+		// VANGUARDMOD v0.15.0: no native (C) Lua modules on any platform.
+		// The release modules carry a static Lua 5.4 built without
+		// dlopen (cmake/VanguardBundledLibs.cmake), but on Windows Lua
+		// would still LoadLibrary() a DLL from lualibs/. Removing the
+		// two C searchers and package.loadlib makes all platforms
+		// behave the same: require() finds pure-Lua modules (searchers
+		// 1 and 2: preload - which holds luasql.sqlite3 - and
+		// package.path) and nothing else. cpath stays set so scripts
+		// that only print it keep working.
+		lua_getfield(vm->L, -1, "searchers");
+		if (lua_istable(vm->L, -1))
+		{
+			lua_pushnil(vm->L);
+			lua_rawseti(vm->L, -2, 4); // all-in-one C loader
+			lua_pushnil(vm->L);
+			lua_rawseti(vm->L, -2, 3); // C loader
+		}
+		lua_pop(vm->L, 1);
+		lua_pushnil(vm->L);
+		lua_setfield(vm->L, -2, "loadlib");
 	}
 	lua_pop(vm->L, 1);
 

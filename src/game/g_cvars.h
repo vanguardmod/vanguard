@@ -310,6 +310,7 @@ extern vmCvar_t g_multiview;
 extern vmCvar_t g_stickyCharge;
 extern vmCvar_t g_xpSaver;
 extern vmCvar_t g_xpSaverMaxAge;
+extern vmCvar_t vg_progressdb;   // VANGUARDMOD v0.15.0, see g_db.c
 
 extern vmCvar_t g_debugForSingleClient;
 extern vmCvar_t g_debugEvents;
