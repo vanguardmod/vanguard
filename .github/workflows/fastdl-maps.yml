@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+#
+# fastdl-maps — regenerate etmain/maps.txt on the FastDL web space.
+#
+# Game servers on the Pterodactyl egg (FASTDL_URL set, egg v1.1.0+) read
+# <FASTDL_URL>/etmain/maps.txt at every start and copy each listed custom
+# map into their own etmain/, verified by its sha256. The owner only
+# uploads a map into etmain/ (Plesk file manager or SFTP); this workflow
+# keeps the manifest in step, so nobody needs a shell on the web space.
+#
+# Hourly, plus "Run workflow" (Actions -> fastdl-maps) right after an
+# upload. Each run lists etmain/ over SFTP and downloads only maps that are
+# new or whose size/date changed (checksum cache .maps-cache next to the
+# manifest), so a run without changes moves a few KB and takes seconds.
+# rehash = ignore the cache and hash every map again.
+#
+# Same secrets as fastdl.yml; without them: a notice, not a failure.
+
+name: fastdl-maps
+
+on:
+  schedule:
+    # Minute 23: off the full hour, when GitHub's scheduler is busiest.
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list, hash and print the new maps.txt'
+        required: false
+        type: boolean
+        default: false
+      rehash:
+        description: 'Hash every map again (ignore the cache)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fastdl-maps
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  manifest:
+    name: Regenerate maps.txt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout (scripts)
+        uses: actions/checkout@v4
+
+      - name: Regenerate the manifest
+        env:
+          FASTDL_HOST: ${{ secrets.FASTDL_HOST }}
+          FASTDL_PORT: ${{ secrets.FASTDL_PORT }}
+          FASTDL_USER: ${{ secrets.FASTDL_USER }}
+          FASTDL_SSH_KEY: ${{ secrets.FASTDL_SSH_KEY }}
+          FASTDL_PATH: ${{ secrets.FASTDL_PATH }}
+          FASTDL_KNOWN_HOSTS: ${{ secrets.FASTDL_KNOWN_HOSTS }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          REHASH: ${{ inputs.rehash && '1' || '0' }}
+        run: scripts/ci/fastdl.sh maps

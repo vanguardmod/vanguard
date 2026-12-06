@@ -161,17 +161,35 @@ TRANSLIT = {
     "“": '"',
     "”": '"',
     " ": " ",
+    # German summary of the release notes (since v0.14.0). The NFKD
+    # fallback below would turn "für" into "fur" and the German low
+    # opening quote into "?"; the usual German ASCII spelling keeps the
+    # text readable for German players in the in-game CHANGELOG.
+    "\u00e4": "ae",   # a umlaut
+    "\u00f6": "oe",   # o umlaut
+    "\u00fc": "ue",   # u umlaut
+    "\u00c4": "Ae",
+    "\u00d6": "Oe",
+    "\u00dc": "Ue",
+    "\u00df": "ss",   # sharp s
+    "\u201e": '"',    # German low opening quote
 }
 
 
 def to_ascii(text):
     """Return text with every non-ASCII character replaced (see TRANSLIT)."""
     out = []
-    for ch in text:
+    for i, ch in enumerate(text):
         if ord(ch) < 128:
             out.append(ch)
         elif ch in TRANSLIT:
-            out.append(TRANSLIT[ch])
+            rep = TRANSLIT[ch]
+            # An upper-case umlaut inside an all-caps word ("NÄCHSTE MAP"
+            # in the v0.11.1 notes) becomes "AE", not "Ae": "NAECHSTE"
+            # reads right, "NAeCHSTE" does not.
+            if ch.isupper() and len(rep) > 1 and i + 1 < len(text) and text[i + 1].isupper():
+                rep = rep.upper()
+            out.append(rep)
         else:
             # e.g. accented letters: "e" from "e-acute"; unknown -> "?"
             plain = unicodedata.normalize("NFKD", ch).encode("ascii", "ignore")
