@@ -661,6 +661,12 @@ msgstr "vanguardmod.com (bald verfügbar)"
 msgid "^1BUILT ON"
 msgstr "^1BASIERT AUF"
 
+msgid "^1ARTWORK"
+msgstr "^1GRAFIK"
+
+msgid "Poison vignette: wahke"
+msgstr "Gift-Vignette: wahke"
+
 msgid "For ETLegacy, Splash Damage, id Software, and Activision credits"
 msgstr "Für die Credits von ETLegacy, Splash Damage, id Software und Activision"
 
