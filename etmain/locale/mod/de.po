@@ -5187,7 +5187,7 @@ msgstr "KARTE %i von %i"
 #: src/cgame/cg_scoreboard.c:273
 #, c-format
 msgid "Config: ^7%s^7"
-msgstr "Konfiguartion: ^7%s^7"
+msgstr "Konfiguration: ^7%s^7"
 
 #: src/cgame/cg_scoreboard.c:451 src/cgame/cg_scoreboard.c:642
 msgid "^3CONNECTING"
