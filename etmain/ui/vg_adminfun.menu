@@ -271,7 +271,11 @@ menuDef {
 	VGSTATEBTN( INS_COL(0), INS_Y+1*BTN_STEP, INS_W, _("DOG TAGS"), uiScript vgAdmin ins dogtags, "ui_vg_admi_live", "ui_vg_admi_dogtags", "1", _("!insanity dogtags: dead players drop dog tags") )
 	VGSTATEBTN( INS_COL(1), INS_Y+1*BTN_STEP, INS_W, _("POISON NEEDLE"), uiScript vgAdmin ins poison, "ui_vg_admi_live", "ui_vg_admi_poison", "1", _("!insanity poison: syringes poison enemies") )
 	VGSTATEBTN( INS_COL(2), INS_Y+1*BTN_STEP, INS_W, _("KILLER HP"), uiScript vgAdmin ins killerhp, "ui_vg_admi_live", "ui_vg_admi_killerhp", "1", _("!insanity killerhp: you see your killer's health") )
-	VGSTATEBTN( INS_COL(3), INS_Y+1*BTN_STEP, INS_W, _("KICK"), uiScript vgAdmin ins kick, "ui_vg_admi_live", "ui_vg_admi_kick", "1", _("!insanity kick: kick grenades away") )
+	// v0.15.0: the tooltip said "kick grenades away", but the switch sets
+	// only the dynamite bits 16|64 of vg_fun_kick (bg_vg_funwar.c, the
+	// community request "kickable dynamite"); grenade bits stay as the
+	// operator set them. The text now says what the button does.
+	VGSTATEBTN( INS_COL(3), INS_Y+1*BTN_STEP, INS_W, _("KICK"), uiScript vgAdmin ins kick, "ui_vg_admi_live", "ui_vg_admi_kick", "1", _("!insanity kick: kick dynamite away (armed too)") )
 	VGSTATEBTN( INS_COL(4), INS_Y+1*BTN_STEP, INS_W, _("KILLER CAM"), uiScript vgAdmin ins killercam, "ui_vg_admi_live", "ui_vg_admi_killercam", "1", _("!insanity killercam: the view follows your killer after death") )
 	VGSTATEBTN( INS_COL(5), INS_Y+1*BTN_STEP, INS_W, _("VENOM"), uiScript vgAdmin ins venom, "ui_vg_admi_live", "ui_vg_admi_venom", "1", _("!insanity venom: the soldier's mobile MG becomes the Venom (only with its assets installed)") )
 

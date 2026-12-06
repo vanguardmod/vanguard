@@ -88,6 +88,9 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   every player saw the raw command word (`killercam`, `instantspawn`).
   The same fix covers the "this map's settings keep ..." reply. The
   command words admins type are unchanged.
+- **FUN panel KICK tooltip corrected**: it said "kick grenades away",
+  but `!insanity kick` switches kickable dynamite (unarmed and armed);
+  now "kick dynamite away (armed too)".
 - **`!war` status reply translated**: "weapon war: smg" now reads
   "Waffenkrieg: MP" for German players, like the announcement already
   did.
