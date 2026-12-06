@@ -31,6 +31,9 @@
 #ifdef FEATURE_RATING
 
 #include "g_local.h"
+/* VanguardMod v0.15.0: vg_Link_PlayerGuidField() for the games.log line in
+ * G_UpdateSkillRating(); see the comment there. */
+#include "g_vg_link_core.h"
 
 #ifdef FEATURE_DBMS
 #include <sqlite3.h>
@@ -979,6 +982,7 @@ void G_UpdateSkillRating(int winner)
 	float     c, v, w, t, winningMu, losingMu, muFactor, sigmaFactor;
 	float     oldMu, oldSigma;
 	gclient_t *cl;
+	char      guidHash[VG_LINK_G_LEN + 1]; // VanguardMod: hashed GUID for the log line
 
 	float teamMuX      = 0.f;
 	float teamMuL      = 0.f;
@@ -1150,8 +1154,23 @@ void G_UpdateSkillRating(int winner)
 			return;
 		}
 
+		/* VanguardMod v0.15.0: log the guid_sha256 instead of the raw GUID.
+		 * Why: ETLegacy writes sr_data.guid (the player's raw 32-character
+		 * etkey GUID) into games.log here. The release builds carry SQLite
+		 * since v0.15.0 and g_skillRating defaults to 2, so every server
+		 * would suddenly publish raw GUIDs at each intermission - a GUID is
+		 * an identity that can be replayed, and games.log is shipped to
+		 * stats tools (server-tools stats-shipper). VanguardMod identifies
+		 * players only by the hash everywhere else (VG_Player, /vg_link,
+		 * the dog-tag stats block, WolfGuard), so this line uses the same
+		 * vg_Link_PlayerGuidField() value: 64 lower-case hex, "-" for a
+		 * GUID that is not a valid etkey GUID (e.g. bot entries), and the
+		 * key name stays "GUID" so line parsers keep working. The database
+		 * itself still stores the raw GUID (it is the lookup key ETLegacy
+		 * uses on reconnect and never leaves the server). */
+		vg_Link_PlayerGuidField(0, (const char *)sr_data.guid, guidHash);
 		G_LogPrintf("SkillRating: GUID: %s, Delta SR: %+.6f, SR: %.6f (%.6f, %.6f), Old SR: %.6f (%.6f, %.6f), Time X/L: %d/%d\n",
-		            sr_data.guid,
+		            guidHash,
 		            (sr_data.mu - 3 * sr_data.sigma) - (oldMu - 3 * oldSigma),
 		            sr_data.mu - 3 * sr_data.sigma, sr_data.mu, sr_data.sigma,
 		            oldMu - 3 * oldSigma, oldMu, oldSigma,
