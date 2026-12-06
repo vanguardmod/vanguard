@@ -293,6 +293,19 @@ jobs:
           set -euo pipefail
           tests/i18n/run_tests.sh
 
+      - name: Key bindings page tests (VANGUARDMOD controls menu)
+        run: |
+          # Options -> Controls -> VANGUARDMOD (v0.15.0) is pure data in
+          # several files and every slip fails silently in the game: a
+          # bind line without a g_bindings entry in src/ui/ui_shared.c
+          # never takes a key. tests/keybinds/run_tests.sh checks menu,
+          # g_bindings, the command tables, that VanguardMod binds no
+          # key by default and that the keys suggested in
+          # docs/INSTALL_CLIENT.md are free in both stock layouts.
+          # Needs no build.
+          set -euo pipefail
+          tests/keybinds/run_tests.sh
+
       - name: WolfGuard global ban list tests (Ed25519, VGBANLIST 1 parser)
         run: |
           # The signed global ban list (src/game/wolfguard/wg_banlist.c)

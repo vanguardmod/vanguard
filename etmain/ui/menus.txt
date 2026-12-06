@@ -30,6 +30,9 @@
 	loadMenu { "ui/options_controls.menu" }
 	loadMenu { "ui/options_controls_advanced.menu" }
 	loadMenu { "ui/options_controls_default.menu" }
+	// VANGUARD (v0.15.0): key bindings for VanguardMod's own commands,
+	// opened by the VANGUARDMOD button of options_controls.menu.
+	loadMenu { "ui/options_controls_vanguard.menu" }
 	loadMenu { "ui/options_system.menu" }
 	loadMenu { "ui/options_system_extended.menu" }
 	loadMenu { "ui/options_system_gamma.menu" }

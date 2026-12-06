@@ -247,3 +247,80 @@ void CG_VG_FunCams_Reset(void)
 	s_kc.deathTime = 0;
 	s_kc.active    = 0;
 }
+
+/* ------------------------------------------------------------------ */
+/* Bindable switches (v0.15.0, Options -> Controls -> VANGUARDMOD)      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * @brief Shared body of /vg_killercam and /vg_missilecam.
+ *
+ * Why client commands and not just the cvars: the key-bindings menu
+ * binds commands (ETL bind items), a cvar cannot be bound there, and
+ * the player wants to SEE what the key did. "toggle cg_vgMissileCam"
+ * would also turn the bitmask 3 into 1 on the way back (see
+ * vg_CAM_ToggleValue). The cvar stays the single source of truth
+ * (CVAR_ARCHIVE, so the choice survives a restart); these commands only
+ * set it and tell the player the result - including the case where the
+ * server has the camera off, so a bound key never looks "broken".
+ *
+ * @param cvar       cg_vgKillerCam / cg_vgMissileCam
+ * @param onValue    value for "on" (1 / 3 = rocket and mortar)
+ * @param serverOn   the server allows this camera right now (CS_VG_FUN)
+ * @param msgOn      translated "on" line
+ * @param msgOff     translated "off" line
+ * @param msgSrvOff  translated "on, but this server has it off" line
+ * @param msgUsage   translated usage line
+ */
+static void CG_VG_CamSwitch(const char *cvar, int onValue, qboolean serverOn,
+                            const char *msgOn, const char *msgOff,
+                            const char *msgSrvOff, const char *msgUsage)
+{
+	char buf[16];
+	int  value;
+
+	/* Read the cvar itself, not the vmCvar copy: a key pressed twice
+	 * within one frame (or a bind "vg_killercam; vg_killercam") must see
+	 * the value the first press just set, and the vmCvar is only
+	 * refreshed by CG_UpdateCvars once per frame. */
+	trap_Cvar_VariableStringBuffer(cvar, buf, sizeof(buf));
+	value = vg_CAM_ToggleValue(atoi(buf), CG_Argv(1), onValue);
+	if (value < 0)
+	{
+		CG_Printf("%s\n", msgUsage);
+		return;
+	}
+	trap_Cvar_Set(cvar, va("%d", value));
+	if (!value)
+	{
+		CG_Printf("%s\n", msgOff);
+	}
+	else
+	{
+		CG_Printf("%s\n", serverOn ? msgOn : msgSrvOff);
+	}
+}
+
+void CG_VG_KillerCam_f(void)
+{
+	/* __() = cgame catalogue (assets/locale/de.po), docs/I18N.md. Whole
+	 * sentences per case, never glued pieces, so German can reorder. */
+	CG_VG_CamSwitch("cg_vgKillerCam", 1, CG_VG_FunCs("vg_fun_killercam") ? qtrue : qfalse,
+	                __("^7Killer cam: ^2on"),
+	                __("^7Killer cam: ^1off"),
+	                __("^7Killer cam: ^2on^7 - but this server has it switched off (vg_fun_killercam)."),
+	                __("Usage: /vg_killercam [on|off]"));
+}
+
+void CG_VG_MissileCam_f(void)
+{
+	/* "on" = both cameras (3), the cvar's default; a player who wants
+	 * only the rocket cam still sets cg_vgMissileCam 1 by hand. The
+	 * server bits are masked like in CG_VG_MissileCamFor. */
+	CG_VG_CamSwitch("cg_vgMissileCam", VG_CAM_ROCKET | VG_CAM_MORTAR,
+	                (CG_VG_FunCs("vg_fun_missilecam") & (VG_CAM_ROCKET | VG_CAM_MORTAR)) ? qtrue : qfalse,
+	                __("^7Missile cam: ^2on"),
+	                __("^7Missile cam: ^1off"),
+	                __("^7Missile cam: ^2on^7 - but this server has it switched off (vg_fun_missilecam)."),
+	                __("Usage: /vg_missilecam [on|off]"));
+}

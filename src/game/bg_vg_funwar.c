@@ -448,6 +448,28 @@ int vg_CAM_MissileBits(int serverBits, int clientBits)
 	return serverBits & clientBits & (VG_CAM_ROCKET | VG_CAM_MORTAR);
 }
 
+int vg_CAM_ToggleValue(int current, const char *arg, int onValue)
+{
+	int sw;
+
+	/* No argument: the key-bind case - flip between off and the full
+	 * "on" value. Any non-zero value counts as on, so a player who set
+	 * cg_vgMissileCam 1 (rocket only) by hand gets "off" first and the
+	 * full default afterwards, never a half-remembered bitmask. */
+	if (!arg || !arg[0])
+	{
+		return current ? 0 : onValue;
+	}
+	/* Same switch words as !insanity (incl. German an/aus), so the
+	 * manual can document one vocabulary for every on/off argument. */
+	sw = vg_INS_ParseSwitch(arg);
+	if (sw < 0)
+	{
+		return -1;
+	}
+	return sw ? onValue : 0;
+}
+
 int vg_CAM_KillerCamActive(int deathTime, int now, int seconds)
 {
 	if (deathTime <= 0 || now < deathTime)

@@ -36,6 +36,7 @@
 
 #include "cg_local.h"
 #include "cg_vg_admin.h"   /* VanguardMod: !command completion */
+#include "cg_vg_funcams.h" /* VanguardMod: /vg_killercam, /vg_missilecam (key bindings menu) */
 
 char *Binding_FromName(const char *cvar);
 
@@ -3644,6 +3645,12 @@ static consoleCommand_t commands[] =
 	{ "scResetBlueScore",       CG_ShoutcasterResetBlueScore },
 	{ "scSwapTeamLabels",       CG_ShoutcasterSwapTeamLabels },
 
+	/* VanguardMod v0.15.0: bindable switches for the player's own fun
+	 * cameras (cg_vg_funcams.c), offered in Options -> Controls ->
+	 * VANGUARDMOD. Client-side only: the server is not asked. */
+	{ "vg_killercam",           CG_VG_KillerCam_f            },
+	{ "vg_missilecam",          CG_VG_MissileCam_f           },
+
 	{ NULL,                     NULL                         }
 };
 
@@ -3756,9 +3763,19 @@ static const char *gameCommand[] =
 	"unlock",
 	"unpause",
 	"unready",
-	/* VanguardMod: server-side /vg_link (g_vg_link.c), listed here
-	 * for console tab completion like the stock server commands. */
+	/* VanguardMod: server-side player commands, listed here for
+	 * console tab completion like the stock server commands. /vg_link
+	 * (g_vg_link.c) since v0.11; the fun-mode commands since v0.15.0,
+	 * when the key bindings menu made them visible to every player
+	 * (g_cmds_ext.c table; unknown commands reach the server anyway,
+	 * this list only completes and documents them). */
+	"vg_adrenother",
+	"vg_dogtags",
+	"vg_drop",
+	"vg_funinfo",
 	"vg_link",
+	"vg_playdead",
+	"vg_throwknife",
 	"vote",
 	"weaponstats",
 	"where",

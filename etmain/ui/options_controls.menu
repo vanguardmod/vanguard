@@ -117,7 +117,16 @@ menuDef {
 
 
 // Buttons //
-	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START, WINDOW_HEIGHT - 24, .33 * (WINDOW_WIDTH - 24), 18, _("MSGID_MENU_BACK"), .3, 14, close options_controls ; open options)
-	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START + .33 * (WINDOW_WIDTH - 24) + 6, WINDOW_HEIGHT - 24, .34 * (WINDOW_WIDTH - 24), 18, _("MSGID_MENU_ADVANCED"), .3, 14, close options_controls ; open options_controls_advanced)
-	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START + .33 * (WINDOW_WIDTH - 24) + 6 + .34 * (WINDOW_WIDTH - 24) + 6, WINDOW_HEIGHT - 24, .33 * (WINDOW_WIDTH - 24), 18, _("MSGID_MENU_DEFAULT"), .3, 14, open options_controls_default)
+	// VANGUARD (v0.15.0): a fourth button opens the key bindings page for
+	// VanguardMod's own commands (options_controls_vanguard.menu). The
+	// stock row of three is split into four equal buttons, so the stock
+	// BACK / ADVANCED / DEFAULT keep their order and only get narrower;
+	// a separate entry in the Options list would hide the binds from
+	// players who look for them where all other keys are. "^_" makes V
+	// its keyboard hotkey, like B/A/D on the stock buttons.
+#define CTRL_BTN_W (.25 * (WINDOW_WIDTH - 30))
+	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START, WINDOW_HEIGHT - 24, CTRL_BTN_W, 18, _("MSGID_MENU_BACK"), .3, 14, close options_controls ; open options)
+	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START + (CTRL_BTN_W + 6), WINDOW_HEIGHT - 24, CTRL_BTN_W, 18, _("MSGID_MENU_ADVANCED"), .3, 14, close options_controls ; open options_controls_advanced)
+	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START + 2 * (CTRL_BTN_W + 6), WINDOW_HEIGHT - 24, CTRL_BTN_W, 18, _("^_VANGUARDMOD"), .3, 14, close options_controls ; open options_controls_vanguard)
+	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START + 3 * (CTRL_BTN_W + 6), WINDOW_HEIGHT - 24, CTRL_BTN_W, 18, _("MSGID_MENU_DEFAULT"), .3, 14, open options_controls_default)
 }
