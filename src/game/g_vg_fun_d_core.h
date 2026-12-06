@@ -146,10 +146,15 @@ typedef enum
  *        touches a tag dropped by a player of team victimTeam.
  *
  * Teams are plain numbers (TEAM_AXIS / TEAM_ALLIES in the game); a
- * value <= 0 (no team / spectator) is always IGNORE. Same team: DENY
- * when denyAllowed, else IGNORE. Different team: CONFIRM.
+ * value <= 0 (no team / spectator) is always IGNORE. collectorIsVictim
+ * (non-zero when the collector is the player who dropped the tag: same
+ * client number AND same connect time, see g_vg_fun_dogtags.c) is
+ * checked before the teams: the victim counts like a team mate of his
+ * own tag even after a team switch, so his own tag is DENY (IGNORE with
+ * deny off), never CONFIRM. Otherwise same team: DENY when denyAllowed,
+ * else IGNORE. Different team: CONFIRM.
  */
-vg_tag_outcome_t vg_FunDCore_TagOutcome(int collectorTeam, int victimTeam, int denyAllowed);
+vg_tag_outcome_t vg_FunDCore_TagOutcome(int collectorTeam, int victimTeam, int collectorIsVictim, int denyAllowed);
 
 /**
  * @brief Sort helper for the end-of-map dog tag ranking.
