@@ -5,6 +5,10 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### FastDL upload on hosts with a broken SFTP subsystem
+
+- **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").
+
 ### Match winner in games.log
 
 - **games.log:** new line `VG_Match: winner=<axis|allies|draw>` at the

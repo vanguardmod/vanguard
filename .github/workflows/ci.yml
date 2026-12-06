@@ -654,8 +654,11 @@ jobs:
 
   # -------------------------------------------------------------------
   # fastdl — scripts/ci/fastdl.sh (FastDL upload + maps manifest) against
-  # a real OpenSSH sftp server started as the runner user on 127.0.0.1
-  # (tests/fastdl/run_tests.sh), plus shellcheck. Seconds, no secrets.
+  # two real OpenSSH servers started as the runner user on 127.0.0.1
+  # (tests/fastdl/run_tests.sh), plus shellcheck. One server is normal,
+  # the other has "Subsystem sftp /bin/false" like a Plesk chroot with a
+  # stale sftp-server; every check runs for the sftp transport, the shell
+  # transport, and auto falling back to shell. Seconds, no secrets.
   # -------------------------------------------------------------------
   fastdl:
     name: FastDL script tests
@@ -672,7 +675,7 @@ jobs:
           fi
       - name: shellcheck
         run: shellcheck -S warning scripts/ci/fastdl.sh tests/fastdl/run_tests.sh
-      - name: SFTP tests (upload, prune, host key pinning, manifest)
+      - name: SFTP + shell transport tests (upload, prune, host key pinning, manifest, auto fallback)
         run: tests/fastdl/run_tests.sh
 
   # -------------------------------------------------------------------

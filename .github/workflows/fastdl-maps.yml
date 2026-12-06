@@ -10,12 +10,16 @@
 # keeps the manifest in step, so nobody needs a shell on the web space.
 #
 # Hourly, plus "Run workflow" (Actions -> fastdl-maps) right after an
-# upload. Each run lists etmain/ over SFTP and downloads only maps that are
-# new or whose size/date changed (checksum cache .maps-cache next to the
-# manifest), so a run without changes moves a few KB and takes seconds.
-# rehash = ignore the cache and hash every map again.
+# upload. Each run lists etmain/ over the transport (SFTP, or plain ssh
+# commands where the SFTP subsystem is broken: FASTDL_TRANSPORT), downloads
+# only maps that are new or whose size/date changed (checksum cache
+# .maps-cache next to the manifest) over the same connection type, hashes
+# them on the runner (the web space needs no sha256sum) and uploads
+# maps.txt the same way. A run without changes moves a few KB and takes
+# seconds. rehash = ignore the cache and hash every map again.
 #
-# Same secrets as fastdl.yml; without them: a notice, not a failure.
+# Same secrets and FASTDL_TRANSPORT variable as fastdl.yml; without the
+# secrets: a notice, not a failure.
 
 name: fastdl-maps
 
@@ -64,6 +68,11 @@ jobs:
           FASTDL_SSH_KEY: ${{ secrets.FASTDL_SSH_KEY }}
           FASTDL_PATH: ${{ secrets.FASTDL_PATH }}
           FASTDL_KNOWN_HOSTS: ${{ secrets.FASTDL_KNOWN_HOSTS }}
+          # Repository variable, not a secret: auto (default) tries SFTP and
+          # falls back to plain ssh commands when the server's SFTP
+          # subsystem is broken (Plesk chroot with a stale sftp-server);
+          # sftp / shell force one (scripts/ci/fastdl.sh, "Transports").
+          FASTDL_TRANSPORT: ${{ vars.FASTDL_TRANSPORT || 'auto' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           REHASH: ${{ inputs.rehash && '1' || '0' }}
         run: scripts/ci/fastdl.sh maps
