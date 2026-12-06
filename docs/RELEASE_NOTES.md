@@ -5,6 +5,10 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### FastDL upload on hosts with a broken SFTP subsystem
+
+- **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").
+
 ## v0.15.0 — Key bindings, XP save and Lua, dog tag stats and trip mines (2026-12-06)
 
 > Every VanguardMod player command can now be bound in **Options →
