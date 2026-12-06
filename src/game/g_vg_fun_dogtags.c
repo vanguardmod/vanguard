@@ -36,7 +36,10 @@
  * shipped in the mod pk3 under etmain/models/vanguard/dogtag/; Blender
  * sources in assets-source/dogtag/): two oval plates on a short chain,
  * one MD3 per team - dogtag_axis.md3 (grey plates, red AXIS label) and
- * dogtag_allies.md3 (olive plates, blue ALLIED label). Each MD3 names
+ * dogtag_allies.md3 (olive plates, blue ALLIED label; wahke brightened
+ * that texture after v0.13.1 - +15 % luma, -15 % chroma on the plates -
+ * because the darker olive vanished in shadowed corners; see
+ * assets-source/dogtag/README.txt). Each MD3 names
  * its own TGA as the surface shader, so no skin is needed (the entity
  * sets no modelindex2, so CG_General uses none) and no shader script
  * either: the renderer builds its default image shader from the TGA
@@ -185,7 +188,16 @@ static void vg_DT_Touch(gentity_t *tag, gentity_t *other, trace_t *trace)
 		return;     /* vg_FunDT_Frame removes the tags on switch-off */
 	}
 
-	outcome = vg_FunDCore_TagOutcome(other->client->sess.sessionTeam, tag->count, cfg->dtDeny);
+	/* Is the collector the victim himself? Same slot (s.otherEntityNum)
+	 * AND the same connection (count2 = pers.connectTime at drop time),
+	 * so a new player who got the slot after the victim left is treated
+	 * by his team like anybody else. Passed to the core so that the
+	 * identity is checked before the team: a victim who switched team
+	 * after his death denies his own tag instead of confirming it. */
+	outcome = vg_FunDCore_TagOutcome(other->client->sess.sessionTeam, tag->count,
+	                                 other->s.number == tag->s.otherEntityNum
+	                                 && other->client->pers.connectTime == tag->count2,
+	                                 cfg->dtDeny);
 	if (outcome == VG_TAG_IGNORE)
 	{
 		return;
