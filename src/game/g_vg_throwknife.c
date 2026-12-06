@@ -689,6 +689,8 @@ void vg_ThrowKnife_Cmd(gentity_t *ent, unsigned int dwCommand, int value)
 	    || ent->health <= 0
 	    || client->ps.pm_type != PM_NORMAL
 	    || (client->ps.pm_flags & PMF_LIMBO)
+	    /* lying still while playing dead (vg_fun_playdead, QA v0.13.0) */
+	    || vg_FunPD_IsDown(ent)
 	    || level.match_pause != PAUSE_NONE
 	    || BG_PlayerMounted(client->ps.eFlags)
 	    || client->ps.persistant[PERS_HWEAPON_USE])

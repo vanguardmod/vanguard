@@ -718,6 +718,13 @@ void vg_FunD_DogTagRevived(struct gentity_s *ent);
 
 /** @brief Omni-bot hook: qtrue if bots should see ent as dead (play dead). */
 qboolean vg_FunD_LooksDead(struct gentity_s *ent);
+/* qtrue while the player lies on the ground playing dead (EF_VG_PLAYDEAD,
+ * never set in cup mode). Every action a lying player must not do
+ * (+activate: shove, kick, uniform/class steal, doors; /vg_drop,
+ * /vg_adrenother, knife throws) checks it: pmove only clears the buttons
+ * in its own copy of the command, the server-side handlers read the raw
+ * one. g_vg_fun_playdead.c. */
+qboolean vg_FunPD_IsDown(struct gentity_s *ent);
 
 /** @brief Client commands `vg_playdead` and `vg_dogtags` (g_cmds_ext.c). */
 void vg_PlayDead_Cmd(struct gentity_s *ent, unsigned int dwCommand, int value);

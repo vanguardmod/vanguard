@@ -807,6 +807,10 @@ go to the server), `/vg_dogtags` for the tally.
 - **Damage:** a play-dead player can be shot and killed like anyone;
   dying ends the act (the real death animation follows). Picking up an
   objective while lying stands him up (with `_objective 0`).
+- **Hands off while lying:** `+activate` does nothing (no shove,
+  grenade kick, uniform or class stealing, doors, pickups), and
+  `/vg_drop`, adrenaline sharing and knife throws are ignored until the
+  player is up again.
 - **Bots:** with `_bots 1` the Omni-bot interface reports a play-dead
   player as dead (`ENT_FLAG_DEAD`), so bots walk past him. Omni-bots
   never play dead themselves.
