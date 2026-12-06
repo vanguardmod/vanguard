@@ -77,7 +77,9 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
 - **Fixes taken along**: after a failed database start ETLegacy left
   XP save switched on and printed a wrong warning; GUIDs are no longer
   put into SQL text unchecked (relevant with `g_guidCheck 0`); the
-  saved-XP age is computed in UTC.
+  saved-XP age is computed in UTC. The skill rating line in
+  `games.log` (`SkillRating: GUID: ...`) names the player by the
+  guid_sha256 (as `VG_Player` does) instead of ETLegacy's raw GUID.
 
 ### Key bindings page (draft for v0.15.0)
 
