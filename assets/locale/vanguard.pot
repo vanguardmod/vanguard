@@ -1970,7 +1970,7 @@ msgstr ""
 msgid "New name for RENAME"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminfun.menu
 msgid "LAST RESULTS"
 msgstr ""
 
@@ -2083,6 +2083,18 @@ msgid "The local bans; INFO PANEL has the table with UNBAN"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "FUN ..."
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Fun commands for the selected player: slap, fling, launch ... (fun servers only)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Fun commands: off on this server, or not allowed at your admin level"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "RESTART THIS MAP"
 msgstr ""
 
@@ -2172,6 +2184,98 @@ msgstr ""
 
 #: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "CLOSE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "Not available: fun commands are off on this server, or not allowed at your admin level"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "ADMIN FUN"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "Target:"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "All players:"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "Send the next command to every player you may target instead of the selected one"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "Sending to all players is off on this server."
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "SLAP"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!slap: a little damage and a push"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "FLING"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!fling: fling the player in a random direction"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "THROW"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!throw: throw the player forward"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "LAUNCH"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!launch: launch the player into the air"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "PIP"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!pip: sparks at the player's feet (harmless)"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "POP"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!pop: knock the player's helmet off"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "BURN"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!burn: set the player on fire"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "LOL"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!lol: the player drops a ring of live grenades"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "Every use is announced to all players and written to the admin log. Players with a level as high as yours or higher are never affected."
 msgstr ""
 
 #: etmain/ui/vg_adminpanel.menu
@@ -2417,6 +2521,14 @@ msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "Not allowed at your admin level."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "no player selected"
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c

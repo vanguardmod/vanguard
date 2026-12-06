@@ -96,6 +96,7 @@
 	// /vg_adminmenu; see src/ui/ui_vg_admin.c and docs/ADMIN.md.
 	loadMenu { "ui/vg_admin.menu" }
 	loadMenu { "ui/vg_adminpanel.menu" }
+	loadMenu { "ui/vg_adminfun.menu" }
 	loadMenu { "ui/ingame_disconnect.menu" }
 	loadMenu { "ui/ingame_messagemode.menu" }
 	loadMenu { "ui/ingame_tapout.menu" }

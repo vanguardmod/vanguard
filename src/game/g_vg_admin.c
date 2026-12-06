@@ -1342,6 +1342,30 @@ void vg_Admin_SendPerms(int slot)
 		}
 	}
 	trap_SendServerCommand(slot, buf);
+
+	/* v0.13.0: the admin menu's FUN panel (ui/vg_adminfun.menu) needs
+	 * to know whether the admin fun commands (!slap ... !lol,
+	 * g_vg_fun_admin.c) can run at all - the permission list above
+	 * only says the LEVEL may use them, but they also need vg_fun 1
+	 * AND vg_fun_tyranny 1 (vg_FunAdmin_On: always 0 on a cup server),
+	 * and "all" as target needs vg_fun_tyranny_all 1. Two flags, sent
+	 * right after vgadm_perms, so the menu can grey the buttons (and
+	 * hide the "all players" box) instead of offering commands the
+	 * server would refuse. Like vgadm_perms purely cosmetic: every
+	 * fun command checks the same gates again (vg_FA_Ready /
+	 * vg_FA_Targets). Only to admins (level > 0) whose cgame announced
+	 * the panel protocol (cg_vgadmpanel), so an older client never sees
+	 * an unknown server command. Not pushed when the cvars change: the
+	 * menu asks again (client command "vgadm_perms", rate-limited
+	 * above) every time it or the FUN panel opens, which is the only
+	 * moment the flags matter. */
+	if (lvl > 0 && vg_Admin_PanelClient(slot))
+	{
+		int on  = vg_FunAdmin_On() ? 1 : 0;
+		int all = on && vg_Fun_GetInt("vg_fun_tyranny_all", 0) ? 1 : 0;
+
+		trap_SendServerCommand(slot, va("vgadm_fun %d %d", on, all));
+	}
 }
 
 /* Answer the client command "vgadm_list" (the admin menu's player list):

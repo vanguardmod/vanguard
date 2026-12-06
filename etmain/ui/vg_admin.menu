@@ -4,7 +4,8 @@
 // "bind F9 vg_adminmenu"); only for players the server reports with an
 // admin level > 0. Code: src/ui/ui_vg_admin.c (uiScript vgAdmin ...,
 // feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS /
-// FEEDER_VG_ADMINOUT; the panel is ui/vg_adminpanel.menu), data from
+// FEEDER_VG_ADMINOUT; the panel is ui/vg_adminpanel.menu, the FUN panel
+// (v0.13.0) ui/vg_adminfun.menu), data from
 // cgame (src/cgame/cg_vg_admin.c). Design: docs/ADMIN.md.
 //
 // Every button sends a normal "!command <slot> ..." to the server, so
@@ -283,8 +284,8 @@ menuDef {
 
 	// The two hint lines moved under the player buttons (column 2 has
 	// room there since the results took their place).
-	LABEL( COL2_X, 46+15*BTN_STEP+4, COL2_W, 56, _("Actions use the slot number of the selected player. The answer appears under LAST RESULTS and in the console."), .16, ITEM_ALIGN_LEFT, 0, 8 )
-	LABEL( COL2_X, 46+15*BTN_STEP+64, COL2_W, 30, _("Greyed-out buttons are not allowed at your admin level."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( COL2_X, 46+16*BTN_STEP+4, COL2_W, 56, _("Actions use the slot number of the selected player. The answer appears under LAST RESULTS and in the console."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( COL2_X, 46+16*BTN_STEP+60, COL2_W, 30, _("Greyed-out buttons are not allowed at your admin level."), .16, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Player actions //
 	LABEL( COL2_X, 30, COL2_W, 12, _("PLAYER"), .2, ITEM_ALIGN_LEFT, 0, 9 )
@@ -313,6 +314,37 @@ menuDef {
 	BUTTONEXT( COL2_X, 46+12*BTN_STEP, COL2_W, BTN_H, _("REFRESH"), .24, 11, uiScript vgAdmin refresh, tooltip _("Reload levels and marks from the server") )
 	VGBTN( COL2_X, 46+13*BTN_STEP, COL2_W, _("LIST PLAYERS"), uiScript vgAdmin listplayers, "ui_vg_admp_listplayers", _("!listplayers: slots, levels and short ids (under LAST RESULTS)") )
 	VGBTN( COL2_X, 46+14*BTN_STEP, COL2_W, _("SHOW BANS"), uiScript vgAdmin showbans, "ui_vg_admp_showbans", _("The local bans; INFO PANEL has the table with UNBAN") )
+	// FUN (v0.13.0): opens the FUN panel (ui/vg_adminfun.menu) with the
+	// admin fun commands !slap ... !lol for the selected player. Live
+	// only while ui_vg_admf_any is 1 = the server runs vg_fun 1 +
+	// vg_fun_tyranny 1 AND this level holds at least one of the eight
+	// commands (src/ui/ui_vg_admin.c, UI_VgAdmin_FunCvars). Otherwise
+	// the greyed twin below; its action says which gate is closed
+	// (uiScript vgAdmin fundenied). The twin is written out instead of
+	// a VGBTN because VGBTN's twin always blames the admin level.
+	BUTTONEXT( COL2_X, 46+15*BTN_STEP, COL2_W, BTN_H, _("FUN ..."), .24, 11, uiScript vgAdmin funopen ; close vg_admin ; open vg_adminfun, tooltip _("Fun commands for the selected player: slap, fling, launch ... (fun servers only)") cvarTest "ui_vg_admf_any" showCvar { "1" } )
+	itemDef {
+		name		"vgoffFUN"
+		group		GROUP_NAME
+		rect		COL2_X $evalfloat(46+15*BTN_STEP) COL2_W BTN_H
+		type		ITEM_TYPE_BUTTON
+		text		_("FUN ...")
+		textfont	UI_FONT_COURBD_30
+		textscale	.24
+		textalign	ITEM_ALIGN_CENTER
+		textalignx	$evalfloat(0.5 * (COL2_W))
+		textaligny	11
+		style		WINDOW_STYLE_FILLED
+		backcolor	.03 .03 .03 .3
+		forecolor	.32 .32 .32 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.15 .15 .15 .5
+		visible		1
+		cvarTest	"ui_vg_admf_any"
+		hideCvar	{ "1" }
+		tooltip		_("Fun commands: off on this server, or not allowed at your admin level")
+		action		{ uiScript vgAdmin fundenied }
+	}
 
 // Match controls //
 	LABEL( COL3_X, 30, COL3_W, 12, _("MATCH"), .2, ITEM_ALIGN_LEFT, 0, 9 )

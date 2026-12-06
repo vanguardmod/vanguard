@@ -179,6 +179,9 @@ static uiConsoleCommand_t commands[] =
 	{ "vgadm_ui_chat", UI_VgAdmin_Chat_f        },
 	{ "vgadm_ui_bans", UI_VgAdmin_Bans_f        },
 	{ "vgadm_ui_ban",  UI_VgAdmin_Ban_f         },
+	/* v0.13.0 FUN panel: may the admin fun commands run here at all
+	 * (vg_fun_tyranny, vg_fun_tyranny_all)? From cgame (vgadm_fun). */
+	{ "vgadm_ui_fun",  UI_VgAdmin_Fun_f         },
 	{ NULL,            NULL,                    },
 };
 

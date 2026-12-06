@@ -118,6 +118,28 @@ static void CG_VgAdmin_Perms(void)
 	trap_SendConsoleCommand(out);
 }
 
+/* vgadm_fun <tyranny> <all> (v0.13.0, bg_vg_admin_proto.h). Both
+ * values must be exactly 0 or 1 (vg_AdmProto_ParseInt with range
+ * 0..1); anything else counts as 0, so a garbled or forged line can
+ * only switch the FUN panel's buttons OFF. The UI line is rebuilt from
+ * the two integers alone - nothing from the server text reaches the
+ * console. */
+static void CG_VgAdmin_Fun(void)
+{
+	int on  = 0;
+	int all = 0;
+
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 0, 1, &on) != 0)
+	{
+		on = 0;
+	}
+	if (vg_AdmProto_ParseInt(CG_Argv(2), 0, 1, &all) != 0 || !on)
+	{
+		all = 0;   /* "all" without the switch itself makes no sense */
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_fun %d %d\n", on, all));
+}
+
 /* vgadm_list <first> [<slot>:<level>:<shortid>:<marks> ...] */
 static void CG_VgAdmin_List(void)
 {
@@ -304,6 +326,11 @@ qboolean CG_VgAdmin_ServerCommand(const char *cmd)
 		CG_VgAdmin_Perms();
 		return qtrue;
 	}
+	if (!Q_stricmp(cmd, "vgadm_fun"))
+	{
+		CG_VgAdmin_Fun();
+		return qtrue;
+	}
 	if (!Q_stricmp(cmd, "vgadm_list"))
 	{
 		CG_VgAdmin_List();
@@ -347,6 +374,8 @@ void CG_VgAdmin_Init(void)
 	 * admin here: a menu opened on the previous server must not keep
 	 * its state on this one. The server's vgadm_perms follows. */
 	trap_SendConsoleCommand("vgadm_ui_perms 0\n");
+	/* Same for the fun flags (v0.13.0): off until this server says so. */
+	trap_SendConsoleCommand("vgadm_ui_fun 0 0\n");
 	/* ... and ask for it: on a fresh connect ClientBegin sends it anyway
 	 * (the extra answer is harmless), but after a vid_restart or a
 	 * cl_lang change cgame starts again while the server sees no new

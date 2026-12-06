@@ -59,6 +59,15 @@
  *       "report"), sent with the normal "chat" line to every admin
  *       whose level holds the adminchat permission.
  *
+ *   vgadm_fun <tyranny> <all>                                (v0.13.0)
+ *       Sent right after vgadm_perms to admins (level > 0): tyranny =
+ *       1 if the admin fun commands (!slap ... !lol) can run at all
+ *       (vg_fun 1 and vg_fun_tyranny 1; always 0 on a cup server),
+ *       all = 1 if they also accept "all" as target
+ *       (vg_fun_tyranny_all 1). Each value 0 or 1; cgame passes them
+ *       on to the UI as "vgadm_ui_fun <tyranny> <all>" (FUN panel of
+ *       the admin menu). Cosmetic: the server checks again on use.
+ *
  *   vgadm_bans <page> <pages> <total>
  *   vgadm_ban <num> <shortid> <secsleft> "<name>" "<by>" "<reason>"
  *       Answer to the client command "vgadm_bans <page>" (permission
@@ -74,7 +83,8 @@
  * the text arrives byte for byte (colour codes included). The UI
  * decodes (vg_AdmProto_HexDecode) and cleans again.
  *
- * Client -> server: "vgadm_list" (request the list), "vgadm_bans
+ * Client -> server: "vgadm_perms" (send vgadm_perms + vgadm_fun again;
+ * at most once per second), "vgadm_list" (request the list), "vgadm_bans
  * <page>" (one page of local bans); every action of the menu and the
  * panel is a normal "!command <slot> ..." client command and goes
  * through the same permission check, protection rule, rate limit and

@@ -67,6 +67,11 @@ static struct
 	int          selRow;                     /* listbox selection          */
 	int          selMap;                     /* map listbox selection      */
 	int          nextBuild;                  /* realTime of the next rebuild */
+	/* v0.13.0 FUN panel: the server's fun flags (vgadm_fun) and which
+	 * fun commands the level holds (bit i = uiVgAdmFunCmds[i]). */
+	qboolean     funOn;                      /* vg_fun + vg_fun_tyranny  */
+	qboolean     funAll;                     /* + vg_fun_tyranny_all     */
+	int          funPerms;
 } uiVgAdm;
 
 static void UI_VgAdmin_Send(const char *line);
@@ -147,6 +152,65 @@ static const char *const uiVgAdmButtonCmds[] =
 	"unban"
 };
 
+/* v0.13.0: the admin fun commands of group C (g_vg_fun_admin.c,
+ * vg_admin_funCmds) - the buttons of the FUN panel
+ * (etmain/ui/vg_adminfun.menu). Same names as the server's table, so
+ * they are compared against the vgadm_perms words like the table
+ * above. Their button cvars are NOT ui_vg_admp_<name> but
+ * ui_vg_admf_<name>: those are 1 only if the level has the command
+ * AND the server reports the commands as usable (vgadm_fun, i.e.
+ * vg_fun 1 and vg_fun_tyranny 1) - see UI_VgAdmin_FunCvars. */
+static const char *const uiVgAdmFunCmds[] =
+{
+	"slap", "fling", "throw", "launch", "pip", "pop", "burn", "lol"
+};
+
+/* Write the FUN panel's cvars from the two sources (permissions from
+ * vgadm_perms, flags from vgadm_fun), whichever of them changed:
+ *   ui_vg_admf_<name>  1 = live button, else the greyed twin;
+ *   ui_vg_admf_any     1 = at least one live button: the admin menu's
+ *                      FUN button opens the panel, else it is greyed;
+ *   ui_vg_admfunall    1 = the server accepts "all" as target: the
+ *                      panel shows the "all players" box.
+ * A fixed set of non-archived cvars; nothing from the server text
+ * becomes part of a cvar name or value. */
+static void UI_VgAdmin_FunCvars(void)
+{
+	size_t   b;
+	qboolean any = qfalse;
+
+	for (b = 0; b < ARRAY_LEN(uiVgAdmFunCmds); b++)
+	{
+		qboolean live = (uiVgAdm.funOn && uiVgAdm.level > 0 && (uiVgAdm.funPerms & (1 << b))) ? qtrue : qfalse;
+
+		trap_Cvar_Set(va("ui_vg_admf_%s", uiVgAdmFunCmds[b]), live ? "1" : "0");
+		if (live)
+		{
+			any = qtrue;
+		}
+	}
+	trap_Cvar_Set("ui_vg_admf_any", any ? "1" : "0");
+	trap_Cvar_Set("ui_vg_admfunall", (any && uiVgAdm.funAll) ? "1" : "0");
+	if (!any || !uiVgAdm.funAll)
+	{
+		/* The "all players" box must not stay ticked behind a hidden
+		 * checkbox: the next button would then go to "all" without the
+		 * admin seeing why (the server would refuse it anyway). */
+		trap_Cvar_Set("ui_vg_adm_funall", "0");
+	}
+}
+
+void UI_VgAdmin_Fun_f(void)
+{
+	/* cgame has range-checked both values already (cg_vg_admin.c,
+	 * CG_VgAdmin_Fun); anybody can type "vgadm_ui_fun 1 1" in the
+	 * console, but that only shows buttons the server still refuses
+	 * (vg_FA_Ready). */
+	uiVgAdm.funOn  = Q_atoi(UI_Argv(1)) == 1 ? qtrue : qfalse;
+	uiVgAdm.funAll = (uiVgAdm.funOn && Q_atoi(UI_Argv(2)) == 1) ? qtrue : qfalse;
+	UI_VgAdmin_FunCvars();
+}
+
 void UI_VgAdmin_Perms_f(void)
 {
 	int    level = Q_atoi(UI_Argv(1));
@@ -186,6 +250,25 @@ void UI_VgAdmin_Perms_f(void)
 		}
 		trap_Cvar_Set(va("ui_vg_admp_%s", uiVgAdmButtonCmds[b]), allowed ? "1" : "0");
 	}
+
+	/* The fun commands (v0.13.0): remember which the level holds; the
+	 * cvars also depend on vgadm_fun, which the server sends right
+	 * after this line (UI_VgAdmin_FunCvars runs again then). */
+	uiVgAdm.funPerms = 0;
+	for (b = 0; b < ARRAY_LEN(uiVgAdmFunCmds); b++)
+	{
+		int i;
+
+		for (i = 2; i < argc && uiVgAdm.level > 0; i++)
+		{
+			if (!Q_stricmp(UI_Argv(i), uiVgAdmFunCmds[b]))
+			{
+				uiVgAdm.funPerms |= 1 << b;
+				break;
+			}
+		}
+	}
+	UI_VgAdmin_FunCvars();
 
 	/* The server sends vgadm_perms again whenever this admin's level
 	 * changes (e.g. !setlevel by another admin). If the menu is open
@@ -386,6 +469,7 @@ static void UI_VgAdmin_OutChanged(void)
 {
 	UI_VgAdmin_ScrollEnd("vg_admin", "vgAdminResults", uiVgPanel.out.count);
 	UI_VgAdmin_ScrollEnd("vg_adminpanel_results", "vgPanelResults", uiVgPanel.out.count);
+	UI_VgAdmin_ScrollEnd("vg_adminfun", "vgFunResults", uiVgPanel.out.count);
 }
 
 /* A note of the menu itself ("Select a player first.") goes to the
@@ -935,7 +1019,108 @@ void UI_VgAdmin_Script(char **args)
 	}
 	if (!Q_stricmp(action, "refresh"))
 	{
+		/* v0.13.0: also the permissions and fun flags (vgadm_perms +
+		 * vgadm_fun): vg_fun_tyranny can be switched while the admin
+		 * plays, and the server does not push that. Rate-limited on
+		 * the server (one per second); its answer may trigger a second
+		 * vgadm_list, which the server's list cooldown drops silently. */
+		UI_VgAdmin_Send("vgadm_perms");
 		UI_VgAdmin_Send("vgadm_list");
+		return;
+	}
+
+	/* ---- v0.13.0 FUN panel (vg_adminfun.menu) ---- */
+	if (!Q_stricmp(action, "funopen"))
+	{
+		/* From the admin menu's FUN button, before it opens the panel:
+		 * the panel's "Target:" line shows the selected player (or a
+		 * hint), and the flags are asked for again so the buttons
+		 * match the server right now. No selection is no error here:
+		 * the "all players" box may be what the admin wants. */
+		UI_VgAdmin_BuildRows();
+		if (uiVgAdm.selRow >= 0 && uiVgAdm.selRow < uiVgAdm.numRows)
+		{
+			trap_Cvar_Set("ui_vg_adm_funtarget", va("#%d  %s", uiVgAdm.rows[uiVgAdm.selRow].slot, uiVgAdm.rows[uiVgAdm.selRow].name));
+		}
+		else
+		{
+			trap_Cvar_Set("ui_vg_adm_funtarget", __("no player selected"));
+		}
+		UI_VgAdmin_Send("vgadm_perms");
+		return;
+	}
+	if (!Q_stricmp(action, "fundenied"))
+	{
+		/* Greyed twin of a FUN button (or of the FUN button itself):
+		 * say which of the two gates is closed. */
+		if (!uiVgAdm.funOn)
+		{
+			UI_VgAdmin_Note(__("Fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)."));
+		}
+		else
+		{
+			UI_VgAdmin_Note(__("Not allowed at your admin level."));
+		}
+		return;
+	}
+	if (!Q_stricmp(action, "fun"))
+	{
+		/* "uiScript vgAdmin fun <name>": one of the eight fixed names,
+		 * compared against our own table (never a word from the menu
+		 * pasted through), sent as "!<name> <slot>" or "!<name> all".
+		 * The server checks permission, vg_fun_tyranny, cooldown,
+		 * protection and "all" again (g_vg_fun_admin.c). */
+		const char *what;
+		const char *cmdName = NULL;
+		size_t      b;
+		char        allBox[8];
+
+		if (!String_Parse(args, &what))
+		{
+			return;
+		}
+		for (b = 0; b < ARRAY_LEN(uiVgAdmFunCmds); b++)
+		{
+			if (!Q_stricmp(what, uiVgAdmFunCmds[b]))
+			{
+				cmdName = uiVgAdmFunCmds[b];
+				break;
+			}
+		}
+		if (!cmdName)
+		{
+			return;
+		}
+		trap_Cvar_VariableStringBuffer("ui_vg_adm_funall", allBox, sizeof(allBox));
+		if (uiVgAdm.funAll && Q_atoi(allBox) == 1)
+		{
+			Q_strncpyz(raw, va("!%s all", cmdName), sizeof(raw));
+		}
+		else
+		{
+			slot = UI_VgAdmin_SelectedSlot();
+			if (slot < 0)
+			{
+				return;
+			}
+			Q_strncpyz(raw, va("!%s %d", cmdName, slot), sizeof(raw));
+		}
+		UI_VgAdmin_Send(raw);
+		/* Echo the sent line under LAST RESULTS: on success the fun
+		 * commands only announce to everybody in the chat (which the
+		 * menu covers) and send no reply, so without this line the
+		 * results stayed empty and a click looked like it did nothing.
+		 * A refusal (cooldown, protection, switch off) arrives as a
+		 * reply right below it: the line has the same "^5> !name"
+		 * style as the header UI_VgAdmin_Out_f writes, and lastCmd /
+		 * lastOutTime are set as if that header had been written, so a
+		 * reply within the next second goes under this line instead of
+		 * getting a second header. Not printed to the console: the
+		 * announcement is there already. */
+		UI_VgAdmin_AddText(&uiVgPanel.out, va("^5> %s", raw));
+		Q_strncpyz(uiVgPanel.lastCmd, cmdName, sizeof(uiVgPanel.lastCmd));
+		uiVgPanel.lastOutTime = uiInfo.uiDC.realTime;
+		UI_VgAdmin_OutChanged();
 		return;
 	}
 

@@ -1,0 +1,194 @@
+// VanguardMod admin menu, FUN panel (v0.13.0): buttons for the admin
+// fun commands of the fun mode (group C, src/game/g_vg_fun_admin.c):
+// !slap !fling !throw !launch !pip !pop !burn !lol.
+//
+// Opened from the admin menu's FUN button (ui/vg_admin.menu), which
+// first runs "uiScript vgAdmin funopen": that writes the "Target:" line
+// (the player selected in the admin menu's list) and asks the server
+// for the permissions and fun flags again. A separate small window and
+// not more buttons in the admin menu: its player column is full, and
+// these commands only exist on fun servers. It replaces the admin menu
+// on screen (same rect, see Defines); BACK and ESC return to it.
+//
+// Button state, two gates (src/ui/ui_vg_admin.c, UI_VgAdmin_FunCvars):
+// cvar "ui_vg_admf_<command>" is 1 only if
+//   * the admin's level holds the command (server's vgadm_perms), AND
+//   * the server reports the fun commands as usable (vgadm_fun: vg_fun 1
+//     and vg_fun_tyranny 1; always off on a cup server).
+// Otherwise the greyed twin is shown; clicking it (or Enter on it)
+// prints which gate is closed. Purely cosmetic like every admin menu
+// button: the server checks permission, switch, cooldown, protection
+// rule and "all" again on every use.
+//
+// "All players" sends "!<command> all" instead of the selected slot.
+// The box is shown only while the server allows it
+// (vg_fun_tyranny_all 1, cvar ui_vg_admfunall); when the server turns
+// it off, the UI also clears the box (ui_vg_adm_funall).
+//
+// Labels: English here, German from assets/locale/de.po (cl_lang); see
+// the top of ui/vg_admin.menu for the upstream-msgid rule.
+#include "ui/menudef.h"
+#include "ui/menumacros.h"
+
+// Defines //
+// Same rect as the admin menu: ETL centres an in-game menu on a wide
+// screen only if its rect is exactly x 16, w 608 (Menu_UpdatePosition,
+// src/ui/ui_menu.c); any other menu stays left-aligned. The panel
+// therefore takes the admin menu's place instead of being a small
+// window of its own.
+#define WINDOW_X		16
+#define WINDOW_Y		16
+#define WINDOW_WIDTH	608
+#define WINDOW_HEIGHT	448
+#define GROUP_NAME		"grpVgAdminFun"
+
+// Four buttons per row, two rows; FUN_COL(n) = x of column n.
+#define FUN_X			6
+#define FUN_W			146
+#define FUN_COL(n)		(FUN_X + (n) * (FUN_W + 4))
+#define FUN_Y			70
+#define BTN_H			14
+#define BTN_STEP		18
+#define FULL_W			596
+
+// A fun command button with its greyed twin, like VGBTN in
+// ui/vg_admin.menu (see there why twins and not disableCvar). The twin
+// says both possible reasons in its tooltip; its action prints the one
+// that applies (uiScript vgAdmin fundenied).
+#define VGFUNBTN(VGFUNBTN_X, VGFUNBTN_Y, VGFUNBTN_TEXT, VGFUNBTN_ACTION, VGFUNBTN_CVAR, VGFUNBTN_TIP) \
+	BUTTONEXT( VGFUNBTN_X, VGFUNBTN_Y, FUN_W, BTN_H, VGFUNBTN_TEXT, .24, 11, VGFUNBTN_ACTION, tooltip VGFUNBTN_TIP cvarTest VGFUNBTN_CVAR showCvar { "1" } ) \
+	itemDef { \
+		name		"vgfunoff" ## VGFUNBTN_TEXT \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGFUNBTN_X) $evalfloat(VGFUNBTN_Y) $evalfloat(FUN_W) BTN_H \
+		type		ITEM_TYPE_BUTTON \
+		text		VGFUNBTN_TEXT \
+		textfont	UI_FONT_COURBD_30 \
+		textscale	.24 \
+		textalign	ITEM_ALIGN_CENTER \
+		textalignx	$evalfloat(0.5 * (FUN_W)) \
+		textaligny	11 \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.03 .03 .03 .3 \
+		forecolor	.32 .32 .32 1 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.15 .15 .15 .5 \
+		visible		1 \
+		cvarTest	VGFUNBTN_CVAR \
+		hideCvar	{ "1" } \
+		tooltip		_("Not available: fun commands are off on this server, or not allowed at your admin level") \
+		action		{ uiScript vgAdmin fundenied } \
+	}
+
+menuDef {
+	name		"vg_adminfun"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	// ESC goes back to the admin menu (the selection there is kept),
+	// like the BACK button; the admin menu's own ESC closes everything.
+	onEsc {
+		close vg_adminfun ;
+		open vg_admin
+	}
+
+// Backing: the same 85 % black as the admin menu, so chat and centre
+// prints of a bright map do not show through.
+	itemDef {
+		name		"vgFunBacking"
+		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 .85
+		visible		1
+		decoration
+	}
+
+// Window //
+	WINDOW( _("ADMIN FUN"), 94)
+
+// Target: the player selected in the admin menu (set by funopen) //
+	LABEL( FUN_X, 32, 60, 12, _("Target:"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( FUN_X+62, 32, 400, 12, "ui_vg_adm_funtarget", .2, ITEM_ALIGN_LEFT, 0, 9 )
+
+// "All players": only while the server allows "all" //
+	itemDef {
+		name		"vgFunAll"
+		group		GROUP_NAME
+		rect		FUN_X 48 200 12
+		type		ITEM_TYPE_CHECKBOX
+		text		_("All players:")
+		textfont	UI_FONT_COURBD_21
+		textstyle	ITEM_TEXTSTYLE_SHADOWED
+		textscale	.2
+		textalign	ITEM_ALIGN_LEFT
+		textalignx	0
+		textaligny	9
+		forecolor	.7 .7 .7 1
+		cvar		"ui_vg_adm_funall"
+		visible		1
+		cvarTest	"ui_vg_admfunall"
+		showCvar	{ "1" }
+		tooltip		_("Send the next command to every player you may target instead of the selected one")
+		mouseEnter	{ setitemcolor "vgFunAll" forecolor 1 1 1 1 }
+		mouseExit	{ setitemcolor "vgFunAll" forecolor .7 .7 .7 1 }
+		action		{ play "sound/menu/filter.wav" }
+	}
+	itemDef {
+		name		"vgFunAllOff"
+		group		GROUP_NAME
+		rect		FUN_X 48 FULL_W 12
+		type		ITEM_TYPE_TEXT
+		text		_("Sending to all players is off on this server.")
+		textfont	UI_FONT_COURBD_21
+		textscale	.16
+		textalign	ITEM_ALIGN_LEFT
+		textaligny	9
+		forecolor	.5 .5 .5 1
+		visible		1
+		cvarTest	"ui_vg_admfunall"
+		hideCvar	{ "1" }
+		decoration
+	}
+
+// The eight commands, four per row, in the order of !help //
+	VGFUNBTN( FUN_COL(0), FUN_Y+0*BTN_STEP, _("SLAP"), uiScript vgAdmin fun slap, "ui_vg_admf_slap", _("!slap: a little damage and a push") )
+	VGFUNBTN( FUN_COL(1), FUN_Y+0*BTN_STEP, _("FLING"), uiScript vgAdmin fun fling, "ui_vg_admf_fling", _("!fling: fling the player in a random direction") )
+	VGFUNBTN( FUN_COL(2), FUN_Y+0*BTN_STEP, _("THROW"), uiScript vgAdmin fun throw, "ui_vg_admf_throw", _("!throw: throw the player forward") )
+	VGFUNBTN( FUN_COL(3), FUN_Y+0*BTN_STEP, _("LAUNCH"), uiScript vgAdmin fun launch, "ui_vg_admf_launch", _("!launch: launch the player into the air") )
+	VGFUNBTN( FUN_COL(0), FUN_Y+1*BTN_STEP, _("PIP"), uiScript vgAdmin fun pip, "ui_vg_admf_pip", _("!pip: sparks at the player's feet (harmless)") )
+	VGFUNBTN( FUN_COL(1), FUN_Y+1*BTN_STEP, _("POP"), uiScript vgAdmin fun pop, "ui_vg_admf_pop", _("!pop: knock the player's helmet off") )
+	VGFUNBTN( FUN_COL(2), FUN_Y+1*BTN_STEP, _("BURN"), uiScript vgAdmin fun burn, "ui_vg_admf_burn", _("!burn: set the player on fire") )
+	VGFUNBTN( FUN_COL(3), FUN_Y+1*BTN_STEP, _("LOL"), uiScript vgAdmin fun lol, "ui_vg_admf_lol", _("!lol: the player drops a ring of live grenades") )
+
+// Hint //
+	LABEL( FUN_X, FUN_Y+2*BTN_STEP+4, FULL_W, 20, _("Every use is announced to all players and written to the admin log. Players with a level as high as yours or higher are never affected."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+
+// Results: the same rows as LAST RESULTS in the admin menu //
+	LABEL( FUN_X, 142, FULL_W, 10, _("LAST RESULTS"), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	itemDef {
+		name			"vgFunResults"
+		group			GROUP_NAME
+		rect			FUN_X 153 FULL_W 266
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.14
+		textaligny		-2
+		forecolor		.8 .8 .8 1
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINOUT
+		elementtype		LISTBOX_TEXT
+		elementwidth	FULL_W
+		elementheight	10
+		// maxChars 108 = the wrap width of the results rows
+		// (src/ui/ui_vg_admin.c), so nothing is cut here.
+		columns			1 2 592 108
+		notselectable
+		visible			1
+	}
+
+// Back //
+	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("BACK"), .3, 14, close vg_adminfun ; open vg_admin )
+}
