@@ -59,9 +59,14 @@ Website: <https://vanguardmod.com>
        downloads, server list and ban list exist only on the website's
        staging branch. Drop this note once they are deployed. -->
   It is not live yet; until then use GitHub Releases.
-- **Game server panels:** a Pterodactyl egg and Docker image
-  (`ghcr.io/vanguardmod/gameserver`) are being prepared in
-  [vanguardmod/pterodactyl](https://github.com/vanguardmod/pterodactyl).
+- **Game server panels:** the Pterodactyl egg
+  [`egg-vanguardmod.json`](https://github.com/vanguardmod/pterodactyl/releases/latest/download/egg-vanguardmod.json)
+  and the Docker image `ghcr.io/vanguardmod/gameserver` (x86_64 + ARM64)
+  from [vanguardmod/pterodactyl](https://github.com/vanguardmod/pterodactyl)
+  install the latest ETLegacy and VanguardMod releases (or pinned versions)
+  with one of the official profiles cup, fun or insanity, and update them on
+  reinstall. A weekly CI run there tests the latest ETLegacy with the mod.
+  Manual: chapter 2, "Hosting with Pterodactyl".
 
 ## Features
 
@@ -376,7 +381,7 @@ matrix".
 | [vanguardmod/vanguard](https://github.com/vanguardmod/vanguard) | The mod (this repository). GPL-3.0-or-later. Releases: <https://github.com/vanguardmod/vanguard/releases> |
 | [vanguardmod/docs](https://github.com/vanguardmod/docs) | The manual, English and German (AsciiDoc → PDF/HTML). Releases: <https://github.com/vanguardmod/docs/releases> |
 | [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Tools for server operators: the config builder (GUI + CLI for `server.cfg`) and the updater `vanguard-update` |
-| [vanguardmod/pterodactyl](https://github.com/vanguardmod/pterodactyl) | Pterodactyl egg and Docker image (`ghcr.io/vanguardmod/gameserver`) for VanguardMod game servers (in preparation). MIT |
+| [vanguardmod/pterodactyl](https://github.com/vanguardmod/pterodactyl) | Pterodactyl egg and Docker image (`ghcr.io/vanguardmod/gameserver`) for VanguardMod game servers. MIT |
 | [vanguardmod/media](https://github.com/vanguardmod/media) | Screenshots and GIFs used by the manual and the website. All rights reserved |
 | [vanguardmod.com](https://vanguardmod.com) | Website. Downloads, online manual, public server list and WolfGuard ban list are being rolled out (the live site still shows "coming soon") |
 
