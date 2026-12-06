@@ -110,13 +110,14 @@ features (all off / at cup values unless `vg_fun 1`):
 | Missile cam / mortar cam (picture-in-picture, players opt out with `cg_vgMissileCam`) | `vg_fun_missilecam` | v0.14.0 |
 | Killer cam (view follows your killer after death, `cg_vgKillerCam 0` opts out) | `vg_fun_killercam`, `_time` | v0.14.0 |
 | Venom rotary gun (available only once its weapon assets are installed; the mod does not ship them yet) | `vg_fun_venom`, `_spinup`, `_spindown`, `_firerate`, `_damage`, `_spread`, `_clip`, `_ammo`, `_heat`, `_heat_time`, `_heat_recovery`, `_cooldown` | v0.14.0 |
+| Trip mines (next release): engineers mount a mine on a wall, a wire spans the corridor, enemies set it off; owner / enemy engineers defuse with pliers; stock W:ET stand-ins for every asset not yet delivered | `vg_fun_tripmines`, `_classes`, `_arm`, `_wire`, `_damage`, `_radius`, `_delay`, `_per_player`, `_per_team`, `_wire_visible`, `_charge` | v0.15.0 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
 same list on join and with `/vg_funinfo`. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
 
 **Key bindings (next release, v0.15.0):** every player command of the
-mod (drop ammo / weapon / grenade, throw knife, play dead, give
+mod (drop ammo / weapon / grenade, throw knife, play dead, trip mine, give
 adrenaline, `/vg_funinfo`, dog tags, killer / missile cam switches, the
 admin menus) can be bound in **Options → Controls → VANGUARDMOD**, with
 the stock "press a key" flow. Nothing is bound by default; suggested
@@ -455,4 +456,6 @@ this project.
 Credits for the projects VanguardMod builds on and the ideas that
 inspired it: [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md). VanguardMod's
 own artwork (dog tag models, clip models, poison vignette: wahke) is
-listed there and in the in-game credits menu.
+listed there and in the in-game credits menu. The third-party trip
+mine wire and icon files (v0.15.0) are listed in ACKNOWLEDGEMENTS.md
+and NOTICE; their source / author is still to be supplied by the owner.
