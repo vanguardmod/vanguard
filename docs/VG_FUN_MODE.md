@@ -30,7 +30,8 @@ the master is `1` after a map restart.
 
 Both modes tag stats events with `mode=cup` or `mode=fun`. The
 vanguardmod.com backend renders separate leaderboards per mode
-(planned; v0.7.x stats endpoint work — Memory #25).
+(cup board and fun board; matches arrive through the server-tools
+`stats-shipper`, see "Player GUID hashes in games.log" below).
 
 This means cup-stats and fun-stats are **never mixed** —
 cup-integrity of the leaderboard is preserved regardless of how
@@ -46,6 +47,34 @@ Tagged log lines (v0.7.0):
 
 A future stats endpoint can retroactively reconstruct per-mode
 totals from any log file produced by v0.7.0+.
+
+### Player GUID hashes in games.log
+
+Since v0.15.0 every mode (cup and fun) writes one line per player that
+ties the client slot to the player's GUID hash:
+
+```
+VG_Player: client=<n> guid=<64 lower-hex|bot|-> team=<axis|allies|spectator>
+```
+
+- **When:** at every `ClientBegin` (map start, late join, team change:
+  ETLegacy runs ClientBegin again after a team switch, so the latest
+  line has the current team), and once for every connected client at
+  the start of the intermission (the final roster, even for a tool
+  that started reading mid-map).
+- **`guid`:** the guid_sha256 of the cl_guid, the same value
+  `/vg_link`, WolfGuard and the dog-tag stats block report and the
+  website stores as `players.guid`. `bot` for bots, `-` without a valid
+  cl_guid. The raw cl_guid and the IP are never logged.
+- **Why:** stats tools (the server-tools `stats-shipper`, which sends
+  finished matches to vanguardmod.com) need a stable player id for
+  cup matches too. Before this line only the dog-tag block carried a
+  hash, which exists only in fun mode with `vg_fun_dogtags 1`.
+- **Stable contract:** fixed field order, no name in the line (names
+  come from `ClientUserinfoChanged`). Every field is whitelisted by
+  `vg_Link_FormatPlayerLine` (`src/game/g_vg_link_core.c`, unit test
+  `tests/vg_link/test_vg_link.c`): anything else becomes `-` /
+  `spectator`, a slot outside 0..63 writes nothing.
 
 ## WolfGuard universality
 

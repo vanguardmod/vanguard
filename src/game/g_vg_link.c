@@ -72,6 +72,12 @@ static vg_link_table_t vg_link_table;
  * across maps: a map change takes longer than the cooldown anyway. */
 static int vg_link_nextAllowed[MAX_CLIENTS];
 
+/* qtrue once the VG_Player roster of this map's intermission was
+ * written (vg_link_logRoster); reset per map by vg_Link_Init and
+ * whenever the intermission is over (a map_restart from the
+ * intermission keeps the module loaded). */
+static qboolean vg_link_rosterLogged;
+
 /* Write the table into the serverinfo cvar. trap_Cvar_Set may write a
  * CVAR_ROM cvar from the module; console and rcon may not, so nobody
  * but this file can inject entries. */
@@ -120,6 +126,7 @@ void vg_Link_Init(int levelTime)
 
 	memset(vg_link_nextAllowed, 0, sizeof(vg_link_nextAllowed));
 	vg_Link_TableClear(&vg_link_table);
+	vg_link_rosterLogged = qfalse;
 
 	if (vg_link_enable.integer)
 	{
@@ -135,8 +142,59 @@ void vg_Link_Init(int levelTime)
 	vg_link_publish();
 }
 
+void vg_Link_LogPlayer(gentity_t *ent)
+{
+	char        guid[VG_LINK_G_LEN + 1];
+	char        line[VG_LINK_PLAYERLINE_MAX];
+	const char *team;
+	gclient_t  *cl;
+
+	if (!ent || !ent->client || ent->client->pers.connected != CON_CONNECTED)
+	{
+		return;
+	}
+	cl = ent->client;
+	/* Contract in g_vg_link_core.h: only the guid_sha256 (or bot / -),
+	 * computed exactly like the dog-tag stats block and /vg_link, so a
+	 * stats shipper can map this client slot onto players.guid. Never
+	 * the raw cl_guid, never the IP. */
+	vg_Link_PlayerGuidField((ent->r.svFlags & SVF_BOT) ? 1 : 0, cl->pers.cl_guid, guid);
+	team = cl->sess.sessionTeam == TEAM_AXIS ? "axis"
+	       : cl->sess.sessionTeam == TEAM_ALLIES ? "allies" : "spectator";
+	if (vg_Link_FormatPlayerLine(line, sizeof(line), (int)(ent - g_entities), guid, team) > 0)
+	{
+		G_LogPrintf("VG_Player: %s\n", line);
+	}
+}
+
+/* One VG_Player line per connected client at the start of the
+ * intermission: the final teams of the map in one place, and the GUID
+ * hashes of everyone even when a stats shipper started mid-map and
+ * missed their ClientBegin lines. */
+static void vg_link_logRoster(void)
+{
+	int i;
+
+	for (i = 0; i < level.maxclients; i++)
+	{
+		vg_Link_LogPlayer(&g_entities[i]);
+	}
+}
+
 void vg_Link_Frame(int levelTime)
 {
+	/* Intermission roster (see vg_link_logRoster), independent of
+	 * vg_link_enable: it is a stats contract, not part of linking. */
+	if (!level.intermissiontime)
+	{
+		vg_link_rosterLogged = qfalse;
+	}
+	else if (!vg_link_rosterLogged)
+	{
+		vg_link_rosterLogged = qtrue;
+		vg_link_logRoster();
+	}
+
 	/* Fast path for the common case: nothing pending. */
 	if (vg_link_table.n == 0)
 	{

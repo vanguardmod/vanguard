@@ -12,7 +12,7 @@
  * standalone for tests/vg_link/test_vg_link.c.
  */
 
-#include <string.h>   /* memmove, memcpy, memset, strchr, strcmp, strlen */
+#include <string.h>   /* memmove, memcpy, memset, strchr, strcmp, strlen, strcpy, strcat */
 
 #include "g_vg_link_core.h"
 #include "wolfguard/wg_sha256.h"
@@ -262,4 +262,75 @@ int vg_Link_TableParse(vg_link_table_t *t, const char *value, int now, int lifet
 	}
 	/* Duplicates and a fifth entry were folded by vg_Link_TableAdd. */
 	return t->n;
+}
+
+void vg_Link_PlayerGuidField(int isBot, const char *clGuid, char out[VG_LINK_G_LEN + 1])
+{
+	/* Same decision order as the dog-tag stats block (vg_DT_LogStats),
+	 * so both lines always agree on one client: bots first (their
+	 * cl_guid is a placeholder), then only a well-formed cl_guid is
+	 * hashed - anything else must not become a fake identity. */
+	if (isBot)
+	{
+		memcpy(out, "bot", 4);
+		return;
+	}
+	if (!vg_Link_GuidValid(clGuid) || vg_Link_GuidHash(clGuid, out) != 0)
+	{
+		memcpy(out, "-", 2);
+	}
+}
+
+/* 1 when s is exactly 64 lower-case hex chars (a guid_sha256). */
+static int vg_link_isGuidHash(const char *s)
+{
+	int i;
+
+	for (i = 0; i < VG_LINK_G_LEN; i++)
+	{
+		if (!vg_link_isLowerHex(s[i]))
+		{
+			return 0;   /* also catches a shorter string (NUL) */
+		}
+	}
+	return s[VG_LINK_G_LEN] == '\0';
+}
+
+int vg_Link_FormatPlayerLine(char *out, int size, int clientNum, const char *guid, const char *team)
+{
+	char        num[4];
+	const char *g, *t;
+	size_t      need;
+
+	if (!out || size <= 0)
+	{
+		return -1;
+	}
+	out[0] = '\0';
+	/* 64 = MAX_CLIENTS; a line for a slot that cannot exist would only
+	 * confuse a parser, so nothing is written. */
+	if (clientNum < 0 || clientNum > 63)
+	{
+		return -1;
+	}
+	/* Whitelist every field (header doc): the line is a contract for
+	 * external tools, so it must never carry anything else. */
+	g = (guid && (vg_link_isGuidHash(guid) || !strcmp(guid, "bot"))) ? guid : "-";
+	t = (team && (!strcmp(team, "axis") || !strcmp(team, "allies"))) ? team : "spectator";
+	num[0] = (char)(clientNum >= 10 ? '0' + clientNum / 10 : '0' + clientNum);
+	num[1] = (char)(clientNum >= 10 ? '0' + clientNum % 10 : '\0');
+	num[2] = '\0';
+	need   = strlen("client=") + strlen(num) + strlen(" guid=") + strlen(g) + strlen(" team=") + strlen(t);
+	if (need + 1 > (size_t)size)
+	{
+		return -1;   /* never write half a line */
+	}
+	/* C90 has no snprintf; the length check above makes these safe. */
+	strcpy(out, "client=");
+	strcat(out, num);
+	strcat(out, " guid=");
+	strcat(out, g);
+	strcat(out, " team=");
+	strcat(out, t);
+	return (int)need;
 }

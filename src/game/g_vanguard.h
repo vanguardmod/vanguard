@@ -630,6 +630,16 @@ void vg_Link_Init(int levelTime);
 void vg_Link_Frame(int levelTime);
 
 /**
+ * @brief Write the games.log line `VG_Player: client=<n> guid=<hash|bot|->
+ *        team=<axis|allies|spectator>` for one connected client (contract
+ *        in g_vg_link_core.h). Called from ClientBegin; vg_Link_Frame
+ *        also writes it for every client at the start of the
+ *        intermission. Lets stats shippers tie a client slot to the
+ *        website's players.guid without the raw cl_guid.
+ */
+void vg_Link_LogPlayer(struct gentity_s *ent);
+
+/**
  * @brief Handler of the client command `vg_link CODE` (aCommandInfo
  *        table in g_cmds_ext.c, hence the table's signature).
  */

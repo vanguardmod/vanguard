@@ -15,8 +15,10 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 > mod's own database `vg_progress.db` (new cvar `vg_progressdb`), and
 > admins can run **Lua scripts** (`lua_modules`). Fun servers show the
 > **dog tags** in the scoreboard ("Tags"), the +stats panel and a new
-> "Soul Collector" award, with a stats block in `games.log`, and
-> engineers get **trip mines** (`vg_fun_tripmines`, also
+> "Soul Collector" award, with a stats block in `games.log`; every
+> server logs a `VG_Player` line with each player's GUID hash (never the
+> raw GUID) for stats tools; and on fun servers engineers get
+> **trip mines** (`vg_fun_tripmines`, also
 > `!insanity tripmines`). Polish: a re-laid-out credits page, the
 > `!insanity` and `!war` messages in the player's language, a correct
 > KICK tooltip in the FUN panel. **Config:** `g_prestige` (1) and
@@ -47,6 +49,9 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 - **Hundemarken in der Statistik (Fun-Modus):** neue Scoreboard-Spalte
   „Marken“, eine Zeile „Hundemarken / Verhindert“ in +stats, die
   Auszeichnung „Seelensammler“ und ein Statistikblock in `games.log`.
+- **Statistik-Zeile für alle Server:** `games.log` bekommt pro Spieler
+  eine Zeile `VG_Player` mit dem GUID-Hash (nie die echte GUID, nie die
+  IP), damit Statistik-Tools auch Cup-Matches den Spielern zuordnen.
 - **Stolperdraht-Minen (Fun-Modus, `vg_fun_tripmines`):** Pioniere
   bringen eine Mine an der Wand an, ein Draht spannt sich über den
   Gang, Gegner lösen sie aus; Besitzer und gegnerische Pioniere
@@ -78,6 +83,17 @@ stays stock. Details in `docs/VG_FUN_MODE.md` ("Dog tags in the stats").
   (`VG_DogTag: stats client=… collected=… denied=… guid=… mode=fun
   name=…` plus `VG_DogTag: stats end players=N`) for stats tools; the
   website's fun leaderboard can list dog tags from it.
+
+### Player GUID hashes in games.log
+
+- **games.log:** new line `VG_Player: client=<n> guid=<hash|bot|->
+  team=<axis|allies|spectator>` at every ClientBegin and for every
+  player at the start of the intermission, in cup and fun mode. `guid`
+  is the same SHA-256 hash `/vg_link` and WolfGuard use (never the raw
+  cl_guid, never an IP). Stats tools such as the server-tools
+  `stats-shipper` use it to put cup matches and fun matches without dog
+  tags on the vanguardmod.com leaderboards. Details in
+  `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
 
 ### XP save, prestige, skill rating and Lua scripts
 

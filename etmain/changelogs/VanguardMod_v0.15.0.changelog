@@ -8,14 +8,15 @@ release modules finally carry ^7SQLite and Lua^9 on every platform: ^7XP save^9
 own database ^8vg_progress.db^9 (new cvar ^8vg_progressdb^9), and admins can run ^7Lua
 ^7scripts^9 (^8lua_modules^9). Fun servers show the ^7dog tags^9 in the scoreboard ("Tags"),
 the +stats panel and a new "Soul Collector" award, with a stats block in
-^8games.log^9, and engineers get ^7trip mines^9 (^8vg_fun_tripmines^9, also ^8!insanity
-^8tripmines^9). Polish: a re-laid-out credits page, the ^8!insanity^9 and ^8!war^9 messages
-in the player's language, a correct KICK tooltip in the FUN panel. ^7Config:^9
-^8g_prestige^9 (1) and ^8g_skillRating^9 (2) are on by default as in ETLegacy and now
-really work - set them to 0 if your server should not track them; XP save stays
-off until you set ^8g_xpSaver^9 (bit 4 keeps XP across maps). All fun features stay
-off by default and are ignored on cup servers. The bundled manual is v0.11.0
-(English and German).
+^8games.log^9; every server logs a ^8VG_Player^9 line with each player's GUID hash
+(never the raw GUID) for stats tools; and on fun servers engineers get ^7trip
+^7mines^9 (^8vg_fun_tripmines^9, also ^8!insanity tripmines^9). Polish: a re-laid-out
+credits page, the ^8!insanity^9 and ^8!war^9 messages in the player's language, a
+correct KICK tooltip in the FUN panel. ^7Config:^9 ^8g_prestige^9 (1) and ^8g_skillRating^9
+(2) are on by default as in ETLegacy and now really work - set them to 0 if your
+server should not track them; XP save stays off until you set ^8g_xpSaver^9 (bit 4
+keeps XP across maps). All fun features stay off by default and are ignored on
+cup servers. The bundled manual is v0.11.0 (English and German).
 
 ^3Deutsch (Kurzfassung)
 
@@ -36,6 +37,10 @@ off by default and are ignored on cup servers. The bundled manual is v0.11.0
 * ^7Hundemarken in der Statistik (Fun-Modus):^9 neue Scoreboard-Spalte "Marken",
   eine Zeile "Hundemarken / Verhindert" in +stats, die Auszeichnung
   "Seelensammler" und ein Statistikblock in ^8games.log^9.
+
+* ^7Statistik-Zeile fuer alle Server:^9 ^8games.log^9 bekommt pro Spieler eine Zeile
+  ^8VG_Player^9 mit dem GUID-Hash (nie die echte GUID, nie die IP), damit
+  Statistik-Tools auch Cup-Matches den Spielern zuordnen.
 
 * ^7Stolperdraht-Minen (Fun-Modus, ^8vg_fun_tripmines^7):^9 Pioniere bringen eine Mine
   an der Wand an, ein Draht spannt sich ueber den Gang, Gegner loesen sie aus;
@@ -69,6 +74,16 @@ Details in ^8docs/VG_FUN_MODE.md^9 ("Dog tags in the stats").
   ^8collected=... denied=... guid=... mode=fun name=...^9 plus ^8VG_DogTag: stats end
   ^8players=N^9) for stats tools; the website's fun leaderboard can list dog tags
   from it.
+
+^3Player GUID hashes in games.log
+
+* ^7games.log:^9 new line ^8VG_Player: client=<n> guid=<hash|bot|->
+  ^8team=<axis|allies|spectator>^9 at every ClientBegin and for every player at the
+  start of the intermission, in cup and fun mode. ^8guid^9 is the same SHA-256 hash
+  ^8/vg_link^9 and WolfGuard use (never the raw cl_guid, never an IP). Stats tools
+  such as the server-tools ^8stats-shipper^9 use it to put cup matches and fun
+  matches without dog tags on the vanguardmod.com leaderboards. Details in
+  ^8docs/VG_FUN_MODE.md^9 ("Player GUID hashes in games.log").
 
 ^3XP save, prestige, skill rating and Lua scripts
 

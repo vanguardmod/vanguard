@@ -2980,6 +2980,10 @@ void ClientBegin(int clientNum)
 	}
 
 	G_LogPrintf("ClientBegin: %i\n", clientNum);
+	/* VanguardMod: GUID hash of this slot for stats shippers (contract
+	 * in g_vg_link_core.h); ClientBegin also runs on every team change,
+	 * so the team in the line stays current. */
+	vg_Link_LogPlayer(ent);
 
 	// Check for maxlives enforcement
 	if (g_gametype.integer != GT_WOLF_LMS)

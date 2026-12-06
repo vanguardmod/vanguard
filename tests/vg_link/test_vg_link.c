@@ -223,12 +223,63 @@ static void testTable(void)
 	check(vg_Link_TableExpire(&t, 1 << 30) == 1 && t.n == 0, "expire: all gone");
 }
 
+/* VG_Player games.log line (stats shippers): exact format, whitelisted
+ * fields, and the same guid decision as the dog-tag stats block. The
+ * format strings here ARE the contract the server-tools stats-shipper
+ * parses - change them only together with the shipper and the docs. */
+static void testPlayerLine(void)
+{
+	char g[VG_LINK_G_LEN + 1];
+	char line[VG_LINK_PLAYERLINE_MAX];
+	char want[VG_LINK_PLAYERLINE_MAX];
+
+	/* guid field: bot wins over everything, a valid cl_guid is hashed
+	 * with the contract function, anything else is "-". */
+	vg_Link_PlayerGuidField(1, vectors[0].guid, g);
+	checkStr(g, "bot", "player: bot -> bot");
+	vg_Link_PlayerGuidField(0, vectors[0].guid, g);
+	checkStr(g, vectors[0].g, "player: valid cl_guid -> guid_sha256 vector");
+	vg_Link_PlayerGuidField(0, "NO_GUID", g);
+	checkStr(g, "-", "player: invalid cl_guid -> -");
+	vg_Link_PlayerGuidField(0, NULL, g);
+	checkStr(g, "-", "player: NULL cl_guid -> -");
+
+	check(vg_Link_FormatPlayerLine(line, sizeof(line), 3, vectors[0].g, "axis") > 0, "player: line written");
+	sprintf(want, "client=3 guid=%s team=axis", vectors[0].g);
+	checkStr(line, want, "player: exact format (hash, axis)");
+
+	vg_Link_FormatPlayerLine(line, sizeof(line), 63, "bot", "allies");
+	checkStr(line, "client=63 guid=bot team=allies", "player: bot on allies, slot 63");
+	vg_Link_FormatPlayerLine(line, sizeof(line), 0, "-", "spectator");
+	checkStr(line, "client=0 guid=- team=spectator", "player: no guid, spectator");
+
+	/* Whitelist: forged/odd values never pass through. */
+	vg_Link_FormatPlayerLine(line, sizeof(line), 5, "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF", "red");
+	checkStr(line, "client=5 guid=- team=spectator", "player: upper-case hash and unknown team replaced");
+	vg_Link_FormatPlayerLine(line, sizeof(line), 5, "0123456789abcdef0123456789abcdef", NULL);
+	checkStr(line, "client=5 guid=- team=spectator", "player: raw 32-char cl_guid never written");
+	vg_Link_FormatPlayerLine(line, sizeof(line), 5, "bot team=axis", "axis");
+	checkStr(line, "client=5 guid=- team=axis", "player: injected text replaced");
+
+	/* Bounds: impossible slot or a too small buffer -> empty, -1. */
+	check(vg_Link_FormatPlayerLine(line, sizeof(line), 64, "bot", "axis") == -1 && line[0] == '\0',
+	      "player: slot 64 refused");
+	check(vg_Link_FormatPlayerLine(line, sizeof(line), -1, "bot", "axis") == -1 && line[0] == '\0',
+	      "player: negative slot refused");
+	check(vg_Link_FormatPlayerLine(line, 20, 1, vectors[0].g, "axis") == -1 && line[0] == '\0',
+	      "player: never half a line");
+	/* Longest possible line fits the documented maximum. */
+	check(vg_Link_FormatPlayerLine(line, sizeof(line), 63, vectors[0].g, "spectator") == 94,
+	      "player: longest line is 94 chars");
+}
+
 int main(void)
 {
 	testVectors();
 	testNormalize();
 	testGuid();
 	testTable();
+	testPlayerLine();
 	printf("test_vg_link: %d passed, %d failed\n", s_passed, s_failed);
 	return s_failed ? 1 : 0;
 }

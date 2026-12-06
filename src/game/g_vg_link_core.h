@@ -155,4 +155,42 @@ int vg_Link_TableFormat(const vg_link_table_t *t, char *out, int size);
  */
 int vg_Link_TableParse(vg_link_table_t *t, const char *value, int now, int lifetimeMs);
 
+/* ---- games.log player line (stats shippers, VanguardMod v0.15.0) ----
+ *
+ * Contract (docs/VG_FUN_MODE.md "Player GUID hashes in games.log",
+ * parsed by the server-tools stats-shipper):
+ *
+ *   VG_Player: client=<n> guid=<64 lower-hex|bot|-> team=<axis|allies|spectator>
+ *
+ * Why: until now games.log carried a GUID hash only inside the dog-tag
+ * stats block (fun mode with vg_fun_dogtags 1), so a stats shipper could
+ * not tie cup matches or other fun matches to the players.guid of the
+ * website. The value is the same guid_sha256 /vg_link, WolfGuard and the
+ * dog-tag block report - never the raw cl_guid, never an IP. Written at
+ * ClientBegin (map start, team change, late join) and once per client
+ * at the start of the intermission (a full roster even when the shipper
+ * started mid-map). */
+
+/* Longest line: "client=" + 2 digits + " guid=" + 64 + " team=" +
+ * "spectator" = 7 + 2 + 6 + 64 + 6 + 9 = 94 chars; 128 leaves slack. */
+#define VG_LINK_PLAYERLINE_MAX 128
+
+/**
+ * @brief The guid field of a VG_Player line: "bot" for a bot, the
+ *        guid_sha256 for a valid cl_guid (vg_Link_GuidValid), else "-".
+ * @param out receives the field; VG_LINK_G_LEN + 1 always suffices
+ */
+void vg_Link_PlayerGuidField(int isBot, const char *clGuid, char out[VG_LINK_G_LEN + 1]);
+
+/**
+ * @brief Format the VG_Player line WITHOUT the "VG_Player: " tag and the
+ *        newline (the caller adds both via G_LogPrintf). Anything that
+ *        does not fit the contract is replaced, never passed through:
+ *        a guid that is not 64 lower-hex/"bot"/"-" becomes "-", a team
+ *        other than axis/allies becomes "spectator", a client number
+ *        outside 0..63 makes the line empty.
+ * @return length written, or -1 when nothing was written (out is "")
+ */
+int vg_Link_FormatPlayerLine(char *out, int size, int clientNum, const char *guid, const char *team);
+
 #endif /* VANGUARD_GAME_G_VG_LINK_CORE_H */
