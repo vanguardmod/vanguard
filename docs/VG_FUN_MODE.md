@@ -76,6 +76,19 @@ VG_Player: client=<n> guid=<64 lower-hex|bot|-> team=<axis|allies|spectator>
   `tests/vg_link/test_vg_link.c`): anything else becomes `-` /
   `spectator`, a slot outside 0..63 writes nothing.
 
+Right after the intermission roster one result line follows:
+
+```
+VG_Match: winner=<axis|allies|draw>
+```
+
+It is the winner the debriefing shows (`CS_MULTI_MAPWINNER`, set by
+the map script; never guessed from scores). `draw` = no winner set.
+Why: games.log names the winner only for some exits (LMS, surrender);
+an objective map ending with `Timelimit hit.` or `Wolf EndRound.` did
+not log it, so the website could not count wins. Mapping:
+`vg_Link_WinnerName` (unit-tested in `tests/vg_link`).
+
 ## WolfGuard universality
 
 WolfGuard anti-cheat is active on **both** modes. Fun-mode is for

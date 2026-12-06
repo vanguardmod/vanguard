@@ -193,4 +193,20 @@ void vg_Link_PlayerGuidField(int isBot, const char *clGuid, char out[VG_LINK_G_L
  */
 int vg_Link_FormatPlayerLine(char *out, int size, int clientNum, const char *guid, const char *team);
 
+/* ---- games.log match result line (stats shippers) ----
+ *
+ *   VG_Match: winner=<axis|allies|draw>
+ *
+ * Written once at the start of the intermission, right after the
+ * VG_Player roster. Why: games.log names the winner only for some exits
+ * (LMS, surrender); an objective map that ends with "Timelimit hit." or
+ * "Wolf EndRound." leaves it to CS_MULTI_MAPWINNER, which a log reader
+ * cannot see. Without it the website's "wins" stay 0. */
+
+/**
+ * @brief Name of a CS_MULTI_MAPWINNER "w" value: 0 = "axis",
+ *        1 = "allies", anything else (-1 = no winner set) = "draw".
+ */
+const char *vg_Link_WinnerName(int w);
+
 #endif /* VANGUARD_GAME_G_VG_LINK_CORE_H */
