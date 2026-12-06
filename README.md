@@ -38,13 +38,31 @@ Website: <https://vanguardmod.com>
      into this GPL repo. Keep them current: after a release that changes
      one of these screens, swap in the new media file (file names and
      versions: the folder INDEX.md files in the media repo). State of
-     2026-12-06: every screen below matches the v0.15.0 release (dog tag
-     models since v0.14.0). -->
+     2026-12-06: every screen below matches the v0.16.0 release (dog tag
+     models since v0.14.0), except the trip mine shots on the wall / in
+     the hand: they were taken before the owner's trip mine models landed
+     (vanguard#122) and still show the landmine stand-in; the media repo
+     re-shoots them under the same file names, so these links pick the new
+     shots up by themselves. menus-adminbanners-en.png is left out on
+     purpose: its test banner file still lists an old discord.gg invite
+     (the mod links https://vanguardmod.com/discord since v0.16.0). -->
 
 <table>
 <tr>
 <td width="50%"><a href="https://github.com/vanguardmod/media/blob/main/menus/menus-controls-vanguardmod-en.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/menus/menus-controls-vanguardmod-en.png" alt="Options, Controls, VanguardMod: the key bindings page for the mod's own commands"></a><br>Key bindings for every mod command (Options → Controls → VANGUARDMOD)</td>
 <td width="50%"><a href="https://github.com/vanguardmod/media/blob/main/progress/progress-skill-rating.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/progress/progress-skill-rating.png" alt="Scoreboard in the Skill Rating view with win probability and map bias"></a><br>Skill rating in the scoreboard (double-TAB switches to the Prestige view)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vanguardmod/media/blob/main/gifs/fun-modes-hns-release.gif"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/gifs/fun-modes-hns-release.gif" alt="Hide 'n Seek: the seeker's blindfold lifts and the seek phase starts"></a><br>Hide 'n Seek (fun mode, v0.16.0): the seekers' blindfold lifts</td>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-hns-radar-ping.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-hns-radar-ping.png" alt="Hide 'n Seek: radar pings of the hiders after a taunt"></a><br>Hide 'n Seek: radar ping of the hiders after a taunt</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vanguardmod/media/blob/main/banners/banners-positions-en.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/banners/banners-positions-en.png" alt="Server banners at the top, as a popup, as a centre print and in the chat"></a><br>Server banners (v0.16.0): top, popup, centre and chat at once</td>
+<td><a href="https://github.com/vanguardmod/media/blob/main/menus/menus-adminlevels-en.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/menus/menus-adminlevels-en.png" alt="Admin menu, LEVELS page: the in-game level editor with the rights of level 5"></a><br>In-game level editor (admin menu → LEVELS, `!level`)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-hns-round-end.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-hns-round-end.png" alt="Hide 'n Seek round end: THE HIDERS WIN with the survivor count"></a><br>Hide 'n Seek: round end, XP for every hider who survived</td>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-trip-mine-limbo.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-trip-mine-limbo.png" alt="Engineer limbo weapon card with the + TRIP MINE tag"></a><br>Trip mines are engineer only since v0.16.0: "+ TRIP MINE" tag in the limbo menu</td>
 </tr>
 <tr>
 <td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-trip-mine.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-trip-mine.png" alt="Trip mines mounted on a corridor wall with Axis (red) and Allied (blue) wires"></a><br>Trip mines (fun mode): the mine on the wall with Axis and Allied wire</td>
@@ -510,5 +528,6 @@ Credits for the projects VanguardMod builds on and the ideas that
 inspired it: [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md). VanguardMod's
 own artwork (dog tag models, clip models, poison vignette: wahke) is
 listed there and in the in-game credits menu. The third-party trip
-mine wire and icon files (v0.15.0) are listed in ACKNOWLEDGEMENTS.md
-and NOTICE; their source / author is still to be supplied by the owner.
+mine files (wire and selection icon since v0.15.0, the mine models and
+their texture since v0.16.0) are listed in ACKNOWLEDGEMENTS.md and
+NOTICE; their source / author is still to be supplied by the owner.
