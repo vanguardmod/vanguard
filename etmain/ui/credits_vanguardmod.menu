@@ -180,10 +180,11 @@ menuDef {
 
 	LABELWHITE( 6, 218, WINDOW_WIDTH-12, 10, _("vanguardmod.com (coming soon)"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 	LABELWHITE( 6, 228, WINDOW_WIDTH-12, 10, "github.com/vanguardmod/vanguard", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	/* VANGUARD: same invite as the main-menu "JOIN OUR DISCORD" button
-	 * (main.menu); both changed together to pQP5MJr4ca in v0.16.0 so
-	 * the credits never show a different server than the button opens. */
-	LABELWHITE( 6, 238, WINDOW_WIDTH-12, 10, "Discord: discord.gg/pQP5MJr4ca", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	/* VANGUARD: same target as the main-menu "JOIN OUR DISCORD" button
+	 * (main.menu): the website's stable /discord redirect, which always
+	 * leads to the current invite, so this text never goes stale when
+	 * the invite changes (v0.16.0; no raw invite code in the pk3). */
+	LABELWHITE( 6, 238, WINDOW_WIDTH-12, 10, "Discord: vanguardmod.com/discord", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // BUILT ON //
 	itemDef {
