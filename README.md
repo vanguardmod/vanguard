@@ -112,6 +112,7 @@ features (all off / at cup values unless `vg_fun 1`):
 | Killer cam (view follows your killer after death, `cg_vgKillerCam 0` opts out) | `vg_fun_killercam`, `_time` | v0.14.0 |
 | Venom rotary gun (available only once its weapon assets are installed; the mod does not ship them yet) | `vg_fun_venom`, `_spinup`, `_spindown`, `_firerate`, `_damage`, `_spread`, `_clip`, `_ammo`, `_heat`, `_heat_time`, `_heat_recovery`, `_cooldown` | v0.14.0 |
 | Trip mines: engineers mount a mine on a wall, a wire spans the corridor, enemies set it off; owner / enemy engineers defuse with pliers; stock W:ET stand-ins for every asset not yet delivered | `vg_fun_tripmines`, `_classes`, `_arm`, `_wire`, `_damage`, `_radius`, `_delay`, `_per_player`, `_per_team`, `_wire_visible`, `_charge` | v0.15.0 |
+| Hide 'n Seek: rounds of hiding (seekers frozen and blind, the server does not even send them the hiders) and seeking; found hiders join the seekers; taunts (sound / radar ping) against camping; XP and `VG_HnS` log lines; Omni-bots seek; `!hns on\|off\|restart` | `vg_fun_hns`, `_hidetime`, `_seektime`, `_seekers`, `_infect`, `_blind`, `_taunt`, `_bots`, ... (29 cvars, see `docs/VG_FUN_MODE.md`) | v0.16.0 (unreleased) |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
@@ -276,7 +277,9 @@ Since v0.14.0: `!bot` (Omni-bot control: add / kick bots, min / max
 bots, difficulty, team balance, humans vs bots) and a **BOTS ...**
 panel in the admin menu, behind the permission `bot` (letter `I`, by
 default only levels 4 and 5), and `!war` / `!insanity` for fun servers
-(permissions `war` / `X` and `insanity` / `N`, by default only `*`).
+(permissions `war` / `X` and `insanity` / `N`, by default only `*`);
+since v0.16.0 (unreleased) also `!hns` for Hide 'n Seek (permission
+`insanity`).
 Players are identified by `guid_sha256` (never the raw GUID); an admin
 can only act on lower levels; ambiguous names are refused, slot numbers
 are exact. First admin: `vg_admin_setlevel <slot> 5` from the server

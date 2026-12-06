@@ -5,6 +5,30 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Hide 'n Seek (fun mode)
+
+- **Hide 'n Seek** (`vg_fun_hns 1`, also `!hns on` and `!insanity hns`,
+  German "Verstecken"), as the community asked: one team hides with a
+  knife and a little more speed while the seekers are **frozen and
+  blind** (black screen, and the server does not even send them the
+  hiders), then the seekers hunt. A found hider joins the seekers
+  (infection, `vg_fun_hns_infect`) or waits for the next round. The
+  seekers win when every hider is found, the hiders when the seek time
+  runs out; the next round starts by itself, the seeking team alternates.
+  Pick mode (`vg_fun_hns_seekers N`, rotating) or team mode (0).
+  Countdown and status line at the top, a big round banner, the stock
+  announcer, and **taunts** against camping (a rooster at the hider and /
+  or a radar ping for the seekers). XP for finds, survived time and
+  round wins; `VG_HnS:` lines in `games.log` for stats tools.
+- **Bots:** Omni-bots always seek by default (`vg_fun_hns_bots 1`), can be
+  kicked while the mode runs (0, Omni-bot's settings are restored after)
+  or play both roles (2).
+- Objectives cannot end the map while it runs; the timelimit or
+  `vg_fun_hns_maxrounds` does, the team with more round wins wins the
+  map. Switching it off restores the teams; no other cvar is touched.
+  FUN panel button **HIDE+SEEK**, `!hns restart`, map settings,
+  29 cvars: `docs/VG_FUN_MODE.md` ("Hide 'n Seek (v0.16.0)").
+
 ### FastDL upload on hosts with a broken SFTP subsystem
 
 - **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").

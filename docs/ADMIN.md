@@ -137,7 +137,7 @@ to letter strings (key `letters`, see below).
 | `burn` | `U` | `!burn` (v0.13.0, fun mode only) |
 | `lol` | `D` | `!lol` (v0.13.0, fun mode only) |
 | `war` | `X` | `!war` (v0.14.0, fun mode only, see [Weapon wars and insanity switches](#weapon-wars-and-insanity-switches-v0140)) |
-| `insanity` | `N` | `!insanity` (v0.14.0, fun mode only) |
+| `insanity` | `N` | `!insanity` (v0.14.0, fun mode only); `!hns` (v0.16.0, see [Hide 'n Seek](#hide-n-seek-hns-v0160)) |
 
 | `bot` | `I` | `!bot` (v0.14.0, Omni-bot control, see [Bot control](#bot-control-v0140)) |
 | `immune` | `!` | cannot be targeted by anyone but the console |
@@ -388,6 +388,18 @@ show the current state.
   command word; the log keeps the command word.
 - Modes, switch names and what each one sets: `docs/VG_FUN_MODE.md`,
   section "Weapon wars, cameras, `!war` and `!insanity` (v0.14.0)".
+
+## Hide 'n Seek: `!hns` (v0.16.0)
+
+`!hns` shows the state of the fun mode Hide 'n Seek (switch, round,
+phase, time left, seeking team, hiders left, round wins). `!hns on|off`
+switches it (`vg_fun_hns`; exactly like `!insanity hns 1/0`, same
+permission `insanity`, same gates and announcement), `!hns restart`
+cancels the running round (logged as aborted, e.g. when a hider is stuck
+in a wall) and the next one starts after the short pause. Not in Last
+Man Standing. The FUN panel has a **HIDE+SEEK** button in the weapon-war
+row. Rules, settings, bots and log lines: `docs/VG_FUN_MODE.md`, section
+"Hide 'n Seek (v0.16.0)".
 
 ## Bot control (v0.14.0)
 
