@@ -18,6 +18,7 @@
 #include "bg_vg_tripmine.h"
 
 #include <stddef.h>   /* NULL */
+#include <math.h>     /* sqrt: the orientation helpers normalise vectors */
 
 /* ------------------------------------------------------------------ */
 /* Settings                                                           */
@@ -207,6 +208,170 @@ int vg_TM_Remaining(int playerCount, int teamCount, int perPlayer, int perTeam)
 	/* Negative when an admin lowered a limit below the mines already on
 	 * the map (they stay until used / defused): nothing left, not -2. */
 	return left > 0 ? left : 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Orientation                                                        */
+/* ------------------------------------------------------------------ */
+
+/* Below this length the projected "up" reference is treated as zero:
+ * the normal is then (nearly) vertical, i.e. floor or ceiling, and world
+ * +X is used instead. 0.01 = the normal within ~0.6 deg of vertical;
+ * well past any surface the game lets you build on, and far from
+ * float noise for real walls and slopes. */
+#define VG_TM_REF_EPS 0.01f
+
+/**
+ * @brief Normalise v in place; returns its old length (0 = left as is).
+ */
+static float vg_TM_Normalize(float v[3])
+{
+	float len = (float)sqrt((double)(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+
+	if (len > 0.f)
+	{
+		v[0] /= len;
+		v[1] /= len;
+		v[2] /= len;
+	}
+	return len;
+}
+
+int vg_TM_AxisFromNormal(const float normal[3], float axis[3][3])
+{
+	float n[3], ref[3], up[3], d;
+	int   k;
+
+	n[0] = normal[0];
+	n[1] = normal[1];
+	n[2] = normal[2];
+	if (vg_TM_Normalize(n) == 0.f)
+	{
+		return 0;
+	}
+
+	/* "Up along the surface" = world up minus its part along the normal
+	 * (Gram-Schmidt). Why not vectoangles + AnglesToAxis like before:
+	 * that gives the same frame on walls, but on a ceiling or floor its
+	 * yaw is whatever atan2(0,0) returns, and the stand-in model needed
+	 * a different branch anyway; one explicit formula is the same on
+	 * both sides (qagame emitter, cgame drawing) and unit-testable. */
+	ref[0] = 0.f;
+	ref[1] = 0.f;
+	ref[2] = 1.f;
+	d      = n[2];
+	for (k = 0; k < 3; k++)
+	{
+		up[k] = ref[k] - d * n[k];
+	}
+	if (vg_TM_Normalize(up) < VG_TM_REF_EPS)
+	{
+		/* Floor or ceiling: world up IS the normal (or its opposite).
+		 * Project world +X instead; any fixed choice works, a fixed one
+		 * keeps every client's picture identical. */
+		ref[0] = 1.f;
+		ref[2] = 0.f;
+		d      = n[0];
+		for (k = 0; k < 3; k++)
+		{
+			up[k] = ref[k] - d * n[k];
+		}
+		vg_TM_Normalize(up);
+	}
+
+	for (k = 0; k < 3; k++)
+	{
+		axis[0][k] = n[k];
+		axis[2][k] = up[k];
+	}
+	/* axis[1] = axis[2] x axis[0]: makes axis[0] x axis[1] = axis[2]
+	 * (right-handed, like AnglesToAxis: forward, left, up). Both are
+	 * unit and perpendicular, so the product is unit already. */
+	axis[1][0] = up[1] * n[2] - up[2] * n[1];
+	axis[1][1] = up[2] * n[0] - up[0] * n[2];
+	axis[1][2] = up[0] * n[1] - up[1] * n[0];
+	return 1;
+}
+
+void vg_TM_LocalToWorld(const float origin[3], float axis[3][3], const float local[3], float out[3])
+{
+	int k;
+
+	for (k = 0; k < 3; k++)
+	{
+		out[k] = origin[k] + local[0] * axis[0][k] + local[1] * axis[1][k] + local[2] * axis[2][k];
+	}
+}
+
+int vg_TM_Emitter(const float origin[3], const float normal[3], float out[3])
+{
+	float axis[3][3];
+	float local[3];
+
+	if (!vg_TM_AxisFromNormal(normal, axis))
+	{
+		out[0] = origin[0];
+		out[1] = origin[1];
+		out[2] = origin[2];
+		return 0;
+	}
+	local[0] = VG_TM_EMIT_X;
+	local[1] = VG_TM_EMIT_Y;
+	local[2] = VG_TM_EMIT_Z;
+	vg_TM_LocalToWorld(origin, axis, local, out);
+	return 1;
+}
+
+void vg_TM_Bounds(const float normal[3], float mins[3], float maxs[3])
+{
+	float axis[3][3];
+	int   k;
+
+	if (!vg_TM_AxisFromNormal(normal, axis))
+	{
+		for (k = 0; k < 3; k++)
+		{
+			mins[k] = -VG_TM_MODEL_RADIUS;
+			maxs[k] = VG_TM_MODEL_RADIUS;
+		}
+		return;
+	}
+	/* Box of a turned box: per world axis, the centre plus the sum of
+	 * the half extents times |axis component|. Model box centre is at
+	 * x = DEPTH/2 (base on the surface), half extents DEPTH/2, R, R. */
+	for (k = 0; k < 3; k++)
+	{
+		float c = axis[0][k] * (VG_TM_MODEL_DEPTH * .5f);
+		float h = (float)fabs((double)axis[0][k]) * (VG_TM_MODEL_DEPTH * .5f)
+		          + (float)fabs((double)axis[1][k]) * VG_TM_MODEL_RADIUS
+		          + (float)fabs((double)axis[2][k]) * VG_TM_MODEL_RADIUS;
+
+		mins[k] = c - h;
+		maxs[k] = c + h;
+	}
+}
+
+void vg_TM_WireEnd(const float start[3], const float normal[3], const float serverEnd[3], float out[3])
+{
+	float n[3], dist;
+	int   k;
+
+	n[0] = normal[0];
+	n[1] = normal[1];
+	n[2] = normal[2];
+	if (vg_TM_Normalize(n) == 0.f)
+	{
+		out[0] = serverEnd[0];
+		out[1] = serverEnd[1];
+		out[2] = serverEnd[2];
+		return;
+	}
+	/* Distance from start to the end plane, measured along the normal. */
+	dist = (serverEnd[0] - start[0]) * n[0] + (serverEnd[1] - start[1]) * n[1] + (serverEnd[2] - start[2]) * n[2];
+	for (k = 0; k < 3; k++)
+	{
+		out[k] = start[k] + dist * n[k];
+	}
 }
 
 /* ------------------------------------------------------------------ */

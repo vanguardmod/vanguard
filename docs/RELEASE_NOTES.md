@@ -72,6 +72,15 @@ Details in `docs/VG_FUN_MODE.md` ("Trip mines").
   servers with trip mines off or during a weapon war.
 - **HUD count:** like the landmine, the HUD shows a number next to the
   trip mine icon: how many more mines you may place right now.
+- **Mines sit straight on the wall (fix):** a placed trip mine lay on
+  its side, half inside the wall, at a random tilt, and the wire left
+  from the middle of its body. The mine now stands on the wall with its
+  base flush and its fuse pointing out along the wall's normal (also on
+  slanted walls), the fuse lever up, and the wire leaves from the fuse.
+  The server traces the wire from that same point, so the wire you see
+  is exactly the wire that triggers; the mine's box for the pliers now
+  covers the whole visible mine. Cause: the stand-in landmine model's
+  axis is its local +X, but it was drawn with +Z out of the wall.
 
 ### Newest pk3 always wins, no more drops after long downloads
 
