@@ -221,4 +221,28 @@ qboolean vg_Admin_ReportAllowed(int slot);
  */
 void vg_Admin_FormatDate(int t, char *out, int size);
 
+/* -------- v0.14.0 !bot, implemented in g_vg_admin_bot.c -------- */
+
+/** @brief The !bot command handler (entry in vg_admin_modCmds). */
+void vg_admin_cmdBot(vg_admin_ctx_t *ctx);
+
+/**
+ * @brief Send "vgadm_bot ..." (the BOTS panel's state, see
+ *        bg_vg_admin_proto.h) to one admin. Called by vg_Admin_SendPerms.
+ */
+void vg_AdminBot_SendState(int slot);
+
+/**
+ * @brief Poll Omni-bot's settings (every 2 s, sooner after a change)
+ *        and push changed state to the admins with the bot permission.
+ *        Called every frame by vg_Admin_Frame while vg_admin is on.
+ */
+void vg_AdminBot_Frame(int levelTime);
+
+/**
+ * @brief Omni-bot's answer to the state query, from the print hook of
+ *        etbot/g_etbot_interface.cpp (declared again there, C linkage).
+ */
+void vg_AdminBot_OnState(const char *text);
+
 #endif /* VANGUARD_GAME_G_VG_ADMIN_LOCAL_H */

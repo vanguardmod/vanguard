@@ -1666,3 +1666,300 @@ msgstr "Spaßbefehle für den ausgewählten Spieler: Ohrfeige, Schleudern, Hochs
 
 msgid "Fun commands: off on this server, or not allowed at your admin level"
 msgstr "Spaßbefehle: auf diesem Server aus oder auf deinem Admin-Level nicht erlaubt"
+
+# v0.14.0: !bot (Omni-bot control) - words that the server and the UI put
+# into the {n} / %s slots of the lines below.
+msgid "auto team"
+msgstr "Team automatisch"
+
+msgid "any class"
+msgstr "beliebige Klasse"
+
+msgid "soldier"
+msgstr "Soldat"
+
+msgid "medic"
+msgstr "Sanitäter"
+
+msgid "engineer"
+msgstr "Pionier"
+
+msgid "field ops"
+msgstr "Field Ops"
+
+msgid "covert ops"
+msgstr "Covert Ops"
+
+msgid "random"
+msgstr "zufällig"
+
+msgid "on"
+msgstr "an"
+
+msgid "^3!bot:^7 {1} bots (Axis {2}, Allies {3}), {4} human players, {5} slots"
+msgstr "^3!bot:^7 {1} Bots (Achse {2}, Alliierte {3}), {4} menschliche Spieler, {5} Slots"
+
+msgid "^3!bot:^7 Omni-bot settings not read yet - try again in a moment"
+msgstr "^3!bot:^7 Omni-bot-Einstellungen noch nicht gelesen - versuch es gleich noch einmal"
+
+msgid "^3!bot:^7 minbots {1}, maxbots {2}, difficulty {3}, move skill {4}"
+msgstr "^3!bot:^7 minbots {1}, maxbots {2}, Schwierigkeit {3}, Bewegungsgeschick {4}"
+
+msgid "^3!bot:^7 team balance {1}, humans vs bots: bots on {2}, {3} per human"
+msgstr "^3!bot:^7 Team-Ausgleich {1}, Menschen gegen Bots: Bots bei {2}, {3} pro Mensch"
+
+msgid "^3!bot:^7 team balance {1}, humans vs bots off"
+msgstr "^3!bot:^7 Team-Ausgleich {1}, Menschen gegen Bots aus"
+
+msgid "^3usage:^7 !bot [status]   !bot add [auto|axis|allies] [class]   !bot kick <bot>   !bot kickall"
+msgstr "^3Aufruf:^7 !bot [status]   !bot add [auto|axis|allies] [Klasse]   !bot kick <Bot>   !bot kickall"
+
+msgid "^3usage:^7 !bot minbots|maxbots <n|-1>   !bot difficulty <-1..6>   !bot moveskill <0..4>"
+msgstr "^3Aufruf:^7 !bot minbots|maxbots <n|-1>   !bot difficulty <-1..6>   !bot moveskill <0..4>"
+
+msgid "^3usage:^7 !bot balance <on|off>   !bot versus <axis|allies> [bots per human] | off"
+msgstr "^3Aufruf:^7 !bot balance <on|off>   !bot versus <axis|allies> [Bots pro Mensch] | off"
+
+msgid "^3!bot:^7 {1} is outside {2}..{3}, using {4}"
+msgstr "^3!bot:^7 {1} liegt außerhalb von {2}..{3}, nehme {4}"
+
+msgid "^3!bot:^7 unknown subcommand '{1}'"
+msgstr "^3!bot:^7 unbekannter Unterbefehl '{1}'"
+
+msgid "^3!bot:^7 that is not a number"
+msgstr "^3!bot:^7 das ist keine Zahl"
+
+msgid "^3!bot:^7 team must be auto, axis or allies"
+msgstr "^3!bot:^7 Team muss auto, axis oder allies sein"
+
+msgid "^3!bot:^7 class must be soldier, medic, engineer, fieldops, covertops or any"
+msgstr "^3!bot:^7 Klasse muss soldier, medic, engineer, fieldops, covertops oder any sein"
+
+msgid "^3!bot:^7 use on or off"
+msgstr "^3!bot:^7 nimm on oder off"
+
+msgid "^3!bot:^7 Omni-bot is not running on this server."
+msgstr "^3!bot:^7 Omni-bot läuft auf diesem Server nicht."
+
+msgid "^3!bot:^7 {1}^7 is not a bot - use !kick for players"
+msgstr "^3!bot:^7 {1}^7 ist kein Bot - für Spieler gibt es !kick"
+
+msgid "^3bot:^7 {1}^7 was kicked by {2}^7"
+msgstr "^3bot:^7 {1}^7 wurde von {2}^7 gekickt"
+
+msgid "^3!bot:^7 Omni-bot keeps the count at minbots/maxbots and may add another bot; lower maxbots to keep it down"
+msgstr "^3!bot:^7 Omni-bot hält die Anzahl bei minbots/maxbots und holt evtl. einen neuen Bot; senk maxbots, damit es weniger bleiben"
+
+msgid "^3!bot:^7 internal error, nothing was changed"
+msgstr "^3!bot:^7 interner Fehler, nichts wurde geändert"
+
+msgid "^3bot:^7 {1}^7 added a bot ({2}, {3})"
+msgstr "^3bot:^7 {1}^7 hat einen Bot dazugeholt ({2}, {3})"
+
+msgid "^3!bot:^7 maxbots is {1}: Omni-bot may remove the extra bot again - raise maxbots for more bots"
+msgstr "^3!bot:^7 maxbots ist {1}: Omni-bot entfernt den zusätzlichen Bot evtl. wieder - für mehr Bots maxbots erhöhen"
+
+msgid "^3bot:^7 all bots were kicked by {1}^7 (minbots and maxbots off)"
+msgstr "^3bot:^7 alle Bots wurden von {1}^7 gekickt (minbots und maxbots aus)"
+
+msgid "^3!bot:^7 minbots cannot be higher than maxbots ({1}): using {2} - raise maxbots first"
+msgstr "^3!bot:^7 minbots kann nicht über maxbots ({1}) liegen: nehme {2} - erst maxbots erhöhen"
+
+msgid "^3!bot:^7 maxbots cannot be lower than minbots ({1}): using {2} - lower minbots first"
+msgstr "^3!bot:^7 maxbots kann nicht unter minbots ({1}) liegen: nehme {2} - erst minbots senken"
+
+msgid "^3bot:^7 minbots switched off by {1}^7"
+msgstr "^3bot:^7 minbots von {1}^7 ausgeschaltet"
+
+msgid "^3bot:^7 minbots set to {1} by {2}^7"
+msgstr "^3bot:^7 minbots von {2}^7 auf {1} gesetzt"
+
+msgid "^3bot:^7 maxbots switched off by {1}^7"
+msgstr "^3bot:^7 maxbots von {1}^7 ausgeschaltet"
+
+msgid "^3bot:^7 maxbots set to {1} by {2}^7"
+msgstr "^3bot:^7 maxbots von {2}^7 auf {1} gesetzt"
+
+msgid "^3bot:^7 bot difficulty set to {1} by {2}^7"
+msgstr "^3bot:^7 Bot-Schwierigkeit von {2}^7 auf {1} gesetzt"
+
+msgid "^3bot:^7 bot move skill set to {1} by {2}^7"
+msgstr "^3bot:^7 Bot-Bewegungsgeschick von {2}^7 auf {1} gesetzt"
+
+msgid "^3bot:^7 bot team balance switched on by {1}^7"
+msgstr "^3bot:^7 Bot-Team-Ausgleich von {1}^7 eingeschaltet"
+
+msgid "^3bot:^7 bot team balance switched off by {1}^7"
+msgstr "^3bot:^7 Bot-Team-Ausgleich von {1}^7 ausgeschaltet"
+
+msgid "^3bot:^7 humans vs bots: bots on {1}, {2} per human (by {3}^7)"
+msgstr "^3bot:^7 Menschen gegen Bots: Bots bei {1}, {2} pro Mensch (von {3}^7)"
+
+msgid "^3!bot:^7 g_teamForceBalance is on: it can keep bots out of their team - set it to 0 for humans vs bots"
+msgstr "^3!bot:^7 g_teamForceBalance ist an und kann Bots aus ihrem Team halten - für Menschen gegen Bots auf 0 setzen"
+
+msgid "^3bot:^7 humans vs bots switched off by {1}^7"
+msgstr "^3bot:^7 Menschen gegen Bots von {1}^7 ausgeschaltet"
+
+msgid "Omni-bot control: show the bots, add or kick bots, set minbots, maxbots and difficulty"
+msgstr "Omni-bot-Steuerung: Bots anzeigen, Bots dazuholen oder kicken, minbots, maxbots und Schwierigkeit setzen"
+
+# Admin menu BOTS button; "^_" = hotkey letter, B in both languages.
+msgid "^_BOTS ..."
+msgstr "^_BOTS ..."
+
+msgid "Bot control: Omni-bot is off here, or not allowed at your level"
+msgstr "Bot-Steuerung: Omni-bot läuft hier nicht, oder nicht auf deinem Level"
+
+msgid "Omni-bot control: bot count, difficulty, add or kick bots (hotkey B)"
+msgstr "Omni-bot: Bot-Anzahl, Schwierigkeit, Bots holen oder kicken (Taste B)"
+
+msgid "Not available: Omni-bot is off here, or not allowed at your level"
+msgstr "Nicht verfügbar: Omni-bot läuft hier nicht, oder nicht auf deinem Level"
+
+# BOTS panel (vg_adminbots.menu). The "^_" letters are the hotkeys and
+# must stay unique within the panel: H = add, G = kick selected,
+# A = kick all (English: A, K, L).
+msgid "ADMIN BOTS"
+msgstr "ADMIN BOTS"
+
+msgid "ADD A BOT"
+msgstr "BOT DAZUHOLEN"
+
+msgid "Team / class:"
+msgstr "Team / Klasse:"
+
+msgid "Auto team"
+msgstr "Team automatisch"
+
+msgid "Team of the new bot - auto lets Omni-bot fill the smaller team"
+msgstr "Team des neuen Bots - automatisch füllt das kleinere Team auf"
+
+msgid "Any class"
+msgstr "Beliebige Klasse"
+
+msgid "Soldier"
+msgstr "Soldat"
+
+msgid "Medic"
+msgstr "Sanitäter"
+
+msgid "Engineer"
+msgstr "Pionier"
+
+msgid "Field Ops"
+msgstr "Field Ops"
+
+msgid "Class of the new bot - any lets Omni-bot choose"
+msgstr "Klasse des neuen Bots - beliebig lässt Omni-bot wählen"
+
+msgid "^_ADD BOT"
+msgstr "BOT ^_HINZUFÜGEN"
+
+msgid "!bot add: one more bot with this team and class (hotkey A)"
+msgstr "!bot add: ein Bot mehr mit diesem Team und dieser Klasse (Taste H)"
+
+msgid "Selected player:"
+msgstr "Gewählter Spieler:"
+
+msgid "^_KICK SELECTED BOT"
+msgstr "^_GEWÄHLTEN BOT KICKEN"
+
+msgid "!bot kick: remove the bot selected in the admin menu's list (hotkey K)"
+msgstr "!bot kick: den in der Admin-Menü-Liste gewählten Bot entfernen (Taste G)"
+
+msgid "KICK A^_LL BOTS"
+msgstr "^_ALLE BOTS KICKEN"
+
+msgid "!bot kickall: minbots and maxbots off, then every bot leaves (hotkey L)"
+msgstr "!bot kickall: minbots und maxbots aus, dann gehen alle Bots (Taste A)"
+
+msgid "Min bots:"
+msgstr "Min. Bots:"
+
+msgid "Omni-bot adds bots until at least this many bots play (off: no minimum)"
+msgstr "Omni-bot holt Bots, bis mindestens so viele spielen (aus: kein Minimum)"
+
+msgid "!bot minbots with the chosen value"
+msgstr "!bot minbots mit dem gewählten Wert"
+
+msgid "Max bots:"
+msgstr "Max. Bots:"
+
+msgid "Omni-bot fills up to this many players, humans included (off: no fill)"
+msgstr "Omni-bot füllt bis zu so vielen Spielern auf, Menschen mitgezählt (aus: nie)"
+
+msgid "!bot maxbots with the chosen value"
+msgstr "!bot maxbots mit dem gewählten Wert"
+
+msgid "Random"
+msgstr "Zufällig"
+
+msgid "0 (easiest)"
+msgstr "0 (am leichtesten)"
+
+msgid "6 (hardest)"
+msgstr "6 (am schwersten)"
+
+msgid "Bot aim and reaction; random gives every bot its own"
+msgstr "Zielen und Reaktion der Bots; zufällig gibt jedem Bot seine eigene"
+
+msgid "!bot difficulty with the chosen value"
+msgstr "!bot difficulty mit dem gewählten Wert"
+
+msgid "Team balance:"
+msgstr "Team-Ausgleich:"
+
+msgid "ON"
+msgstr "AN"
+
+msgid "!bot balance on: Omni-bot moves bots to keep the teams even"
+msgstr "!bot balance on: Omni-bot verschiebt Bots, damit die Teams gleich bleiben"
+
+msgid "OFF"
+msgstr "AUS"
+
+msgid "!bot balance off"
+msgstr "!bot balance off"
+
+msgid "Humans vs bots:"
+msgstr "Menschen vs. Bots:"
+
+msgid "BOTS ON AXIS"
+msgstr "BOTS BEI ACHSE"
+
+msgid "!bot versus axis: all bots on Axis, humans on Allies, 3 bots per human"
+msgstr "!bot versus axis: Bots bei Achse, Menschen bei Alliierten, 3 pro Mensch"
+
+msgid "BOTS ON ALLIES"
+msgstr "BOTS BEI ALLIIERTEN"
+
+msgid "!bot versus allies: all bots on Allies, humans on Axis, 3 bots per human"
+msgstr "!bot versus allies: Bots bei Alliierten, Menschen bei Achse, 3 pro Mensch"
+
+msgid "!bot versus off: bots join both teams again"
+msgstr "!bot versus off: Bots gehen wieder in beide Teams"
+
+msgid "Omni-bot keeps the bot count between min and max bots and saves these settings for the next maps. Every change is announced to all players and written to the admin log."
+msgstr "Omni-bot hält die Bot-Anzahl zwischen Min. und Max. Bots und speichert diese Einstellungen für die nächsten Karten. Jede Änderung wird allen Spielern angezeigt und im Admin-Log vermerkt."
+
+msgid "Omni-bot is not running on this server."
+msgstr "Omni-bot läuft auf diesem Server nicht."
+
+msgid "Bots: %d (Axis %d, Allies %d)   human players: %d   slots: %d"
+msgstr "Bots: %d (Achse %d, Alliierte %d)   menschliche Spieler: %d   Slots: %d"
+
+msgid "Reading the Omni-bot settings ..."
+msgstr "Lese die Omni-bot-Einstellungen ..."
+
+msgid "bots on %s, %d per human"
+msgstr "Bots bei %s, %d pro Mensch"
+
+msgid "minbots %s   maxbots %s   difficulty %s   team balance %s   humans vs bots: %s"
+msgstr "minbots %s   maxbots %s   Schwierigkeit %s   Team-Ausgleich %s   Menschen gegen Bots: %s"
+
+msgid "The selected player is not a bot."
+msgstr "Der gewählte Spieler ist kein Bot."
+
+msgid "Choose a value first."
+msgstr "Erst einen Wert wählen."

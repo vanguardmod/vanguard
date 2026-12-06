@@ -182,6 +182,9 @@ static uiConsoleCommand_t commands[] =
 	/* v0.13.0 FUN panel: may the admin fun commands run here at all
 	 * (vg_fun_tyranny, vg_fun_tyranny_all)? From cgame (vgadm_fun). */
 	{ "vgadm_ui_fun",  UI_VgAdmin_Fun_f         },
+	/* v0.14.0 BOTS panel: Omni-bot state for the status line and the
+	 * BOTS button. From cgame (vgadm_bot). */
+	{ "vgadm_ui_bot",  UI_VgAdmin_Bot_f         },
 	{ NULL,            NULL,                    },
 };
 

@@ -154,6 +154,15 @@ typedef enum
 	VG_PERM_POP,         /* !pop                                     */
 	VG_PERM_BURN,        /* !burn                                    */
 	VG_PERM_LOL,         /* !lol                                     */
+	/* v0.14.0: Omni-bot control (!bot, g_vg_admin_bot.c, and the BOTS
+	 * panel of the admin menu). One permission for every subcommand:
+	 * a level that may change the bot count may also see it, and
+	 * splitting add/kick/minbots/... would only make the levels file
+	 * harder to read. Not in the default levels below "*" (Senior
+	 * Admin and Server Owner get it through "*"): the bot population
+	 * changes the game for everybody, like !map, but unlike !map it
+	 * persists across map changes (Omni-bot saves it to omni-bot.cfg). */
+	VG_PERM_BOT,         /* !bot                                     */
 	VG_PERM_IMMUNE,
 	VG_PERM_COUNT
 } vg_admin_perm_t;
@@ -675,5 +684,180 @@ int vg_AdminDB_SearchName(const vg_admin_db_t *db, const char *name, int *matche
  *        else "". Used where a player is not connected.
  */
 const char *vg_AdminDB_KnownName(const vg_admin_db_t *db, const char *id);
+
+/* ------------------------------------------------------------------ */
+/* !bot: Omni-bot control (v0.14.0)                                    */
+/* ------------------------------------------------------------------ */
+
+/* Why this lives in the SDK-free core: !bot is the second place (after
+ * !map) where the admin system builds a server CONSOLE command, and the
+ * only one with several user values in it. Everything that decides
+ * what reaches the console - the subcommand whitelist, the parsing and
+ * clamping of every number, the team and class words - is here, so
+ * tests/admin/test_vg_admin.c can prove that no typed text is ever
+ * copied into the command: the console line is assembled only from
+ * fixed words and integers formatted by vg_Admin_BotConsole itself. */
+
+/* The whitelisted subcommands. Anything else is VG_BOT_INVALID. */
+typedef enum
+{
+	VG_BOT_INVALID = -1,
+	VG_BOT_STATUS  = 0,  /* show bot count, min/max, difficulty, modes  */
+	VG_BOT_ADD,          /* add one bot: team (auto/axis/allies), class */
+	VG_BOT_KICK,         /* kick one bot (glue resolves the target)     */
+	VG_BOT_KICKALL,      /* minbots -1, maxbots -1, kick every bot      */
+	VG_BOT_MINBOTS,      /* bot minbots N                               */
+	VG_BOT_MAXBOTS,      /* bot maxbots N                               */
+	VG_BOT_DIFFICULTY,   /* bot difficulty N (-1 = random)              */
+	VG_BOT_MOVESKILL,    /* bot moveskill N (4 = random)                */
+	VG_BOT_BALANCE,      /* bot balanceteams 0|1                        */
+	VG_BOT_VERSUS        /* bot botwar: humans vs bots, or off          */
+} vg_admin_botsub_t;
+
+/* Parse errors (the glue turns them into translated replies). */
+typedef enum
+{
+	VG_BOTERR_OK = 0,
+	VG_BOTERR_SUB,       /* unknown subcommand                          */
+	VG_BOTERR_MISSING,   /* a required argument is missing              */
+	VG_BOTERR_NUMBER,    /* not a number (strict decimal)               */
+	VG_BOTERR_TEAM,      /* not a team word                             */
+	VG_BOTERR_CLASS,     /* not a class word                            */
+	VG_BOTERR_ONOFF,     /* not on/off                                  */
+	VG_BOTERR_EXTRA      /* more arguments than the subcommand takes    */
+} vg_admin_boterr_t;
+
+/* Ranges. Difficulty and moveskill are the ranges the stock Omni-bot
+ * scripts accept (et_commands.gm "difficulty" clamps to -1..6,
+ * commands.gm "moveskill" refuses anything outside 0..4); the bot
+ * count is clamped against sv_maxclients by the caller's maxClients. */
+#define VG_BOT_DIFF_MIN       -1   /* -1 = random per bot                 */
+#define VG_BOT_DIFF_MAX        6
+#define VG_BOT_MOVE_MIN        0
+#define VG_BOT_MOVE_MAX        4   /* 4 = random per bot                  */
+#define VG_BOT_RATIO_MIN       1   /* versus: bots per human              */
+#define VG_BOT_RATIO_MAX       10
+#define VG_BOT_RATIO_DEFAULT   3   /* Omni-bot's own default BotsPerHuman */
+
+/* Omni-bot's team and class numbers (vendor/Omnibot/ET/ET_Config.h:
+ * ET_TEAM_AXIS 1, ET_TEAM_ALLIES 2, ET_CLASS_SOLDIER 1 ... COVERTOPS 5).
+ * 0 = "let Omni-bot choose" for both. */
+#define VG_BOT_TEAM_AUTO       0
+#define VG_BOT_TEAM_AXIS       1
+#define VG_BOT_TEAM_ALLIES     2
+#define VG_BOT_CLASS_ANY       0
+#define VG_BOT_CLASS_MAX       5
+
+/* A parsed !bot request. Only integers: nothing of the typed text
+ * survives the parser except the kick target, which the glue resolves
+ * to a slot (and which never reaches the console as text). */
+typedef struct
+{
+	int  sub;            /* vg_admin_botsub_t                           */
+	int  team;           /* ADD: VG_BOT_TEAM_*; VERSUS: bot team, 0=off */
+	int  cls;            /* ADD: VG_BOT_CLASS_ANY or 1..5               */
+	int  value;          /* MIN/MAX/DIFF/MOVE: the (clamped) number;
+	                      * BALANCE: 0/1; VERSUS: bots per human;
+	                      * KICK: the slot, set by the glue             */
+	int  requested;      /* the number as typed (before clamping)       */
+	int  clamped;        /* 1 if value != requested                     */
+	int  targetArg;      /* KICK: index of the target argument          */
+} vg_admin_botreq_t;
+
+/**
+ * @brief Parse the arguments of "!bot <sub> [args]".
+ *
+ * Subcommands and words (case-insensitive):
+ *   (none) | status
+ *   add [auto|axis|allies] [any|soldier|medic|engineer|fieldops|covertops]
+ *       (also r/red/b/blue, s/m/e/f/c, and the numbers 0..2 / 0..5)
+ *   kick <slot|name>       (the glue resolves it and refuses humans)
+ *   kickall
+ *   minbots <n> | maxbots <n>      n = -1 (off) .. maxClients - 1
+ *   difficulty <n>                 n = -1 (random) .. 6
+ *   moveskill <n>                  n = 0 .. 4 (4 = random)
+ *   balance <on|off>
+ *   versus <axis|allies> [ratio]   bots on that team, ratio 1..10 (3)
+ *   versus off
+ *
+ * Numbers are strict decimals (vg_Admin_ParseInt); a number outside the
+ * range is CLAMPED (r->clamped = 1, r->requested keeps the typed value)
+ * rather than refused, so "!bot maxbots 99" on a 20-slot server does
+ * the sensible thing and says so.
+ *
+ * @param a          the tokenised command line (argv[0] = "bot")
+ * @param first      index of the subcommand word (1 for "!bot ...")
+ * @param maxClients sv_maxclients; the bot count is clamped to
+ *                   maxClients - 1 (Omni-bot keeps one slot free for a
+ *                   human anyway, server_manager.gm MinAndMaxBots)
+ * @param r          receives the request (always fully written)
+ * @return VG_BOTERR_OK or a vg_admin_boterr_t
+ */
+int vg_Admin_BotParse(const vg_admin_args_t *a, int first, int maxClients, vg_admin_botreq_t *r);
+
+/**
+ * @brief Build the server console text for a parsed request: one or
+ *        more "bot ..." lines, each ending in '\n', assembled ONLY from
+ *        fixed words and integers formatted here.
+ *
+ *   ADD        "bot addbot"  or  "bot addbot <team> <class>"
+ *   KICK       "bot kickbot <slot>"          (r->value = slot)
+ *   KICKALL    "bot minbots -1\nbot maxbots -1\nbot kickall\n"
+ *   MINBOTS    "bot minbots <n>"         MAXBOTS "bot maxbots <n>"
+ *   DIFFICULTY "bot difficulty <n>"      MOVESKILL "bot moveskill <n>"
+ *   BALANCE    "bot balanceteams <0|1>"
+ *   VERSUS     "bot botwar <botteam> <humanteam> <ratio>" or
+ *              "bot botwar -1" (off). botwar and not humanteam: the
+ *              stock "humanteam" command sets the BOT team
+ *              (server_manager.gm calls SetBotTeam), botwar sets all
+ *              three values correctly.
+ *
+ * Every value is range-checked again (a request that did not come from
+ * vg_Admin_BotParse cannot smuggle anything through).
+ *
+ * @return 0 and out set, or -1 (STATUS, INVALID, a value out of range,
+ *         or out too small) with out = ""
+ */
+int vg_Admin_BotConsole(const vg_admin_botreq_t *r, char *out, int size);
+
+/**
+ * @brief !bot kick rule: only a connected bot may be kicked with !bot
+ *        (a human goes through !kick, with its protection rule, reason
+ *        and log line).
+ * @return 1 if allowed
+ */
+int vg_Admin_BotKickAllowed(int targetConnected, int targetIsBot);
+
+/**
+ * @brief Parse Omni-bot's answer to the state query of the glue
+ *        (g_etbot_interface.cpp, Bot_Vg_QueryState): the text after
+ *        the tag, VG_BOT_STATE_FIELDS blank-separated integers
+ *        (minbots maxbots balance difficulty moveskill botteam
+ *        humanteam botsperhuman). Omni-bot's print joins values with
+ *        blanks and may add a trailing blank; anything else (a word, a
+ *        float, a missing field, an extra field) is refused, so a
+ *        garbled line can never be shown as state.
+ * @return 0 and vals filled, or -1
+ */
+#define VG_BOT_STATE_FIELDS 8
+int vg_Admin_BotParseState(const char *text, int vals[VG_BOT_STATE_FIELDS]);
+
+/**
+ * @brief The minbots/maxbots value Omni-bot will really use.
+ *
+ * Omni-bot's own commands tie the two together (server_manager.gm):
+ * "minbots N" lowers N to the current MaxBots (so with maxbots off,
+ * -1, minbots becomes -1 as well), "maxbots N" raises N to the current
+ * MinBots. The admin system applies the same rule BEFORE sending, so
+ * the console line, the announcement and the log all name the value
+ * that takes effect, and the reply can explain the change.
+ *
+ * @param sub     VG_BOT_MINBOTS or VG_BOT_MAXBOTS (others: value back)
+ * @param value   the requested (already range-clamped) value
+ * @param curMin  Omni-bot's current MinBots
+ * @param curMax  Omni-bot's current MaxBots
+ * @return the effective value
+ */
+int vg_Admin_BotEffectiveCount(int sub, int value, int curMin, int curMax);
 
 #endif /* VANGUARD_GAME_G_VG_ADMIN_CORE_H */

@@ -97,6 +97,8 @@
 	loadMenu { "ui/vg_admin.menu" }
 	loadMenu { "ui/vg_adminpanel.menu" }
 	loadMenu { "ui/vg_adminfun.menu" }
+	// v0.14.0: BOTS panel (Omni-bot control, !bot)
+	loadMenu { "ui/vg_adminbots.menu" }
 	loadMenu { "ui/ingame_disconnect.menu" }
 	loadMenu { "ui/ingame_messagemode.menu" }
 	loadMenu { "ui/ingame_tapout.menu" }

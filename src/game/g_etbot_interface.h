@@ -67,6 +67,18 @@ void Bot_Interface_Update();
 
 void Bot_Interface_ConsoleCommand(void);
 
+/* VanguardMod v0.14.0, !bot (g_vg_admin_bot.c): */
+/** @brief qtrue while the Omni-bot library is loaded and initialised. */
+qboolean Bot_Vg_Loaded(void);
+/**
+ * @brief Ask Omni-bot for minbots, maxbots, balance, difficulty,
+ *        moveskill and the humans-vs-bots values. Runs one FIXED script
+ *        snippet through Omni-bot's script_run; the answer arrives
+ *        synchronously through the print hook as a call of
+ *        vg_AdminBot_OnState. No-op while Omni-bot is not loaded.
+ */
+void Bot_Vg_QueryState(void);
+
 qboolean Bot_Util_AllowPush(int weaponId);
 qboolean Bot_Util_CheckForSuicide(gentity_t *ent);
 const char *_GetEntityName(gentity_t *_ent);

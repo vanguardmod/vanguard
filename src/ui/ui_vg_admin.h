@@ -31,6 +31,8 @@ void UI_VgAdmin_Bans_f(void);       /* vgadm_ui_bans <page> <pages> <total> */
 void UI_VgAdmin_Ban_f(void);        /* vgadm_ui_ban <num> <sid> <secs> <hex> <hex> <hex> */
 /* v0.13.0 FUN panel (etmain/ui/vg_adminfun.menu) */
 void UI_VgAdmin_Fun_f(void);        /* vgadm_ui_fun <tyranny> <all> (from cgame) */
+/* v0.14.0 BOTS panel (etmain/ui/vg_adminbots.menu) */
+void UI_VgAdmin_Bot_f(void);        /* vgadm_ui_bot <13 integers> (from cgame) */
 
 /* Feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS and, since
  * v0.12.0, FEEDER_VG_ADMINOUT / FEEDER_VG_ADMINCHAT /
