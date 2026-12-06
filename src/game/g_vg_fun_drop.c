@@ -48,10 +48,11 @@
  *    out a full reserve with every drop would make /vg_drop a free
  *    ammo duplicator together with field ops).
  *  - Grenades and clips are our own pickups: an ET_ITEM that shows a
- *    stock model (the team's grenade; the field-ops ammo pack for a
- *    clip — WET ships no single-magazine model, the ammo_* items of the
- *    SDK have no model at all) with its own touch function, because the
- *    stock Pickup_Weapon would treat a grenade item as "the grenade
+ *    team model via s.modelindex2 (the team's stock grenade; for a clip
+ *    VanguardMod's own magazine models by wahke - until v0.13.1 it was
+ *    the field-ops ammo pack, as WET ships no single-magazine model and
+ *    the SDK's ammo_* items have none) with its own touch function,
+ *    because the stock Pickup_Weapon would treat a grenade item as "the grenade
  *    weapon" (class check, primary swap) and IT_AMMO items can never be
  *    grabbed (BG_CanItemBeGrabbed). Pickup is server-only, as for every
  *    item in ET: Legacy (cgame does not predict pickups).
@@ -75,6 +76,11 @@
 #include "g_vanguard.h"
 #include "bg_vg_i18n.h"
 #include "g_vg_fun_a.h"
+
+/* Team magazine models of a clip drop (see vg_Drop_Clip). Paths inside
+ * the mod pk3; a pure server checks the pk3 as a whole. */
+#define VG_DROP_CLIP_MODEL_AXIS   "models/vanguard/clip/clip_axis.md3"
+#define VG_DROP_CLIP_MODEL_ALLIES "models/vanguard/clip/clip_allies.md3"
 
 /* How long the dropper cannot re-take his own grenade/clip drop just by
  * touching it (ms). Long enough to toss it and step back, short enough
@@ -542,6 +548,21 @@ static qboolean vg_Drop_Clip(gentity_t *ent)
 	}
 
 	drop = vg_Drop_Launch(ent, BG_GetItem(ITEM_WEAPON_MAGICAMMO), VG_FUNA_KIND_CLIP);
+	/* Show a single magazine of the DROPPER's team instead of the field
+	 * ops ammo pack, which players mistook for a real ammo pack (and
+	 * expected a full refill from). VanguardMod's own models by wahke,
+	 * shipped in the mod pk3 (etmain/models/vanguard/clip/, sources in
+	 * assets-source/clip/): clip_axis.md3 an MP40-style stick magazine,
+	 * clip_allies.md3 a Thompson-style one. Each MD3 names its own TGA,
+	 * so no skin or shader script is needed. Same modelindex2 path as
+	 * the grenade drop above: CG_Item draws modelindex2 instead of the
+	 * item's own model and keeps everything else of an item - lying flat
+	 * at the item's yaw (the model's origin is at its bottom, Z = 0, like
+	 * an item's), the 1.5x item scale, RF_MINLIGHT, the crosshair
+	 * highlight and the simple-items icon. Item, pickup box, touch and
+	 * pickup event stay the ammo pack's, so nothing changes in play. */
+	drop->s.modelindex2 = G_ModelIndex(client->sess.sessionTeam == TEAM_AXIS ? VG_DROP_CLIP_MODEL_AXIS
+	                                   : VG_DROP_CLIP_MODEL_ALLIES);
 	drop->classname    = "vg_drop_clip";
 	drop->count        = amount;
 	drop->vgDropWeapon = w;
@@ -551,7 +572,10 @@ static qboolean vg_Drop_Clip(gentity_t *ent)
 	drop->s.time       = drop->nextthink;
 
 	client->ps.ammo[ammoIdx] -= amount;
-	vg_FunA_Diag("drop clip client=%d weapon=%d amount=%d reserve=%d", ent->s.number, (int)w, amount, client->ps.ammo[ammoIdx]);
+	/* ent= is the item's entity number, so rig tests can aim the
+	 * vg_fund_test "goto" helper at the clip (pickup by another player). */
+	vg_FunA_Diag("drop clip client=%d weapon=%d amount=%d reserve=%d ent=%d", ent->s.number, (int)w, amount,
+	             client->ps.ammo[ammoIdx], drop->s.number);
 	return qtrue;
 }
 

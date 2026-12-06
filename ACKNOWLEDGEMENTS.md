@@ -57,6 +57,20 @@ in [`NOTICE`](NOTICE).
 
 ## Artwork (VanguardMod's own)
 
+- **Dog tag models: wahke.** The two dog tag models of the fun mode
+  "dog tags" (`vg_fun_dogtags`), `dogtag_axis.md3` and
+  `dogtag_allies.md3` with their textures in
+  [`etmain/models/vanguard/dogtag/`](etmain/models/vanguard/dogtag/),
+  are wahke's own work, made for VanguardMod and shipped in the mod
+  pk3. The Blender sources (OBJ, MTL, TGA) are in
+  [`assets-source/dogtag/`](assets-source/dogtag/).
+- **Clip models: wahke.** The two magazine models a `/vg_drop clip`
+  shows on the ground (fun mode, `vg_fun_drop`), `clip_axis.md3`
+  (MP40-style) and `clip_allies.md3` (Thompson-style) with their
+  textures in
+  [`etmain/models/vanguard/clip/`](etmain/models/vanguard/clip/), are
+  wahke's own work; the textures are derived from wahke's own photos.
+  Sources (OBJ, MTL, TGA) in [`assets-source/clip/`](assets-source/clip/).
 - **Poison vignette: wahke.** The green screen-edge overlay a poisoned
   player sees (fun mode "poison syringes", `vg_fun_poison`),
   [`etmain/gfx/vanguard/poison_vignette.tga`](etmain/gfx/vanguard/poison_vignette.tga),

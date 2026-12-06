@@ -185,7 +185,11 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 6, 368, WINDOW_WIDTH-12, 10, _("Poison vignette: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	// Three artwork lines, 10 units apart from 366, so the last one ends at
+	// 396, just above the upstream hint at 398 (one more line needs a move).
+	LABELWHITE( 6, 366, WINDOW_WIDTH-12, 10, _("Dog tag models: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 376, WINDOW_WIDTH-12, 10, _("Clip models: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 386, WINDOW_WIDTH-12, 10, _("Poison vignette: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // Upstream credits hint //
 // Moved down 26 units (after v0.13.1) to make room for ARTWORK; the

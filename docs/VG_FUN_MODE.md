@@ -875,12 +875,18 @@ go to the server), `/vg_dogtags` for the tally.
 
 - A player killed by an **enemy** drops a tag on the floor where he
   fell (not on suicides, team kills or world deaths unless `_anydeath
-  1`). The tag is the stock mine marker of the **victim's** team
-  (`models/multiplayer/mine_marker/axis_marker.md3` /
-  `allied_marker.md3` from W:ET pak0), standing upright and spinning so
-  it reads as a pickup.
+  1`). The tag is VanguardMod's own dog tag model (by wahke) in the
+  **victim's** team look: `models/vanguard/dogtag/dogtag_axis.md3`
+  (grey, red AXIS label) or `dogtag_allies.md3` (olive, blue ALLIED
+  label), shipped in the mod pk3 (sources in `assets-source/dogtag/`).
+  It is drawn at 2x size, upright (roll 90, chain on top), hovering
+  11 units above the floor, spinning (120 deg/s) and bobbing 1.5 units
+  (2 s period), so it reads as a pickup. The pickup box stays the old
+  floor-relative -8..+24 box; the bob is client-side only (`TR_SINE`
+  on an `ET_GAMEMODEL`, which the server never re-evaluates).
 - An enemy of the victim who walks over it **collects** it ("kill
-  confirmed": +1 on his tally, `_xp` battle-sense XP); a team mate of
+  confirmed": +1 on his tally, `_xp` battle-sense XP, the stock item
+  pickup sound `sound/misc/w_pkup.wav`); a team mate of
   the victim **denies** it (tag removed, counted as "denied"). The
   victim himself counts like a team mate: after his respawn he can deny
   his own tag (intended - walking back to it is the counter-play).
@@ -892,9 +898,12 @@ go to the server), `/vg_dogtags` for the tally.
   `/vg_dogtags` prints collected / denied per player; at the start of
   the intermission everybody gets a top-3 line (`Dog tags: 1. ...`).
   Log lines `VG_DogTag: confirm|deny|ranking ...` for stats tools.
-- Why a mine marker: an `ET_GENERAL` entity can not carry a skin, so
-  the model must have its texture embedded; the helmets cannot be used.
-  A real dog-tag model is a follow-up (owner assets, licence-clean).
+- Why `ET_GAMEMODEL` and not an item: a new `bg_itemlist` entry
+  would shift item indices; `ET_GAMEMODEL` carries the model scale in
+  `s.angles2`, which the client applies (`ET_GENERAL` ignores it). The
+  model needs no skin: the shader path in the MD3 is the texture next
+  to it. The old stock mine marker (and its pitch/origin hack from
+  v0.13.0, vanguard#82) is gone.
 
 ### Hurt speed (wounded players are slower)
 
@@ -1318,8 +1327,13 @@ settable by maps ([map settings](#for-mappers)). Only stock models
 `/vg_drop weapon` drops the weapon in your hands (like the stock drop
 on death: with its loaded clip, the receiver gets it with the stock
 pickup), `/vg_drop nade` tosses grenades for a teammate, `/vg_drop clip`
-a magazine of the weapon in your hands (taken from your reserve, shown
-as the stock ammo pack). Without an argument: grenades if a grenade is
+a magazine of the weapon in your hands (taken from your reserve). The
+clip lies flat on the ground as VanguardMod's own magazine model (by
+wahke) in the dropper's team look: `models/vanguard/clip/clip_axis.md3`
+(MP40-style) or `clip_allies.md3` (Thompson-style), sources in
+`assets-source/clip/`. It is still the stock ammo-pack item underneath
+(`s.modelindex2` only swaps the drawn model), so pickup, item scale and
+highlight are unchanged. Without an argument: grenades if a grenade is
 in your hand, else the weapon. Short forms `w`, `n`/`g`, `c`/`ammo`.
 Binding example: `bind g "vg_drop nade"`.
 

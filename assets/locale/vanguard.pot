@@ -2109,6 +2109,14 @@ msgid "^1ARTWORK"
 msgstr ""
 
 #: etmain/ui/credits_vanguardmod.menu
+msgid "Dog tag models: wahke"
+msgstr ""
+
+#: etmain/ui/credits_vanguardmod.menu
+msgid "Clip models: wahke"
+msgstr ""
+
+#: etmain/ui/credits_vanguardmod.menu
 msgid "Poison vignette: wahke"
 msgstr ""
 
