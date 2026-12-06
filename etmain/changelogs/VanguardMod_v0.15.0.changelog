@@ -180,6 +180,9 @@ macOS).
 * ^8!war^7 status reply translated^9: "weapon war: smg" now reads "Waffenkrieg: MP"
   for German players, like the announcement already did.
 
+* ^7German scoreboard header^9: "Konfiguration" instead of ETLegacy's typo
+  "Konfiguartion" (found in the v0.15.0 release screenshots).
+
 ^3Fun mode: trip mines
 
 Off by default, ignored on cup servers, settable by maps; details in
