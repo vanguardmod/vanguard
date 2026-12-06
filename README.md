@@ -19,14 +19,14 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.12.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.12.0)**
-  (2026-12-05): console-free admin panel (command results, local bans
-  with UNBAN, admin chat and reports), ADMIN entry in the ESC menu;
-  the multi-region hitbox follows the visible model exactly and the dev
-  overlay draws it correctly. No config changes.
-- **Previous:** [v0.11.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.11.1)
-  (2026-12-05): admin menu fixes (mouse cursor, greyed-out buttons,
-  input boxes, German labels).
+- **Latest release: [v0.13.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.0)**
+  (2026-12-06): five fun-mode feature groups for public servers
+  (explosives & projectiles, sprees and insanity, admin fun commands
+  with a FUN panel, play dead / poison / dog tags, items & classes), all
+  off by default and ignored on cup servers. No config changes.
+- **Previous:** [v0.12.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.12.0)
+  (2026-12-05): console-free admin panel, ADMIN entry in the ESC menu,
+  exact multi-region hitbox.
 
 ## Download
 

@@ -5,6 +5,19 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+## v0.13.0 — Fun-mode feature groups (2026-12-06)
+
+> Fun servers get five new groups of toys, all off by default and
+> ignored on cup servers: **explosives & projectiles** (kick grenades
+> away, party panzer, guided rockets, shootable projectiles, dynamite
+> chains), **sprees, insanity, crazy gravity, fear and XP**, **admin fun
+> commands** with a FUN panel in the admin menu, **play dead, poison
+> syringes, dog tags and slower wounded players**, and **items &
+> classes** (drop and give items, any class picks up any weapon, pack
+> throwing, shared adrenaline, class and uniform stealing). Cup servers
+> are unchanged; no config changes needed. The manual (v0.9.0, English
+> and German) comes inside the server download.
+
 ### Fun mode: explosives & projectiles
 
 Five new fun features (all off by default, ignored on cup servers,
@@ -108,8 +121,10 @@ servers (`vg_fun 0`); details and all cvars in `docs/VG_FUN_MODE.md`.
   slowdown); health packs, health cabinets and adrenaline cure it
   (`vg_fun_poison_cure`). Kill credited to the medic.
 - **Dog tags** (`vg_fun_dogtags`, `/vg_dogtags`): players killed by an
-  enemy drop a tag (stock mine-marker model of their team); enemies
-  collect it ("kill confirmed", optional XP), team mates deny it. Per-map
+  enemy drop a tag (stock mine-marker model of their team, standing
+  upright and spinning); enemies collect it ("kill confirmed", optional
+  XP), team mates deny it, and so can the victim himself after his
+  respawn. Per-map
   tally, top-3 line at intermission, lifetime and map-wide cap.
 - **Wounded are slower** (`vg_fun_hurtspeed`): below a health threshold
   players slow down linearly to a floor; exact client prediction through

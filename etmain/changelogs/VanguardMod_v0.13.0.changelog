@@ -1,0 +1,163 @@
+^7VanguardMod v0.13.0^9 - Fun-mode feature groups (2026-12-06)
+
+Fun servers get five new groups of toys, all off by default and ignored on cup
+servers: ^7explosives & projectiles^9 (kick grenades away, party panzer, guided
+rockets, shootable projectiles, dynamite chains), ^7sprees, insanity, crazy
+^7gravity, fear and XP^9, ^7admin fun commands^9 with a FUN panel in the admin menu,
+^7play dead, poison syringes, dog tags and slower wounded players^9, and ^7items &
+^7classes^9 (drop and give items, any class picks up any weapon, pack throwing,
+shared adrenaline, class and uniform stealing). Cup servers are unchanged; no
+config changes needed. The manual (v0.9.0, English and German) comes inside the
+server download.
+
+^3Fun mode: explosives & projectiles
+
+Five new fun features (all off by default, ignored on cup servers, settable by
+maps; details and every setting in ^8docs/VG_FUN_MODE.md^9):
+
+* ^7Grenade kicking^9 (^8vg_fun_kick^9): walk up to a grenade, smoke can, airstrike
+  canister, dynamite or satchel and press ^8+activate^9 to kick it away. Armed
+  dynamite needs its own opt-in bit 64; a kick ends its plant ("defused" for the
+  objective) so it cannot destroy an objective without the planted announcement.
+  Force, lift, reach, cone, cooldown, who becomes the owner, classes and teams
+  are configurable. A player standing in front is still shoved as before.
+
+* ^7Party panzer^9 (^8vg_fun_partypanzer^9): one panzer shot fires a pattern of rockets
+  (default: an X of 9; any pattern up to 5x5), with spread, damage, per-shot and
+  map-wide caps and a cooldown. ^7Medpack panzer^9 (^8vg_fun_panzer_suicides^9): after N
+  panzer self-kills on a map the player's panzer fires med packs.
+
+* ^7Rocket physics^9: rocket speed (^8vg_fun_rocket_speed^9), falling rockets
+  (^8vg_fun_rocket_gravity^9), and guided (follow your crosshair) or homing (seek
+  the nearest visible enemy) rockets (^8vg_fun_rocket_guided^9), with turn rate,
+  seeker range/cone, a lock-on warning and a cap on steered rockets.
+
+* ^7Shootable projectiles^9 (^8vg_fun_vulnerable^9): bullets and explosions blow up
+  rockets in flight, grenades, satchels, dynamite, mortar shells, or cancel an
+  airstrike before it is called. Hit points, hit size, team rule, kill credit
+  and delay are configurable; bullets use the shooter's view time so fast
+  rockets can be hit.
+
+* ^7Dynamite^9: configurable fuse (^8vg_fun_dynamite_time^9) and chain reactions
+  (^8vg_fun_dynamite_chain^9: dynamite sets off dynamite, or any explosion does)
+  with radius, delay, unarmed and team options.
+
+* New server log lines: ^8Kick:^9, ^8Projectile_Destroyed:^9, ^8Dynamite_Chain:^9; new
+  German translations for all new player texts.
+
+^3Fun mode: sprees, insanity, crazy gravity, fear, XP
+
+All off by default and ignored on cup servers (^8vg_fun 0^9); details, every cvar
+and its range in ^8docs/VG_FUN_MODE.md^9 ("Sprees, insanity, crazy gravity, fear,
+XP"). Text in English and German.
+
+* ^7Kill announcements^9 (^8vg_fun_sprees^9, bitmask): killing sprees every N kills
+  (killing spree, rampage, dominating, unstoppable, godlike, legendary),
+  double/triple/multi/mega/monster kills within a time window, first blood,
+  revenge, "spree ended by", medic revive sprees. Popup, centre print or chat;
+  server-wide cap per second; optional sound per family (any sound file the
+  clients have, e.g. stock WET/ETL sounds). Each announcement is also logged
+  (^8VG_Spree:^9).
+
+* ^7Killer info^9 (^8vg_fun_killerhp^9): "Killed by X (37 HP, 24 m)"; optionally the
+  killer reads the distance too.
+
+* ^7Fear^9 (^8vg_fun_fear^9): a ^8/kill^9 within N ms of enemy damage counts as a kill for
+  that enemy (obituary, stats, XP, sprees).
+
+* ^7Insanity switches:^9 instant spawn from limbo (^8vg_fun_instantspawn^9, optional
+  delay and team), infinite ammo (^8vg_fun_infiniteammo^9: full reserve and/or a
+  clip that never empties, predicted by the client; grenades optional), no
+  charge cost (^8vg_fun_nocharge^9, per class). Both flooding switches pause while
+  the server runs low on entity slots, so they cannot crash it.
+
+* ^7Crazy gravity^9 (^8vg_fun_crazygravity^9): a random player gravity in a range every
+  N seconds, with countdown and announcement.
+
+* ^7XP tweaks:^9 XP for damage dealt (^8vg_fun_damagexp^9), and flak jacket, enemy
+  recognition and MG cooldown for every class with the skill level
+  (^8vg_fun_classmod_carry^9).
+
+* Test tool for server admins and CI-like checks: ^8vg_funtest^9 (rcon, ^8sv_cheats 1^9
+  only).
+
+^3Fun mode: admin fun commands
+
+* ^8!slap^7, ^8!fling^7, ^8!throw^7, ^8!launch^7, ^8!pip^7, ^8!pop^7, ^8!burn^7, ^8!lol^9 for fun servers: slap
+  with a little damage, fling/throw/launch a player through the air, sparks at
+  his feet, knock his helmet off, set him on fire, or let him drop a ring of
+  live grenades. Only with ^8vg_fun 1^9 ^7and^9 the new switch ^8vg_fun_tyranny 1^9 (never
+  on cup servers), one admin permission per command (only ^8*^9 levels have them by
+  default), per-admin cooldown, ^8all^9 as target only with ^8vg_fun_tyranny_all 1^9,
+  protection rule respected. Every use is announced in the chat and written to
+  the admin log; English and German. Details and tunables in ^8docs/ADMIN.md^9 ("Fun
+  commands").
+
+* ^7FUN panel in the admin menu:^9 the new FUN ... button opens a panel with SLAP,
+  FLING, THROW, LAUNCH, PIP, POP, BURN and LOL for the selected player, and an
+  "All players" box when the server allows ^8all^9. A button is live only if your
+  level has the command and the server runs ^8vg_fun_tyranny 1^9; otherwise it is
+  greyed and says why. Each click shows the sent command under LAST RESULTS,
+  refusals (cooldown, protection) right below it. The server tells the menu its
+  fun state with the new ^8vgadm_fun^9 message (^8docs/ADMIN.md^9, "FUN panel"). English
+  and German.
+
+^3Fun mode: play dead, poison syringes, dog tags, wounded are slower
+
+Four new fun-mode features, each off by default and ignored on cup servers
+(^8vg_fun 0^9); details and all cvars in ^8docs/VG_FUN_MODE.md^9.
+
+* ^7Play dead^9 (^8vg_fun_playdead^9, ^8/vg_playdead^9): drop into a stock death animation
+  and lie still; jump, fire or the command again gets you up with the stock
+  revive animation. Minimum / maximum lying time, cooldown, class mask,
+  objective rule; Omni-bots walk past a play-dead enemy (^8vg_fun_playdead_bots^9).
+  Predicted by the client (shared pmove, one networked flag), no new asset.
+
+* ^7Poison syringes^9 (^8vg_fun_poison^9): a medic's syringe on a living enemy poisons
+  him (damage per tick, interval, duration, lethal or not, slowdown); health
+  packs, health cabinets and adrenaline cure it (^8vg_fun_poison_cure^9). Kill
+  credited to the medic.
+
+* ^7Dog tags^9 (^8vg_fun_dogtags^9, ^8/vg_dogtags^9): players killed by an enemy drop a tag
+  (stock mine-marker model of their team, standing upright and spinning);
+  enemies collect it ("kill confirmed", optional XP), team mates deny it, and so
+  can the victim himself after his respawn. Per-map tally, top-3 line at
+  intermission, lifetime and map-wide cap.
+
+* ^7Wounded are slower^9 (^8vg_fun_hurtspeed^9): below a health threshold players slow
+  down linearly to a floor; exact client prediction through the networked player
+  speed.
+
+* Developer test command ^8vg_fund_test^9 (needs ^8developer 1^9) and the headless bot
+  test ^8tests/fun_d/smoke.sh^9.
+
+^3Fun mode: items & classes
+
+Six new fun features, all off by default, ignored on cup servers (^8vg_fun 0^9) and
+settable by maps; details, every cvar and its range in ^8docs/VG_FUN_MODE.md^9 ("Fun
+mode: items & classes"). Player texts in English and German. Server only, stock
+models.
+
+* ^7Drop and give items^9 (^8vg_fun_drop^9, ^8/vg_drop weapon|nade|clip^9): drop the weapon
+  in your hands, toss grenades or a magazine to a teammate. Cooldown, per-player
+  and map-wide caps, a team-only window and a lifetime keep the map clean.
+
+* ^7Any class picks up any weapon^9 (^8vg_fun_pickany^9): the medic takes the panzer the
+  soldier dropped. Class and weapon-group masks; the heavy-weapon caps stay in
+  force; the class weapon comes back at the next spawn.
+
+* ^7Pack throwing^9 (^8vg_fun_packthrow^9): throw health and ammo packs further, higher
+  and as lobs (speed multiplier, steepest angle, lift).
+
+* ^7Medics share adrenaline^9 (^8vg_fun_adrenshare^9): fire the syringe at a teammate,
+  use ^8/vg_adrenother^9 or ^8+activate^9; costs the normal charge.
+
+* ^7Take over a dead teammate's class^9 (^8vg_fun_classsteal^9): hold ^8+activate^9 on his
+  body. The charge bar starts empty, guns empty by default, class limits
+  respected.
+
+* ^7Steal a uniform from behind^9 (^8vg_fun_livesteal^9): a covert op holds ^8+activate^9
+  behind a living enemy; the victim lives on and is told someone stole his
+  uniform. Behind cone, reach, hold time and cooldown are configurable.
+
+* New server log lines: ^8VG_Drop:^9, ^8VG_AdrenShare:^9, ^8VG_ClassSteal:^9, ^8VG_LiveSteal:^9.
