@@ -41,6 +41,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"   /* VanguardMod fun-mode hooks: group D (poison, dog tags), group A (vg_fun_pickany, vg_fun_drop) */
+#include "g_vg_fun_hns.h" /* VanguardMod: Hide 'n Seek hiders pick up no weapons (v0.16.0) */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -751,6 +752,15 @@ void Touch_Item(gentity_t *ent, gentity_t *other, trace_t *trace)
 	 * dropper's team for vg_fun_drop_teamonly seconds
 	 * (g_vg_fun_drop.c). Items that were not dropped that way pass. */
 	if (!vg_FunDrop_CanTouch(ent, other))
+	{
+		return;
+	}
+
+	/* VanguardMod Hide 'n Seek (v0.16.0): hiders keep their loadout
+	 * during a round; a dropped seeker gun would turn the hunted into
+	 * hunters. Server side only: the client may predict the pickup for a
+	 * moment, the server's snapshot corrects it. */
+	if (ent->item && ent->item->giType == IT_WEAPON && !vg_FunHns_CanPickupWeapon(other))
 	{
 		return;
 	}

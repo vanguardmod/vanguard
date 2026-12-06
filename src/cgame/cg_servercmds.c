@@ -45,6 +45,7 @@
 #include "cg_local.h"
 #include "cg_vg_admin.h"   /* VanguardMod admin menu protocol */
 #include "cg_vg_dogtags.h" /* VanguardMod dog tag stats: vgdt command, weapon-stats tail */
+#include "cg_vg_hns.h"     /* VanguardMod Hide 'n Seek radar pings: vghp command (v0.16.0) */
 /* VanguardMod: decoder of translatable server texts (docs/I18N.md). */
 #include "../game/bg_vg_i18n.h"
 
@@ -3180,6 +3181,12 @@ static void CG_ServerCommand(void)
 		return;
 	}
 
+	/* VanguardMod v0.16.0: "vghp" Hide 'n Seek radar ping
+	 * (cg_vg_hns.c); same pattern as the admin protocol. */
+	if (CG_VG_Hns_ServerCommand(cmd))
+	{
+		return;
+	}
 	/* VanguardMod v0.15.0: "vgdt" dog tag counts for the scoreboard
 	 * column (cg_vg_dogtags.c); same pattern as the admin protocol. */
 	if (CG_VgDT_ServerCommand(cmd))

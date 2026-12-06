@@ -51,6 +51,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"   /* VANGUARDMOD: vg_Hitbox_* (Phase 6.1) */
+#include "g_vg_fun_hns.h"  /* VanguardMod: Hide 'n Seek death + damage rules (v0.16.0) */
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_mdx.h"
 
@@ -950,6 +951,10 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 	/* VanguardMod fun group D (g_vg_fun_d.c): end play dead / poison,
 	 * drop a dog tag. No-op in cup mode. */
 	vg_FunD_PlayerDie(self, attacker, meansOfDeath);
+	/* VanguardMod Hide 'n Seek (v0.16.0, g_vg_fun_hns.c): a hider's
+	 * death starts "found" (committed after vg_fun_hns_found_delay), a
+	 * seeker's starts his respawn delay. No-op while the mode is off. */
+	vg_FunHns_PlayerDie(self, attacker, meansOfDeath);
 	/* VanguardMod fun cameras (g_vg_fun_cams.c): remember the killer
 	 * for the killer cam. No-op unless vg_fun_killercam is on. */
 	vg_FunCams_PlayerDie(self, attacker);
@@ -1668,6 +1673,16 @@ void G_DamageExt(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec
 	else
 	{
 		VectorNormalize(dir);
+	}
+
+	/* VanguardMod Hide 'n Seek (v0.16.0): no hits between players while
+	 * the seekers are frozen or after a round, no friendly fire during a
+	 * round whatever g_friendlyFire says (the cvar is never touched, so
+	 * nothing has to be restored). Self damage and the world (falls,
+	 * crushers) stay as they are. 1 = stock rules continue. */
+	if (!vg_FunHns_DamageAllowed(targ, attacker))
+	{
+		return;
 	}
 
 	// check for completely getting out of the damage

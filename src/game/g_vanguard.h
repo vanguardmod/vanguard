@@ -494,6 +494,14 @@ vg_weaponwar_t vg_FunWeaponWar_Mode(void);
 qboolean vg_FunWeaponWar_SpawnWeapons(struct gclient_s *client);
 
 /**
+ * @brief The loadout of one war mode (v0.16.0, for Hide 'n Seek): like
+ *        vg_FunWeaponWar_SpawnWeapons but with the mode given and the
+ *        class tools optional. qfalse (nothing given) for VG_WW_NONE or a
+ *        spectator.
+ */
+qboolean vg_FunWeaponWar_GiveMode(struct gclient_s *client, int warMode, qboolean classTools);
+
+/**
  * @brief Weapon wars: may every class call artillery with the
  *        binoculars right now (binocular war)? Hooked into the two
  *        field-ops checks of FireWeapon / Weapon_Artillery (g_weapon.c);

@@ -35,6 +35,7 @@
 #include "g_local.h"
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 #include "g_vanguard.h"         /* VanguardMod: fun-mode shove + body dragging (g_vg_funmods.c), vg_Admin_* chat/console hooks */
+#include "g_vg_fun_hns.h"       /* VanguardMod: Hide 'n Seek team requests (v0.16.0) */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -2308,6 +2309,26 @@ void Cmd_Team_f(gentity_t *ent, unsigned int dwCommand, int value)
 	w2 = Q_atoi(weap2);
 
 	G_TeamDataForString(s, ent->s.clientNum, &team, &specState);
+
+	/* VanguardMod Hide 'n Seek (v0.16.0, g_vg_fun_hns.c): no switching
+	 * between Axis and Allies during a round (the reason is printed),
+	 * and in pick mode a joiner goes where the round needs him (hider
+	 * team while hiding, seekers later; bots to the seekers). Only the
+	 * player's own command: admin !put and the mode's own moves go
+	 * through SetTeam directly. */
+	{
+		int vgHnsTeam = (int)team;
+
+		if (!vg_FunHns_TeamCommand(ent, &vgHnsTeam))
+		{
+			return;
+		}
+		if (vgHnsTeam != (int)team)
+		{
+			team = (team_t)vgHnsTeam;
+			Q_strncpyz(s, team == TEAM_AXIS ? "r" : "b", sizeof(s));
+		}
+	}
 
 	// don't allow shoutcasters to join teams
 	if (ent->client->sess.shoutcaster && (team == TEAM_ALLIES || team == TEAM_AXIS))
