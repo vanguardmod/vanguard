@@ -1561,9 +1561,12 @@ flies, a small picture-in-picture view follows it along its flight path.
 - Each player can opt out: `cg_vgMissileCam` (client, default 3, same
   bits; it can only switch off what the server allows).
 - The server keeps the projectile and its surroundings in your
-  snapshot while it flies (the engine's own PVS portal,
-  `SVF_SELF_PORTAL`, the mechanism of the stock limbo cameras), so the
-  cam does not go black when the shell leaves your field of view.
+  snapshot while it flies (one invisible portal entity per watching
+  player, `SVF_PORTAL` + `SVF_SINGLECLIENT`, only while a camera runs
+  and only while at least 128 entity slots are free), so the cam does
+  not go black when the shell leaves your field of view. Not the
+  player flag `SVF_SELF_PORTAL`: the stock engine recurses on it until
+  the server crashes.
 
 ### Killer cam
 

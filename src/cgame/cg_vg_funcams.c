@@ -46,8 +46,8 @@
  * vg_fun_killercam_time seconds by a chase view behind the killer:
  * camera 96 units behind and 24 above his eye along his yaw, pulled in
  * front of walls with a trace, looking at him. The killer entity is in
- * the snapshot because the server points this client's PVS portal at
- * the killer during that window (g_vg_fun_cams.c).
+ * the snapshot because the server points this client's camera portal
+ * entity at the killer during that window (g_vg_fun_cams.c).
  *
  * Decided fallback (documented in docs/VG_FUN_MODE.md): when the killer
  * is NOT in the snapshot anyway (older server without the portal,
