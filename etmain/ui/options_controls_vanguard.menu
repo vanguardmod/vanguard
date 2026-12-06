@@ -1,0 +1,93 @@
+#include "ui/menudef.h"
+#include "ui/menumacros.h"
+
+// VANGUARD (v0.15.0): key bindings for VanguardMod's own commands.
+//
+// Reached from Options -> Controls -> VANGUARDMOD (the fourth button of
+// options_controls.menu). The page reuses the stock Controls layout and
+// the stock BIND item (ITEM_TYPE_BIND), so "click or ENTER, then press a
+// key", BACKSPACE to clear, ESC to cancel and the conflict handling
+// (a key moves away from its old command) are exactly the stock ones.
+// Every command used here must also be listed in g_bindings
+// (src/ui/ui_shared.c), otherwise the bind item silently does nothing;
+// tests/keybinds/test_keybinds.py checks that and that no command here
+// gets a default key. Labels and tooltips are translated through the
+// mod catalogue (assets/locale/de.po, docs/I18N.md).
+//
+// The fun-mode commands are bindable on every server: where the server
+// has the feature off, the server answers with a translated
+// "... is disabled on this server" line (g_vg_fun_*.c), so a key never
+// does nothing silently. The admin keys open the menus only for admins
+// (ui_vg_admin.c checks the level). Shove, kick, body dragging and
+// uniform stealing have no command of their own: they ride on the stock
+// Use (Activate) key, which is repeated here for convenience.
+
+// Defines //
+#define WINDOW_X      16
+#define WINDOW_Y      16
+#define WINDOW_WIDTH  608
+#define WINDOW_HEIGHT 448
+#define GROUP_NAME    "grpOptionsControlsVanguard"
+
+// Controls: VanguardMod Menu //
+menuDef {
+	name        "options_controls_vanguard"
+	visible     0
+	fullscreen  0
+	rect WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style WINDOW_STYLE_FILLED
+
+	onESC {
+		close options_controls_vanguard ;
+		open  options_controls
+	}
+
+// Window //
+	WINDOW(_("CONTROLS: VANGUARDMOD"), 90)
+
+// Fun mode: items //
+#define ITEMS_Y SUBWINDOW_OPTION_Y_START
+#define ITEMS_H SUBWINDOW_OPTION_COMPUTE_H(4)
+	SUBWINDOW(SUBWINDOW_OPTION_HEADER_X1_START, ITEMS_Y, SUBWINDOW_OPTION_HEADER_WIDTH_L, ITEMS_H, _("FUN MODE: ITEMS"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ITEMS_Y, 1), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Drop Ammo (Magazine):"), .2, 8, "vg_drop clip", _("Drops spare magazines of your weapon for teammates\n(only where the server enables vg_fun_drop)"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ITEMS_Y, 2), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Drop Weapon:"), .2, 8, "vg_drop weapon", _("Drops the weapon in your hand for a teammate\n(only where the server enables vg_fun_drop)"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ITEMS_Y, 3), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Drop Grenade:"), .2, 8, "vg_drop nade", _("Drops grenades as a pickup - nothing explodes\n(only where the server enables vg_fun_drop)"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ITEMS_Y, 4), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Give Adrenaline:"), .2, 8, "vg_adrenother", _("Medic: gives your adrenaline to the teammate you aim at\n(only where the server enables vg_fun_adrenshare)"))
+
+// Fun mode: actions //
+#define ACTIONS_Y (ITEMS_Y + ITEMS_H + SUBWINDOW_OPTION_Y_PADDING)
+#define ACTIONS_H SUBWINDOW_OPTION_COMPUTE_H(3)
+	SUBWINDOW(SUBWINDOW_OPTION_HEADER_X1_START, ACTIONS_Y, SUBWINDOW_OPTION_HEADER_WIDTH_L, ACTIONS_H, _("FUN MODE: ACTIONS"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 1), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Throw Knife:"), .2, 8, "vg_throwknife", _("Throws your knife\n(only where the server enables vg_fun_throwknives)"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 2), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Play Dead:"), .2, 8, "vg_playdead", _("Lie down and play dead; press again, jump or fire to get up\n(only where the server enables vg_fun_playdead)"))
+	BIND(SUBWINDOW_OPTION_X1_START, SUBWINDOW_OPTION_COMPUTE_Y(ACTIONS_Y, 3), SUBWINDOW_OPTION_WIDTH_L, SUBWINDOW_OPTION_HEIGHT, _("Use (Activate):"), .2, 8, "+activate", _("The stock Use key. Fun mode also uses it to shove, kick grenades,\ndrag bodies and steal uniforms (where the server enables them)"))
+
+// Notes //
+#define NOTES_Y (ACTIONS_Y + ACTIONS_H + SUBWINDOW_OPTION_Y_PADDING)
+#define NOTES_H 124
+	SUBWINDOW(SUBWINDOW_OPTION_HEADER_X1_START, NOTES_Y, SUBWINDOW_OPTION_HEADER_WIDTH_L, NOTES_H, _("NOTES"))
+	LABEL(SUBWINDOW_OPTION_X1_START + 4, NOTES_Y + 16, SUBWINDOW_OPTION_WIDTH_L - 8, 30, _("Fun-mode keys work only on servers that switch the feature on. Elsewhere the server tells you that it is off."), .16, ITEM_ALIGN_LEFT, 0, 8)
+	LABEL(SUBWINDOW_OPTION_X1_START + 4, NOTES_Y + 54, SUBWINDOW_OPTION_WIDTH_L - 8, 30, _("Nothing here is bound by default. Click a line or select it and press ENTER, then press a key. BACKSPACE clears, ESC cancels."), .16, ITEM_ALIGN_LEFT, 0, 8)
+	LABEL(SUBWINDOW_OPTION_X1_START + 4, NOTES_Y + 96, SUBWINDOW_OPTION_WIDTH_L - 8, 20, _("Suggested free keys are listed in the manual, chapter Key bindings."), .16, ITEM_ALIGN_LEFT, 0, 8)
+
+// Info and cameras //
+#define INFO_Y SUBWINDOW_OPTION_Y_START
+#define INFO_H SUBWINDOW_OPTION_COMPUTE_H(4)
+	SUBWINDOW(SUBWINDOW_OPTION_HEADER_X2_START, INFO_Y, SUBWINDOW_OPTION_HEADER_WIDTH_R, INFO_H, _("INFO AND CAMERAS"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(INFO_Y, 1), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Active Fun Features:"), .2, 8, "vg_funinfo", _("Lists the fun-mode features this server has switched on"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(INFO_Y, 2), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Dog Tags:"), .2, 8, "vg_dogtags", _("Shows the dog tags collected this map\n(only where the server enables vg_fun_dogtags)"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(INFO_Y, 3), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Killer Cam On/Off:"), .2, 8, "vg_killercam", _("Switches your own killer cam on or off (cg_vgKillerCam)"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(INFO_Y, 4), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Missile Cam On/Off:"), .2, 8, "vg_missilecam", _("Switches your own rocket and mortar cam on or off (cg_vgMissileCam)"))
+
+// Admin //
+#define ADMIN_Y (INFO_Y + INFO_H + SUBWINDOW_OPTION_Y_PADDING)
+#define ADMIN_H SUBWINDOW_OPTION_COMPUTE_H(4)
+	SUBWINDOW(SUBWINDOW_OPTION_HEADER_X2_START, ADMIN_Y, SUBWINDOW_OPTION_HEADER_WIDTH_R, ADMIN_H, _("ADMIN (SERVER ADMINS ONLY)"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 1), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Menu:"), .2, 8, "vg_adminmenu", _("Opens the admin menu (player list and actions)"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 2), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Fun Panel:"), .2, 8, "vg_adminmenu fun", _("Opens the FUN panel: fun actions, weapon wars, insanity"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 3), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Results:"), .2, 8, "vg_adminpanel", _("Opens the admin panel with the latest command results"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 4), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Chat:"), .2, 8, "vg_adminpanel chat", _("Opens the admin panel on the admin chat"))
+
+// Buttons //
+	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START, WINDOW_HEIGHT - 24, WINDOW_WIDTH - 12, 18, _("MSGID_MENU_BACK"), .3, 14, close options_controls_vanguard ; open options_controls)
+}

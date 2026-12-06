@@ -116,6 +116,13 @@ features (all off / at cup values unless `vg_fun 1`):
 sub-cvar with its cup default plus the active features; players get the
 same list on join and with `/vg_funinfo`. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
 
+**Key bindings (next release, v0.15.0):** every player command of the
+mod (drop ammo / weapon / grenade, throw knife, play dead, give
+adrenaline, `/vg_funinfo`, dog tags, killer / missile cam switches, the
+admin menus) can be bound in **Options → Controls → VANGUARDMOD**, with
+the stock "press a key" flow. Nothing is bound by default; suggested
+free keys: [`docs/INSTALL_CLIENT.md`](docs/INSTALL_CLIENT.md#key-bindings-v0150).
+
 **For mappers:** a map can choose its own fun settings (e.g. always
 `vg_fun_weaponwar sniper`, or `vg_fun_gravity 200` on a moon map) with
 worldspawn keys in the .bsp or a sidecar file `maps/<mapname>.vgfun` in
@@ -407,6 +414,9 @@ never in a public issue.
 - [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
 - [`docs/I18N.md`](docs/I18N.md) — in-game languages (English/German):
   `vg_Tr` server texts, catalogue workflow, CI check
+- [`docs/INSTALL_CLIENT.md`](docs/INSTALL_CLIENT.md) — client install
+  and the key bindings page (Options → Controls → VANGUARDMOD) with the
+  suggested free keys
 - [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes;
   the in-game CHANGELOG menu shows the same notes, generated into
   `etmain/changelogs/` by `tools/gen_changelogs.py` (see

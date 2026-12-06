@@ -56,6 +56,54 @@ After your first connection to a VanguardMod server, the .pk3
 will be in the same directory listed in step 3 above. You can
 delete it any time — the server will re-deliver on next connect.
 
+## Key bindings (v0.15.0)
+
+VanguardMod's own commands can be bound like every stock key:
+**ESC → OPTIONS → CONTROLS → VANGUARDMOD**. Click a line (or select
+it with the arrow keys / TAB and press ENTER), then press the key.
+BACKSPACE clears the line, ESC cancels. A key that already belongs to
+another command moves to the new one, exactly as in the stock Controls
+menu.
+
+**Nothing is bound by default.** The mod never takes a key away from a
+player, and the Controls menu's DEFAULT button leaves these lines
+unbound. The suggestions below use only keys that are free in both stock
+layouts (`default.cfg` and the left-handed `default_left.cfg`);
+`tests/keybinds/test_keybinds.py` keeps this table honest.
+
+| Menu line | Command | Suggested key | Works when |
+|---|---|---|---|
+| Drop Ammo (Magazine) | `vg_drop clip` | `MOUSE5` | server: `vg_fun_drop` bit 4 |
+| Drop Weapon | `vg_drop weapon` | `KP_DEL` | server: `vg_fun_drop` bit 1 |
+| Drop Grenade | `vg_drop nade` | `KP_PGUP` | server: `vg_fun_drop` bit 2 |
+| Give Adrenaline | `vg_adrenother` | `KP_STAR` | server: `vg_fun_adrenshare` bit 2 |
+| Throw Knife | `vg_throwknife` | `MOUSE4` | server: `vg_fun_throwknives` |
+| Play Dead | `vg_playdead` | `KP_SLASH` | server: `vg_fun_playdead` |
+| Use (Activate) | `+activate` | stock: `F` (left-handed: `ENTER`) | always (stock key) |
+| Active Fun Features | `vg_funinfo` | `F5` | always |
+| Dog Tags | `vg_dogtags` | `F6` | server: `vg_fun_dogtags` |
+| Killer Cam On/Off | `vg_killercam` | - | your own switch (`cg_vgKillerCam`) |
+| Missile Cam On/Off | `vg_missilecam` | - | your own switch (`cg_vgMissileCam`) |
+| Admin Menu | `vg_adminmenu` | `F8` | admins only |
+| Admin Fun Panel | `vg_adminmenu fun` | - | admins only |
+| Admin Results | `vg_adminpanel` | - | admins only |
+| Admin Chat | `vg_adminpanel chat` | - | admins only |
+
+- Fun-mode keys are bindable everywhere. On a server that has the
+  feature off, the server answers with a translated "... is disabled on
+  this server" line instead of doing nothing.
+- Shove, grenade kicking, body dragging and uniform stealing have no
+  command of their own: they use the stock Use (Activate) key, which the
+  page repeats for convenience.
+- `vg_killercam` and `vg_missilecam` (new in v0.15.0) are client
+  commands: without an argument they switch between off and on (both
+  missile cameras), `on`/`off` (also `1`/`0`, `an`/`aus`) set the state.
+  They print the result, and say so when the server has that camera
+  switched off. The choice is stored in `cg_vgKillerCam` /
+  `cg_vgMissileCam`.
+- Console users can still bind by hand, e.g. `/bind MOUSE5 "vg_drop
+  clip"`; the menu shows such binds too.
+
 ---
 
 **Copyright Notice**

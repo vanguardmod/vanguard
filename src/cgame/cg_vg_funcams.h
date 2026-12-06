@@ -42,4 +42,14 @@ void CG_VG_FunCams_Draw2D(void);
 /** @brief Forget the killer cam (map start, CG_Init). */
 void CG_VG_FunCams_Reset(void);
 
+/**
+ * @brief /vg_killercam [on|off] and /vg_missilecam [on|off] (v0.15.0):
+ *        bindable switches for the player's own camera cvars
+ *        (cg_vgKillerCam, cg_vgMissileCam) with a translated
+ *        confirmation; no argument toggles. Listed in the key bindings
+ *        menu (etmain/ui/options_controls_vanguard.menu).
+ */
+void CG_VG_KillerCam_f(void);
+void CG_VG_MissileCam_f(void);
+
 #endif /* VANGUARD_CGAME_CG_VG_FUNCAMS_H */
