@@ -20,6 +20,7 @@
 
 /* Console commands of the UI module (registered in ui_atoms.c). */
 void UI_VgAdmin_OpenMenu_f(void);   /* vg_adminmenu: open the menu       */
+void UI_VgAdmin_Init(void);         /* from UI_Init: resync the level after a UI restart (v0.13.1) */
 void UI_VgAdmin_Perms_f(void);      /* vgadm_ui_perms <level> [cmd ...] (from cgame) */
 void UI_VgAdmin_List_f(void);       /* vgadm_ui_list ... (from cgame)    */
 /* v0.12.0 admin panel (etmain/ui/vg_adminpanel.menu) */

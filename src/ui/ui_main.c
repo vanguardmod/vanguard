@@ -8977,6 +8977,10 @@ void UI_Init(int etLegacyClient, int clientVersion)
 	Q_strncpyz(translated_no, DC->translateString("NO"), sizeof(translated_no));
 
 	UI_InitConsoleCommand();
+
+	/* VanguardMod (v0.13.1): after a UI restart on a server, ask the
+	 * server for the admin level again (src/ui/ui_vg_admin.c). */
+	UI_VgAdmin_Init();
 }
 
 /**

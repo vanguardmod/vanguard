@@ -18,6 +18,17 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 - **ESC menu ADMIN entry:** no more grey line between EXIT and ADMIN
   (the admin row's top edge sat on the window's old bottom edge), and
   the A of ADMIN is underlined like the other entries' letters.
+- **ESC menu ADMIN entry did nothing on a mouse click** (Enter and a
+  key bound to `vg_adminmenu` worked): the entry lies in the extra row
+  below the window, outside the menu's own area, and the menu code
+  drops clicks outside that area. The menu area now includes the admin
+  row. Since v0.12.0.
+- **Admin menu after a UI restart:** when the client restarts its menu
+  system while staying on the server (`ui_restart`, newer ET Legacy
+  clients), ADMIN and `/vg_adminmenu` refused with "You have no admin
+  level on this server." until the next map. The UI now asks the server
+  for the level again right away, and an open request made in that
+  moment opens the menu as soon as the server confirms the level.
 - **Admin menu LAST RESULTS:** long answers (fun commands switched off,
   `!time`, ...) continue on the next row instead of being cut at the
   right edge, in English and German. The hint of a greyed-out FUN

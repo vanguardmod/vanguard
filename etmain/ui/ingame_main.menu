@@ -21,6 +21,7 @@
  * button whose menu refuses to open (the UI checks its own level) and
  * whose commands the server refuses. */
 #define VG_ADMIN_ROW_Y	WINDOW_HEIGHT
+#define VG_ADMIN_ROW_H	24	// extra height of the window for an admin (row frame ends at WINDOW_HEIGHT+23)
 #define VG_ISADMIN		cvarTest "ui_vg_adminlevel" hideCvar { "0" ; "" }
 #define VG_NOTADMIN		cvarTest "ui_vg_adminlevel" showCvar { "0" ; "" }
 
@@ -29,7 +30,17 @@ menuDef {
 	name		"ingame_main"
 	visible		0
 	fullscreen	0
-	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	// VANGUARD (v0.13.1): the menu's own rect includes the admin row
+	// (VG_ADMIN_ROW_H) for everybody. Menu_HandleKey (src/ui/ui_menu.c)
+	// treats a mouse click outside menu->window.rect as an
+	// "out of bounds" click and never hands it to the item under the
+	// cursor, so a CLICK on ADMIN (which sits below WINDOW_HEIGHT) did
+	// nothing while hover, Enter and a bound /vg_adminmenu worked. The
+	// menuDef has no backcolor, so the taller rect paints nothing: a
+	// non-admin sees the same window as before (drawn by the "window"
+	// item of WINDOW(), still WINDOW_HEIGHT tall), and a click into the
+	// empty strip simply hits no item.
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH $evalint(WINDOW_HEIGHT+VG_ADMIN_ROW_H)
 	style		WINDOW_STYLE_FILLED
 
 	onOpen {
