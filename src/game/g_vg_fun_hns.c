@@ -101,6 +101,10 @@ typedef struct
 	int xp;            /* XP from Hide 'n Seek this round                      */
 	int snapHidden;    /* r.snapshotCallback was set by us (hide phase)        */
 	int lastTeam;      /* team at the last frame, to notice leavers            */
+	int homeTeam;      /* team before an infection moved him, 0 = none: team
+	                    * mode sends him back there for the next round,
+	                    * else the infected would pile up on one team and
+	                    * the swapped round would be 1 seeker vs. everybody */
 } vg_hns_client_t;
 
 static struct
@@ -338,7 +342,9 @@ static int vg_HNS_Plan(int seekTeam, int *slots, int *teams, int *count)
 			continue;   /* being kicked */
 		}
 		c[n].isBot       = vg_HNS_IsBot(e);
-		c[n].team        = t;
+		/* Infected players count with the team they hid for (team mode
+		 * then moves them back; pick mode picks anew anyway). */
+		c[n].team        = s_hns.cl[i].homeTeam ? s_hns.cl[i].homeTeam : t;
 		c[n].timesSeeker = s_hns.cl[i].timesSeeker;
 		c[n].tiebreak    = rand();
 		slots[n]         = i;
@@ -428,7 +434,8 @@ static void vg_HNS_OnStop(void)
 	vg_HNS_ClearRoundState();
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
-		s_hns.cl[i].preTeam = 0;
+		s_hns.cl[i].preTeam  = 0;
+		s_hns.cl[i].homeTeam = 0;
 	}
 	s_hns.hiders      = 0;
 	s_hns.seekers     = 0;
@@ -450,6 +457,11 @@ static void vg_HNS_StartRound(void)
 		 * frame's state step sees too few hiders/seekers and voids the
 		 * round, which is logged like any other. */
 		n = 0;
+	}
+	/* The way home was used by the plan (or the player is gone). */
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		s_hns.cl[i].homeTeam = 0;
 	}
 	/* First every team move (each move leaves the player in limbo),
 	 * then the respawns, so nobody spawns twice. */
@@ -698,8 +710,11 @@ static void vg_HNS_CommitFound(int slot)
 		/* Infection: the found hider joins the hunt. SetTeam leaves him
 		 * in limbo; the respawn hook brings him back as a seeker after
 		 * vg_fun_hns_seeker_respawn ms. */
+		int home = vg_HNS_Team(e);
+
 		if (vg_HNS_Move(e, s_hns.r.seekTeam))
 		{
+			c->homeTeam  = home;
 			c->infected  = 1;
 			c->deadSince = level.time;
 		}
@@ -1332,6 +1347,11 @@ int vg_FunHns_TeamCommand(gentity_t *ent, int *team)
 		int t = (ph == VG_HNS_PH_HIDE) ? vg_HNS_OtherTeam(s_hns.r.seekTeam) : s_hns.r.seekTeam;
 
 		*team = t == 1 ? TEAM_AXIS : TEAM_ALLIES;
+	}
+	if (cur && cur != want)
+	{
+		/* His own choice between rounds: no way home any more. */
+		s_hns.cl[ent - g_entities].homeTeam = 0;
 	}
 	return 1;
 }

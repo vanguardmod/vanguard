@@ -134,6 +134,7 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | shipped |
 | v0.14.0 | Own dog tag and clip models, poison vignette, eleven more weapon wars, missile / mortar / killer cams, `!war` / `!insanity`, Venom rotary gun (once its assets are installed) | shipped |
 | v0.15.0 | Trip mines (`vg_fun_tripmines*`): engineers mount a mine on a wall, a wire spans the corridor, enemies set it off, see [Trip mines](#trip-mines-v0150) | in progress |
+| v0.16.0 | Hide 'n Seek (`vg_fun_hns*`): rounds of hiding and seeking, blind seekers, infection, taunts, see [Hide 'n Seek](#hide-n-seek-v0160) | in progress |
 | v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`): skill carry-over `vg_fun_classmod_carry` done in v0.13.0; max HP per class open | backlog |
 
@@ -1903,6 +1904,7 @@ The switches (`!insanity` names; aliases in brackets) and what they set:
 | `killercam` | `vg_fun_killercam` | 1 |
 | `venom` | `vg_fun_venom` | 1 (the soldier's mobile MG becomes the Venom); refused while the Venom's assets are missing, and the listing then says "assets not installed" |
 | `tripmines` (`tripmine`, `mines`) | `vg_fun_tripmines` | 1 (v0.15.0, [trip mines](#trip-mines-v0150)); switching it off removes every placed mine |
+| `hns` (`hideandseek`, `hidenseek`) | `vg_fun_hns` | 1 (v0.16.0, [Hide 'n Seek](#hide-n-seek-v0160)); also `!hns on/off`; switching it off cancels the round and restores the teams |
 
 The announcement does not print the name column: each switch also has
 a player label (`label` in `vg_ins_features[]`, `src/game/bg_vg_funwar.c`,
@@ -2072,6 +2074,238 @@ and every client there downloads the same pk3.
   the segment/box test, who triggers and who may defuse, defuse steps,
   charge cost, asset list.
 
+## Hide 'n Seek (v0.16.0)
+
+A game mode for fun servers, asked for by the community: **one team
+hides, the other seeks**. German name in the game: "Verstecken".
+
+A round has three phases:
+
+1. **Hide** (`vg_fun_hns_hidetime`, default 60 s): everybody is
+   respawned, the hiders run off with a **knife** (default) and 10 %
+   more speed. The seekers are **frozen** (no movement, no view turning,
+   no weapon, like the stock match pause) and **blind**: a black screen
+   with the countdown, and the server does not even send them the
+   hiders' positions (a modified client that removes the black screen
+   still sees nobody). Nobody can hurt anybody in this phase.
+2. **Seek** (`vg_fun_hns_seektime`, default 300 s): the seekers hunt
+   with their normal class weapons. A hider who dies is **found** (after
+   `vg_fun_hns_found_delay`, 2 s, so a medic hider with
+   `vg_fun_hns_hider_tools 1` can still revive him). With **infection**
+   (`vg_fun_hns_infect 1`, default) a found hider joins the seekers and
+   respawns after `vg_fun_hns_seeker_respawn` ms; with 0 he stays in
+   limbo until the round ends. Dead seekers respawn after the same
+   delay. Friendly fire is off during a round. Hiders can fight back
+   with their knife, but cannot pick up weapons.
+3. **End** (`vg_fun_hns_endtime`, default 8 s): a big banner shows who
+   won. **The seekers win** when every hider is found, **the hiders
+   win** when the seek time runs out with at least one of them alive.
+   The next round starts by itself.
+
+Every player sees one status line at the top (role, countdown, hiders
+left); spectators see it too, never the black screen. The stock
+announcer says "prepare" at the hide and "fight" at the seek phase,
+the stock tick counts the last five seconds of hiding.
+
+**Who seeks.** Roles are teams. The seeking team starts as
+`vg_fun_hns_seekerteam` (1 Axis) and alternates every round with
+`vg_fun_hns_swap 1`.
+
+- **Pick mode** (`vg_fun_hns_seekers N`, default 2): at every round
+  start N players are moved to the seeking team, everybody else hides.
+  Who seeks rotates: the players who sought least often on this map are
+  picked first (random among equals). At least one hider is always
+  kept.
+- **Team mode** (`vg_fun_hns_seekers 0`): everybody keeps his team; the
+  seeking team seeks. Players moved by infection go back to their own
+  team for the next round.
+
+A round needs `vg_fun_hns_minplayers` players (default 2) with at least
+one hider and one seeker; until then everybody plays freely and the
+status line says "waiting for players". During a round nobody can
+switch between Axis and Allies (spectator is always allowed); a new
+player joins the hiders while the hiders hide, the seekers afterwards
+(pick mode). In team mode he picks a team as usual; a hider who joins
+during the seek phase waits for the next round.
+
+**Anti-camping taunt** (`vg_fun_hns_taunt`, bitmask, default 1): after
+`vg_fun_hns_taunt_start` seconds of seeking (60) and then every
+`vg_fun_hns_taunt_interval` seconds (30) every hidden hider gives
+himself away:
+
+- bit 1 **sound**: a sound at the hider's position that everybody hears
+  with direction and distance (default the stock rooster,
+  `vg_fun_hns_taunt_sound`, any `.wav`/`.ogg` under `sound/` that the
+  clients have);
+- bit 2 **radar ping**: the seekers see a pulsing red marker with the
+  distance at every hider for `vg_fun_hns_ping_time` ms (3 s), and hear
+  the stock beeper.
+
+**XP** (battle sense, so seekers do not get better guns from it):
+`vg_fun_hns_xp_find` (5) per found hider for the seeker who found him,
+`vg_fun_hns_xp_survive` (1) per `vg_fun_hns_survive_interval` (30 s) of
+seeking a hider survives, `vg_fun_hns_xp_round` (10) for every hider
+alive when the hiders win, `vg_fun_hns_xp_seekwin` (2) for every
+seeker when all are found. 0 switches a reward off.
+
+**The map.** Objectives cannot end the map while the mode runs
+(`wm_endround` and `wm_setwinner` of the map script are ignored and
+logged). The map ends as usual by its **timelimit** (a seek phase that
+is running then counts as a hiders' win, a hide phase is cancelled) or
+after `vg_fun_hns_maxrounds` rounds (0 = no limit; rounds are counted
+per map). The team with more round wins is the map winner; a tie keeps
+the map's own winner. Map rotation and campaigns go on as usual.
+
+**Switching off** (`vg_fun_hns 0`, `!hns off`, `!insanity hns off`):
+the running round is cancelled, every player goes back to the team he
+had before the first round (players who joined later keep theirs), and
+the knife-only hiders respawn with their class weapons. Hide 'n Seek
+never writes another cvar: friendly fire, respawn waves and the
+objective win are overridden in code while it runs, so there is
+nothing to restore (class limits stay as configured). At the map's end the teams are not moved back
+(admins can `!shuffle`).
+
+Not supported: **Last Man Standing** (it ends rounds by itself;
+`!hns on` refuses there and the mode stays idle).
+
+Clean-room: Hide 'n Seek existed in other ET mods. None of their code,
+configs, map scripts or texts was looked at; the rules come from the
+playground game and the community's wish, built on the stock ETLegacy
+team, respawn and damage code and our fun-mode framework.
+
+### Settings
+
+| Cvar | Default | Range | What |
+|---|---|---|---|
+| `vg_fun_hns` | 0 | 0/1 | master switch (needs `vg_fun 1`); `!hns`, `!insanity hns` |
+| `vg_fun_hns_hidetime` | 60 | 5..600 | seconds of the hide phase |
+| `vg_fun_hns_seektime` | 300 | 30..3600 | seconds of the seek phase |
+| `vg_fun_hns_endtime` | 8 | 3..60 | seconds between two rounds (banner) |
+| `vg_fun_hns_maxrounds` | 0 | 0..100 | end the map after N rounds (0 = only the timelimit) |
+| `vg_fun_hns_minplayers` | 2 | 2..64 | players needed for a round |
+| `vg_fun_hns_seekers` | 2 | 0..32 | seekers per round (pick mode); 0 = team mode |
+| `vg_fun_hns_seekerteam` | 1 | 1..2 | team that seeks first (1 Axis, 2 Allies) |
+| `vg_fun_hns_swap` | 1 | 0/1 | the seeking team alternates every round |
+| `vg_fun_hns_infect` | 1 | 0/1 | found hiders become seekers (0: they wait for the next round) |
+| `vg_fun_hns_found_delay` | 2000 | 0..10000 | ms from a hider's death to "found" (a revive in time saves him) |
+| `vg_fun_hns_seeker_respawn` | 3000 | 0..30000 | ms a dead seeker (or an infected hider) waits |
+| `vg_fun_hns_blind` | 1 | 0/1 | seekers see nothing during the hide phase (0: frozen only) |
+| `vg_fun_hns_hider_speed` | 110 | 50..200 | hiders' speed in percent |
+| `vg_fun_hns_seeker_speed` | 100 | 50..200 | seekers' speed in percent |
+| `vg_fun_hns_hider_tools` | 0 | 0/1 | hiders keep their class tools (syringe, pliers, ...) with the hider weapon |
+| `vg_fun_hns_hider_weapon` | `knife` | word | hiders' loadout: a weapon-war mode word (`knife`, `pistol`, `smg`, ...) or `class`; an unknown word means knife |
+| `vg_fun_hns_seeker_weapon` | `class` | word | seekers' loadout: `class` (normal class weapons, a running weapon war included) or a weapon-war mode word |
+| `vg_fun_hns_taunt` | 1 | 0..3 | taunt bitmask: 1 sound, 2 radar ping for the seekers |
+| `vg_fun_hns_taunt_interval` | 30 | 5..300 | seconds between two taunts |
+| `vg_fun_hns_taunt_start` | 60 | 0..3600 | seconds of seeking before the first taunt |
+| `vg_fun_hns_taunt_sound` | `sound/world/rooster.wav` | path | taunt sound (operator only, not a map setting) |
+| `vg_fun_hns_ping_time` | 3000 | 500..10000 | ms a radar ping stays on the seekers' screens |
+| `vg_fun_hns_xp_find` | 5 | 0..100 | XP for the seeker per found hider |
+| `vg_fun_hns_xp_survive` | 1 | 0..100 | XP per survived interval of seeking |
+| `vg_fun_hns_survive_interval` | 30 | 5..600 | seconds per survive interval |
+| `vg_fun_hns_xp_round` | 10 | 0..100 | XP for every surviving hider when the hiders win |
+| `vg_fun_hns_xp_seekwin` | 2 | 0..100 | XP for every seeker when all hiders are found |
+| `vg_fun_hns_bots` | 1 | 0..2 | Omni-bots: 0 kicked, 1 always seekers, 2 both roles |
+
+Changes apply at once (times from the next phase, loadouts from the
+next spawn). On a cup server everything stays off.
+
+### Bots
+
+Omni-bot does not know the game: a bot cannot decide to hide, it runs
+its map goals. As a seeker it does exactly the right thing (attack
+every enemy it sees). Therefore:
+
+- `vg_fun_hns_bots 1` (default): bots **always seek** and count towards
+  `vg_fun_hns_seekers`. A server with bots and few humans: the humans
+  hide, the bots hunt.
+- `0`: every bot is **kicked** while the mode runs (Omni-bot's
+  `minbots`/`maxbots` are set to -1 so it does not refill; a bot added
+  later is kicked again).
+- `2`: bots play **both roles** (tests and bot-only servers; bot hiders
+  run around instead of hiding).
+
+In every mode Omni-bot's own team balancing is off while the mode runs
+(pick mode makes the teams uneven on purpose). The old
+`minbots`/`maxbots`/`balanceteams` are kept in the temporary cvar
+`vg_hns_botstate` and restored when the mode ends or the setting
+changes, also across map changes. If the server crashes while the mode
+runs, Omni-bot's own `omni-bot.cfg` may keep the changed values.
+
+### Admin
+
+| Command | Permission (letter) | What it does |
+|---|---|---|
+| `!hns` | `insanity` (`N`) | state: switch, round, phase, time left, seeking team, hiders left, round wins |
+| `!hns on\|off` | `insanity` (`N`) | switches `vg_fun_hns` (same as `!insanity hns 1/0`), announced |
+| `!hns restart` | `insanity` (`N`) | cancels the running round (logged as aborted); the next starts after the pause |
+
+The admin menu (ESC → ADMIN → FUN) has a **HIDE+SEEK** button in the
+weapon-war row (green while on). `vg_funinfo` lists the mode with its
+seekers and hide time.
+
+### Log lines (`games.log`)
+
+All lines start with `VG_HnS:`; slots map to GUIDs through the
+`VG_Player:` lines (see [Stats separation](#stats-separation)). Fixed
+words and integers only, never a player name.
+
+```
+VG_HnS: begin seekers=2 seekteam=axis swap=1 infect=1 bots=1 hide=60 seek=300
+VG_HnS: round=1 start seekteam=axis hiders=5 seekers=2 hide=60 seek=300
+VG_HnS: round=1 seek hiders=5 seekers=2
+VG_HnS: round=1 taunt hiders=4 mode=1
+VG_HnS: round=1 found hider=4 seeker=1 mod=8 t=97 infect=1
+VG_HnS: round=1 left client=6
+VG_HnS: round=1 revived client=3
+VG_HnS: round=1 end winner=hiders reason=time hiders=5 survivors=2 duration=360 axiswins=0 allieswins=1
+VG_HnS: round=1 score client=1 role=seeker found=0 infected=0 finds=2 alive=360 xp=12
+VG_HnS: round=1 score client=4 role=seeker found=1 infected=1 finds=0 alive=97 xp=3
+VG_HnS: stop rounds=4 axiswins=2 allieswins=1
+VG_HnS: maxrounds=6 reached, map ends
+VG_HnS: wm_endround ignored (Hide 'n Seek runs)
+VG_HnS: bots mode=1 saved minbots=-1 maxbots=8 balance=1
+VG_HnS: bots restore minbots=-1 maxbots=8 balance=1
+VG_HnS: round=1 move client=3 team=allies refused
+```
+
+- `found`: `seeker` is the slot of the seeker who gets the find, -1
+  when nobody does (suicide, fall, world); `mod` the means of death
+  (the number of the `Kill:` line); `t` seconds since the round start.
+- `end`: `winner` `hiders|seekers|none`, `reason`
+  `time|allfound|abort|maptime`; `hiders` = hiders at round start (plus
+  late joiners), `duration` in seconds; the round wins so far.
+- `score`: one line per participant at the round end: final `role`,
+  whether he was `found` / `infected`, his `finds`, seconds `alive` in
+  the round, the Hide 'n Seek `xp` of this round. The stats shipper can
+  sum these per GUID.
+- `Kill:` lines stay as they are (`mode=fun`).
+
+### Map settings
+
+All numeric `vg_fun_hns*` settings and the two loadout words are
+allowed in `.vgfun` files and worldspawn keys (see [For
+mappers](#for-mappers)), e.g. a small map with a shorter hide phase:
+
+```
+vg_fun_hns 1
+vg_fun_hns_hidetime 30
+vg_fun_hns_seekers 1
+```
+
+`vg_fun_hns_taunt_sound` is the operator's choice and not a map setting.
+
+### Diagnostic
+
+`tests/hns/run_tests.sh` (state machine, team assignment, respawn and
+damage rules, XP and taunt ticks, map winner, loadout words, the
+configstring), `tests/funmap` (map whitelist), `tests/funwar` (the
+`!insanity` row). In game: `!hns`, `vg_funinfo`, the `VG_HnS:` lines.
+With `sv_cheats 1`, `vg_funtest hurt <victim> <attacker> <damage>` finds
+a hider on demand. The round state reaches the clients in `CS_VG_FUN`
+key `vgh` (10 integers: phase, round, phase end, seeking team, hiders
+left, hiders total, winner, reason, blind, infection).
+
 ## For mappers
 
 A map can choose its own fun settings: a weapon-war map that is always
@@ -2136,7 +2370,8 @@ The items & classes settings (v0.13.0, `vg_fun_drop*`, `vg_fun_pickany*`,
 (v0.14.0, `vg_fun_venom*`; the gun still only works when the server has
 its assets, `vg_fun_venom_available` itself is not a setting), and the
 trip mine settings (v0.15.0, `vg_fun_tripmines*` except the read-only
-`vg_fun_tripmines_assets`).
+`vg_fun_tripmines_assets`), and the Hide 'n Seek settings (v0.16.0,
+`vg_fun_hns*` except `vg_fun_hns_taunt_sound`).
 
 **Never allowed** (refused and logged): `vg_fun` itself (a map can never
 turn a cup server into a fun server), `vg_fun_mapsettings` (the
