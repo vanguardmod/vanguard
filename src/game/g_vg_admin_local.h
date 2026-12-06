@@ -71,6 +71,10 @@ extern const int            vg_admin_numModCmds;
  * dispatcher. */
 extern const vg_admin_cmd_t vg_admin_funCmds[];
 extern const int            vg_admin_numFunCmds;
+/* v0.14.0 !war / !insanity handlers (g_vg_fun_warcmds.c), listed in
+ * vg_admin_funCmds. */
+void vg_admin_cmdWar(vg_admin_ctx_t *ctx);
+void vg_admin_cmdInsanity(vg_admin_ctx_t *ctx);
 
 /* -------- shared helpers, implemented in g_vg_admin.c -------- */
 

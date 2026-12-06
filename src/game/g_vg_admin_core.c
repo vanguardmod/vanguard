@@ -242,6 +242,10 @@ static const struct
 	{ "pop",         'O' },
 	{ "burn",        'U' },
 	{ "lol",         'D' },
+	/* v0.14.0: letters still free; X = crossed swords (war),
+	 * N = iNsanity. */
+	{ "war",         'X' },
+	{ "insanity",    'N' },
 	{ "immune",      '!' }
 };
 

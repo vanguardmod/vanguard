@@ -587,7 +587,11 @@ const vg_admin_cmd_t vg_admin_funCmds[] =
 	{ "pip",    VG_PERM_PIP,    vg_admin_cmdPip,    "<player|all>", VG_N_("fun mode: sparks at a player's feet (harmless)") },
 	{ "pop",    VG_PERM_POP,    vg_admin_cmdPop,    "<player|all>", VG_N_("fun mode: knock a player's helmet off") },
 	{ "burn",   VG_PERM_BURN,   vg_admin_cmdBurn,   "<player|all>", VG_N_("fun mode: set a player on fire") },
-	{ "lol",    VG_PERM_LOL,    vg_admin_cmdLol,    "<player|all>", VG_N_("fun mode: a player drops a ring of live grenades") }
+	{ "lol",    VG_PERM_LOL,    vg_admin_cmdLol,    "<player|all>", VG_N_("fun mode: a player drops a ring of live grenades") },
+	/* v0.14.0 server-setting commands (g_vg_fun_warcmds.c): no target,
+	 * no vg_fun_tyranny needed, only fun mode and their permission. */
+	{ "war",      VG_PERM_WAR,      vg_admin_cmdWar,      "[mode|off]",      VG_N_("fun mode: show or set the weapon war (vg_fun_weaponwar)") },
+	{ "insanity", VG_PERM_INSANITY, vg_admin_cmdInsanity, "[feature] [0|1]", VG_N_("fun mode: list or switch the insanity features (instant spawn, unlimited ammo, cams, ...)") }
 };
 
 const int vg_admin_numFunCmds = (int)(sizeof(vg_admin_funCmds) / sizeof(vg_admin_funCmds[0]));

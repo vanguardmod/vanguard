@@ -886,7 +886,7 @@ msgid "^3!{1}:^7 fun commands are off on this server (needs vg_fun 1 and vg_fun_
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_fun_admin.c
+#: src/game/g_vg_fun_admin.c src/game/g_vg_fun_warcmds.c
 msgid "^3!{1}:^7 not during the intermission"
 msgstr ""
 
@@ -1043,6 +1043,16 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_admin.c
 msgid "fun mode: a player drops a ring of live grenades"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: show or set the weapon war (vg_fun_weaponwar)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_admin.c
+msgid "fun mode: list or switch the insanity features (instant spawn, unlimited ammo, cams, ...)"
 msgstr ""
 
 #. vg_Tr
@@ -1591,6 +1601,71 @@ msgid "fear kills ({1} ms)"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 this is a cup server (vg_fun 0): fun settings have no effect here"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 weapon war: {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3usage:^7 !war <{1}>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 unknown mode \"{2}\" (use: {3})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 this map's settings keep the weapon war at {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3war:^7 the weapon war was ended by {1}^7 (from the next spawn)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3war:^7 {1}^7 started a weapon war: {2} (from the next spawn)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 fun switches (use !insanity <name> <0|1>):"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 \"{2}\" is not one of the switches (!insanity lists them)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3usage:^7 !insanity {1} <0|1>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3!{1}:^7 this map's settings keep {2} as it is"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3insanity:^7 {1}^7 switched {2} on"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_warcmds.c
+msgid "^3insanity:^7 {1}^7 switched {2} off"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_funmap.c
 msgid "weapon war {1}"
 msgstr ""
@@ -1603,6 +1678,11 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_funmods.c
 msgid "^7Dragging {1}^7 - hold +activate"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "off"
 msgstr ""
 
 #. vg_Tr
@@ -1627,7 +1707,57 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_funmods.c
-msgid "off"
+msgid "grenade"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "riflenade"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "flamethrower"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "poison"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "smoke"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "binoculars"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "pliers"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "mortar"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "smg"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "mg"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "pistol"
 msgstr ""
 
 #. vg_Tr
@@ -1698,6 +1828,26 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_funmods.c
 msgid "medics drag bodies"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "rocket and mortar cam"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "rocket cam"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "mortar cam"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_funmods.c
+msgid "killer cam"
 msgstr ""
 
 #. vg_Tr
@@ -2502,6 +2652,14 @@ msgstr ""
 #, c-format
 #: src/cgame/cg_loadpanel.c
 msgid "^0Built on ETLegacy %s"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "KILLER CAM:"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "Killed by"
 msgstr ""
 
 #: src/ui/ui_main_changelog.c

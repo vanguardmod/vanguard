@@ -1666,3 +1666,100 @@ msgstr "Spaßbefehle für den ausgewählten Spieler: Ohrfeige, Schleudern, Hochs
 
 msgid "Fun commands: off on this server, or not allowed at your admin level"
 msgstr "Spaßbefehle: auf diesem Server aus oder auf deinem Admin-Level nicht erlaubt"
+
+# v0.14.0 weapon wars, !war / !insanity, fun cameras
+msgid "fun mode: show or set the weapon war (vg_fun_weaponwar)"
+msgstr "Fun-Modus: Waffenkrieg anzeigen oder setzen (vg_fun_weaponwar)"
+
+msgid "fun mode: list or switch the insanity features (instant spawn, unlimited ammo, cams, ...)"
+msgstr "Fun-Modus: Insanity-Schalter auflisten oder umschalten (Sofort-Spawn, unendlich Munition, Kameras, ...)"
+
+msgid "^3!{1}:^7 this is a cup server (vg_fun 0): fun settings have no effect here"
+msgstr "^3!{1}:^7 das ist ein Cup-Server (vg_fun 0): Fun-Einstellungen wirken hier nicht"
+
+msgid "^3!{1}:^7 weapon war: {2}"
+msgstr "^3!{1}:^7 Waffenkrieg: {2}"
+
+msgid "^3usage:^7 !war <{1}>"
+msgstr "^3Aufruf:^7 !war <{1}>"
+
+msgid "^3!{1}:^7 unknown mode \"{2}\" (use: {3})"
+msgstr "^3!{1}:^7 unbekannter Modus \"{2}\" (möglich: {3})"
+
+msgid "^3!{1}:^7 this map's settings keep the weapon war at {2}"
+msgstr "^3!{1}:^7 die Einstellungen dieser Map halten den Waffenkrieg auf {2}"
+
+msgid "^3war:^7 the weapon war was ended by {1}^7 (from the next spawn)"
+msgstr "^3Krieg:^7 {1}^7 hat den Waffenkrieg beendet (ab dem nächsten Spawn)"
+
+msgid "^3war:^7 {1}^7 started a weapon war: {2} (from the next spawn)"
+msgstr "^3Krieg:^7 {1}^7 hat einen Waffenkrieg gestartet: {2} (ab dem nächsten Spawn)"
+
+msgid "^3!{1}:^7 fun switches (use !insanity <name> <0|1>):"
+msgstr "^3!{1}:^7 Fun-Schalter (mit !insanity <Name> <0|1>):"
+
+msgid "^3!{1}:^7 \"{2}\" is not one of the switches (!insanity lists them)"
+msgstr "^3!{1}:^7 \"{2}\" ist keiner der Schalter (!insanity listet sie auf)"
+
+msgid "^3usage:^7 !insanity {1} <0|1>"
+msgstr "^3Aufruf:^7 !insanity {1} <0|1>"
+
+msgid "^3!{1}:^7 this map's settings keep {2} as it is"
+msgstr "^3!{1}:^7 die Einstellungen dieser Map lassen {2} unverändert"
+
+msgid "^3insanity:^7 {1}^7 switched {2} on"
+msgstr "^3Insanity:^7 {1}^7 hat {2} eingeschaltet"
+
+msgid "^3insanity:^7 {1}^7 switched {2} off"
+msgstr "^3Insanity:^7 {1}^7 hat {2} ausgeschaltet"
+
+msgid "grenade"
+msgstr "Granaten"
+
+msgid "riflenade"
+msgstr "Gewehrgranaten"
+
+msgid "flamethrower"
+msgstr "Flammenwerfer"
+
+msgid "poison"
+msgstr "Giftspritze"
+
+msgid "smoke"
+msgstr "Rauchgranaten"
+
+msgid "binoculars"
+msgstr "Fernglas"
+
+msgid "pliers"
+msgstr "Zange"
+
+msgid "mortar"
+msgstr "Mörser"
+
+msgid "smg"
+msgstr "MP"
+
+msgid "mg"
+msgstr "MG"
+
+msgid "pistol"
+msgstr "Pistole"
+
+msgid "rocket and mortar cam"
+msgstr "Raketen- und Mörserkamera"
+
+msgid "rocket cam"
+msgstr "Raketenkamera"
+
+msgid "mortar cam"
+msgstr "Mörserkamera"
+
+msgid "killer cam"
+msgstr "Killerkamera"
+
+msgid "KILLER CAM:"
+msgstr "KILLERKAMERA:"
+
+msgid "Killed by"
+msgstr "Getötet von"

@@ -34,6 +34,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
 #include "cg_cvars.h"
 #include "cg_vg_admin.h"   /* VanguardMod admin menu state */
 
@@ -2282,6 +2283,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	/* VanguardMod: reset the UI's admin menu state for this server;
 	 * the server sends the real level at ClientBegin. */
 	CG_VgAdmin_Init();
+	CG_VG_FunCams_Reset();   /* VanguardMod fun cameras: no killer cam left over from the last map */
 
 	// moved this up so it's initialized for the loading screen
 	CG_LoadHudMenu();      // load new hud stuff

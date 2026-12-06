@@ -160,7 +160,14 @@ void vg_FunD_Refresh(void)
 	s_fd.pdObjective   = vg_Fun_GetInt("vg_fun_playdead_objective", 0) ? qtrue : qfalse;
 	s_fd.pdFoolBots    = vg_Fun_GetInt("vg_fun_playdead_bots", 1) ? qtrue : qfalse;
 
-	s_fd.poOn          = vg_Fun_GetInt("vg_fun_poison", 0) ? qtrue : qfalse;
+	/* The poison weapon war (vg_fun_weaponwar poison, g_vg_funmods.c)
+	 * switches the poison on by itself: a syringe-only war without
+	 * poison would be a war nobody can hurt anybody in. Every other
+	 * poison setting (damage, interval, cure, ...) still comes from its
+	 * own cvars. The war mode is cup-locked like vg_fun_poison. Read
+	 * from the funmods cache, which G_RunFrame refreshes just before
+	 * this one (vg_FunMods_Refresh, then vg_FunD_Refresh). */
+	s_fd.poOn          = (vg_Fun_GetInt("vg_fun_poison", 0) || vg_FunWeaponWar_Mode() == VG_WW_POISON) ? qtrue : qfalse;
 	s_fd.poDamage      = vg_FunDCore_ClampInt(vg_Fun_GetInt("vg_fun_poison_damage", 5), 1, 50);
 	s_fd.poIntervalMs  = vg_FunDCore_ClampInt(vg_Fun_GetInt("vg_fun_poison_interval", 1000), 250, 5000);
 	s_fd.poDurationSec = vg_FunDCore_ClampInt(vg_Fun_GetInt("vg_fun_poison_duration", 10), 0, 120);

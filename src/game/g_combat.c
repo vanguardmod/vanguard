@@ -950,6 +950,9 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 	/* VanguardMod fun group D (g_vg_fun_d.c): end play dead / poison,
 	 * drop a dog tag. No-op in cup mode. */
 	vg_FunD_PlayerDie(self, attacker, meansOfDeath);
+	/* VanguardMod fun cameras (g_vg_fun_cams.c): remember the killer
+	 * for the killer cam. No-op unless vg_fun_killercam is on. */
+	vg_FunCams_PlayerDie(self, attacker);
 
 	CalculateRanks();
 

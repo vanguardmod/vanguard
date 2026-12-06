@@ -2468,6 +2468,14 @@ gentity_t *Weapon_Engineer(gentity_t *ent)
 		return NULL;
 	}
 
+	/* VanguardMod fun mode: in the pliers weapon war the pliers hurt an
+	 * enemy in reach (g_vg_funmods.c). qfalse = no enemy there or no
+	 * pliers war (always in cup mode): the stock pliers code runs. */
+	if (vg_FunWeaponWar_Pliers(ent))
+	{
+		return NULL;
+	}
+
 	AngleVectors(ent->client->ps.viewangles, forward, right, up);
 	VectorCopy(ent->client->ps.origin, muzzleTrace);
 	muzzleTrace[2] += ent->client->ps.viewheight;
@@ -3270,7 +3278,10 @@ void Weapon_Artillery(gentity_t *ent)
 	vec3_t    muzzlePoint, end, pos;
 	gentity_t *spotter;
 
-	if (ent->client->ps.stats[STAT_PLAYER_CLASS] != PC_FIELDOPS)
+	/* VanguardMod fun mode: in the binocular weapon war every class
+	 * calls artillery (vg_FunWeaponWar_AnyArtillery, g_vg_funmods.c).
+	 * Always qfalse in cup mode: the stock field-ops rule stays. */
+	if (ent->client->ps.stats[STAT_PLAYER_CLASS] != PC_FIELDOPS && !vg_FunWeaponWar_AnyArtillery())
 	{
 		G_Printf("not a fieldops, you can't shoot this!\n");
 		return;
@@ -3423,6 +3434,15 @@ void weapon_smokeBombExplode(gentity_t *ent)
 	{
 		// Smoking
 		ent->s.effect1Time = SMOKEBOMB_FINALRADIUS;
+	}
+
+	/* VanguardMod fun mode: choking smoke in the smoke weapon war
+	 * (g_vg_funmods.c). No-op outside it (always in cup mode). Runs
+	 * while the cloud grows and stays, not while it dies out
+	 * (effect1Time -1) and never after G_FreeEntity below. */
+	if (lived < SMOKEBOMB_SMOKETIME + SMOKEBOMB_GROWTIME)
+	{
+		vg_FunWeaponWar_SmokeTick(ent);
 	}
 	else if (lived < SMOKEBOMB_SMOKETIME + SMOKEBOMB_GROWTIME + SMOKEBOMB_POSTSMOKETIME)
 	{
@@ -4388,7 +4408,9 @@ void FireWeapon(gentity_t *ent)
 	// specific firing handle for artillery using binocular
 	if ((ent->client->ps.eFlags & EF_ZOOMING) && (ent->client->ps.stats[STAT_KEYS] & (1 << INV_BINOCS)))
 	{
-		if (ent->client->sess.playerType == PC_FIELDOPS)
+		/* VanguardMod fun mode: binocular war = artillery for every
+		 * class (see Weapon_Artillery). */
+		if (ent->client->sess.playerType == PC_FIELDOPS || vg_FunWeaponWar_AnyArtillery())
 		{
 			if (ent->client->ps.leanf == 0.f)
 			{

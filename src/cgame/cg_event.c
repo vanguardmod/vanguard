@@ -34,6 +34,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
 #include "../game/bg_local.h"
 
 extern void CG_StartShakeCamera(float param);
@@ -222,6 +223,10 @@ static void CG_Obituary(entityState_t *ent)
 	{
 		ca = &cgs.clientinfo[attacker];
 	}
+
+	/* VanguardMod fun mode: our own death by another player starts the
+	 * killer cam (cg_vg_funcams.c); no-op when it is off. */
+	CG_VG_FunCams_Obituary(target, attacker);
 
 	// check for kill messages from the current clientNum
 	if (attacker != target)

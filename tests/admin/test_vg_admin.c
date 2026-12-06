@@ -566,6 +566,27 @@ static void test_phase2_levels(void)
 		vg_Admin_ParseFlags("", "pip pop", fp, bad, sizeof(bad));
 		check(fp[VG_PERM_PIP] && fp[VG_PERM_POP] && !fp[VG_PERM_SLAP], "fun: names grant single commands");
 	}
+
+	/* v0.14.0 !war / !insanity: own names and letters (X, N), not in
+	 * level 3 by default (setting a weapon war is a server setting like
+	 * rcon), part of "*", and separable: "war" alone does not grant the
+	 * insanity switches. */
+	check(vg_Admin_PermByName("war") == VG_PERM_WAR && vg_Admin_PermByLetter('X') == VG_PERM_WAR
+	      && vg_Admin_PermByName("insanity") == VG_PERM_INSANITY && vg_Admin_PermByLetter('N') == VG_PERM_INSANITY,
+	      "war/insanity permission names and letters");
+	check(!vg_AdminDB_LevelHasPerm(&db, 3, VG_PERM_WAR) && !vg_AdminDB_LevelHasPerm(&db, 3, VG_PERM_INSANITY),
+	      "war defaults: level 3 has neither");
+	check(vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_WAR) && vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_INSANITY),
+	      "war defaults: * includes both");
+	{
+		unsigned char fp[VG_PERM_COUNT];
+		char          bad[64];
+
+		vg_Admin_ParseFlags("", "war", fp, bad, sizeof(bad));
+		check(fp[VG_PERM_WAR] && !fp[VG_PERM_INSANITY], "war: name grants only !war");
+		vg_Admin_ParseFlags("*-N", "", fp, bad, sizeof(bad));
+		check(fp[VG_PERM_WAR] && !fp[VG_PERM_INSANITY], "war: *-N removes insanity only");
+	}
 }
 
 /* Phase 2: name history. */

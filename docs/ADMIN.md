@@ -134,6 +134,8 @@ to letter strings (key `letters`, see below).
 | `pop` | `O` | `!pop` (v0.13.0, fun mode only) |
 | `burn` | `U` | `!burn` (v0.13.0, fun mode only) |
 | `lol` | `D` | `!lol` (v0.13.0, fun mode only) |
+| `war` | `X` | `!war` (v0.14.0, fun mode only, see [Weapon wars and insanity switches](#weapon-wars-and-insanity-switches-v0140)) |
+| `insanity` | `N` | `!insanity` (v0.14.0, fun mode only) |
 | `immune` | `!` | cannot be targeted by anyone but the console |
 
 Two keys hold the permissions of a level; both are optional and they
@@ -193,6 +195,9 @@ players can call an admin.
 throw pip pop burn lol`) are granted only by `*` (levels 4 and 5 of the
 default file). Give them to lower levels by name (`flags = ... pip pop`)
 if you want; they also need `vg_fun 1` and `vg_fun_tyranny 1`.
+
+**Upgrading to v0.14.0:** `war` and `insanity` are granted only by `*`
+as well. They need `vg_fun 1`, but not `vg_fun_tyranny`.
 
 ## Issuing commands
 
@@ -350,6 +355,26 @@ target. Not during the intermission. Targets must be alive on a team
 They work typed (`!slap name`), from the console (`vg_adm slap 3`) and
 from the **FUN panel** of the admin menu (FUN ... button, see
 [FUN panel](#fun-panel-v0130)).
+
+## Weapon wars and insanity switches (v0.14.0)
+
+`!war [mode|off]` sets the weapon war (`vg_fun_weaponwar`, from the
+next spawn) and `!insanity [feature] [0|1]` lists or switches the
+"insanity" fun features (instant spawn, unlimited ammo, unlimited
+charge, rocket/mortar cam, guided/homing rockets, dog tags, poison,
+killer health, kickable dynamite, killer cam). Without arguments both
+show the current state.
+
+- They can only set the cvars of their two tables (the whitelist in
+  `src/game/bg_vg_funwar.c`); a cvar name is never taken from the admin.
+- Gates: the permission (`war` / `insanity`, only `*` by default), fun
+  mode (`vg_fun 1`; on a cup server they refuse with a message), not
+  during the intermission. No `vg_fun_tyranny` and no target: they
+  change server settings like rcon, nobody is hurt.
+- Every change is announced to all players and written to the admin
+  log (`war smoke`, `insanity ammo 1 (vg_fun_infiniteammo 0 -> 3)`).
+- Modes, switch names and what each one sets: `docs/VG_FUN_MODE.md`,
+  section "Weapon wars, cameras, `!war` and `!insanity` (v0.14.0)".
 
 ## In-game admin menu
 
