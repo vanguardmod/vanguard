@@ -2251,8 +2251,9 @@ msgstr "KILLER-HP"
 msgid "!insanity killerhp: you see your killer's health"
 msgstr "!insanity killerhp: du siehst die Gesundheit deines Killers"
 
-msgid "!insanity kick: kick grenades away"
-msgstr "!insanity kick: Granaten wegkicken"
+# v0.15.0: the switch sets the dynamite bits only (was "kick grenades away").
+msgid "!insanity kick: kick dynamite away (armed too)"
+msgstr "!insanity kick: Dynamit wegkicken (auch scharfes)"
 
 msgid "KILLER CAM"
 msgstr "KILLERKAMERA"
