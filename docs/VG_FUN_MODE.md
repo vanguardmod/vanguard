@@ -2066,13 +2066,29 @@ uses whatever its mod pk3 contains):
 
 | Piece | Own file (wishlist 3.5) | Stand-in while missing |
 |---|---|---|
-| world model | `models/vanguard/tripmine/tripmine.md3` (+ `tripmine.tga`, optional `tripmine_led.tga`; `tag_wire` = where the wire leaves) | stock landmine model, standing on the wall |
+| world model | `models/vanguard/tripmine/tripmine.md3` (+ `tripmine.tga`, optional `tripmine_led.tga`; `tag_wire` = where the wire leaves; frame below) | stock landmine model, standing on the wall |
 | first-person model | `models/vanguard/tripmine/v_tripmine.md3` (optional) | stock landmine in the landmine hands |
 | wire | `gfx/vanguard/tripwire.tga` (one neutral wire) | the team-coloured rope pair `tripwire_axis.tga` / `tripwire_allies.tga` (**shipped**), else the stock thin rail beam tinted steel grey |
 | sounds | `sound/vanguard/tripmine/tripmine_place.wav`, `_arm.wav`, `_trigger.wav`, optional `_defuse.wav` | stock W:ET sounds: door lock clunk, grenade timer tick, dry-fire click, item pickup |
 | HUD / kill feed icon | `icons/iconw_tripmine.tga` | the selection icon below, else the landmine icon |
 | selection icon | `icons/iconw_tripmine_1_select.tga` (**shipped**) | landmine selection icon |
 | explosion | (none planned) | stock landmine blast |
+
+**Model frame (v0.16.0, both the own model and the stand-in):** the
+model's origin is its base and sits on the wall; local **+X** points out
+of the wall along its normal, local **+Z** is "up" along the wall (world
+up projected into the wall; on a floor or ceiling world +X instead),
+local +Y completes a right-handed frame (`vg_TM_AxisFromNormal` in
+`src/game/bg_vg_tripmine.c`, shared by qagame and cgame). The stock
+landmine fits this frame as is (cylinder axis on +X from x = 0, fuse at
+x = 12..15.3); its **emitter**, where the wire leaves, is the fuse at
+(14, 0, 1.5) in model units (`VG_TM_EMIT_*`). The server traces the wire
+from that point and cgame draws it from there, so the visible wire is
+the wire that triggers. An own model with `tag_wire` draws the wire from
+the tag instead, parallel to the normal. The entity box for the pliers
+covers the model (x 0..15.5, y/z +-5). Before v0.16.0 the landmine was
+drawn with +Z out of the wall: it lay on its side, half inside the
+wall, at a random roll, with the wire leaving from inside its body.
 
 Shipped today (owner's partial delivery of 2026-12-06): the rope wire
 pair and the selection icon. Their source / author is still to be
@@ -2106,7 +2122,9 @@ and every client there downloads the same pk3.
 - Rules are unit-tested in `tests/tripmine/` (SDK-free
   `src/game/bg_vg_tripmine.c`): gate, wall and wire verdicts, limits,
   the segment/box test, who triggers and who may defuse, defuse steps,
-  charge cost, asset list.
+  charge cost, asset list, and the model frame (walls in four
+  directions, floor, ceiling, 45 degree slope and overhang, emitter,
+  box, drawn wire end).
 
 ## Hide 'n Seek (v0.16.0)
 

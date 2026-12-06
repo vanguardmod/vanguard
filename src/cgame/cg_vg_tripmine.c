@@ -75,7 +75,7 @@ static struct
 {
 	qboolean registered;
 	qhandle_t model;          /* world model: own or the stock landmine     */
-	qboolean ownModel;        /* own model: +X out of the wall, tag_wire     */
+	qboolean ownModel;        /* own model: may carry tag_wire (frame: bg)   */
 	int wireChoice;           /* vg_TM_WireChoice: 0 stock, 1 single, 2 team */
 	qhandle_t wire[3];        /* [0] single or stock, [1] axis, [2] allies   */
 	sfxHandle_t sndPlace;
@@ -287,7 +287,7 @@ void vg_CG_TripmineDraw(centity_t *cent)
 	entityState_t    *s = &cent->currentState;
 	vg_cg_tm_state_t *st;
 	refEntity_t      re;
-	vec3_t           n, wireStart;
+	vec3_t           n, wireStart, wireEnd;
 
 	if (!s_vg_tm.registered || s->number < 0 || s->number >= MAX_GENTITIES)
 	{
@@ -349,9 +349,12 @@ void vg_CG_TripmineDraw(centity_t *cent)
 		trap_S_StartSound(cent->lerpOrigin, s->number, CHAN_AUTO, s_vg_tm.sndTrigger);
 	}
 
-	/* The mine. The own model faces +X out of the wall (asset
-	 * contract); the stock landmine lies on its back (+Z up), so its +Z
-	 * is turned to face out of the wall. */
+	/* The mine. Both models use one frame (bg_vg_tripmine.h, "Why the
+	 * model frame lives here"): local +X out of the wall, the origin =
+	 * the model's base on the wall, local +Z up along the wall. Until
+	 * v0.16.0 the stock landmine (its cylinder axis is local +X too)
+	 * got +Z out of the wall and lay sideways, half inside the brush,
+	 * at a random roll: the misalignment the owner reported. */
 	VectorCopy(s->angles2, n);
 	if (VectorNormalize(n) == 0.f)
 	{
@@ -363,19 +366,7 @@ void vg_CG_TripmineDraw(centity_t *cent)
 	VectorCopy(re.origin, re.oldorigin);
 	VectorCopy(re.origin, re.lightingOrigin);
 	re.renderfx = RF_MINLIGHT;
-	if (s_vg_tm.ownModel)
-	{
-		vec3_t ang;
-
-		vectoangles(n, ang);
-		AnglesToAxis(ang, re.axis);
-	}
-	else
-	{
-		VectorCopy(n, re.axis[2]);
-		PerpendicularVector(re.axis[0], n);
-		CrossProduct(re.axis[2], re.axis[0], re.axis[1]);
-	}
+	vg_TM_AxisFromNormal(n, re.axis);
 	if (re.hModel)
 	{
 		trap_R_AddRefEntityToScene(&re);
@@ -386,23 +377,26 @@ void vg_CG_TripmineDraw(centity_t *cent)
 	{
 		return;
 	}
-	VectorMA(s->pos.trBase, VG_TM_WIRE_OFS, n, wireStart);
+	/* From the emitter: the same point qagame traced the wire from
+	 * (vg_TM_Emitter, the landmine's fuse), so the drawn wire IS the
+	 * wire that triggers. */
+	vg_TM_Emitter(s->pos.trBase, n, wireStart);
 	if (s_vg_tm.ownModel)
 	{
 		orientation_t tag;
 
-		/* tag_wire of the owner's model, when it has one. */
+		/* tag_wire of the owner's model, when it has one: the wire then
+		 * leaves from the tag. The tag origin is in model coordinates,
+		 * so the same frame turns it into the world. */
 		if (trap_R_LerpTag(&tag, &re, "tag_wire", 0) >= 0)
 		{
-			int k;
-
-			VectorCopy(re.origin, wireStart);
-			for (k = 0; k < 3; k++)
-			{
-				VectorMA(wireStart, tag.origin[k], re.axis[k], wireStart);
-			}
+			vg_TM_LocalToWorld(re.origin, re.axis, tag.origin, wireStart);
 		}
 	}
+	/* Straight along the normal to the plane of the server's end point:
+	 * for the stand-in model this is exactly s->origin2; an off-line
+	 * tag_wire gets a parallel wire instead of a slanted one. */
+	vg_TM_WireEnd(wireStart, n, s->origin2, wireEnd);
 
 	{
 		byte rgba[4];
@@ -411,11 +405,11 @@ void vg_CG_TripmineDraw(centity_t *cent)
 		{
 		case 1:
 			rgba[0] = rgba[1] = rgba[2] = rgba[3] = 255;
-			vg_CG_TM_DrawWire(wireStart, s->origin2, VG_CG_TM_WIDTH_SINGLE, VG_CG_TM_TILE_SINGLE, s_vg_tm.wire[0], rgba);
+			vg_CG_TM_DrawWire(wireStart, wireEnd, VG_CG_TM_WIDTH_SINGLE, VG_CG_TM_TILE_SINGLE, s_vg_tm.wire[0], rgba);
 			break;
 		case 2:
 			rgba[0] = rgba[1] = rgba[2] = rgba[3] = 255;
-			vg_CG_TM_DrawWire(wireStart, s->origin2, VG_CG_TM_WIDTH_TEAM, VG_CG_TM_TILE_TEAM,
+			vg_CG_TM_DrawWire(wireStart, wireEnd, VG_CG_TM_WIDTH_TEAM, VG_CG_TM_TILE_TEAM,
 			                  s->teamNum == TEAM_AXIS ? s_vg_tm.wire[1] : s_vg_tm.wire[2], rgba);
 			break;
 		default:
@@ -424,7 +418,7 @@ void vg_CG_TripmineDraw(centity_t *cent)
 			rgba[1] = 150;
 			rgba[2] = 160;
 			rgba[3] = 200;
-			vg_CG_TM_DrawWire(wireStart, s->origin2, VG_CG_TM_WIDTH_STOCK, 0.f, s_vg_tm.wire[0], rgba);
+			vg_CG_TM_DrawWire(wireStart, wireEnd, VG_CG_TM_WIDTH_STOCK, 0.f, s_vg_tm.wire[0], rgba);
 			break;
 		}
 	}

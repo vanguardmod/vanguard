@@ -14,6 +14,7 @@
  * a failure reads like a broken promise of docs/VG_FUN_MODE.md.
  */
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -304,6 +305,149 @@ static void test_assets(void)
 	check(vg_TM_WireChoice(0, 0, 0) == 0, "wire: stock beam without files");
 }
 
+/* ------------------------------------------------------------------ */
+/* Orientation (v0.16.0 fix: "die stolper miene sind nicht richtig     */
+/* ausgerichtet")                                                     */
+/* ------------------------------------------------------------------ */
+
+static int fnear(float a, float b)
+{
+	return fabs((double)(a - b)) < 1e-4;
+}
+
+static int vnear(const float a[3], float x, float y, float z)
+{
+	return fnear(a[0], x) && fnear(a[1], y) && fnear(a[2], z);
+}
+
+static float dot3(const float a[3], const float b[3])
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/* Every frame must be orthonormal and right-handed (axis[0] x axis[1] =
+ * axis[2], the AnglesToAxis layout the renderer expects), with axis[0]
+ * exactly the normal: that is what puts the model's front out of the
+ * surface. */
+static void check_frame(const float n[3], const char *name)
+{
+	float axis[3][3], c[3];
+	char  what[160];
+	int   ok;
+
+	ok = vg_TM_AxisFromNormal(n, axis);
+	sprintf(what, "orientation %s: frame built", name);
+	check(ok == 1, what);
+	sprintf(what, "orientation %s: axis[0] is the normal (front out of the surface)", name);
+	check(vnear(axis[0], n[0], n[1], n[2]), what);
+	sprintf(what, "orientation %s: axes are unit length", name);
+	check(fnear(dot3(axis[0], axis[0]), 1.f) && fnear(dot3(axis[1], axis[1]), 1.f) && fnear(dot3(axis[2], axis[2]), 1.f), what);
+	sprintf(what, "orientation %s: axes are perpendicular", name);
+	check(fnear(dot3(axis[0], axis[1]), 0.f) && fnear(dot3(axis[0], axis[2]), 0.f) && fnear(dot3(axis[1], axis[2]), 0.f), what);
+	c[0] = axis[0][1] * axis[1][2] - axis[0][2] * axis[1][1];
+	c[1] = axis[0][2] * axis[1][0] - axis[0][0] * axis[1][2];
+	c[2] = axis[0][0] * axis[1][1] - axis[0][1] * axis[1][0];
+	sprintf(what, "orientation %s: right-handed (x cross y = z)", name);
+	check(vnear(c, axis[2][0], axis[2][1], axis[2][2]), what);
+}
+
+static void test_orientation(void)
+{
+	static const float walls[4][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 } };
+	static const char  *wallName[4] = { "wall +X", "wall -X", "wall +Y", "wall -Y" };
+	const float        s45          = (float)(1.0 / sqrt(2.0));
+	float              floorN[3]    = { 0, 0, 1 };
+	float              ceilN[3]     = { 0, 0, -1 };
+	float              slope[3];
+	float              zero[3]      = { 0, 0, 0 };
+	float              origin[3]    = { 100, 200, 50 };
+	float              axis[3][3], e[3], mins[3], maxs[3], end[3], srvEnd[3], start[3];
+	int                i;
+
+	/* Walls in all four directions: front out of the wall, model "up"
+	 * is world up (so the fuse lever sits above the axis, never at a
+	 * random roll), no sinking: the emitter is EMIT_X out of the wall. */
+	for (i = 0; i < 4; i++)
+	{
+		char what[160];
+
+		check_frame(walls[i], wallName[i]);
+		vg_TM_AxisFromNormal(walls[i], axis);
+		sprintf(what, "orientation %s: model up is world up", wallName[i]);
+		check(vnear(axis[2], 0, 0, 1), what);
+		vg_TM_Emitter(origin, walls[i], e);
+		sprintf(what, "orientation %s: emitter EMIT_X out of the wall, EMIT_Z up", wallName[i]);
+		check(vnear(e, origin[0] + VG_TM_EMIT_X * walls[i][0], origin[1] + VG_TM_EMIT_X * walls[i][1],
+		            origin[2] + VG_TM_EMIT_Z), what);
+	}
+	/* The +X wall exactly as AnglesToAxis(0 0 0): forward, left, up. */
+	vg_TM_AxisFromNormal(walls[0], axis);
+	check(vnear(axis[1], 0, 1, 0), "orientation wall +X: axis[1] is world +Y (as AnglesToAxis(0,0,0))");
+
+	/* Floor and ceiling: the gameplay refuses them (VG_TM_WALL_MAX_NZ),
+	 * but the math must still give a sane, deterministic frame. */
+	check_frame(floorN, "floor");
+	vg_TM_AxisFromNormal(floorN, axis);
+	check(vnear(axis[2], 1, 0, 0), "orientation floor: model up falls back to world +X");
+	check_frame(ceilN, "ceiling");
+	vg_TM_AxisFromNormal(ceilN, axis);
+	check(vnear(axis[2], 1, 0, 0), "orientation ceiling: model up falls back to world +X");
+	vg_TM_Emitter(origin, ceilN, e);
+	check(fnear(e[2], origin[2] - VG_TM_EMIT_X), "orientation ceiling: emitter hangs below the ceiling");
+
+	/* 45 degree slope facing +X and up: up along the slope. */
+	slope[0] = s45;
+	slope[1] = 0;
+	slope[2] = s45;
+	check_frame(slope, "slope 45");
+	vg_TM_AxisFromNormal(slope, axis);
+	check(vnear(axis[2], -s45, 0, s45), "orientation slope 45: model up points up the slope");
+	/* 45 degree overhang (normal facing down) as well. */
+	slope[2] = -s45;
+	check_frame(slope, "overhang 45");
+
+	/* A non-unit normal is normalised; a zero one is refused. */
+	{
+		float big[3] = { 0, 0, 0 };
+
+		big[1] = 5.f;
+		vg_TM_AxisFromNormal(big, axis);
+		check(vnear(axis[0], 0, 1, 0), "orientation: non-unit normal is normalised");
+	}
+	check(vg_TM_AxisFromNormal(zero, axis) == 0, "orientation: zero normal refused");
+	check(vg_TM_Emitter(origin, zero, e) == 0 && vnear(e, origin[0], origin[1], origin[2]),
+	      "orientation: zero normal emitter = origin");
+
+	/* Box: covers the model (base on the wall up to DEPTH out, RADIUS
+	 * around), nothing behind the wall beyond float noise. */
+	vg_TM_Bounds(walls[0], mins, maxs);
+	check(fnear(mins[0], 0.f) && fnear(maxs[0], VG_TM_MODEL_DEPTH), "bounds wall +X: from the wall to the model's front");
+	check(fnear(mins[1], -VG_TM_MODEL_RADIUS) && fnear(maxs[2], VG_TM_MODEL_RADIUS), "bounds wall +X: radius around the axis");
+	vg_TM_Bounds(walls[3], mins, maxs);
+	check(fnear(mins[1], -VG_TM_MODEL_DEPTH) && fnear(maxs[1], 0.f), "bounds wall -Y: from the wall to the model's front");
+	vg_TM_Bounds(ceilN, mins, maxs);
+	check(fnear(mins[2], -VG_TM_MODEL_DEPTH) && fnear(maxs[2], 0.f), "bounds ceiling: hangs down");
+	vg_TM_Emitter(origin, walls[2], e);
+	vg_TM_Bounds(walls[2], mins, maxs);
+	check(e[0] >= origin[0] + mins[0] && e[0] <= origin[0] + maxs[0] && e[1] >= origin[1] + mins[1]
+	      && e[1] <= origin[1] + maxs[1] && e[2] >= origin[2] + mins[2] && e[2] <= origin[2] + maxs[2],
+	      "bounds: the emitter lies inside the box");
+
+	/* Drawn wire end: with the server's own emitter as start it is the
+	 * server's end itself (trace and picture are one line). */
+	vg_TM_Emitter(origin, walls[0], start);
+	srvEnd[0] = start[0] + 300.f;
+	srvEnd[1] = start[1];
+	srvEnd[2] = start[2];
+	vg_TM_WireEnd(start, walls[0], srvEnd, end);
+	check(vnear(end, srvEnd[0], srvEnd[1], srvEnd[2]), "wire end: emitter start gives the server's end");
+	/* An off-line start (own model's tag_wire 2 units higher) stays
+	 * parallel to the normal and ends on the same far plane. */
+	start[2] += 2.f;
+	vg_TM_WireEnd(start, walls[0], srvEnd, end);
+	check(vnear(end, srvEnd[0], srvEnd[1], srvEnd[2] + 2.f), "wire end: off-line tag gives a parallel wire");
+}
+
 int main(void)
 {
 	test_settings();
@@ -313,6 +457,7 @@ int main(void)
 	test_trigger_defuse();
 	test_charge();
 	test_assets();
+	test_orientation();
 
 	printf("tripmine core: %d passed, %d failed\n", s_passed, s_failed);
 	return s_failed ? 1 : 0;

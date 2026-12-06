@@ -69,12 +69,59 @@
  * so a player standing at a wall can look slightly down at it. */
 #define VG_TM_REACH          72
 
-/* The wire leaves the mine this far in front of the wall (units). The
- * owner's model has its origin on the mounting surface and the wire's
- * tag_wire about here (~6 units deep model); the server must not depend
- * on the client's model, so the detection uses this fixed offset and
- * cgame only draws from tag_wire when the model has it. */
+/* The blast point: this far in front of the wall along the normal
+ * (units). From the wall point itself the radius damage's visibility
+ * traces could start inside the brush, see vg_TM_Explode. (Until
+ * v0.16.0 the wire started here too; it now leaves from the emitter
+ * below, the point where the drawn model holds it.) */
 #define VG_TM_WIRE_OFS       4
+
+/* ------------------------------------------------------------------ */
+/* Model frame (shared by qagame and cgame, see vg_TM_AxisFromNormal) */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Why the model frame lives here
+ * ------------------------------
+ * The owner reported (2026-12-06, "die stolper miene sind nicht richtig
+ * ausgerichtet") that placed mines sat sideways on the wall. Cause: the
+ * stand-in model, the stock landmine.md3, has its cylinder axis on
+ * local +X (base disc at x = 0, the fuse with its three prongs at
+ * x = 12..15.3, centred at y = 0, z = 1.5; measured from the md3's
+ * vertices), but cgame turned local +Z out of the wall. The landmine
+ * therefore lay on its side, half inside the wall, at a random roll
+ * (PerpendicularVector), and the wire left from a point 4 units in
+ * front of the wall that was hidden inside the cylinder instead of at
+ * the fuse. The owner's own model contract was already "+X out of the
+ * wall", so ONE convention now serves both models:
+ *
+ *   local +X  = the wall normal (out of the surface); the model's
+ *               origin is its base, which sits on the surface
+ *   local +Z  = "up" along the surface (world up projected into the
+ *               wall plane; on floors/ceilings world +X, see below)
+ *   local +Y  = Z x X, so the frame is right-handed like AnglesToAxis
+ *
+ * qagame needs the same frame because it computes the wire's start
+ * (the emitter) and the mine's box, and cgame draws the wire from the
+ * same point: the trace that decides "touched" and the wire you see are
+ * one line.
+ */
+
+/* The emitter: where the wire leaves the stand-in model, in model
+ * coordinates (x out of the wall, y left, z up along the wall). This is
+ * the landmine fuse between its prongs (fuse axis y = 0, z = 1.5; the
+ * prongs start at x ~ 14). The owner's own model provides tag_wire
+ * instead; cgame then draws from that tag along the normal. */
+#define VG_TM_EMIT_X         14.0f
+#define VG_TM_EMIT_Y         0.0f
+#define VG_TM_EMIT_Z         1.5f
+
+/* The model's extent in model coordinates: x 0..VG_TM_MODEL_DEPTH out of
+ * the wall, y/z within +-VG_TM_MODEL_RADIUS (landmine.md3: x 0..15.31,
+ * y -4.09..4.38, z -4.34..4.61, rounded up). Used for the entity box
+ * so the pliers find the mine where it is drawn. */
+#define VG_TM_MODEL_DEPTH    15.5f
+#define VG_TM_MODEL_RADIUS   5.0f
 
 /* Shortest wire that is worth placing (units): below that the "wire"
  * would sit inside the corner and nobody could ever touch it. */
@@ -241,6 +288,58 @@ int vg_TM_JudgeLimits(int playerCount, int teamCount, int perPlayer, int perTeam
  *        vg_TM_JudgeLimits: 0 here means the next placement is refused.
  */
 int vg_TM_Remaining(int playerCount, int teamCount, int perPlayer, int perTeam);
+
+/* ------------------------------------------------------------------ */
+/* Orientation (model frame, emitter, box, drawn wire)                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * @brief The mine's model axes from the surface normal, see "Why the
+ *        model frame lives here": axis[0] = the normal (out of the
+ *        surface), axis[2] = world up projected into the surface plane,
+ *        axis[1] = axis[2] x axis[0]. On a floor or a ceiling (the
+ *        normal within ~0.6 deg of vertical) world up has no direction
+ *        in the plane, so world +X is projected instead: deterministic,
+ *        so every client draws the same mine. The result is orthonormal
+ *        and right-handed (axis[0] x axis[1] = axis[2]), the layout of a
+ *        refEntity_t axis. Usable as refEntity_t.axis directly.
+ * @return 1, or 0 for a zero normal (axis untouched then).
+ */
+int vg_TM_AxisFromNormal(const float normal[3], float axis[3][3]);
+
+/**
+ * @brief out = origin + local[0]*axis[0] + local[1]*axis[1] + local[2]*axis[2]
+ *        (a point in model coordinates to world coordinates).
+ */
+void vg_TM_LocalToWorld(const float origin[3], float axis[3][3], const float local[3], float out[3]);
+
+/**
+ * @brief World point of the stand-in model's emitter (VG_TM_EMIT_*) for
+ *        a mine at `origin` on a surface with `normal`. qagame traces
+ *        the wire from here and cgame draws it from here (when the own
+ *        model has no tag_wire), so both use the same line.
+ * @return 1, or 0 for a zero normal (out = origin then).
+ */
+int vg_TM_Emitter(const float origin[3], const float normal[3], float out[3]);
+
+/**
+ * @brief Axis-aligned box (relative to the mine's origin) around the
+ *        turned model box x 0..VG_TM_MODEL_DEPTH, y/z +-RADIUS: the
+ *        entity's r.mins / r.maxs, so the box matches what is drawn.
+ *        A zero normal falls back to a cube of +-RADIUS.
+ */
+void vg_TM_Bounds(const float normal[3], float mins[3], float maxs[3]);
+
+/**
+ * @brief The drawn wire's far end: from `start` straight along `normal`
+ *        up to the plane through the server's wire end `serverEnd`
+ *        (perpendicular to the normal). For the stand-in model start is
+ *        the server's own emitter, so the result IS serverEnd; for an
+ *        own model whose tag_wire sits a little off the server's line
+ *        the wire stays parallel to the normal instead of slanting
+ *        towards the server's end point.
+ */
+void vg_TM_WireEnd(const float start[3], const float normal[3], const float serverEnd[3], float out[3]);
 
 /* ------------------------------------------------------------------ */
 /* Trigger                                                            */

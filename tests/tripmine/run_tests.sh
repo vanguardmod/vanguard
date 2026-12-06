@@ -21,7 +21,9 @@ CC="${CC:-cc}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 
+# -lm: the orientation helpers (vg_TM_AxisFromNormal & co., v0.16.0)
+# normalise vectors with sqrt; libm is part of every C toolchain.
 "${CC}" -std=c90 -Wall -Wextra -pedantic -Werror -I"${ROOT}/src/game" \
 	"${ROOT}/tests/tripmine/test_vg_tripmine.c" "${ROOT}/src/game/bg_vg_tripmine.c" \
-	-o "${WORK}/test_vg_tripmine"
+	-lm -o "${WORK}/test_vg_tripmine"
 "${WORK}/test_vg_tripmine"
