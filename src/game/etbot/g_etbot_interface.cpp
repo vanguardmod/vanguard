@@ -41,11 +41,72 @@ qboolean G_IsOnFireteam(int entityNum, fireteamData_t **teamNum);
  * reported as dead to the bots. Declared here instead of including
  * g_vanguard.h into this C++ file. */
 qboolean vg_FunD_LooksDead(gentity_t *ent);
+/* VanguardMod v0.14.0 (g_vg_admin_bot.c): receives Omni-bot's answer to
+ * the !bot state query, see Bot_Vg_QueryState below. */
+void vg_AdminBot_OnState(const char *text);
 };
 
 #include "../../../vendor/Omnibot/Common/BotExports.h"
 #include "../../../vendor/Omnibot/ET/ET_Config.h"
 #include "../../../vendor/Omnibot/ET/ET_Messages.h"
+
+/* ------------------------------------------------------------------ */
+/* VanguardMod v0.14.0: !bot state query (g_vg_admin_bot.c)            */
+/* ------------------------------------------------------------------ */
+
+/* Omni-bot keeps minbots, maxbots, difficulty, ... inside its script
+ * machine; its own query commands print them to the server console one
+ * frame later, out of the game's reach. Its "script_run" command,
+ * however, runs a snippet synchronously, and a gm print() ends up in
+ * ETInterface::PrintMessage below while the call is still running. So
+ * Bot_Vg_QueryState runs the fixed snippet VG_BOT_QUERY, whose single
+ * print() starts with VG_BOT_STATE_TAG, and the print hook passes that
+ * line (only while s_vgBotInQuery is set) to vg_AdminBot_OnState.
+ *
+ * The snippet is a compile-time constant: no admin, player or cvar text
+ * is ever part of it. It only reads values (Server.* globals of
+ * server_manager.gm and two ConfigGet calls, the same reads the stock
+ * "difficulty" / "moveskill" commands make) and changes nothing.
+ * ToInt(...) with a default keeps the line numeric even if a value is
+ * missing or stored as a string in omni-bot.cfg; balance is a bool in
+ * the scripts and printed as 0/1. Omni-bot joins the arguments of
+ * script_run with blanks and limits each to 127 characters
+ * (Arguments::MaxArgLength), hence the split into fragments that are
+ * valid gm when joined with a blank. */
+#define VG_BOT_STATE_TAG "VGBOTSTATE"
+static const char *const s_vgBotQuery[] =
+{
+	"b = 0; if (ToBool(Server.BalanceTeams)) { b = 1; }",
+	"print(\"" VG_BOT_STATE_TAG "\", ToInt(Server.MinBots, -1), ToInt(Server.MaxBots, -1), b,",
+	"ToInt(ConfigGet(\"Difficulty\", \"CurrentDifficulty\", 4), 4),",
+	"ToInt(ConfigGet(\"CombatMovement\", \"moveskill\", 3), 3),",
+	"ToInt(Server.BotTeam, -1), ToInt(Server.HumanTeam, -1), ToInt(Server.BotsPerHuman, 3));"
+};
+static bool s_vgBotInQuery = false;
+
+static bool Bot_Vg_InQuery()
+{
+	return s_vgBotInQuery;
+}
+
+static void Bot_Vg_QueryFailed()
+{
+	/* Nothing to store: without a state line g_vg_admin_bot.c keeps
+	 * showing "settings not read yet" and says so once in the log. */
+}
+
+/* The tagged state line: hand the values to the admin code. */
+static bool Bot_Vg_TakeState(const char *msg)
+{
+	const size_t tagLen = sizeof(VG_BOT_STATE_TAG) - 1;
+
+	if (strncmp(msg, VG_BOT_STATE_TAG, tagLen) != 0 || (msg[tagLen] != ' ' && msg[tagLen] != '\0'))
+	{
+		return false;
+	}
+	vg_AdminBot_OnState(msg + tagLen);
+	return true;
+}
 
 #define OMNIBOT_MIN_ENG 2
 #define OMNIBOT_MIN_MED 2
@@ -5666,6 +5727,15 @@ public:
 
 	void PrintError(const char *_error) override
 	{
+		/* VanguardMod: errors of the !bot state query (a future
+		 * Omni-bot without one of the script values) are swallowed
+		 * here - the query runs every 2 s and would flood the console;
+		 * g_vg_admin_bot.c notices the missing answer instead. */
+		if (Bot_Vg_InQuery())
+		{
+			Bot_Vg_QueryFailed();
+			return;
+		}
 		if (_error)
 		{
 			G_Printf("%s%s\n", S_COLOR_RED, _error);
@@ -5674,6 +5744,12 @@ public:
 
 	void PrintMessage(const char *_msg) override
 	{
+		/* VanguardMod: the answer line of the !bot state query goes to
+		 * g_vg_admin_bot.c, not to the console (see Bot_Vg_QueryState). */
+		if (_msg && Bot_Vg_InQuery() && Bot_Vg_TakeState(_msg))
+		{
+			return;
+		}
 		if (_msg)
 		{
 			// et console doesn't support tabs, so
@@ -6003,6 +6079,35 @@ void Bot_Interface_ConsoleCommand(void)
 		}
 	}
 
+}
+
+/* VanguardMod v0.14.0 (!bot): see the block at the top of this file. */
+qboolean Bot_Vg_Loaded(void)
+{
+	return IsOmnibotLoaded() ? qtrue : qfalse;
+}
+
+void Bot_Vg_QueryState(void)
+{
+	Arguments args;
+
+	if (!IsOmnibotLoaded())
+	{
+		return;
+	}
+	/* Built like Bot_Interface_ConsoleCommand builds a typed "bot ..."
+	 * command, but from constants and handed straight to Omni-bot, so
+	 * the engine's console tokenizer (which would strip the quotes of
+	 * the gm strings) is not involved. */
+	Q_strncpyz(args.m_Args[args.m_NumArgs++], "bot", Arguments::MaxArgLength);
+	Q_strncpyz(args.m_Args[args.m_NumArgs++], "script_run", Arguments::MaxArgLength);
+	for (size_t i = 0; i < sizeof(s_vgBotQuery) / sizeof(s_vgBotQuery[0]); ++i)
+	{
+		Q_strncpyz(args.m_Args[args.m_NumArgs++], s_vgBotQuery[i], Arguments::MaxArgLength);
+	}
+	s_vgBotInQuery = true;
+	g_BotFunctions.pfnConsoleCommand(args);
+	s_vgBotInQuery = false;
 }
 
 extern "C" void script_mover_spawn(gentity_t *ent);

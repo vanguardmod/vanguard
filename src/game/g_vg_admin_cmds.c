@@ -1195,7 +1195,11 @@ const vg_admin_cmd_t vg_admin_modCmds[] =
 	{ "finger",     VG_PERM_FINGER,     vg_admin_cmdFinger,     "<player|#id>",                 VG_N_("level, id, first/last seen, aliases, warnings, mute/ban of a player") },
 	{ "seen",       VG_PERM_SEEN,       vg_admin_cmdSeen,       "<name|#id>",                   VG_N_("when a player was last here (searches all known names)") },
 	{ "ac",         VG_PERM_ADMINCHAT,  vg_admin_cmdAc,         "<message>",                    VG_N_("chat with the online admins only (also /ac)") },
-	{ "report",     VG_PERM_REPORT,     vg_admin_cmdReport,     "<player> <reason>",            VG_N_("report a player to the online admins") }
+	{ "report",     VG_PERM_REPORT,     vg_admin_cmdReport,     "<player> <reason>",            VG_N_("report a player to the online admins") },
+	/* v0.14.0: Omni-bot control (g_vg_admin_bot.c). Last in the
+	 * moderation table, so !help lists it after the player commands
+	 * and before the fun-mode commands. */
+	{ "bot",        VG_PERM_BOT,        vg_admin_cmdBot,        "[status|add|kick|kickall|minbots|maxbots|difficulty|moveskill|balance|versus] ...", VG_N_("Omni-bot control: show the bots, add or kick bots, set minbots, maxbots and difficulty") }
 };
 
 const int vg_admin_numModCmds = (int)(sizeof(vg_admin_modCmds) / sizeof(vg_admin_modCmds[0]));

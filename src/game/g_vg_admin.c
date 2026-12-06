@@ -812,7 +812,16 @@ void vg_Admin_Frame(int levelTime)
 	int      now;
 	qboolean changed = qfalse;
 
-	if (!vg_admin.integer || levelTime < vg_admin_nextMuteCheck)
+	if (!vg_admin.integer)
+	{
+		return;
+	}
+	/* v0.14.0: Omni-bot state for !bot and the BOTS panel. Before the
+	 * once-per-second gate below: it keeps its own timer, and right
+	 * after a !bot change it polls sooner (300 ms) than that gate. */
+	vg_AdminBot_Frame(levelTime);
+
+	if (levelTime < vg_admin_nextMuteCheck)
 	{
 		return;
 	}
@@ -1365,6 +1374,14 @@ void vg_Admin_SendPerms(int slot)
 		int all = on && vg_Fun_GetInt("vg_fun_tyranny_all", 0) ? 1 : 0;
 
 		trap_SendServerCommand(slot, va("vgadm_fun %d %d", on, all));
+
+		/* v0.14.0: the BOTS panel (ui/vg_adminbots.menu) needs the same
+		 * kind of "can it run at all" flag for !bot - whether Omni-bot
+		 * is loaded - plus the numbers of its status line. Sent with
+		 * the fun flags for the same reasons (cosmetic, asked again on
+		 * every menu open); while the state changes, admins holding the
+		 * bot permission also get it pushed (g_vg_admin_bot.c). */
+		vg_AdminBot_SendState(slot);
 	}
 }
 

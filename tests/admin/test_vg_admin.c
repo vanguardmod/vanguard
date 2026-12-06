@@ -775,6 +775,230 @@ static void test_panel_proto(void)
 	      && !vg_AdmProto_ValidSid("") && !vg_AdmProto_ValidSid(NULL), "panel ban: bad short ids refused");
 }
 
+/* v0.14.0: !bot (Omni-bot control). The parser is the whole security
+ * boundary of the command: the console line must be built ONLY from
+ * the whitelisted words and integers, so these tests feed it hostile
+ * and out-of-range input and check the exact console text. */
+
+/* Tokenise "line" and parse it as "!bot ..." on a 20-slot server. */
+static int botParse(const char *line, vg_admin_botreq_t *r)
+{
+	vg_admin_args_t a;
+
+	vg_Admin_Tokenize(line, &a);
+	return vg_Admin_BotParse(&a, 1, 20, r);
+}
+
+/* Parse and build the console text in one go; "" when either fails. */
+static const char *botConsole(const char *line)
+{
+	static char       out[128];
+	vg_admin_botreq_t r;
+
+	out[0] = '\0';
+	if (botParse(line, &r) != VG_BOTERR_OK || vg_Admin_BotConsole(&r, out, sizeof(out)) != 0)
+	{
+		out[0] = '\0';
+	}
+	return out;
+}
+
+static void test_bot(void)
+{
+	vg_admin_botreq_t r;
+	char              out[128];
+	int               st[VG_BOT_STATE_FIELDS];
+
+	/* Permission: name, letter, and only the "*" levels get it. Level
+	 * 3 (Admin) must NOT change the bot population after an upgrade -
+	 * it persists across maps (omni-bot.cfg). */
+	check(vg_Admin_PermByName("bot") == VG_PERM_BOT && vg_Admin_PermByLetter('I') == VG_PERM_BOT
+	      && vg_Admin_PermLetter(VG_PERM_BOT) == 'I', "bot: permission name and letter I");
+	check(vg_Admin_PermByLetter('i') != VG_PERM_BOT, "bot: letter is case-sensitive (i = listplayers)");
+	vg_AdminDB_Clear(&db);
+	vg_AdminDB_DefaultLevels(&db);
+	check(!vg_AdminDB_LevelHasPerm(&db, 0, VG_PERM_BOT) && !vg_AdminDB_LevelHasPerm(&db, 2, VG_PERM_BOT)
+	      && !vg_AdminDB_LevelHasPerm(&db, 3, VG_PERM_BOT), "bot defaults: levels 0..3 have no !bot");
+	check(vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_BOT) && vg_AdminDB_LevelHasPerm(&db, 5, VG_PERM_BOT),
+	      "bot defaults: levels 4 and 5 have !bot through *");
+	{
+		unsigned char fp[VG_PERM_COUNT];
+		char          bad[64];
+
+		vg_Admin_ParseFlags("*-I", "", fp, bad, sizeof(bad));
+		check(!fp[VG_PERM_BOT] && fp[VG_PERM_MAP], "bot: *-I removes !bot only");
+		vg_Admin_ParseFlags("", "bot", fp, bad, sizeof(bad));
+		check(fp[VG_PERM_BOT] && !fp[VG_PERM_MAP], "bot: the name grants !bot alone");
+	}
+
+	/* Status: no subcommand, or "status"; no console command. */
+	check(botParse("bot", &r) == VG_BOTERR_OK && r.sub == VG_BOT_STATUS, "bot: no subcommand = status");
+	check(botParse("bot STATUS", &r) == VG_BOTERR_OK && r.sub == VG_BOT_STATUS, "bot: status, any case");
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1 && out[0] == '\0', "bot: status has no console text");
+
+	/* Whitelist: unknown words, console separators, quotes. */
+	check(botParse("bot addbot", &r) == VG_BOTERR_SUB && r.sub == VG_BOT_INVALID, "bot: raw Omni-bot command refused");
+	check(botParse("bot kick;quit", &r) == VG_BOTERR_SUB, "bot: ; in the subcommand refused");
+	check(botParse("bot script_run x", &r) == VG_BOTERR_SUB, "bot: script_run refused");
+	check(botParse("bot a", &r) == VG_BOTERR_SUB, "bot: no prefix matching");
+	r.sub = VG_BOT_INVALID;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1 && out[0] == '\0', "bot: invalid request builds nothing");
+
+	/* add: team and class words, numbers, defaults. */
+	checkStr(botConsole("bot add"), "bot addbot\n", "bot add: Omni-bot chooses team and class");
+	checkStr(botConsole("bot add auto any"), "bot addbot\n", "bot add auto any = plain addbot");
+	checkStr(botConsole("bot add axis"), "bot addbot 1 0\n", "bot add axis");
+	checkStr(botConsole("bot add Allies medic"), "bot addbot 2 2\n", "bot add allies medic");
+	checkStr(botConsole("bot add auto e"), "bot addbot 0 3\n", "bot add auto engineer (letter)");
+	checkStr(botConsole("bot add r cvops"), "bot addbot 1 5\n", "bot add red covertops");
+	checkStr(botConsole("bot add 2 4"), "bot addbot 2 4\n", "bot add by numbers");
+	check(botParse("bot add spectator", &r) == VG_BOTERR_TEAM, "bot add: unknown team refused");
+	check(botParse("bot add 3", &r) == VG_BOTERR_TEAM, "bot add: team 3 refused");
+	check(botParse("bot add axis sniper", &r) == VG_BOTERR_CLASS, "bot add: unknown class refused");
+	check(botParse("bot add axis 6", &r) == VG_BOTERR_CLASS, "bot add: class 6 refused");
+	check(botParse("bot add axis medic 5", &r) == VG_BOTERR_EXTRA, "bot add: trailing argument refused");
+	checkStr(botConsole("bot add axis \"medic;quit\""), "", "bot add: quoted junk builds nothing");
+
+	/* kick: the target stays a reference; the console gets the slot. */
+	check(botParse("bot kick", &r) == VG_BOTERR_MISSING, "bot kick: target missing");
+	check(botParse("bot kick ;quit", &r) == VG_BOTERR_OK && r.targetArg == 2, "bot kick: target is only an index");
+	r.value = 7;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == 0, "bot kick: console by slot");
+	checkStr(out, "bot kickbot 7\n", "bot kick: slot number, never the typed name");
+	r.value = 64;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1 && out[0] == '\0', "bot kick: slot 64 refused");
+	r.value = -1;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1, "bot kick: slot -1 refused");
+	check(botParse("bot kick 3 4", &r) == VG_BOTERR_EXTRA, "bot kick: one target only");
+	check(vg_Admin_BotKickAllowed(1, 1) && !vg_Admin_BotKickAllowed(1, 0) && !vg_Admin_BotKickAllowed(0, 1)
+	      && !vg_Admin_BotKickAllowed(0, 0), "bot kick: only connected bots");
+
+	/* kickall: switches min/max off first, or the server manager refills. */
+	checkStr(botConsole("bot kickall"), "bot minbots -1\nbot maxbots -1\nbot kickall\n", "bot kickall: min/max off first");
+	check(botParse("bot kickall now", &r) == VG_BOTERR_EXTRA, "bot kickall: no arguments");
+
+	/* minbots / maxbots: -1 .. maxClients-1 (19 here), clamped. */
+	checkStr(botConsole("bot minbots 4"), "bot minbots 4\n", "bot minbots 4");
+	checkStr(botConsole("bot min -1"), "bot minbots -1\n", "bot min -1 (off)");
+	checkStr(botConsole("bot maxbots 12"), "bot maxbots 12\n", "bot maxbots 12");
+	check(botParse("bot maxbots 99", &r) == VG_BOTERR_OK && r.value == 19 && r.requested == 99 && r.clamped,
+	      "bot maxbots 99: clamped to 19 on 20 slots");
+	check(botParse("bot minbots -5", &r) == VG_BOTERR_OK && r.value == -1 && r.clamped, "bot minbots -5: clamped to -1");
+	check(botParse("bot maxbots 6", &r) == VG_BOTERR_OK && !r.clamped, "bot maxbots 6: not clamped");
+	check(botParse("bot maxbots", &r) == VG_BOTERR_MISSING, "bot maxbots: number missing");
+	check(botParse("bot maxbots six", &r) == VG_BOTERR_NUMBER, "bot maxbots: word refused");
+	check(botParse("bot maxbots 6;quit", &r) == VG_BOTERR_NUMBER, "bot maxbots: junk after the number refused");
+	check(botParse("bot maxbots +6", &r) == VG_BOTERR_NUMBER && botParse("bot maxbots 6.5", &r) == VG_BOTERR_NUMBER,
+	      "bot maxbots: + and decimals refused");
+	check(botParse("bot maxbots 99999999999", &r) == VG_BOTERR_NUMBER, "bot maxbots: overflow refused");
+	check(botParse("bot maxbots 5 6", &r) == VG_BOTERR_EXTRA, "bot maxbots: one number only");
+	{
+		vg_admin_args_t a;
+
+		vg_Admin_Tokenize("bot maxbots 8", &a);
+		check(vg_Admin_BotParse(&a, 1, 1, &r) == VG_BOTERR_OK && r.value == 0, "bot maxbots: 1-slot server allows 0");
+		check(vg_Admin_BotParse(&a, 1, 0, &r) == VG_BOTERR_OK && r.value == 0, "bot maxbots: broken maxClients stays >= 0");
+	}
+	r.sub   = VG_BOT_MAXBOTS;
+	r.value = 64;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1, "bot maxbots: console refuses 64 whatever the parser said");
+	r.value = -2;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1, "bot maxbots: console refuses -2");
+
+	/* Omni-bot ties minbots and maxbots together. */
+	check(vg_Admin_BotEffectiveCount(VG_BOT_MINBOTS, 10, 3, 6) == 6, "bot effective: minbots lowered to maxbots");
+	check(vg_Admin_BotEffectiveCount(VG_BOT_MINBOTS, 4, 3, 6) == 4, "bot effective: minbots within maxbots");
+	check(vg_Admin_BotEffectiveCount(VG_BOT_MINBOTS, 4, 3, -1) == -1, "bot effective: maxbots off forces minbots off");
+	check(vg_Admin_BotEffectiveCount(VG_BOT_MAXBOTS, 2, 3, 6) == 3, "bot effective: maxbots raised to minbots");
+	check(vg_Admin_BotEffectiveCount(VG_BOT_MAXBOTS, -1, -1, 6) == -1, "bot effective: maxbots off with minbots off");
+	check(vg_Admin_BotEffectiveCount(VG_BOT_DIFFICULTY, 2, 3, 6) == 2, "bot effective: other subcommands unchanged");
+
+	/* difficulty -1..6, moveskill 0..4. */
+	checkStr(botConsole("bot difficulty -1"), "bot difficulty -1\n", "bot difficulty -1 (random)");
+	checkStr(botConsole("bot diff 6"), "bot difficulty 6\n", "bot diff 6");
+	check(botParse("bot difficulty 9", &r) == VG_BOTERR_OK && r.value == 6 && r.clamped, "bot difficulty 9: clamped to 6");
+	check(botParse("bot difficulty -3", &r) == VG_BOTERR_OK && r.value == -1 && r.clamped, "bot difficulty -3: clamped to -1");
+	checkStr(botConsole("bot moveskill 4"), "bot moveskill 4\n", "bot moveskill 4 (random)");
+	check(botParse("bot moveskill -1", &r) == VG_BOTERR_OK && r.value == 0 && r.clamped, "bot moveskill -1: clamped to 0");
+	r.sub   = VG_BOT_DIFFICULTY;
+	r.value = 7;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1, "bot difficulty: console refuses 7");
+
+	/* balance on/off. */
+	checkStr(botConsole("bot balance on"), "bot balanceteams 1\n", "bot balance on");
+	checkStr(botConsole("bot balanceteams OFF"), "bot balanceteams 0\n", "bot balance off");
+	check(botParse("bot balance maybe", &r) == VG_BOTERR_ONOFF, "bot balance: unknown word refused");
+	check(botParse("bot balance", &r) == VG_BOTERR_MISSING, "bot balance: word missing");
+	r.sub   = VG_BOT_BALANCE;
+	r.value = 2;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1, "bot balance: console refuses 2");
+
+	/* versus: botwar <botteam> <humanteam> <ratio> / botwar -1. */
+	checkStr(botConsole("bot versus axis"), "bot botwar 1 2 3\n", "bot versus axis: default 3 per human");
+	checkStr(botConsole("bot vs allies 5"), "bot botwar 2 1 5\n", "bot versus allies 5");
+	checkStr(botConsole("bot versus off"), "bot botwar -1\n", "bot versus off");
+	check(botParse("bot versus axis 50", &r) == VG_BOTERR_OK && r.value == 10 && r.clamped, "bot versus: ratio clamped to 10");
+	check(botParse("bot versus axis 0", &r) == VG_BOTERR_OK && r.value == 1 && r.clamped, "bot versus: ratio clamped to 1");
+	check(botParse("bot versus auto", &r) == VG_BOTERR_TEAM, "bot versus: auto is no bot team");
+	check(botParse("bot versus", &r) == VG_BOTERR_MISSING, "bot versus: team missing");
+	check(botParse("bot versus off 3", &r) == VG_BOTERR_EXTRA, "bot versus off: no ratio");
+	check(botParse("bot versus axis x", &r) == VG_BOTERR_NUMBER, "bot versus: ratio must be a number");
+	r.sub   = VG_BOT_VERSUS;
+	r.team  = VG_BOT_TEAM_AXIS;
+	r.value = 11;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1, "bot versus: console refuses ratio 11");
+	r.team  = 3;
+	r.value = 3;
+	check(vg_Admin_BotConsole(&r, out, sizeof(out)) == -1, "bot versus: console refuses team 3");
+
+	/* A buffer that could cut a line is refused, not truncated. */
+	botParse("bot kickall", &r);
+	check(vg_Admin_BotConsole(&r, out, 63) == -1 && vg_Admin_BotConsole(&r, NULL, 128) == -1,
+	      "bot console: small or missing buffer refused");
+
+	/* The state line of the Omni-bot query: exactly 8 integers. */
+	check(vg_Admin_BotParseState("3 6 1 -1 4 0 0 3", st) == 0 && st[0] == 3 && st[1] == 6 && st[3] == -1 && st[7] == 3,
+	      "bot state: 8 integers");
+	check(vg_Admin_BotParseState("  3\t6 1 -1 4 0 0 3 ", st) == 0, "bot state: blanks and tabs around");
+	check(vg_Admin_BotParseState("3 6 1 -1 4 0 0", st) == -1, "bot state: 7 fields refused");
+	check(vg_Admin_BotParseState("3 6 1 -1 4 0 0 3 9", st) == -1, "bot state: 9 fields refused");
+	check(vg_Admin_BotParseState("3 6 1 -1.5 4 0 0 3", st) == -1, "bot state: float refused");
+	check(vg_Admin_BotParseState("3 6 true -1 4 0 0 3", st) == -1, "bot state: word refused");
+	check(vg_Admin_BotParseState("3 6 1 -1 4 0 0 12345678901234567", st) == -1, "bot state: overlong token refused");
+	check(vg_Admin_BotParseState("", st) == -1 && vg_Admin_BotParseState(NULL, st) == -1, "bot state: empty refused");
+
+	/* vgadm_bot wire message (server -> cgame -> UI): 13 ranged ints. */
+	{
+		const char *ok[VG_ADMPROTO_BOT_FIELDS] = { "2", "6", "3", "3", "1", "12", "3", "6", "-1", "4", "1", "1", "3" };
+		const char *f[VG_ADMPROTO_BOT_FIELDS];
+		int        v[VG_ADMPROTO_BOT_FIELDS];
+		int        i;
+
+		check(vg_AdmProto_ParseBot(ok, v) == 0 && v[0] == 2 && v[5] == 12 && v[8] == -1 && v[12] == 3,
+		      "proto bot: valid message");
+		for (i = 0; i < VG_ADMPROTO_BOT_FIELDS; i++)
+		{
+			f[i] = ok[i];
+		}
+		f[0] = "3";
+		check(vg_AdmProto_ParseBot(f, v) == -1, "proto bot: on = 3 refused");
+		f[0] = ok[0];
+		f[5] = "0";
+		check(vg_AdmProto_ParseBot(f, v) == -1, "proto bot: maxclients 0 refused");
+		f[5] = ok[5];
+		f[8] = "7";
+		check(vg_AdmProto_ParseBot(f, v) == -1, "proto bot: difficulty 7 refused");
+		f[8] = ok[8];
+		f[6] = "-2";
+		check(vg_AdmProto_ParseBot(f, v) == -1, "proto bot: minbots -2 refused");
+		f[6] = ok[6];
+		f[11] = "x";
+		check(vg_AdmProto_ParseBot(f, v) == -1, "proto bot: word refused");
+		f[11] = NULL;
+		check(vg_AdmProto_ParseBot(f, v) == -1, "proto bot: missing field refused");
+	}
+}
+
 int main(void)
 {
 	test_perms();
@@ -790,6 +1014,7 @@ int main(void)
 	test_phase2_levels();
 	test_history();
 	test_proto();
+	test_bot();
 
 	printf("%d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

@@ -5,7 +5,8 @@
 // admin level > 0. Code: src/ui/ui_vg_admin.c (uiScript vgAdmin ...,
 // feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS /
 // FEEDER_VG_ADMINOUT; the panel is ui/vg_adminpanel.menu, the FUN panel
-// (v0.13.0) ui/vg_adminfun.menu), data from
+// (v0.13.0) ui/vg_adminfun.menu, the BOTS panel (v0.14.0, Omni-bot
+// control, button BOTS ... / hotkey B) ui/vg_adminbots.menu), data from
 // cgame (src/cgame/cg_vg_admin.c). Design: docs/ADMIN.md.
 //
 // Every button sends a normal "!command <slot> ..." to the server, so
@@ -362,15 +363,59 @@ menuDef {
 	VGBTN( COL3_X, 46+6*BTN_STEP, COL3_W, _("CANCEL VOTE"), uiScript vgAdmin cancelvote, "ui_vg_admp_cancelvote", _("Cancel the running vote") )
 	VGBTN( COL3_X, 46+7*BTN_STEP, COL3_W, _("PASS VOTE"), uiScript vgAdmin passvote, "ui_vg_admp_passvote", _("Pass the running vote") )
 	VGBTN( COL3_X, 46+8*BTN_STEP, COL3_W, _("SPEC 999"), uiScript vgAdmin spec999, "ui_vg_admp_spec999", _("Move players with ping 999 to the spectators") )
+	// BOTS (v0.14.0): opens the BOTS panel (ui/vg_adminbots.menu) -
+	// Omni-bot status, add/kick bots, minbots/maxbots/difficulty, team
+	// balance and humans vs bots, all through !bot. Live only while
+	// ui_vg_admb_any is 1 = this level holds the "bot" permission AND
+	// the server reports Omni-bot as running (vgadm_bot, see
+	// src/ui/ui_vg_admin.c UI_VgAdmin_BotCvars). Otherwise the greyed
+	// twin; its action says which gate is closed. Both run
+	// "uiScript vgAdmin botsopen"/"botsdenied", which also opens the
+	// panel (from C, so the hotkey b can share the gate check). In the
+	// MATCH column because bots are server management like the rows
+	// above. Hotkey B: ETL registers the "^_" letter of every item text
+	// as a hotkey for that item's action when the menu opens, hidden
+	// items included, and the LAST item with a letter wins - so the
+	// greyed twin comes first and the live button second; botsopen
+	// checks the gates itself. Not active while typing in an input box
+	// (Menu_HandleKey skips hotkeys while an edit field has focus); the map list below gave up one row for it (its CHANGE MAP
+	// button keeps its place). Inside the menuDef rect like every item:
+	// Menus_HandleOOBClick drops clicks outside it (the v0.12.0 ESC
+	// ADMIN click bug).
+	itemDef {
+		name		"vgoffBOTS"
+		group		GROUP_NAME
+		rect		COL3_X $evalfloat(46+9*BTN_STEP) COL3_W BTN_H
+		type		ITEM_TYPE_BUTTON
+		text		_("^_BOTS ...")
+		textfont	UI_FONT_COURBD_30
+		textscale	.24
+		textalign	ITEM_ALIGN_CENTER
+		textalignx	$evalfloat(0.5 * (COL3_W))
+		textaligny	11
+		style		WINDOW_STYLE_FILLED
+		backcolor	.03 .03 .03 .3
+		forecolor	.32 .32 .32 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.15 .15 .15 .5
+		visible		1
+		cvarTest	"ui_vg_admb_any"
+		hideCvar	{ "1" }
+		tooltip		_("Bot control: Omni-bot is off here, or not allowed at your level")
+		action		{ uiScript vgAdmin botsdenied }
+	}
+	BUTTONEXT( COL3_X, 46+9*BTN_STEP, COL3_W, BTN_H, _("^_BOTS ..."), .24, 11, uiScript vgAdmin botsopen, tooltip _("Omni-bot control: bot count, difficulty, add or kick bots (hotkey B)") cvarTest "ui_vg_admb_any" showCvar { "1" } )
 
 // Map list (installed maps) + change //
 // Shown only with the map permission; otherwise one line in its
 // place says why (a list you cannot use would only invite clicks).
-	LABEL( COL3_X, 46+9*BTN_STEP+2, COL3_W, 12, _("MAP LIST"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+// v0.14.0: one row lower (BOTS above), 17 units shorter, so CHANGE MAP
+// stays where it was.
+	LABEL( COL3_X, 46+10*BTN_STEP+2, COL3_W, 12, _("MAP LIST"), .2, ITEM_ALIGN_LEFT, 0, 9 )
 	itemDef {
 		name			"vgAdminMaps"
 		group			GROUP_NAME
-		rect			COL3_X $evalint(46+10*BTN_STEP) COL3_W 160
+		rect			COL3_X $evalint(46+11*BTN_STEP) COL3_W 143
 		type			ITEM_TYPE_LISTBOX
 		textfont		UI_FONT_COURBD_21
 		textscale		.2
@@ -391,7 +436,7 @@ menuDef {
 	itemDef {
 		name			"vgAdminMapsDenied"
 		group			GROUP_NAME
-		rect			COL3_X $evalint(46+10*BTN_STEP) COL3_W 40
+		rect			COL3_X $evalint(46+11*BTN_STEP) COL3_W 40
 		type			ITEM_TYPE_TEXT
 		text			_("Changing the map is not allowed at your admin level.")
 		textfont		UI_FONT_COURBD_21

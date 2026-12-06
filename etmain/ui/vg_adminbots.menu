@@ -1,0 +1,235 @@
+// VanguardMod admin menu, BOTS panel (v0.14.0): Omni-bot control for
+// admins through the !bot command (src/game/g_vg_admin_bot.c): status,
+// add a bot, kick the selected bot / all bots, minbots, maxbots,
+// difficulty, Omni-bot's team balance and humans vs bots.
+//
+// Opened from the admin menu's BOTS button or its hotkey B
+// (ui/vg_admin.menu); "uiScript vgAdmin botsopen" checks the two gates,
+// fills the "Selected player:" line from the admin menu's list, presets
+// the selectors to the server's current values and opens this window.
+// It takes the admin menu's place (same rect, see Defines); BACK and
+// ESC return to it.
+//
+// Button state, two gates (src/ui/ui_vg_admin.c, UI_VgAdmin_BotCvars):
+// cvar "ui_vg_admb_any" is 1 only if
+//   * the admin's level holds the "bot" permission (vgadm_perms), AND
+//   * the server reports Omni-bot as running (vgadm_bot on >= 1).
+// Otherwise every button shows its greyed twin; clicking it (or Enter,
+// or a hotkey) prints which gate is closed. Purely cosmetic like every
+// admin menu button: the server checks permission, Omni-bot and every
+// value again on each !bot.
+//
+// Status lines: ui_vg_admbot_st1 / _st2, written by the UI from the
+// integers of vgadm_bot (the server pushes a new state within ~2 s of
+// a change, so the lines follow bots joining and leaving).
+//
+// Selectors (ITEM_TYPE_MULTI) only choose a value; APPLY sends it. The
+// UI parses the selector cvars as integers / fixed words before it
+// builds "!bot ...", so a hand-edited cvar cannot put text into the
+// command (src/ui/ui_vg_admin.c, "uiScript vgAdmin bot ...").
+//
+// Hotkeys: the "^_"-underlined letter of a label (ETL registers it when
+// the menu opens, Menus_ActivateByName): English A = ADD BOT, K = KICK
+// SELECTED BOT, L = KICK ALL BOTS; ESC = BACK. The letter comes from
+// the TRANSLATED label, so German has its own (H, G, A - see
+// assets/locale/de.po); every letter must be unique within the menu.
+//
+// Every interactive item lies INSIDE the menuDef rect (0..608 x
+// 0..448): Menus_HandleOOBClick drops clicks outside menu->window.rect
+// (the v0.12.0 ESC ADMIN click bug).
+//
+// Labels: English here, German from assets/locale/de.po (cl_lang); see
+// the top of ui/vg_admin.menu for the upstream-msgid rule.
+#include "ui/menudef.h"
+#include "ui/menumacros.h"
+
+// Defines //
+// Same rect as the admin menu: ETL centres an in-game menu on a wide
+// screen only if its rect is exactly x 16, w 608 (Menu_UpdatePosition,
+// src/ui/ui_menu.c).
+#define WINDOW_X		16
+#define WINDOW_Y		16
+#define WINDOW_WIDTH	608
+#define WINDOW_HEIGHT	448
+#define GROUP_NAME		"grpVgAdminBots"
+
+#define BOT_X			6
+#define FULL_W			596
+#define BTN_H			14
+#define LBL_W			118      // label column ("Humans vs bots:", the longest German label "Menschen gegen Bots:" fits at .2)
+#define SEL_X			(BOT_X+LBL_W+4)
+#define SEL_W			200
+#define APPLY_X			(SEL_X+SEL_W+6)
+#define APPLY_W			100
+
+// A panel button with its greyed twin, like VGFUNBTN in
+// ui/vg_adminfun.menu: one gate cvar for all of them (ui_vg_admb_any).
+// Named explicitly (NAMEDBUTTONEXT) instead of after its text: the
+// panel has three APPLY and two OFF buttons, and the hover colour
+// (setitemcolor <name>) must hit the button under the mouse.
+// The greyed twin comes FIRST, the live button second: ETL registers
+// the "^_" letter of every item text as a hotkey for that item's action
+// when the menu opens (hidden items too, the last one wins), so the
+// hotkey always runs the live action, which checks the gates in C.
+#define VGBOTBTN(VGBOTBTN_NAME, VGBOTBTN_X, VGBOTBTN_Y, VGBOTBTN_W, VGBOTBTN_TEXT, VGBOTBTN_ACTION, VGBOTBTN_TIP) \
+	itemDef { \
+		name		VGBOTBTN_NAME ## "off" \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBOTBTN_X) $evalfloat(VGBOTBTN_Y) $evalfloat(VGBOTBTN_W) BTN_H \
+		type		ITEM_TYPE_BUTTON \
+		text		VGBOTBTN_TEXT \
+		textfont	UI_FONT_COURBD_30 \
+		textscale	.24 \
+		textalign	ITEM_ALIGN_CENTER \
+		textalignx	$evalfloat(0.5 * (VGBOTBTN_W)) \
+		textaligny	11 \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.03 .03 .03 .3 \
+		forecolor	.32 .32 .32 1 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.15 .15 .15 .5 \
+		visible		1 \
+		cvarTest	"ui_vg_admb_any" \
+		hideCvar	{ "1" } \
+		tooltip		_("Not available: Omni-bot is off here, or not allowed at your level") \
+		action		{ uiScript vgAdmin botsdenied } \
+	} \
+	NAMEDBUTTONEXT( VGBOTBTN_NAME, VGBOTBTN_X, VGBOTBTN_Y, VGBOTBTN_W, BTN_H, VGBOTBTN_TEXT, .24, 11, VGBOTBTN_ACTION, tooltip VGBOTBTN_TIP cvarTest "ui_vg_admb_any" showCvar { "1" } )
+
+// A cycling selector in a framed box with "< >" as the "cycles" hint,
+// styled like the admin menu's Duration selector (vg_admin.menu):
+// click = next value, right-click = previous.
+#define VGBOTSEL(VGBOTSEL_X, VGBOTSEL_Y, VGBOTSEL_W, VGBOTSEL_NAME, VGBOTSEL_CVAR, VGBOTSEL_LIST, VGBOTSEL_TIP) \
+	itemDef { \
+		name		VGBOTSEL_NAME ## "box" \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBOTSEL_X) $evalfloat(VGBOTSEL_Y) $evalfloat(VGBOTSEL_W) BTN_H \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.5 .5 .5 .2 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.5 .5 .5 .5 \
+		visible		1 \
+		decoration \
+	} \
+	LABEL( (VGBOTSEL_X)+(VGBOTSEL_W)-26, VGBOTSEL_Y, 24, BTN_H, "< >", .2, ITEM_ALIGN_LEFT, 0, 10 ) \
+	itemDef { \
+		name		VGBOTSEL_NAME \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBOTSEL_X) $evalfloat(VGBOTSEL_Y) $evalfloat(VGBOTSEL_W) BTN_H \
+		type		ITEM_TYPE_MULTI \
+		text		"" \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.2 \
+		textalignx	3 \
+		textaligny	10 \
+		forecolor	.9 .9 .9 1 \
+		cvar		VGBOTSEL_CVAR \
+		cvarStrList	VGBOTSEL_LIST \
+		visible		1 \
+		tooltip		VGBOTSEL_TIP \
+		mouseEnter	{ setitemcolor VGBOTSEL_NAME ## "box" bordercolor .9 .9 .9 .8 } \
+		mouseExit	{ setitemcolor VGBOTSEL_NAME ## "box" bordercolor .5 .5 .5 .5 } \
+		action		{ play "sound/menu/filter.wav" } \
+	}
+
+// Bot count values: Off (-1) and the counts admins actually use.
+// maxbots counts human players too (Omni-bot fills up to that many
+// players), so the list goes past a typical bot number.
+#define VGBOT_COUNTS { _("Off"); "-1"; "0"; "0"; "1"; "1"; "2"; "2"; "3"; "3"; "4"; "4"; "5"; "5"; "6"; "6"; "7"; "7"; "8"; "8"; "9"; "9"; "10"; "10"; "12"; "12"; "14"; "14"; "16"; "16"; "18"; "18"; "20"; "20"; "24"; "24"; "28"; "28"; "32"; "32" }
+
+menuDef {
+	name		"vg_adminbots"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	// ESC goes back to the admin menu (the selection there is kept),
+	// like the BACK button; the admin menu's own ESC closes everything.
+	onEsc {
+		close vg_adminbots ;
+		open vg_admin
+	}
+
+
+// Backing: the same 85 % black as the admin menu.
+	itemDef {
+		name		"vgBotBacking"
+		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 .85
+		visible		1
+		decoration
+	}
+
+// Window //
+	WINDOW( _("ADMIN BOTS"), 94)
+
+// Status (from vgadm_bot) //
+	CVARLABEL( BOT_X, 30, FULL_W, 12, "ui_vg_admbot_st1", .2, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( BOT_X, 44, FULL_W, 12, "ui_vg_admbot_st2", .16, ITEM_ALIGN_LEFT, 0, 9 )
+
+// Add a bot //
+	LABEL( BOT_X, 62, FULL_W, 12, _("ADD A BOT"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	LABEL( BOT_X, 78, LBL_W, BTN_H, _("Team / class:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBOTSEL( SEL_X, 78, 140, "vgBotTeam", "ui_vg_admbot_team", { _("Auto team"); "auto"; _("Axis"); "axis"; _("Allies"); "allies" }, _("Team of the new bot - auto lets Omni-bot fill the smaller team") )
+	VGBOTSEL( SEL_X+146, 78, 160, "vgBotClass", "ui_vg_admbot_class", { _("Any class"); "any"; _("Soldier"); "soldier"; _("Medic"); "medic"; _("Engineer"); "engineer"; _("Field Ops"); "fieldops"; _("Covert Ops"); "covertops" }, _("Class of the new bot - any lets Omni-bot choose") )
+	VGBOTBTN( "vgBotAdd", SEL_X+312, 78, FULL_W-(SEL_X+312)+BOT_X, _("^_ADD BOT"), uiScript vgAdmin bot add, _("!bot add: one more bot with this team and class (hotkey A)") )
+
+// Kick //
+	LABEL( BOT_X, 98, LBL_W, 12, _("Selected player:"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( SEL_X, 98, FULL_W-LBL_W-4, 12, "ui_vg_adm_bottarget", .2, ITEM_ALIGN_LEFT, 0, 9 )
+	VGBOTBTN( "vgBotKick", BOT_X, 114, 294, _("^_KICK SELECTED BOT"), uiScript vgAdmin bot kick, _("!bot kick: remove the bot selected in the admin menu's list (hotkey K)") )
+	VGBOTBTN( "vgBotKickAll", BOT_X+302, 114, 294, _("KICK A^_LL BOTS"), uiScript vgAdmin bot kickall, _("!bot kickall: minbots and maxbots off, then every bot leaves (hotkey L)") )
+
+// Settings: choose, then APPLY //
+	LABEL( BOT_X, 136, FULL_W, 12, _("SETTINGS"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	LABEL( BOT_X, 152, LBL_W, BTN_H, _("Min bots:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBOTSEL( SEL_X, 152, SEL_W, "vgBotMin", "ui_vg_admbot_min", VGBOT_COUNTS, _("Omni-bot adds bots until at least this many bots play (off: no minimum)") )
+	VGBOTBTN( "vgBotMinApply", APPLY_X, 152, APPLY_W, _("APPLY"), uiScript vgAdmin bot minbots, _("!bot minbots with the chosen value") )
+	LABEL( BOT_X, 170, LBL_W, BTN_H, _("Max bots:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBOTSEL( SEL_X, 170, SEL_W, "vgBotMax", "ui_vg_admbot_max", VGBOT_COUNTS, _("Omni-bot fills up to this many players, humans included (off: no fill)") )
+	VGBOTBTN( "vgBotMaxApply", APPLY_X, 170, APPLY_W, _("APPLY"), uiScript vgAdmin bot maxbots, _("!bot maxbots with the chosen value") )
+	LABEL( BOT_X, 188, LBL_W, BTN_H, _("Difficulty:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBOTSEL( SEL_X, 188, SEL_W, "vgBotDiff", "ui_vg_admbot_diff", { _("Random"); "-1"; _("0 (easiest)"); "0"; "1"; "1"; "2"; "2"; "3"; "3"; "4"; "4"; "5"; "5"; _("6 (hardest)"); "6" }, _("Bot aim and reaction; random gives every bot its own") )
+	VGBOTBTN( "vgBotDiffApply", APPLY_X, 188, APPLY_W, _("APPLY"), uiScript vgAdmin bot difficulty, _("!bot difficulty with the chosen value") )
+	LABEL( BOT_X, 208, LBL_W, BTN_H, _("Team balance:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBOTBTN( "vgBotBalOn", SEL_X, 208, 97, _("ON"), uiScript vgAdmin bot balance on, _("!bot balance on: Omni-bot moves bots to keep the teams even") )
+	VGBOTBTN( "vgBotBalOff", SEL_X+103, 208, 97, _("OFF"), uiScript vgAdmin bot balance off, _("!bot balance off") )
+	LABEL( BOT_X, 226, LBL_W, BTN_H, _("Humans vs bots:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBOTBTN( "vgBotVsAxis", SEL_X, 226, 150, _("BOTS ON AXIS"), uiScript vgAdmin bot versus axis, _("!bot versus axis: all bots on Axis, humans on Allies, 3 bots per human") )
+	VGBOTBTN( "vgBotVsAllies", SEL_X+156, 226, 150, _("BOTS ON ALLIES"), uiScript vgAdmin bot versus allies, _("!bot versus allies: all bots on Allies, humans on Axis, 3 bots per human") )
+	VGBOTBTN( "vgBotVsOff", SEL_X+312, 226, FULL_W-(SEL_X+312)+BOT_X, _("OFF"), uiScript vgAdmin bot versus off, _("!bot versus off: bots join both teams again") )
+
+// Hint // (8 units narrower than the buttons: the autowrap overshoots
+// its width by a few units, and the last word must not touch the frame)
+	LABEL( BOT_X, 246, FULL_W-8, 20, _("Omni-bot keeps the bot count between min and max bots and saves these settings for the next maps. Every change is announced to all players and written to the admin log."), .16, ITEM_ALIGN_LEFT, 0, 8 )
+
+// Results: the same rows as LAST RESULTS in the admin menu //
+	LABEL( BOT_X, 272, FULL_W, 10, _("LAST RESULTS"), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	itemDef {
+		name			"vgBotResults"
+		group			GROUP_NAME
+		rect			BOT_X 283 FULL_W 136
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.14
+		textaligny		-2
+		forecolor		.8 .8 .8 1
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINOUT
+		elementtype		LISTBOX_TEXT
+		elementwidth	FULL_W
+		elementheight	10
+		// maxChars 108 = the wrap width of the results rows
+		// (src/ui/ui_vg_admin.c), so nothing is cut here.
+		columns			1 2 592 108
+		notselectable
+		visible			1
+	}
+
+// Back //
+	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("BACK"), .3, 14, close vg_adminbots ; open vg_admin )
+}
