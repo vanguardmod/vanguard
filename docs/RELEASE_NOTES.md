@@ -5,6 +5,53 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### XP save, prestige, skill rating and Lua scripts (v0.15.0)
+
+Until now the release modules were built without SQLite and Lua, so
+`g_xpSaver`, `g_prestige`, `g_skillRating` and `lua_modules` were
+accepted but did nothing. They work now on every platform (Linux
+x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
+
+- **XP save** (`g_xpSaver`, off by default): players get their XP and
+  medals back when they reconnect, stored by GUID. Bits: 1 save and
+  restore, 2 keep over `map_restart`, 4 never reset (otherwise the
+  saves are wiped at every new map, in Campaign at every new
+  campaign), 8 drop the old client of a duplicate GUID, 16 not in
+  Stopwatch, 32 import old `xpsave/<GUID>.xp` files. Nothing is saved
+  during warmup or for bots. Turning it on takes effect from the next
+  map.
+- **`g_xpSaverMaxAge`** (default 86400 s): saves not updated for
+  longer are deleted at the next map start. **0 = keep forever** (in
+  ETLegacy 0 expired everything at once).
+- **Prestige** (`g_prestige`) and **skill rating** (`g_skillRating`)
+  are on by default, as in ETLegacy (1 and 2). Set them to 0 if your
+  server should not track them. Skill rating is not used in Stopwatch
+  and Last Man Standing.
+- **Own database** `vg_progress.db` in the mod folder of the server's
+  homepath (new cvar `vg_progressdb`; empty = no database, the three
+  features switch off with a warning). VanguardMod does not use the
+  engine's `etl.db`: two SQLite copies on one file can corrupt it, and
+  ETLegacy 2.86 drops the prestige table from `etl.db`. `db_mode` and
+  `db_uri` therefore no longer matter for VanguardMod. Each map logs
+  `VanguardMod database: <path> (SQLite 3.54.1, schema 1)`. Back it up
+  by copying the file while the server is stopped; delete it to reset
+  everything.
+- **Lua scripts** (`lua_modules`, `g_luaModuleList`,
+  `lua_allowedModules`): Lua 5.4.9 with the ETLegacy Lua API and
+  `luasql.sqlite3`. Nothing is loaded unless the admin lists scripts
+  (the log says `Lua 5.4 API: no Lua files set`). Native Lua C modules
+  (DLL/.so) cannot be loaded on any platform; pure-Lua modules from the
+  mod folder and its `lualibs/` work. Scripts can use the full `io`
+  and `os` libraries, so only run scripts you trust.
+- **Nothing new to install**: SQLite 3.54.1 (public domain) and Lua
+  5.4.9 (MIT) are compiled into qagame/tvgame, statically and
+  byte-identical to the official releases (checked in CI). The server
+  modules grow by about 2 MB each; the client pk3 is unchanged.
+- **Fixes taken along**: after a failed database start ETLegacy left
+  XP save switched on and printed a wrong warning; GUIDs are no longer
+  put into SQL text unchecked (relevant with `g_guidCheck 0`); the
+  saved-XP age is computed in UTC.
+
 ### Key bindings page (draft for v0.15.0)
 
 - **Options → Controls → VANGUARDMOD** (new fourth button, hotkey `V`):

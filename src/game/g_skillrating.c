@@ -17,6 +17,13 @@
  * You should have received a copy of the GNU General Public License
  * along with ET: Legacy. If not, see <http://www.gnu.org/licenses/>.
  */
+/*
+ * Modifications for VanguardMod:
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * v0.15.0: GUID check before the quoted SQL (G_DB_GuidUsable).
+ */
 /**
  * @file g_skillrating.c
  * @brief Bayesian skill rating
@@ -510,6 +517,13 @@ void G_SkillRatingGetClientRating(gclient_t *cl)
 	// retrieve guid
 	trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
 	guid = Info_ValueForKey(userinfo, "cl_guid");
+	// VANGUARDMOD v0.15.0: refuse GUIDs that cannot be put into the
+	// quoted SQL below (g_guidCheck 0 lets any value through), see
+	// G_DB_GuidUsable in g_db.c.
+	if (!G_DB_GuidUsable(guid))
+	{
+		return;
+	}
 
 	// assign guid
 	sr_data.guid = (const unsigned char *)guid;
@@ -611,6 +625,13 @@ void G_SkillRatingSetClientRating(gclient_t *cl)
 	// retrieve guid
 	trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
 	guid = Info_ValueForKey(userinfo, "cl_guid");
+	// VANGUARDMOD v0.15.0: refuse GUIDs that cannot be put into the
+	// quoted SQL below (g_guidCheck 0 lets any value through), see
+	// G_DB_GuidUsable in g_db.c.
+	if (!G_DB_GuidUsable(guid))
+	{
+		return;
+	}
 
 	// assign match data
 	sr_data.guid        = (const unsigned char *)guid;

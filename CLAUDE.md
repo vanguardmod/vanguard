@@ -51,8 +51,11 @@ Outputs land in `build/vanguard/` (root `CMakeLists.txt` sets
   - `qagame.mp.<arch>.so`
   - `tvgame.mp.<arch>.so`
 
-CI builds with `-DFEATURE_OMNIBOT=ON` (the flags above are the minimal
-bootstrap set). `docs/BUILDING.md` documents the real build, including
+CI builds with `-DFEATURE_OMNIBOT=ON` and, since v0.15.0,
+`-DBUNDLED_LIBS=ON -DFEATURE_LUA=ON -DFEATURE_DBMS=ON -DFEATURE_RATING=ON
+-DFEATURE_PRESTIGE=ON` (SQLite + Lua from `vendor/`, XP save, prestige,
+skill rating, Lua scripts). The flags above are the minimal bootstrap
+set, which builds without them. `docs/BUILDING.md` documents the real build, including
 the MinGW Windows cross builds and the multi-arch pk3; its last section
 describes the original scaffold's QVM layout, which can no longer exist
 (see above) and is kept only as history.
@@ -70,13 +73,16 @@ trees) first.
 
 ## Important local modification
 
-`src/game/g_xp_saver.c` was renamed to `.disabled` by the bootstrap and
-replaced with `src/game/g_xp_saver_stub.c` (no-op stubs for `G_XPSaver_Load`,
-`G_XPSaver_Store`, `G_XPSaver_Clear`, `G_XPSaver_Convert`). Reason: upstream
-flagged it as needing rework and it depends on an SDK-internal sqlite layer
-that's not in the public API. Restore the upstream file or write a real
-implementation only when VanguardMod's persistence story (likely server-side
-via vanguardmod.com, not local sqlite) is in place.
+The bootstrap replaced upstream's `src/game/g_xp_saver.c` with no-op
+stubs (`src/game/g_xp_saver_stub.c`), because the builds had no SQLite.
+Since v0.15.0 the release builds compile SQLite 3.54.1 and Lua 5.4.9
+from `vendor/` (`cmake/VanguardBundledLibs.cmake`, static, hidden
+symbols) and `g_xp_saver.c` is back (restored from upstream 33b3843 and
+hardened, see its header). Both files are compiled; exactly one has
+content, selected by `FEATURE_DBMS`. The mod keeps XP, prestige and
+skill rating in its OWN database `fs_homepath/<fs_game>/vg_progress.db`
+(cvar `vg_progressdb`), never in the engine's `etl.db` (reasons in the
+header of `src/game/g_db.c`).
 
 ## WolfGuard layer
 

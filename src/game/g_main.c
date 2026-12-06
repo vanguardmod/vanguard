@@ -1778,11 +1778,22 @@ void G_InitGame(int levelTime, int randomSeed, int restart, int etLegacyServer, 
 		}
 #endif
 
-		if (!(g_xpSaver.integer & XPSF_ENABLE))
+		// VANGUARDMOD v0.15.0: upstream tested !(g_xpSaver & XPSF_ENABLE)
+		// here, i.e. it "disabled" XP save only when it was already off
+		// (printing a bogus warning) and left it on with no database,
+		// so every disconnect then logged "access to non-initialized
+		// database". Inverted to what the warning says.
+		if (g_xpSaver.integer & XPSF_ENABLE)
 		{
 			G_Printf("^3WARNING: g_xpSaver changed to 0\n");
 			trap_Cvar_Set("g_xpSaver", "0");
 		}
+	}
+	else if (g_xpSaver.integer & XPSF_ENABLE)
+	{
+		// VANGUARDMOD v0.15.0: drop saves older than g_xpSaverMaxAge
+		// (0 = keep forever), once per map, see g_xp_saver.c.
+		G_XPSaver_Prune();
 	}
 #endif
 

@@ -23,12 +23,14 @@ How this file is organised:
           NOT compiled into the release builds.
   Part C  Full license texts for Part A components.
 
-Release builds are configured with -DBUNDLED_LIBS=OFF
--DFEATURE_LUA=OFF -DFEATURE_DBMS=OFF (.github/workflows/build-all.yml,
-build-macos.yml, ci.yml). The released cgame/ui/qagame/tvgame modules
-therefore link no Lua, LuaSQL, SQLite, zlib, SDL, curl or other
-external library; on Linux they depend only on the C/C++ runtime of
-the operating system (libc, libm, and for qagame libstdc++/libgcc).
+Since v0.15.0 release builds are configured with -DBUNDLED_LIBS=ON
+-DFEATURE_LUA=ON -DFEATURE_DBMS=ON (.github/workflows/build-all.yml,
+build-macos.yml, ci.yml): qagame and tvgame contain SQLite, Lua and
+LuaSQL, compiled from the vendored sources in vendor/sqlite3/,
+vendor/lua/ and vendor/luasql/ and linked statically (Part A). No
+other external library is linked (no zlib, SDL, curl, ...); on Linux
+the modules depend only on the C/C++ runtime of the operating system
+(libc, libm, and for qagame libstdc++/libgcc).
 The Windows modules (MinGW-w64 cross builds) import only KERNEL32.dll
 and msvcrt.dll and link the GCC runtime (libgcc, libstdc++) statically
 (-static-libgcc -static-libstdc++, cmake/ETLPlatform.cmake). Those
@@ -239,15 +241,42 @@ Omni-bot (bot runtime and interface headers)
     (omnibot_path cvar); it is not linked into the VanguardMod
     modules.
 
-==================================================================
-PART B — IN THE SOURCE REPOSITORY ONLY (NOT IN RELEASE BUILDS)
-==================================================================
+------------------------------------------------------------------
 
-These files are imported with the ETLegacy tree. They are only
-compiled for configurations the VanguardMod releases do not use
-(FEATURE_LUA/FEATURE_LUASQL, the engine or renderer targets, build
-tools). Their notices are kept here so the source distribution is
-complete.
+SQLite 3.54.1 — https://www.sqlite.org
+  Public domain (https://www.sqlite.org/copyright.html): "The author
+  disclaims copyright to this source code."
+  In the repo:   vendor/sqlite3/ (sqlite3.c, sqlite3.h, sqlite3ext.h;
+                 note: vendor/sqlite3/LICENSE.md)
+  In releases:   compiled into qagame (XP save, prestige, skill rating,
+                 LuaSQL) and tvgame (LuaSQL), statically
+  Full text:     none required (public domain)
+
+  The three files are byte-identical to the upstream amalgamation
+  sqlite-amalgamation-3540100.zip (SHA3-256
+  92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30,
+  as published on sqlite.org; SHA-256
+  0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9),
+  verified in CI by scripts/ci/verify-vendored-libs.sh.
+
+------------------------------------------------------------------
+
+Lua 5.4.9 — https://www.lua.org
+  Copyright (C) 1994-2026 Lua.org, PUC-Rio
+  Licensed under MIT
+  In the repo:   vendor/lua/src/ (library sources; licence:
+                 vendor/lua/LICENSE)
+  In releases:   compiled into qagame and tvgame (lua_modules /
+                 g_luaModuleList), statically
+  Full text:     Part C.5
+
+  The files are byte-identical to src/ of the upstream release
+  lua-5.4.9.tar.gz (SHA-256
+  2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6,
+  as published on lua.org), without the stand-alone programs lua.c
+  and luac.c; verified in CI by scripts/ci/verify-vendored-libs.sh.
+
+------------------------------------------------------------------
 
 LuaSQL 2.6.0, as adapted by ETLegacy (SQLite3 driver)
   — https://github.com/lunarmodules/luasql
@@ -258,7 +287,18 @@ LuaSQL 2.6.0, as adapted by ETLegacy (SQLite3 driver)
                  copied verbatim from upstream doc/us/license.html at
                  tag 2.6.0,
                  https://github.com/lunarmodules/luasql/blob/2.6.0/doc/us/license.html)
-  Built only with FEATURE_LUA=ON + FEATURE_LUASQL=ON (off in releases).
+  In releases:   compiled into qagame and tvgame since v0.15.0
+                 (the Lua module "luasql.sqlite3")
+  Full text:     Part C.6
+
+==================================================================
+PART B — IN THE SOURCE REPOSITORY ONLY (NOT IN RELEASE BUILDS)
+==================================================================
+
+These files are imported with the ETLegacy tree. They are only
+compiled for configurations the VanguardMod releases do not use
+(the engine or renderer targets, build tools). Their notices are kept
+here so the source distribution is complete.
 
 tinydir — https://github.com/cxong/tinydir
   Copyright (c) 2013-2016, tinydir authors: Cong Xu, Lautis Sun,
@@ -284,13 +324,14 @@ puff 1.8 (src/qcommon/puff.c, puff.h, engine/renderer)
   Copyright (C) 2006 Joerg Dietrich
   zlib license, text kept in src/qcommon/puff.h.
 
-Lua, SQLite, zlib, SDL, libcurl, OpenAL, freetype, libpng,
-libjpeg-turbo, ogg/vorbis/theora, MiniZip, GLEW, ...
+zlib, SDL, libcurl, OpenAL, freetype, libpng, libjpeg-turbo,
+ogg/vorbis/theora, MiniZip, GLEW, ...
   Upstream ETLegacy can build these from its "libs" submodule
-  (BUNDLED_LIBS) for the engine and for Lua-enabled mods. That
-  submodule is NOT part of this repository and none of these
-  libraries is compiled into, linked into or shipped with the
-  VanguardMod releases. Anyone who enables them in a custom build
+  (BUNDLED_LIBS) for the engine. That submodule is NOT part of this
+  repository and none of these libraries is compiled into, linked
+  into or shipped with the VanguardMod releases (SQLite and Lua,
+  which upstream also takes from "libs", are vendored separately,
+  see Part A). Anyone who enables them in a custom build
   is responsible for their respective licenses.
 
 ==================================================================
@@ -401,6 +442,51 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+C.5  Lua (vendor/lua/LICENSE)
+------------------------------------------------------------------
+Copyright (C) 1994-2026 Lua.org, PUC-Rio.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+C.6  LuaSQL (vendor/luasql/LICENSE)
+------------------------------------------------------------------
+Copyright © 2003-2019 The Kepler Project.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ------------------------------------------------------------------
 The SIL Open Font License 1.1 text ships inside the pk3 (see Part A,

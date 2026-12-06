@@ -23,6 +23,13 @@
 #   4. qagame only, on platforms with an Omni-bot runtime: the Omni-bot
 #      glue is compiled in (the v0.5.2-rc1 regression, where a build
 #      flag silently dropped every #ifdef FEATURE_OMNIBOT block).
+#   5. since v0.15.0, qagame and tvgame: the vendored SQLite (qagame)
+#      and Lua (both) are compiled in, linked STATICALLY (no sqlite/lua
+#      entry in the module's dynamic dependencies — server owners must
+#      not need to install anything) and NOT exported (no sqlite3_* /
+#      lua_* / luaL_* in the export table; an exported copy could be
+#      interposed with the engine's own SQLite on Linux). See
+#      cmake/VanguardBundledLibs.cmake.
 #
 # Runs on the Linux and macOS CI runners. Tool lookup prefers LLVM
 # (llvm-nm/llvm-objdump read ELF, PE and Mach-O alike on any host) and
@@ -114,6 +121,66 @@ exported_symbols() {
 	esac
 }
 
+# dynamic_deps <file> — the libraries the loader must find for <file>,
+# one per line (ELF NEEDED, PE "DLL Name", Mach-O load commands).
+dynamic_deps() {
+	local f="$1"
+	case "${PLATFORM}" in
+		windows-*)
+			"${OBJDUMP}" -p "${f}" | awk '/DLL Name:/ {print $NF}'
+			;;
+		macos)
+			if command -v otool >/dev/null 2>&1; then
+				otool -L "${f}" | awk 'NR > 1 {print $1}'
+			else
+				"${OBJDUMP}" --macho --dylibs-used --arch=all "${f}" | awk '/^\t/ {print $1}'
+			fi
+			;;
+		*)
+			if [ -n "${OBJDUMP}" ] && "${OBJDUMP}" -p "${f}" >/dev/null 2>&1; then
+				"${OBJDUMP}" -p "${f}" | awk '/NEEDED/ {print $2}'
+			else
+				readelf -d "${f}" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}'
+			fi
+			;;
+	esac
+}
+
+# check_bundled <file> <label> <module> — check 5 (see header).
+check_bundled() {
+	local f="$1" label="$2" module="$3" deps syms bad
+	# Compiled in: strings that only the library itself contains.
+	# "SQLite format 3" is SQLite's database file header magic,
+	# "$LuaVersion: Lua 5.4" is Lua's lua_ident; both survive stripping.
+	# grep -a on the file itself, not `strings | grep -q`: with pipefail
+	# the early exit of grep -q kills strings with SIGPIPE and the
+	# pipeline reports failure even on a match.
+	if [ "${module}" = qagame ]; then
+		grep -aqF "SQLite format 3" "${f}" ||
+			fail "${label}: SQLite is not compiled in (FEATURE_DBMS/BUNDLED_SQLITE3 off?) - XP save, prestige and skill rating would do nothing"
+	fi
+	grep -aqF 'LuaVersion: Lua 5.4' "${f}" ||
+		fail "${label}: Lua 5.4 is not compiled in (FEATURE_LUA/BUNDLED_LUA off?) - lua_modules would do nothing"
+
+	# Statically linked: no sqlite/lua library among the dependencies.
+	deps="$(dynamic_deps "${f}")"
+	echo "   ${label}: depends on: $(tr '\n' ' ' <<<"${deps}")"
+	bad="$(grep -Ei 'sqlite|lua' <<<"${deps}" || true)"
+	[ -z "${bad}" ] || fail "${label}: links a shared SQLite/Lua (${bad//$'\n'/ }) - must be static"
+
+	# Not exported.
+	if [ "${PLATFORM}" = macos ]; then
+		syms=""
+		for SLICE in x86_64 arm64; do
+			syms+="$(exported_symbols "${f}")"$'\n'
+		done
+	else
+		syms="$(exported_symbols "${f}")"
+	fi
+	bad="$(grep -E '^(sqlite3_|lua_|luaL_|luaopen_)' <<<"${syms}" | head -5 || true)"
+	[ -z "${bad}" ] || fail "${label}: exports SQLite/Lua symbols (${bad//$'\n'/ } ...) - they must stay hidden"
+}
+
 check_exports() {
 	local f="$1" label="$2" syms sym
 	syms="$(exported_symbols "${f}")"
@@ -168,6 +235,11 @@ for module in "${MODULES[@]}"; do
 		if [ "${count}" -lt 5 ]; then
 			fail "${name}: FEATURE_OMNIBOT missing (only ${count} 'omni' strings, expect 30+). Check FEATURE_OMNIBOT/FORCE_OMNIBOT in the configure step."
 		fi
+	fi
+
+	# 5. vendored SQLite/Lua: compiled in, static, hidden (v0.15.0)
+	if [ "${module}" = qagame ] || [ "${module}" = tvgame ]; then
+		check_bundled "${f}" "${name}" "${module}"
 	fi
 done
 

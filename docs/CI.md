@@ -175,7 +175,16 @@ from the finished pk3/ZIP:
   table, Mach-O per slice),
 - Omni-bot glue in `qagame` (≥ 5 "omni" strings — the v0.5.2-rc1
   regression check, formerly only for Linux/Windows) on every platform
-  that has an Omni-bot runtime (all but armv7).
+  that has an Omni-bot runtime (all but armv7),
+- since v0.15.0, `qagame` and `tvgame`: the vendored SQLite (qagame)
+  and Lua 5.4 are compiled in, appear in no dynamic dependency (ELF
+  NEEDED, PE imports, Mach-O load commands: they must be static) and
+  export no `sqlite3_*` / `lua_*` / `luaL_*` / `luaopen_*` symbol.
+
+`build-linux` also runs `scripts/ci/verify-vendored-libs.sh`: it
+downloads the pinned SQLite and Lua release archives, checks the
+published checksums and compares every file in `vendor/sqlite3/` and
+`vendor/lua/` byte for byte.
 
 The Vanguard feature gates (string/symbol checks for vg_fun, perf
 cache, branding, …) stay in `ci.yml`'s `build-linux` job: they test
@@ -260,9 +269,9 @@ tag:
 
 VFLAGS=(-DCI_ETL_TAG=v0.4.4 -DCI_ETL_DESCRIBE=v0.4.4)
 COMMON_FLAGS=(-DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON
-              -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF
-              -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF
-              -DFEATURE_PRESTIGE=OFF -DINSTALL_EXTRA=OFF)
+              -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON
+              -DFEATURE_DBMS=ON -DFEATURE_RATING=ON
+              -DFEATURE_PRESTIGE=ON -DINSTALL_EXTRA=OFF)
 
 # 1. Win64
 rm -rf build-windows

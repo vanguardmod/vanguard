@@ -403,6 +403,10 @@ vmCvar_t g_multiview; // 0 - off, other - enabled
 vmCvar_t g_stickyCharge;
 vmCvar_t g_xpSaver;
 vmCvar_t g_xpSaverMaxAge;
+// VANGUARDMOD v0.15.0: file name of the mod's own SQLite database
+// (XP save, prestige, skill rating) in fs_homepath/<fs_game>/. The mod
+// does NOT share the engine's etl.db, see the header of src/game/g_db.c.
+vmCvar_t vg_progressdb;
 
 vmCvar_t g_debugForSingleClient;
 vmCvar_t g_debugEvents;
@@ -752,6 +756,10 @@ cvarTable_t gameCvarTable[] =
 	{ &g_stickyCharge,                    "g_stickyCharge",                    "0",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	{ &g_xpSaver,                         "g_xpSaver",                         "0",                          CVAR_ARCHIVE,                                    0, qfalse, qfalse },
 	{ &g_xpSaverMaxAge,                   "g_xpSaverMaxAge",                   "86400",                      CVAR_ARCHIVE,                                    0, qfalse, qfalse },
+	// VANGUARDMOD v0.15.0: latched like g_prestige/g_skillRating, because
+	// the database is opened once per map in G_InitGame (G_DB_Init).
+	// Empty = no database: XP save, prestige and skill rating switch off.
+	{ &vg_progressdb,                     "vg_progressdb",                     "vg_progress.db",             CVAR_LATCH | CVAR_ARCHIVE,                       0, qfalse, qfalse },
 	{ &g_suddenDeath,                     "g_suddenDeath",                     "0",                          CVAR_ARCHIVE,                                    0, qtrue,  qfalse },
 	{ &g_dropObjDelay,                    "g_dropObjDelay",                    "3000",                       CVAR_ARCHIVE,                                    0, qtrue,  qfalse },
 
