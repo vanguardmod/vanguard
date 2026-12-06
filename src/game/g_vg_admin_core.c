@@ -250,6 +250,10 @@ static const struct
 	 * upper-case sibling of 'i' (listplayers, the human players), in
 	 * the spirit of b/B, k/K, s/S above. Still free before this. */
 	{ "bot",         'I' },
+	/* v0.16.0: letters still free. d = "display" (banners are
+	 * messages displayed to everybody), C = "configure levels". */
+	{ "banner",      'd' },
+	{ "leveledit",   'C' },
 	{ "immune",      '!' }
 };
 
@@ -295,14 +299,21 @@ int vg_Admin_PermByLetter(char letter)
 	return -1;
 }
 
-/* Grant (value 1) or remove (value 0) everything except IMMUNE. */
+int vg_Admin_PermInStar(int perm)
+{
+	/* v0.16.0: LEVELEDIT joins IMMUNE outside of '*' - see its comment
+	 * in g_vg_admin_core.h. */
+	return perm >= 0 && perm < VG_PERM_COUNT && perm != VG_PERM_IMMUNE && perm != VG_PERM_LEVELEDIT;
+}
+
+/* Grant (value 1) or remove (value 0) everything '*' stands for. */
 static void vg_admin_setAll(unsigned char perms[VG_PERM_COUNT], unsigned char value)
 {
 	int p;
 
 	for (p = 0; p < VG_PERM_COUNT; p++)
 	{
-		if (p != VG_PERM_IMMUNE)
+		if (vg_Admin_PermInStar(p))
 		{
 			perms[p] = value;
 		}
@@ -435,6 +446,82 @@ void vg_Admin_FormatPerms(const unsigned char perms[VG_PERM_COUNT], char *out, i
 			vg_admin_append(out, vg_admin_perms[i].name, size);
 		}
 	}
+}
+
+void vg_Admin_FlagsFromPerms(const unsigned char perms[VG_PERM_COUNT], char *out, int size)
+{
+	int i;
+	int lenList = 0;   /* length of the plain name list      */
+	int lenStar = 1;   /* length of "* -missing ... extras"   */
+
+	if (size <= 0)
+	{
+		return;
+	}
+	/* Two ways to write the same set; take the shorter one. Why: the
+	 * names of all permissions together are longer than the "flags ="
+	 * buffer (VG_ADMIN_FLAGS_MAX), so "everything but burn" written as
+	 * a plain list would be CUT and silently lose permissions. The
+	 * shorter of the two forms is at most about half of all names, far
+	 * inside the buffer. Ties go to the "*" form: a level that had
+	 * nearly everything keeps getting new permissions of later
+	 * versions, like the shipped defaults do. */
+	for (i = 0; i < VG_PERM_COUNT; i++)
+	{
+		int l = (int)strlen(vg_admin_perms[i].name) + 1;
+
+		if (perms[i])
+		{
+			lenList += l;
+		}
+		if (vg_Admin_PermInStar(i) ? !perms[i] : perms[i])
+		{
+			lenStar += l + (vg_Admin_PermInStar(i) ? 1 : 0);
+		}
+	}
+	out[0] = '\0';
+	if (lenList < lenStar)
+	{
+		vg_Admin_FormatPerms(perms, out, size);
+		return;
+	}
+	vg_admin_append(out, "*", size);
+	for (i = 0; i < VG_PERM_COUNT; i++)
+	{
+		if (vg_Admin_PermInStar(i) && !perms[i])
+		{
+			vg_admin_append(out, " -", size);
+			vg_admin_append(out, vg_admin_perms[i].name, size);
+		}
+		else if (!vg_Admin_PermInStar(i) && perms[i])
+		{
+			vg_admin_append(out, " ", size);
+			vg_admin_append(out, vg_admin_perms[i].name, size);
+		}
+	}
+}
+
+void vg_Admin_PermLetters(const unsigned char perms[VG_PERM_COUNT], char *out, int size)
+{
+	int i;
+	int n = 0;
+
+	if (size <= 0)
+	{
+		return;
+	}
+	for (i = 0; i < VG_PERM_COUNT && n < size - 1; i++)
+	{
+		if (perms[i])
+		{
+			out[n++] = vg_admin_perms[i].letter;
+		}
+	}
+	if (n == 0 && size >= 2)
+	{
+		out[n++] = '-';
+	}
+	out[n] = '\0';
 }
 
 /* ------------------------------------------------------------------ */
@@ -1160,8 +1247,10 @@ void vg_AdminDB_DefaultLevels(vg_admin_db_t *db)
 	                  "ban unban lock shuffle swap restart map nextmap cancelvote passvote rename levlist");
 	vg_admin_defLevel(db, 4, "Senior Admin", "^3Senior Admin ^7[n] ^3has connected",
 	                  "*");
+	/* v0.16.0: "leveledit" (editing the levels themselves) only for
+	 * the top level - it is not part of "*", see g_vg_admin_core.h. */
 	vg_admin_defLevel(db, 5, "Server Owner", "^3Server Owner ^7[n] ^3has connected",
-	                  "* immune");
+	                  "* immune leveledit");
 }
 
 int vg_AdminDB_FindLevel(const vg_admin_db_t *db, int level)
@@ -2091,9 +2180,11 @@ void vg_AdminDB_WriteLevels(const vg_admin_db_t *db, vg_admin_writefn_t fn, void
 	fn(ctx, "# vg_adminlevels 1\n");
 	fn(ctx, "# VanguardMod admin levels (docs/ADMIN.md). Edit freely, then run\n");
 	fn(ctx, "# !readconfig or change the map. letters: one letter per permission;\n");
-	fn(ctx, "# flags: permission names. '*' = everything except immune, '-name'\n");
-	fn(ctx, "# (or '-' before letters) removes. [n] in a greeting is the player's\n");
-	fn(ctx, "# name, [l] the level name. Permission table: docs/ADMIN.md.\n");
+	/* v0.16.0: '*' leaves out leveledit too (vg_Admin_PermInStar). */
+	fn(ctx, "# flags: permission names. '*' = everything except immune and\n");
+	fn(ctx, "# leveledit, '-name' (or '-' before letters) removes. [n] in a\n");
+	fn(ctx, "# greeting is the player's name, [l] the level name. Permission\n");
+	fn(ctx, "# table: docs/ADMIN.md.\n");
 
 	for (i = 0; i < db->numLevels; i++)
 	{
@@ -2442,6 +2533,227 @@ const char *vg_AdminDB_KnownName(const vg_admin_db_t *db, const char *id)
 		return r->name;
 	}
 	return "";
+}
+
+/* ------------------------------------------------------------------ */
+/* Level editor (v0.16.0)                                              */
+/* ------------------------------------------------------------------ */
+
+/* The rules are listed in g_vg_admin_core.h ("Level editor"). Every
+ * function checks ALL rules that apply to it, in the order of that
+ * list, and changes nothing unless every check passed. */
+
+int vg_AdminLvl_Top(const vg_admin_db_t *db)
+{
+	/* db->levels is kept sorted by number (vg_admin_putLevel). */
+	return db->numLevels > 0 ? db->levels[db->numLevels - 1].level : -1;
+}
+
+int vg_AdminLvl_CountAdmins(const vg_admin_db_t *db, int level)
+{
+	int i;
+	int n = 0;
+
+	for (i = 0; i < db->numAdmins; i++)
+	{
+		if (db->admins[i].level == level)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+int vg_AdminLvl_CanEdit(const vg_admin_actor_t *a, int level)
+{
+	return a && (a->isConsole || level < a->level);
+}
+
+int vg_AdminLvl_GrantOk(const vg_admin_actor_t *a, const unsigned char oldp[VG_PERM_COUNT], const unsigned char newp[VG_PERM_COUNT], int *badPerm)
+{
+	int i;
+
+	if (badPerm)
+	{
+		*badPerm = -1;
+	}
+	if (!a)
+	{
+		return 0;
+	}
+	if (a->isConsole)
+	{
+		return 1;
+	}
+	for (i = 0; i < VG_PERM_COUNT; i++)
+	{
+		/* Only NEW grants count: a permission the level already had
+		 * may stay even if the actor lacks it (he may still remove
+		 * it). */
+		if (newp[i] && !oldp[i] && !(a->perms && a->perms[i]))
+		{
+			if (badPerm)
+			{
+				*badPerm = i;
+			}
+			return 0;
+		}
+	}
+	return 1;
+}
+
+int vg_AdminLvl_Add(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const char *name)
+{
+	vg_admin_level_t l;
+	char             nm[VG_ADMIN_LEVELNAME_MAX];
+
+	if (level < 0 || level > VG_ADMIN_LEVEL_MAX)
+	{
+		return VG_LVLERR_RANGE;
+	}
+	if (!vg_AdminLvl_CanEdit(a, level))
+	{
+		return VG_LVLERR_RANK;
+	}
+	if (vg_AdminDB_FindLevel(db, level) >= 0)
+	{
+		return VG_LVLERR_EXISTS;
+	}
+	vg_Admin_Sanitize(name ? name : "", nm, sizeof(nm));
+	if (!nm[0])
+	{
+		return VG_LVLERR_NAME;
+	}
+	if (db->numLevels >= VG_ADMIN_MAX_LEVELS)
+	{
+		return VG_LVLERR_FULL;
+	}
+	/* A new level starts with nothing: the safe default, and the GRANT
+	 * rule then applies to everything the actor adds afterwards. */
+	memset(&l, 0, sizeof(l));
+	l.level = level;
+	vg_admin_copy(l.name, nm, sizeof(l.name));
+	return vg_admin_putLevel(db, &l) == 0 ? VG_LVLERR_OK : VG_LVLERR_FULL;
+}
+
+int vg_AdminLvl_Delete(vg_admin_db_t *db, const vg_admin_actor_t *a, int level)
+{
+	int i = vg_AdminDB_FindLevel(db, level);
+
+	if (i < 0)
+	{
+		return VG_LVLERR_NOTFOUND;
+	}
+	if (!vg_AdminLvl_CanEdit(a, level))
+	{
+		return VG_LVLERR_RANK;
+	}
+	/* Rule 3 only while somebody holds the top level: an empty top
+	 * level (e.g. a level 7 added by mistake from the console) locks
+	 * nobody out and must stay removable. */
+	if (level == vg_AdminLvl_Top(db) && vg_AdminLvl_CountAdmins(db, level) > 0)
+	{
+		return VG_LVLERR_TOP;
+	}
+	if (level == 0)
+	{
+		return VG_LVLERR_ZERO;
+	}
+	if (vg_AdminLvl_CountAdmins(db, level) > 0)
+	{
+		return VG_LVLERR_INUSE;
+	}
+	for (; i < db->numLevels - 1; i++)
+	{
+		db->levels[i] = db->levels[i + 1];
+	}
+	db->numLevels--;
+	return VG_LVLERR_OK;
+}
+
+int vg_AdminLvl_Rename(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const char *name)
+{
+	int  i = vg_AdminDB_FindLevel(db, level);
+	char nm[VG_ADMIN_LEVELNAME_MAX];
+
+	if (i < 0)
+	{
+		return VG_LVLERR_NOTFOUND;
+	}
+	if (!vg_AdminLvl_CanEdit(a, level))
+	{
+		return VG_LVLERR_RANK;
+	}
+	vg_Admin_Sanitize(name ? name : "", nm, sizeof(nm));
+	if (!nm[0])
+	{
+		return VG_LVLERR_NAME;
+	}
+	vg_admin_copy(db->levels[i].name, nm, sizeof(db->levels[i].name));
+	return VG_LVLERR_OK;
+}
+
+int vg_AdminLvl_SetGreeting(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const char *greeting)
+{
+	int i = vg_AdminDB_FindLevel(db, level);
+
+	if (i < 0)
+	{
+		return VG_LVLERR_NOTFOUND;
+	}
+	if (!vg_AdminLvl_CanEdit(a, level))
+	{
+		return VG_LVLERR_RANK;
+	}
+	vg_Admin_Sanitize(greeting ? greeting : "", db->levels[i].greeting, sizeof(db->levels[i].greeting));
+	return VG_LVLERR_OK;
+}
+
+int vg_AdminLvl_SetPerms(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const unsigned char newp[VG_PERM_COUNT], int *badPerm)
+{
+	int              i = vg_AdminDB_FindLevel(db, level);
+	int              p;
+	vg_admin_level_t *l;
+
+	if (badPerm)
+	{
+		*badPerm = -1;
+	}
+	if (i < 0)
+	{
+		return VG_LVLERR_NOTFOUND;
+	}
+	if (!vg_AdminLvl_CanEdit(a, level))
+	{
+		return VG_LVLERR_RANK;
+	}
+	l = &db->levels[i];
+	if (!vg_AdminLvl_GrantOk(a, l->perms, newp, badPerm))
+	{
+		return VG_LVLERR_GRANT;
+	}
+	if (level == vg_AdminLvl_Top(db) && vg_AdminLvl_CountAdmins(db, level) > 0)
+	{
+		/* Rule 3: the owner's level may gain, never lose (while an
+		 * admin holds it - see vg_AdminLvl_Delete). */
+		for (p = 0; p < VG_PERM_COUNT; p++)
+		{
+			if (l->perms[p] && !newp[p])
+			{
+				if (badPerm)
+				{
+					*badPerm = p;
+				}
+				return VG_LVLERR_TOP;
+			}
+		}
+	}
+	/* Stored as names only: letters cleared, flags rebuilt, then
+	 * parsed back so perms is exactly what the file will say. */
+	l->letters[0] = '\0';
+	vg_Admin_FlagsFromPerms(newp, l->flags, sizeof(l->flags));
+	vg_Admin_ParseFlags(l->letters, l->flags, l->perms, NULL, 0);
+	return VG_LVLERR_OK;
 }
 
 /* ------------------------------------------------------------------ */

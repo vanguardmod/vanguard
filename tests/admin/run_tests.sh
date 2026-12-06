@@ -38,3 +38,6 @@ else
 	grep -v '^ok' "${WORK}/out.txt"
 	exit 1
 fi
+# v0.16.0: the LEVELS page's copy of the permission table must match the
+# server's (names, letters, order) - see test_permtable.py.
+python3 "${ROOT}/tests/admin/test_permtable.py"

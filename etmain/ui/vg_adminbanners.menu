@@ -1,0 +1,339 @@
+// VanguardMod admin menu, BANNERS page (v0.16.0): the rotating server
+// banners (src/game/g_vg_banner.c) - list, add, edit, delete, reorder,
+// test, the rotation switch, interval and order.
+//
+// Opened from the admin menu's BANNERS button, "/vg_adminmenu banners"
+// (bindable: Options -> Controls -> VANGUARDMOD), and returns there with
+// BACK / ESC. Code: src/ui/ui_vg_admin_pages.c ("uiScript vgAdmin
+// bnr...", feeder FEEDER_VG_ADMBANNERS); data: vgadm_bnrs / vgadm_bnr
+// from the server through cgame (bg_vg_admin_proto.h).
+//
+// Every button sends ONE admin command ("!banner set ...", "!banner del
+// 3", ...), so the server checks the banner permission, rate-limits and
+// logs it like a typed command, and writes vg_banners.cfg at once; the
+// answer ("banner 3 saved to vg_banners.cfg") appears under LAST
+// RESULTS. The buttons are greyed (twin items, see ui/vg_admin.menu
+// VGBTN) when the admin's level lacks the banner permission - cosmetic,
+// the server refuses anyway.
+//
+// Text input: ET menus have one-line edit fields only. The fields scroll
+// (up to 200 characters); the line under each field shows the text with
+// its colour codes as players will see it, and TEST shows the selected
+// banner for real, to you alone, in its position.
+//
+// Hotkeys ("^_" letter, English): N = NEW, T = TEST, S = SAVE BANNER;
+// German has its own (assets/locale/de.po). Not active while typing in
+// a field (ETL skips hotkeys then).
+//
+// Every interactive item lies INSIDE the menuDef rect (0..608 x 0..448):
+// Menus_HandleOOBClick drops clicks outside menu->window.rect.
+//
+// Labels: English here, German from assets/locale/de.po (cl_lang).
+#include "ui/menudef.h"
+#include "ui/menumacros.h"
+
+// Defines //
+// Same rect as the admin menu (ETL centres an in-game menu on a wide
+// screen only for x 16, w 608).
+#define WINDOW_X		16
+#define WINDOW_Y		16
+#define WINDOW_WIDTH	608
+#define WINDOW_HEIGHT	448
+#define GROUP_NAME		"grpVgAdminBanners"
+
+#define BX				6
+#define FULL_W			596
+#define BTN_H			14
+#define LBL_W			90
+#define IN_X			(BX+LBL_W+2)
+#define IN_W			340
+#define RCOL_X			446
+#define RCOL_W			156
+
+// A button with its greyed twin (gate cvar ui_vg_admp_banner = the level
+// holds "banner"), like VGBOTBTN in ui/vg_adminbots.menu: the twin comes
+// first so the "^_" hotkey of the live button wins.
+#define VGBNRBTN(VGBNRBTN_NAME, VGBNRBTN_X, VGBNRBTN_Y, VGBNRBTN_W, VGBNRBTN_TEXT, VGBNRBTN_ACTION, VGBNRBTN_TIP) \
+	itemDef { \
+		name		VGBNRBTN_NAME ## "off" \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBNRBTN_X) $evalfloat(VGBNRBTN_Y) $evalfloat(VGBNRBTN_W) BTN_H \
+		type		ITEM_TYPE_BUTTON \
+		text		VGBNRBTN_TEXT \
+		textfont	UI_FONT_COURBD_30 \
+		textscale	.22 \
+		textalign	ITEM_ALIGN_CENTER \
+		textalignx	$evalfloat(0.5 * (VGBNRBTN_W)) \
+		textaligny	11 \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.03 .03 .03 .3 \
+		forecolor	.32 .32 .32 1 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.15 .15 .15 .5 \
+		visible		1 \
+		cvarTest	"ui_vg_admp_banner" \
+		hideCvar	{ "1" } \
+		tooltip		_("Not allowed at your admin level (needs the banner permission)") \
+		action		{ uiScript vgAdmin bnrdenied } \
+	} \
+	NAMEDBUTTONEXT( VGBNRBTN_NAME, VGBNRBTN_X, VGBNRBTN_Y, VGBNRBTN_W, BTN_H, VGBNRBTN_TEXT, .22, 11, VGBNRBTN_ACTION, tooltip VGBNRBTN_TIP cvarTest "ui_vg_admp_banner" showCvar { "1" } )
+
+// A cycling selector (click = next, right-click = previous), styled
+// like the BOTS panel's VGBOTSEL.
+#define VGBNRSEL(VGBNRSEL_X, VGBNRSEL_Y, VGBNRSEL_W, VGBNRSEL_NAME, VGBNRSEL_CVAR, VGBNRSEL_LIST, VGBNRSEL_TIP) \
+	itemDef { \
+		name		VGBNRSEL_NAME ## "box" \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBNRSEL_X) $evalfloat(VGBNRSEL_Y) $evalfloat(VGBNRSEL_W) BTN_H \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.5 .5 .5 .2 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.5 .5 .5 .5 \
+		visible		1 \
+		decoration \
+	} \
+	LABEL( (VGBNRSEL_X)+(VGBNRSEL_W)-26, VGBNRSEL_Y, 24, BTN_H, "< >", .2, ITEM_ALIGN_LEFT, 0, 10 ) \
+	itemDef { \
+		name		VGBNRSEL_NAME \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBNRSEL_X) $evalfloat(VGBNRSEL_Y) $evalfloat(VGBNRSEL_W) BTN_H \
+		type		ITEM_TYPE_MULTI \
+		text		"" \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.2 \
+		textalignx	3 \
+		textaligny	10 \
+		forecolor	.9 .9 .9 1 \
+		cvar		VGBNRSEL_CVAR \
+		cvarStrList	VGBNRSEL_LIST \
+		visible		1 \
+		tooltip		VGBNRSEL_TIP \
+		mouseEnter	{ setitemcolor VGBNRSEL_NAME ## "box" bordercolor .9 .9 .9 .8 } \
+		mouseExit	{ setitemcolor VGBNRSEL_NAME ## "box" bordercolor .5 .5 .5 .5 } \
+		action		{ play "sound/menu/filter.wav" } \
+	}
+
+// A framed one-line text field (scrolls past maxPaintChars), like
+// VGINPUT in ui/vg_admin.menu.
+#define VGBNRIN(VGBNRIN_Y, VGBNRIN_TEXT, VGBNRIN_CVAR, VGBNRIN_TIP) \
+	LABEL( BX, VGBNRIN_Y, LBL_W, BTN_H, VGBNRIN_TEXT, .2, ITEM_ALIGN_LEFT, 0, 10 ) \
+	itemDef { \
+		name		"vgbinbox" ## VGBNRIN_CVAR \
+		group		GROUP_NAME \
+		rect		$evalfloat(IN_X) $evalfloat(VGBNRIN_Y) IN_W BTN_H \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.5 .5 .5 .2 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.5 .5 .5 .5 \
+		visible		1 \
+		decoration \
+	} \
+	itemDef { \
+		name		"vgbin" ## VGBNRIN_CVAR \
+		group		GROUP_NAME \
+		rect		$evalfloat(IN_X) $evalfloat(VGBNRIN_Y) IN_W BTN_H \
+		type		ITEM_TYPE_EDITFIELD \
+		text		"" \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.2 \
+		textalignx	3 \
+		textaligny	10 \
+		forecolor	.9 .9 .9 1 \
+		cvar		VGBNRIN_CVAR \
+		maxChars	200 \
+		maxPaintChars	60 \
+		visible		1 \
+		tooltip		VGBNRIN_TIP \
+		mouseEnter	{ setitemcolor "vgbinbox" ## VGBNRIN_CVAR bordercolor .9 .9 .9 .8 } \
+		mouseExit	{ setitemcolor "vgbinbox" ## VGBNRIN_CVAR bordercolor .5 .5 .5 .5 } \
+	}
+
+// One marker of the "where it appears" preview: a filled bar on the
+// mock screen, shown only for its position.
+#define VGBNRMARK(VGBNRMARK_X, VGBNRMARK_Y, VGBNRMARK_W, VGBNRMARK_H, VGBNRMARK_POS) \
+	itemDef { \
+		name		"vgbmark" ## VGBNRMARK_POS \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGBNRMARK_X) $evalfloat(VGBNRMARK_Y) $evalfloat(VGBNRMARK_W) $evalfloat(VGBNRMARK_H) \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.9 .75 .2 .85 \
+		visible		1 \
+		decoration \
+		cvarTest	"ui_vg_admban_pos" \
+		showCvar	{ VGBNRMARK_POS } \
+	}
+
+// The caption under the mock screen for the chosen position.
+#define VGBNRDESC(VGBNRDESC_POS, VGBNRDESC_TEXT) \
+	itemDef { \
+		name		"vgbdesc" ## VGBNRDESC_POS \
+		group		GROUP_NAME \
+		rect		RCOL_X 306 RCOL_W 12 \
+		type		ITEM_TYPE_TEXT \
+		text		VGBNRDESC_TEXT \
+		textfont	UI_FONT_COURBD_21 \
+		textstyle	ITEM_TEXTSTYLE_SHADOWED \
+		textscale	.16 \
+		textalignx	0 \
+		textaligny	9 \
+		forecolor	.9 .75 .2 1 \
+		visible		1 \
+		decoration \
+		cvarTest	"ui_vg_admban_pos" \
+		showCvar	{ VGBNRDESC_POS } \
+	}
+
+// "-" = no limit: the two player selectors are narrow, a word would run
+// into their "< >" arrows (the tooltips say what "-" means).
+#define VGBNR_PLAYERS { "-"; "0"; "1"; "1"; "2"; "2"; "4"; "4"; "6"; "6"; "8"; "8"; "10"; "10"; "12"; "12"; "16"; "16"; "20"; "20"; "24"; "24"; "32"; "32" }
+
+menuDef {
+	name		"vg_adminbanners"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onEsc {
+		close vg_adminbanners ;
+		open vg_admin
+	}
+
+	itemDef {
+		name		"vgBnrBacking"
+		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 .85
+		visible		1
+		decoration
+	}
+
+	WINDOW( _("ADMIN BANNERS"), 94)
+
+// Status + rotation switch //
+	CVARLABEL( BX, 30, 470, 12, "ui_vg_admban_st", .18, ITEM_ALIGN_LEFT, 0, 9 )
+	VGBNRBTN( "vgBnrRot", 482, 28, 120, _("ROTATION ON/OFF"), uiScript vgAdmin bnrrotation, _("!banner on / !banner off: switch the whole rotation") )
+
+// List //
+	LABEL( BX+2, 46, 20, 10, _("#"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( BX+24, 46, 40, 10, _("Shown"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( BX+66, 46, 80, 10, _("Where"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( BX+150, 46, 300, 10, _("Text"), .18, ITEM_ALIGN_LEFT, 0, 8 )
+	itemDef {
+		name			"vgBnrList"
+		group			GROUP_NAME
+		rect			BX 58 FULL_W 120
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.18
+		textaligny		-3
+		forecolor		.8 .8 .8 1
+		outlinecolor	.8 .15 .15 .3
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMBANNERS
+		elementtype		LISTBOX_TEXT
+		elementwidth	FULL_W
+		elementheight	12
+		columns			4	2 20 3	24 40 4	66 80 12	150 440 68
+		visible			1
+	}
+
+// List actions //
+	VGBNRBTN( "vgBnrNew", BX+0*120, 182, 114, _("^_NEW"), uiScript vgAdmin bnrnew, _("Empty the fields for a new banner; SAVE adds it at the end (hotkey N)") )
+	VGBNRBTN( "vgBnrUp", BX+1*120, 182, 114, _("MOVE UP"), uiScript vgAdmin bnrup, _("!banner move: one place earlier in the rotation") )
+	VGBNRBTN( "vgBnrDown", BX+2*120, 182, 114, _("MOVE DOWN"), uiScript vgAdmin bnrdown, _("!banner move: one place later in the rotation") )
+	VGBNRBTN( "vgBnrDel", BX+3*120, 182, 114, _("DELETE"), uiScript vgAdmin bnrdel, _("!banner del: remove the selected banner (saved at once)") )
+	VGBNRBTN( "vgBnrTest", BX+4*120, 182, 116, _("^_TEST"), uiScript vgAdmin bnrtest, _("!banner test: show the selected banner now, to you only, in its position (hotkey T)") )
+
+// Edit //
+	LABEL( BX, 202, LBL_W, 12, _("EDIT"), .2, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( IN_X, 202, IN_W, 12, "ui_vg_admban_sel", .18, ITEM_ALIGN_LEFT, 0, 9 )
+	VGBNRIN( 216, _("English text:"), "ui_vg_admban_text", _("The banner text; colour codes (^ plus a digit or letter) and the placeholders on the right work") )
+	LABEL( BX, 231, LBL_W, 12, _("Preview:"), .16, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( IN_X+3, 231, IN_W-3, 12, "ui_vg_admban_text", .18, ITEM_ALIGN_LEFT, 0, 9 )
+	VGBNRIN( 245, _("German text:"), "ui_vg_admban_textde", _("Optional: shown instead to players with cl_lang de; empty = everybody gets the English text") )
+	LABEL( BX, 260, LBL_W, 12, _("Preview:"), .16, ITEM_ALIGN_LEFT, 0, 9 )
+	CVARLABEL( IN_X+3, 260, IN_W-3, 12, "ui_vg_admban_textde", .18, ITEM_ALIGN_LEFT, 0, 9 )
+
+	LABEL( BX, 275, LBL_W, BTN_H, _("Where:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( IN_X, 275, 150, "vgBnrPos", "ui_vg_admban_pos", { _("Chat"); "chat"; _("Centre"); "center"; _("Top banner"); "top"; _("Popup"); "popup"; _("Console"); "console" }, _("Where the banner appears - see the preview on the right") )
+	LABEL( IN_X+158, 275, 60, BTN_H, _("Shown:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( IN_X+220, 275, 120, "vgBnrEn", "ui_vg_admban_en", { _("Yes"); "1"; _("No"); "0" }, _("No = kept in the list but left out of the rotation") )
+	LABEL( BX, 291, LBL_W, BTN_H, _("When:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( IN_X, 291, 150, "vgBnrPhase", "ui_vg_admban_phase", { _("Any time"); "any"; _("Warmup"); "warmup"; _("Match"); "match"; _("Intermission"); "intermission" }, _("Only in this game phase") )
+	LABEL( IN_X+158, 291, 60, BTN_H, _("Mode:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( IN_X+220, 291, 120, "vgBnrMode", "ui_vg_admban_mode", { _("Cup and fun"); "any"; _("Cup only"); "cup"; _("Fun only"); "fun" }, _("Only on a cup server (vg_fun 0) or only in fun mode (vg_fun 1)") )
+	LABEL( BX, 307, LBL_W, BTN_H, _("Team:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( IN_X, 307, 150, "vgBnrTeam", "ui_vg_admban_team", { _("Everybody"); "any"; _("Axis"); "axis"; _("Allies"); "allies"; _("Spectators"); "spectators" }, _("Only players of this team get the banner") )
+	LABEL( IN_X+158, 307, 60, BTN_H, _("Players:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( IN_X+220, 307, 58, "vgBnrMin", "ui_vg_admban_min", VGBNR_PLAYERS, _("At least this many players on Axis and Allies (- = no limit)") )
+	VGBNRSEL( IN_X+282, 307, 58, "vgBnrMax", "ui_vg_admban_max", VGBNR_PLAYERS, _("At most this many players on Axis and Allies (- = no limit)") )
+
+	VGBNRBTN( "vgBnrSave", BX, 325, IN_X+IN_W-BX, _("^_SAVE BANNER"), uiScript vgAdmin bnrsave, _("!banner set: save the fields as the selected banner (or a new one) - written to vg_banners.cfg at once (hotkey S)") )
+
+// Rotation settings //
+// Both groups fit the left column (x < IN_X+IN_W = 438): the right
+// column holds the position preview.
+	LABEL( BX, 345, 62, BTN_H, _("Interval:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( BX+62, 345, 80, "vgBnrInt", "ui_vg_admban_interval", { "30 s"; "30"; "60 s"; "60"; "90 s"; "90"; "2 min"; "120"; "3 min"; "180"; "5 min"; "300"; "10 min"; "600" }, _("Time between two banners (vg_banners_interval)") )
+	VGBNRBTN( "vgBnrIntApply", BX+146, 345, 50, _("SET"), uiScript vgAdmin bnrinterval, _("!banner interval with the chosen value") )
+	LABEL( BX+204, 345, 48, BTN_H, _("Order:"), .2, ITEM_ALIGN_LEFT, 0, 10 )
+	VGBNRSEL( BX+252, 345, 126, "vgBnrOrder", "ui_vg_admban_order", { _("File order"); "seq"; _("Random"); "random" }, _("In list order, or random without repeating the last one (vg_banners_order)") )
+	VGBNRBTN( "vgBnrOrdApply", BX+382, 345, 50, _("SET"), uiScript vgAdmin bnrorder, _("!banner order with the chosen value") )
+
+// Where it appears: a mock screen with one marker per position //
+	LABEL( RCOL_X, 202, RCOL_W, 12, _("WHERE IT APPEARS"), .18, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"vgBnrScreen"
+		group		GROUP_NAME
+		rect		RCOL_X 216 RCOL_W 88
+		style		WINDOW_STYLE_FILLED
+		backcolor	.15 .2 .25 .6
+		border		WINDOW_BORDER_FULL
+		bordercolor	.6 .6 .6 .6
+		visible		1
+		decoration
+	}
+	// Placed where ETL 2.83's default HUD draws them (measured on the
+	// rig at 1280x720): bp at ~7 % of the height, popups at ~70 % on the
+	// left, the centre print at ~80 %, chat at the very bottom.
+	VGBNRMARK( RCOL_X+38, 296, 80, 5, "chat" )
+	VGBNRMARK( RCOL_X+40, 284, 76, 6, "center" )
+	VGBNRMARK( RCOL_X+28, 220, 100, 6, "top" )
+	VGBNRMARK( RCOL_X+4, 275, 56, 5, "popup" )
+	VGBNRMARK( RCOL_X+2, 218, RCOL_W-4, 30, "console" )
+	VGBNRDESC( "chat", _("Chat line, bottom of the screen") )
+	VGBNRDESC( "center", _("Centre print, lower middle of the screen") )
+	VGBNRDESC( "top", _("Banner line at the top") )
+	VGBNRDESC( "popup", _("Popup messages, left side") )
+	VGBNRDESC( "console", _("Console only (open with ~)") )
+	LABEL( RCOL_X, 320, RCOL_W, 40, _("Placeholders: {hostname} {map} {nextmap} {players} {maxplayers} {version} {time}"), .15, ITEM_ALIGN_LEFT, 0, 8 )
+
+// Results //
+	LABEL( BX, 363, FULL_W, 10, _("LAST RESULTS"), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	itemDef {
+		name			"vgBnrResults"
+		group			GROUP_NAME
+		rect			BX 374 FULL_W 46
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.14
+		textaligny		-2
+		forecolor		.8 .8 .8 1
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_VG_ADMINOUT
+		elementtype		LISTBOX_TEXT
+		elementwidth	FULL_W
+		elementheight	10
+		columns			1 2 592 108
+		notselectable
+		visible			1
+	}
+
+// Back //
+	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("BACK"), .3, 14, close vg_adminbanners ; open vg_admin )
+}

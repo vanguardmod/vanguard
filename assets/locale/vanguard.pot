@@ -132,7 +132,7 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
-msgid "set the admin level of a connected player"
+msgid "set the admin level of a player (#id also for stored admins who are offline)"
 msgstr ""
 
 #. vg_Tr
@@ -282,17 +282,22 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
-msgid "^3!setlevel:^7 {1}^7 has no valid cl_guid (bot or old client), levels cannot be stored"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_admin.c
 msgid "^3!setlevel:^7 you can only change players below your level, to a level below yours"
 msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "^3!setlevel:^7 failed: the admin table is full"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin.c
+msgid "^3!setlevel:^7 {1}^7 (not connected) is now a level {2} user ({3}^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin.c
+msgid "^3!setlevel:^7 {1}^7 has no valid cl_guid (bot or old client), levels cannot be stored"
 msgstr ""
 
 #. vg_Tr
@@ -341,7 +346,7 @@ msgid "^3!readconfig:^7 {1} levels, {2} admins, {3} bans, {4} mutes, {5} warning
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_admin_bot.c src/game/g_vg_funmods.c src/ui/ui_vg_admin.c
+#: src/game/g_vg_admin_bot.c src/game/g_vg_funmods.c src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
 msgid "off"
 msgstr ""
 
@@ -391,7 +396,7 @@ msgid "covert ops"
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_admin_bot.c src/ui/ui_vg_admin.c
+#: src/game/g_vg_admin_bot.c src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
 msgid "random"
 msgstr ""
 
@@ -416,7 +421,7 @@ msgid "^3!bot:^7 team balance {1}, humans vs bots: bots on {2}, {3} per human"
 msgstr ""
 
 #. vg_Tr
-#: src/game/g_vg_admin_bot.c src/ui/ui_vg_admin.c
+#: src/game/g_vg_admin_bot.c src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
 msgid "on"
 msgstr ""
 
@@ -1173,6 +1178,251 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
 msgid "Omni-bot control: show the bots, add or kick bots, set minbots, maxbots and difficulty"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "server banners: list, add, edit, delete, move and test the rotating messages"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "edit the admin levels: add, delete, rename, greeting, permissions"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 level {1} is not defined (see !levlist)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 you can only edit levels below your own level ({1})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 you cannot grant '{1}': your own level does not have it"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 level {1} is the highest level (server owner): it cannot be deleted or lose permissions here - edit the file by hand"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 level 0 is everybody's default level and cannot be deleted"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 {1} admin(s) still have level {2}: give them another level first (!setlevel)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 level {1} exists already"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 the level number must be between 0 and {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 no room for another level (at most {1})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 the name must not be empty"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 NOT saved, nothing changed: {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 level {1} saved to {2} and reloaded"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3usage:^7 !level <add|del|name|greeting|perms|grant|revoke> <level> ... (see !help level)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 level admins letters name"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3usage:^7 !level add <level> <name>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3usage:^7 !level name <level> <new name>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3usage:^7 !level perms <level> <letters|->   or   !level grant|revoke <level> <permission names>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 '{1}' is not a permission letter (see !levinfo)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3!level:^7 '{1}' is not a permission name (see !levinfo)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_levels.c
+msgid "^3usage:^7 !level <list|add|del|name|greeting|perms|grant|revoke> <level> ... (see !help level)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 NOT saved: {1} could not be read at map start. Fix it and run !banner reload."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 NOT saved: {1}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 no banner with that number (1-{1}, see !banner list)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 {1} banner(s), rotation {2}, every {3} s, {4} order (file {5})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3usage:^7 !banner set <number|new> <on 0/1> <position> <phase> <mode> <team> <minplayers> <maxplayers> <text> [<german text>]"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 on, minplayers and maxplayers must be numbers"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 unknown position, phase, mode or team (see !help banner)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 the list is full ({1} banners)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 the text is empty"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 banner {1} saved to {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3usage:^7 !banner edit <number> <text|de|position|on|phase|mode|team|minplayers|maxplayers> <value>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 that value must be a number"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3usage:^7 !banner add <chat|center|top|popup|console> <text>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 banner {1} deleted, {2} left"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3usage:^7 !banner move <number> <up|down|new number>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 banner {1} cannot move there"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 banner {1} is now number {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 banner {1} shown ({2})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 rotation switched on"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 rotation switched off"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3usage:^7 !banner interval <seconds {1}-{2}>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 a banner every {1} seconds"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3usage:^7 !banner order <seq|random>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 random order"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 sequential order"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3!banner:^7 {1} banner(s) loaded from {2}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_banner.c
+msgid "^3usage:^7 !banner [list|add|set|edit|del|move|test|on|off|interval|order|reload] (see !help banner)"
 msgstr ""
 
 #. vg_Tr
@@ -2628,6 +2878,22 @@ msgstr ""
 msgid "Opens the admin panel on the admin chat"
 msgstr ""
 
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Admin Banners:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Opens the BANNERS page: rotating server messages"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Admin Levels:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Opens the LEVELS page: admin levels and permissions"
+msgstr ""
+
 #: etmain/ui/profile_create.menu
 msgid "Please choose your initial settings below. You can change these at any time and access more advanced options by visiting the Options Menu. Should more than one person wish to play VanguardMod, you can create additional profiles by visiting the Profiles Menu."
 msgstr ""
@@ -2636,15 +2902,15 @@ msgstr ""
 msgid "Thank you for playing VanguardMod"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminlevels.menu etmain/ui/vg_adminpanel.menu
 msgid "Not allowed at your admin level"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminlevels.menu
 msgid "Your admin level:"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminbanners.menu
 msgid "#"
 msgstr ""
 
@@ -2704,7 +2970,7 @@ msgstr ""
 msgid "New name for RENAME"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu etmain/ui/vg_adminbots.menu etmain/ui/vg_adminfun.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminbanners.menu etmain/ui/vg_adminbots.menu etmain/ui/vg_adminfun.menu etmain/ui/vg_adminlevels.menu
 msgid "LAST RESULTS"
 msgstr ""
 
@@ -2872,7 +3138,7 @@ msgstr ""
 msgid "SWAP SIDES"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu
+#: etmain/ui/vg_admin.menu src/ui/ui_vg_admin_pages.c
 msgid "Swap the teams"
 msgstr ""
 
@@ -2928,8 +3194,284 @@ msgstr ""
 msgid "Change to the selected map"
 msgstr ""
 
+#: etmain/ui/vg_admin.menu
+msgid "BANNERS ..."
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Server banners: rotating messages, where they appear, when, in English and German"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "LEVELS ..."
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Admin levels: permissions, names, greetings and who holds which level"
+msgstr ""
+
 #: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "CLOSE"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Not allowed at your admin level (needs the banner permission)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "ADMIN BANNERS"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "ROTATION ON/OFF"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner on / !banner off: switch the whole rotation"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Shown"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Where"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Text"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "^_NEW"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Empty the fields for a new banner; SAVE adds it at the end (hotkey N)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "MOVE UP"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner move: one place earlier in the rotation"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "MOVE DOWN"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner move: one place later in the rotation"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner del: remove the selected banner (saved at once)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "^_TEST"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner test: show the selected banner now, to you only, in its position (hotkey T)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "EDIT"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "English text:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "The banner text; colour codes (^ plus a digit or letter) and the placeholders on the right work"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Preview:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "German text:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Optional: shown instead to players with cl_lang de; empty = everybody gets the English text"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Where:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu src/ui/ui_vg_admin_pages.c
+msgid "Chat"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu src/ui/ui_vg_admin_pages.c
+msgid "Centre"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu src/ui/ui_vg_admin_pages.c
+msgid "Top banner"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu src/ui/ui_vg_admin_pages.c
+msgid "Popup"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu src/ui/ui_vg_admin_pages.c
+msgid "Console"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Where the banner appears - see the preview on the right"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Shown:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "No = kept in the list but left out of the rotation"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "When:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Any time"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Warmup"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Match"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Intermission"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Only in this game phase"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Cup and fun"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Cup only"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Fun only"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Only on a cup server (vg_fun 0) or only in fun mode (vg_fun 1)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Team:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Everybody"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Only players of this team get the banner"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Players:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "At least this many players on Axis and Allies (- = no limit)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "At most this many players on Axis and Allies (- = no limit)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "^_SAVE BANNER"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner set: save the fields as the selected banner (or a new one) - written to vg_banners.cfg at once (hotkey S)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Interval:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Time between two banners (vg_banners_interval)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu etmain/ui/vg_adminlevels.menu
+msgid "SET"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner interval with the chosen value"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Order:"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "File order"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu etmain/ui/vg_adminbots.menu
+msgid "Random"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "In list order, or random without repeating the last one (vg_banners_order)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "!banner order with the chosen value"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "WHERE IT APPEARS"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Chat line, bottom of the screen"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Centre print, lower middle of the screen"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Banner line at the top"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Popup messages, left side"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Console only (open with ~)"
+msgstr ""
+
+#: etmain/ui/vg_adminbanners.menu
+msgid "Placeholders: {hostname} {map} {nextmap} {players} {maxplayers} {version} {time}"
 msgstr ""
 
 #: etmain/ui/vg_adminbots.menu
@@ -3033,10 +3575,6 @@ msgid "!bot maxbots with the chosen value"
 msgstr ""
 
 #: etmain/ui/vg_adminbots.menu
-msgid "Random"
-msgstr ""
-
-#: etmain/ui/vg_adminbots.menu
 msgid "0 (easiest)"
 msgstr ""
 
@@ -3056,7 +3594,7 @@ msgstr ""
 msgid "Team balance:"
 msgstr ""
 
-#: etmain/ui/vg_adminbots.menu
+#: etmain/ui/vg_adminbots.menu src/ui/ui_vg_admin_pages.c
 msgid "ON"
 msgstr ""
 
@@ -3064,7 +3602,7 @@ msgstr ""
 msgid "!bot balance on: Omni-bot moves bots to keep the teams even"
 msgstr ""
 
-#: etmain/ui/vg_adminbots.menu etmain/ui/vg_adminfun.menu
+#: etmain/ui/vg_adminbots.menu etmain/ui/vg_adminfun.menu src/ui/ui_vg_admin_pages.c
 msgid "OFF"
 msgstr ""
 
@@ -3440,6 +3978,134 @@ msgstr ""
 msgid "!insanity tripmines: engineers place trip mines on walls"
 msgstr ""
 
+#: etmain/ui/vg_adminlevels.menu
+msgid "ADMIN LEVELS"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "View only: editing levels needs the leveledit permission."
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "LEVELS (number, name, admins)"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "DELETE LEVEL"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "!level del: remove the selected level (not the top level, not 0, not while admins have it)"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "NEW LEVEL"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Number:"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Number of the new level: below your own level"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Name:"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Name of the new level"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "ADD LEVEL"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "!level add: a new level without permissions - then tick them and SAVE"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "^_TOGGLE"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Switch the selected permission on or off (also double-click; hotkey T) - SAVE PERMISSIONS sends it"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "^_SAVE PERMISSIONS"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "!level perms: save the ticked permissions, back up and reload vg_adminlevels.cfg (hotkey S)"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "[x] granted   [ ] not granted   [-] you cannot grant it"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "New name of the selected level"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "!level name: rename the selected level"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Greeting:"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Shown when an admin of this level connects; [n] = name, [l] = level name; empty = none"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "!level greeting: set the greeting of the selected level"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "ADMINS OF THIS LEVEL"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "< PREV"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Previous page of admins"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "NEXT >"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Next page of admins"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "New level:"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Level number for the selected admin: below your own level"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "SET LEVEL"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "!setlevel #id: give the selected admin the new level (works while he is offline too)"
+msgstr ""
+
+#: etmain/ui/vg_adminlevels.menu
+msgid "Changes are checked by the server: only levels below your own, and no permission your level lacks. The top level and level 0 cannot be deleted."
+msgstr ""
+
 #: etmain/ui/vg_adminpanel.menu
 msgid "ADMIN PANEL"
 msgstr ""
@@ -3464,7 +4130,7 @@ msgstr ""
 msgid "ADMIN CHAT"
 msgstr ""
 
-#: etmain/ui/vg_adminpanel.menu
+#: etmain/ui/vg_adminpanel.menu src/ui/ui_vg_admin_pages.c
 msgid "Admin chat and player reports"
 msgstr ""
 
@@ -3798,6 +4464,250 @@ msgstr ""
 msgid "Select a map first."
 msgstr ""
 
-#: src/ui/ui_vg_admin.c
+#: src/ui/ui_vg_admin.c src/ui/ui_vg_admin_pages.c
 msgid "Type the new name first."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "List the commands (!help)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Own admin level (!admintest)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Show the server time (!time)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Players and ids (!listplayers)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Kick players"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Ban players for a time"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Ban players permanently"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Remove bans"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Show the ban list"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Mute and unmute players"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Warn players"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Move players to a team"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Ping-999 players to spectators"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Set admin levels of players"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Levels and their permissions"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Reload the admin files"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Lock and unlock the teams"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Shuffle the teams"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Restart the map"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Change the map"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Go to the next map"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Cancel votes"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Pass votes"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Rename players"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Player details (!finger)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Last seen of a player (!seen)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Report players to the admins"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: slap"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: fling"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: launch"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: throw"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: pip"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: pop the helmet"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: burn"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: grenade party (!lol)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: weapon wars (!war)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Fun: insanity switches"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Omni-bot control (!bot)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Edit the server banners"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Edit the admin levels"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Immune: cannot be targeted"
+msgstr ""
+
+#, c-format
+#: src/ui/ui_vg_admin_pages.c
+msgid "Rotation %s, a banner every %d s, %s order, %d banner(s)%s"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "file"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid " - FILE NOT WRITABLE"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "New banner (SAVE adds it at the end)"
+msgstr ""
+
+#, c-format
+#: src/ui/ui_vg_admin_pages.c
+msgid "Banner %d of %d"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Select a level on the left"
+msgstr ""
+
+#, c-format
+#: src/ui/ui_vg_admin_pages.c
+msgid "Level %d: %s^7 - %d admin(s)"
+msgstr ""
+
+#, c-format
+#: src/ui/ui_vg_admin_pages.c
+msgid "Page %d of %d, %d admin(s)"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "offline"
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Type the English text first."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Select a banner first."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Editing banners is not allowed at your admin level."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Select a level first."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Editing levels needs the leveledit permission."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Select a permission first."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "You cannot grant a permission your own level does not have."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Type the number and the name of the new level first."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Select an admin in the list first."
+msgstr ""
+
+#: src/ui/ui_vg_admin_pages.c
+msgid "Type the new level number first."
 msgstr ""
