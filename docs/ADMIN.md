@@ -340,8 +340,9 @@ target. Not during the intermission. Targets must be alive on a team
 | `vg_fun_tyranny_fling_speed` | `1500` | 100..3000 | fling/throw/launch speed (units/s) |
 | `vg_fun_tyranny_lol_count` | `6` | 1..16 | grenades of `!lol` |
 
-The admin menu has no buttons for them yet; they work typed (`!slap
-name`) and from the console (`vg_adm slap 3`).
+They work typed (`!slap name`), from the console (`vg_adm slap 3`) and
+from the **FUN panel** of the admin menu (FUN ... button, see
+[FUN panel](#fun-panel-v0130)).
 
 ## In-game admin menu
 
@@ -361,7 +362,8 @@ it prints "You have no admin level on this server". The menu
   previous).
 - **Player buttons:** FINGER, KICK, BAN, MUTE CHAT, UNMUTE CHAT, WARN,
   PUT AXIS / ALLIES / SPEC, RENAME, REPORT, INFO PANEL (v0.12.0, opens
-  the [admin panel](#admin-panel)), REFRESH, LIST PLAYERS, SHOW BANS.
+  the [admin panel](#admin-panel)), REFRESH, LIST PLAYERS, SHOW BANS,
+  FUN ... (v0.13.0, opens the [FUN panel](#fun-panel-v0130)).
 - **Last results (v0.12.0):** four rows under the inputs with the
   server's answers to this admin's commands (the same rows as the
   panel's RESULTS tab), so the result of a button is visible without
@@ -413,6 +415,40 @@ players whose `ui_vg_adminlevel` is not 0 (the window grows by one row
 and the logo moves down; everybody else sees the stock menu). It runs
 `vg_adminmenu`.
 
+### FUN panel (v0.13.0)
+
+The FUN ... button of the admin menu opens a panel
+(`etmain/ui/vg_adminfun.menu`) with one button per
+[fun command](#fun-commands-v0130): SLAP, FLING, THROW, LAUNCH, PIP,
+POP, BURN, LOL (German: OHRFEIGE, SCHLEUDERN, WERFEN, HOCHSCHIESSEN,
+FUNKEN, HELM AB, ANZÜNDEN, GRANATENRING). It takes the admin menu's
+place on screen; BACK or ESC return to it with the selection kept.
+
+- **Target:** the player selected in the admin menu's list (slot and
+  name at the top). The buttons send `!<command> <slot>`.
+- **All players:** a tick box shown only while the server has
+  `vg_fun_tyranny_all 1`; ticked, the buttons send `!<command> all`.
+  Otherwise the line says "Sending to all players is off on this
+  server." The UI clears the box when the server turns `all` off.
+- **Button state:** a button is live only if the admin's level holds
+  that command **and** the server runs `vg_fun 1` + `vg_fun_tyranny 1`.
+  Otherwise it is greyed; Enter or a click on it prints which of the two
+  is missing. The FUN ... button itself is live only if at least one of
+  the eight is; it is greyed on cup servers and for levels without any
+  fun command.
+- **Last results:** each button writes the sent line (`> !slap 2`);
+  on success the command only announces to everybody in the chat, a
+  refusal (cooldown, protection rule) appears under it.
+
+The UI learns the server state from `vgadm_fun` (see
+[Admin menu protocol](#admin-menu-protocol)); it asks again
+(`vgadm_perms`) every time the admin menu or the FUN panel opens, so a
+`vg_fun_tyranny` change during the game is picked up without
+reconnecting. The cvars are `ui_vg_admf_<command>`, `ui_vg_admf_any`,
+`ui_vg_admfunall` (from the server) and `ui_vg_adm_funall` (the tick
+box); like every admin menu cvar they only change what is drawn, the
+server checks every command again.
+
 ## Admin panel
 
 Since v0.12.0. Nothing an admin needs should require the console. The
@@ -457,6 +493,8 @@ into qagame and cgame, and into the unit tests).
 | Direction | Command | Content |
 |-----------|---------|---------|
 | server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0`. cgame passes level and validated names on to the UI as `vgadm_ui_perms` (tab completion, button state) |
+| server → client | `vgadm_fun <tyranny> <all>` | v0.13.0, only to admins (level > 0) with a panel client, right after `vgadm_perms`: `tyranny` 1 if the fun commands can run (`vg_fun 1` and `vg_fun_tyranny 1`), `all` 1 if they accept `all` (`vg_fun_tyranny_all 1`); each 0 or 1, anything else counts as 0. cgame passes them on as `vgadm_ui_fun` (FUN panel) |
+| client → server | `vgadm_perms` | ask for `vgadm_perms` (and `vgadm_fun`) again; sent by cgame at start and by the admin menu / FUN panel when they open; one answer per second |
 | client → server | `vgadm_list` | request the player list (permission `listplayers`, one answer per second) |
 | server → client | `vgadm_list <first> <slot>:<level>:<shortid>:<marks> ...` | one entry per connected player, 16 per command, `first` = 1 on the first chunk; `-` for no short id / no marks |
 | server → client | `vgadm_out <command> "<text>"` | v0.12.0, only to panel clients: the reply to a command THIS client issued, the same chunk (with `vg_Tr` segments, lines split by `\n`) as the `print` it also gets; `<command>` = `[a-z0-9]` name or `-` |
@@ -717,7 +755,7 @@ Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 | `src/game/g_vg_admin_cmds.c` | moderation and match commands; phase 2: `!finger`, `!seen`, `!ac`, `!report`, offline `!ban` |
 | `src/game/bg_vg_admin_proto.{c,h}` | phase 2: admin menu wire protocol (format + validators), shared by qagame and cgame |
 | `src/cgame/cg_vg_admin.{c,h}` | phase 2: receives `vgadm_perms`/`vgadm_list`, registers `!commands` for tab completion, completes player names, hands validated data to the UI |
-| `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu`, `etmain/ui/vg_adminpanel.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`); v0.12.0: the admin panel (`/vg_adminpanel`, feeders `FEEDER_VG_ADMINOUT`/`FEEDER_VG_ADMINCHAT`/`FEEDER_VG_ADMINBANS`), the ESC-menu ADMIN entry (`etmain/ui/ingame_main.menu`) |
+| `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu`, `etmain/ui/vg_adminpanel.menu`, `etmain/ui/vg_adminfun.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`); v0.12.0: the admin panel (`/vg_adminpanel`, feeders `FEEDER_VG_ADMINOUT`/`FEEDER_VG_ADMINCHAT`/`FEEDER_VG_ADMINBANS`), the ESC-menu ADMIN entry (`etmain/ui/ingame_main.menu`); v0.13.0: the FUN panel (`vgadm_ui_fun`, `uiScript vgAdmin funopen / fun <command> / fundenied`) |
 | `tests/admin/` | unit tests of the core and the protocol (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27993 with a throw-away homepath, Omni-bots, a seeded name history, every phase 1 and phase 2 command over rcon; run by hand) |
 
 What the smoke test cannot cover headless: commands issued by a real

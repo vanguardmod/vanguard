@@ -28,6 +28,8 @@ void UI_VgAdmin_Out_f(void);        /* vgadm_ui_out <cmd> <hex>          */
 void UI_VgAdmin_Chat_f(void);       /* vgadm_ui_chat <kind> <hex>        */
 void UI_VgAdmin_Bans_f(void);       /* vgadm_ui_bans <page> <pages> <total> */
 void UI_VgAdmin_Ban_f(void);        /* vgadm_ui_ban <num> <sid> <secs> <hex> <hex> <hex> */
+/* v0.13.0 FUN panel (etmain/ui/vg_adminfun.menu) */
+void UI_VgAdmin_Fun_f(void);        /* vgadm_ui_fun <tyranny> <all> (from cgame) */
 
 /* Feeders FEEDER_VG_ADMINPLAYERS / FEEDER_VG_ADMINMAPS and, since
  * v0.12.0, FEEDER_VG_ADMINOUT / FEEDER_VG_ADMINCHAT /

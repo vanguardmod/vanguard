@@ -80,6 +80,15 @@ crazy gravity, fear, XP"). Text in English and German.
   `vg_fun_tyranny_all 1`, protection rule respected. Every use is
   announced in the chat and written to the admin log; English and
   German. Details and tunables in `docs/ADMIN.md` ("Fun commands").
+- **FUN panel in the admin menu:** the new FUN ... button opens a panel
+  with SLAP, FLING, THROW, LAUNCH, PIP, POP, BURN and LOL for the
+  selected player, and an "All players" box when the server allows
+  `all`. A button is live only if your level has the command and the
+  server runs `vg_fun_tyranny 1`; otherwise it is greyed and says why.
+  Each click shows the sent command under LAST RESULTS, refusals
+  (cooldown, protection) right below it. The server tells the menu its
+  fun state with the new `vgadm_fun` message (`docs/ADMIN.md`, "FUN
+  panel"). English and German.
 
 ### Fun mode: play dead, poison syringes, dog tags, wounded are slower
 

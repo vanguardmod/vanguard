@@ -1574,3 +1574,88 @@ msgstr "^7Uniform-Diebstahl abgebrochen"
 
 msgid "^7You can steal another uniform in {1} s"
 msgstr "^7Du kannst in {1} s wieder eine Uniform stehlen"
+
+# v0.13.0 admin menu FUN panel (etmain/ui/vg_adminfun.menu, src/ui/ui_vg_admin.c)
+msgid "Not available: fun commands are off on this server, or not allowed at your admin level"
+msgstr "Nicht verfügbar: Spaßbefehle sind auf diesem Server aus oder auf deinem Admin-Level nicht erlaubt"
+
+msgid "ADMIN FUN"
+msgstr "ADMIN-SPASS"
+
+msgid "Target:"
+msgstr "Ziel:"
+
+msgid "All players:"
+msgstr "Alle Spieler:"
+
+msgid "Send the next command to every player you may target instead of the selected one"
+msgstr "Den nächsten Befehl an alle Spieler senden, die du treffen darfst, statt an den ausgewählten"
+
+msgid "Sending to all players is off on this server."
+msgstr "Befehle an alle Spieler sind auf diesem Server aus."
+
+msgid "SLAP"
+msgstr "OHRFEIGE"
+
+msgid "!slap: a little damage and a push"
+msgstr "!slap: etwas Schaden und ein Stoß"
+
+msgid "FLING"
+msgstr "SCHLEUDERN"
+
+msgid "!fling: fling the player in a random direction"
+msgstr "!fling: den Spieler in eine zufällige Richtung schleudern"
+
+msgid "THROW"
+msgstr "WERFEN"
+
+msgid "!throw: throw the player forward"
+msgstr "!throw: den Spieler nach vorn werfen"
+
+msgid "LAUNCH"
+msgstr "HOCHSCHIESSEN"
+
+msgid "!launch: launch the player into the air"
+msgstr "!launch: den Spieler in die Luft schießen"
+
+msgid "PIP"
+msgstr "FUNKEN"
+
+msgid "!pip: sparks at the player's feet (harmless)"
+msgstr "!pip: Funken an den Füßen des Spielers (harmlos)"
+
+msgid "POP"
+msgstr "HELM AB"
+
+msgid "!pop: knock the player's helmet off"
+msgstr "!pop: dem Spieler den Helm vom Kopf schießen"
+
+msgid "BURN"
+msgstr "ANZÜNDEN"
+
+msgid "!burn: set the player on fire"
+msgstr "!burn: den Spieler anzünden"
+
+msgid "LOL"
+msgstr "GRANATENRING"
+
+msgid "!lol: the player drops a ring of live grenades"
+msgstr "!lol: der Spieler lässt einen Ring scharfer Granaten fallen"
+
+msgid "Every use is announced to all players and written to the admin log. Players with a level as high as yours or higher are never affected."
+msgstr "Jede Nutzung wird allen Spielern angezeigt und im Admin-Log vermerkt. Spieler mit gleichem oder höherem Level sind nie betroffen."
+
+msgid "no player selected"
+msgstr "kein Spieler ausgewählt"
+
+msgid "Fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)."
+msgstr "Spaßbefehle sind auf diesem Server aus (braucht vg_fun 1 und vg_fun_tyranny 1)."
+
+msgid "FUN ..."
+msgstr "SPASS ..."
+
+msgid "Fun commands for the selected player: slap, fling, launch ... (fun servers only)"
+msgstr "Spaßbefehle für den ausgewählten Spieler: Ohrfeige, Schleudern, Hochschießen ... (nur auf Fun-Servern)"
+
+msgid "Fun commands: off on this server, or not allowed at your admin level"
+msgstr "Spaßbefehle: auf diesem Server aus oder auf deinem Admin-Level nicht erlaubt"
