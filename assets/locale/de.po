@@ -251,6 +251,9 @@ msgstr "^3Aufruf:^7 !put <Spieler> <r|b|s>   (Achse, Alliierte, Zuschauer)"
 msgid "^3!{1}:^7 that player is still connecting"
 msgstr "^3!{1}:^7 dieser Spieler verbindet sich noch"
 
+msgid "^3!{1}:^7 bots cannot be spectators (Omni-bot would drop and replace the bot); lower the bot count with 'bot maxbots' instead"
+msgstr "^3!{1}:^7 Bots können keine Zuschauer sein (Omni-bot würde den Bot entfernen und ersetzen); verringere stattdessen die Bot-Anzahl mit 'bot maxbots'"
+
 msgid "^3put:^7 {1}^7 was moved to {2} by {3}^7"
 msgstr "^3put:^7 {1}^7 wurde von {3}^7 verschoben zu: {2}"
 

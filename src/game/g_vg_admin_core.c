@@ -1008,6 +1008,17 @@ int vg_Admin_CanTarget(int actorLevel, int actorIsConsole, int targetLevel, int 
 	return actorLevel > targetLevel;
 }
 
+int vg_Admin_PutAllowed(int targetIsBot, char team)
+{
+	/* Only the bot -> spectators move is refused; see the header for
+	 * why stock Omni-bot cannot cope with a spectator bot. */
+	if (targetIsBot && team == 's')
+	{
+		return 0;
+	}
+	return 1;
+}
+
 int vg_Admin_SetLevelAllowed(int actorLevel, int actorIsConsole, int targetLevel, int targetImmune, int newLevel)
 {
 	if (newLevel < 0 || newLevel > VG_ADMIN_LEVEL_MAX)

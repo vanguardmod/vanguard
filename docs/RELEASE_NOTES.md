@@ -5,6 +5,16 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+- **Admin: bots are no longer moved to the spectators.** `!put <bot> s`
+  and the admin menu's **PUT SPEC** button on a bot are now refused
+  with a hint (English and German). Before, the bot landed in the
+  spectators, Omni-bot's scripts printed `operator getind undefined for
+  type null and Bot` / `setind failed`, Omni-bot dropped the bot 0.2 s
+  later and its bot manager added a different bot to keep
+  `bot minbots`/`maxbots`. Stock Omni-bot cannot keep a bot in the
+  spectators; to have fewer bots, lower `bot maxbots`. Moving bots to
+  Axis or Allies still works; the stock rcon `forceteam` is unchanged.
+
 ## v0.13.0 — Fun-mode feature groups (2026-12-06)
 
 > Fun servers get five new groups of toys, all off by default and

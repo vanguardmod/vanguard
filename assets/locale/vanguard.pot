@@ -432,6 +432,11 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
+msgid "^3!{1}:^7 bots cannot be spectators (Omni-bot would drop and replace the bot); lower the bot count with 'bot maxbots' instead"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
 msgid "^3put:^7 {1}^7 was moved to {2} by {3}^7"
 msgstr ""
 

@@ -370,6 +370,27 @@ int vg_Admin_CanTarget(int actorLevel, int actorIsConsole, int targetLevel, int 
  */
 int vg_Admin_SetLevelAllowed(int actorLevel, int actorIsConsole, int targetLevel, int targetImmune, int newLevel);
 
+/**
+ * @brief !put rule: may this target be moved to the team letter
+ *        ('r', 'b' or 's', as vg_admin_teamArg returns it)?
+ *
+ *        Bots may not be moved to the spectators. Why: the stock
+ *        Omni-bot scripts only keep per-team tables for Axis and
+ *        Allies (goal_selectweapons.gm UsingWeapons, et_classmanager.gm
+ *        Server.ClassCount). The game reports a spectator bot as
+ *        OB_TEAM_SPECTATOR (-1), so the next weapon / class pick
+ *        indexes a null table ("operator getind undefined for type
+ *        null and Bot", "setind failed"), and the CHANGETEAM
+ *        workaround in goal_selectweapons.gm kicks the bot 0.2 s
+ *        later; the Omni-bot manager then adds a different bot to
+ *        keep minbots/maxbots. Moving a bot to the spectators can
+ *        therefore never work; refusing it is the clean answer
+ *        (!spec999 skips bots for the same reason). Axis/Allies moves
+ *        of bots are fine: the scripts handle those.
+ * @return 1 if allowed, 0 if refused.
+ */
+int vg_Admin_PutAllowed(int targetIsBot, char team);
+
 /* Sliding-window rate limiter state of one player. */
 typedef struct
 {
