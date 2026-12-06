@@ -175,7 +175,8 @@ menuDef {
 /* VANGUARD: version label sits centred under the logo. Upstream had
  * the label at x=60 (text starting 60 px from menu-left) while the
  * logo sat elsewhere, so the two appeared offset rather than as a
- * vertical pair. The label rect spans the logo's x-range and uses
+ * vertical pair. The label rect is centred on the logo
+ * (VG_LABEL_X/VG_LABEL_W, wider than the logo) and uses
  * ITEM_ALIGN_CENTER so the version is centred under the logo no
  * matter how long the version string grows; it follows the logo 2 px
  * below its bottom edge.
@@ -193,6 +194,12 @@ menuDef {
 #define VG_LOGO_X		15
 #define VG_LOGO_Y		WINDOW_HEIGHT+6
 #define VG_LOGO_SIZE	80
+/* The label is wider than the logo but centred on it: LABEL is
+ * autowrapped, and a development build's version string
+ * ("v0.13.0-2-ge430253") wrapped its tail onto a second line at the
+ * logo's width. 140 holds such a string on one line. */
+#define VG_LABEL_W		140
+#define VG_LABEL_X		VG_LOGO_X+VG_LOGO_SIZE/2-VG_LABEL_W/2
 #ifdef OLD_CLIENT
 	itemDef {
 		name        "legacy_logo"
@@ -205,7 +212,7 @@ menuDef {
 		VG_NOTADMIN
 	}
 
-	LABEL( VG_LOGO_X, VG_LOGO_Y+VG_LOGO_SIZE+2, VG_LOGO_SIZE, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_NOTADMIN, VG_LOGO_SIZE/2, 8 )
+	LABEL( VG_LABEL_X, VG_LOGO_Y+VG_LOGO_SIZE+2, VG_LABEL_W, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_NOTADMIN, VG_LABEL_W/2, 8 )
 
 	// VANGUARD (v0.12.0): the same logo one row lower under an
 	// admin's longer window (see VG_ADMIN_ROW_Y).
@@ -220,7 +227,7 @@ menuDef {
 		VG_ISADMIN
 	}
 
-	LABEL( VG_LOGO_X, VG_LOGO_Y+24+VG_LOGO_SIZE+2, VG_LOGO_SIZE, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_ISADMIN, VG_LOGO_SIZE/2, 8 )
+	LABEL( VG_LABEL_X, VG_LOGO_Y+24+VG_LOGO_SIZE+2, VG_LABEL_W, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_ISADMIN, VG_LABEL_W/2, 8 )
 #else
 	itemDef {
 		name        "legacy_logo"
@@ -233,7 +240,7 @@ menuDef {
 		VG_NOTADMIN
 	}
 
-	LABEL( VG_LOGO_X, VG_LOGO_Y+VG_LOGO_SIZE+2, VG_LOGO_SIZE, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_NOTADMIN, VG_LOGO_SIZE/2, 8 )
+	LABEL( VG_LABEL_X, VG_LOGO_Y+VG_LOGO_SIZE+2, VG_LABEL_W, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_NOTADMIN, VG_LABEL_W/2, 8 )
 
 	// VANGUARD (v0.12.0): the same logo one row lower under an
 	// admin's longer window (see VG_ADMIN_ROW_Y).
@@ -248,7 +255,7 @@ menuDef {
 		VG_ISADMIN
 	}
 
-	LABEL( VG_LOGO_X, VG_LOGO_Y+24+VG_LOGO_SIZE+2, VG_LOGO_SIZE, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_ISADMIN, VG_LOGO_SIZE/2, 8 )
+	LABEL( VG_LABEL_X, VG_LOGO_Y+24+VG_LOGO_SIZE+2, VG_LABEL_W, 10, "^1"ETLEGACY_VERSION, .2, ITEM_ALIGN_CENTER VG_ISADMIN, VG_LABEL_W/2, 8 )
 #endif
 
 /* VANGUARD (v0.13.1): the DEVELOPMENT BUILD banner (only in builds
