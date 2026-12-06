@@ -537,11 +537,6 @@ static void vg_FB_Detonate(gentity_t *m, gentity_t *attacker, int delayMs)
 
 	m->vgFunBFlags |= VG_FB_DOOMED;
 
-	if (attacker && attacker->client && s_fb.vulnCredit)
-	{
-		m->parent = attacker;
-	}
-
 	if (m->s.weapon == WP_SMOKE_MARKER)
 	{
 		/* Airstrike canister: only cancel the strike while it has not
@@ -568,6 +563,27 @@ static void vg_FB_Detonate(gentity_t *m, gentity_t *attacker, int delayMs)
 	else if (m->think == G_ExplodeMissile && m->nextthink > 0 && m->nextthink <= when)
 	{
 		return;   /* already due earlier (e.g. armed dynamite about to blow) */
+	}
+
+	/* vg_fun_vulnerable_credit 1: the shooter takes the projectile over.
+	 * Owner, parent AND team move together, like a kicked grenade
+	 * (vg_FunB_KickActivate): G_Damage and player_die decide friendly
+	 * fire / teamkills from the attacker's team OR the inflictor's
+	 * s.teamNum, so moving only the parent made a destroyed enemy
+	 * grenade hurt nobody with friendly fire off and logged every kill
+	 * as a teamkill with it on (QA review v0.13.0).
+	 * Dynamite never changes hands: its team decides which objective it
+	 * destroys (G_ExplodeMissile), and a defender shooting armed enemy
+	 * dynamite on his own objective must neither get the destruction XP
+	 * nor turn it into his team's charge. The airstrike canister returned
+	 * above (no damage, nothing to credit). Only reached when this hit
+	 * really schedules the detonation, so a grenade already about to go
+	 * off is not "stolen". */
+	if (attacker && attacker->client && s_fb.vulnCredit && m->s.weapon != WP_DYNAMITE)
+	{
+		m->parent        = attacker;
+		m->r.ownerNum    = attacker->s.number;
+		m->s.teamNum     = attacker->client->sess.sessionTeam;
 	}
 
 	m->think     = G_ExplodeMissile;

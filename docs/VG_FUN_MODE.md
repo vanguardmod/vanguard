@@ -1200,7 +1200,7 @@ satchels, dynamite and airstrike canisters.
 | `vg_fun_vulnerable_size` | 12 | 12 | 2..64 | Hit radius for bullets in units |
 | `vg_fun_vulnerable_splash` | 1 | 1 | 0/1 | Explosions damage projectiles too (linear fall-off, line of sight) |
 | `vg_fun_vulnerable_team` | 0 | 0 | 0/1 | 0 only enemies' projectiles can be hit, 1 everyone's |
-| `vg_fun_vulnerable_credit` | 0 | 0 | 0/1 | 0 the owner keeps the kills of the explosion, 1 the player who destroyed it gets them |
+| `vg_fun_vulnerable_credit` | 0 | 0 | 0/1 | 0 the owner keeps the kills of the explosion, 1 the player who destroyed it takes the projectile over (kills, owner and team, so friendly fire works as if he had thrown it); dynamite always stays with its planter (its team decides which objective it destroys) |
 | `vg_fun_vulnerable_delay` | 100 | 100 | 0..2000 | ms from "destroyed" to the explosion |
 
 - A destroyed projectile explodes where it is, with its normal damage
