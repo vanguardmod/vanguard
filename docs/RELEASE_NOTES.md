@@ -5,6 +5,25 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### New
+
+- **Venom rotary gun (fun mode, available once the weapon assets are
+  installed):** a heavy gun with rotating barrels that spins up (0.6 s,
+  no shot yet), fires continuously (1500 rounds/min, 14 damage per
+  bullet) and spins down after you let go; a quick re-press continues
+  from the current barrel speed. Optional overheating like the mobile
+  MG42. You get it from the weapon war `venom` or from `vg_fun_venom`
+  (1 = the soldier's mobile MG becomes the Venom, 2 = everyone gets
+  it). Never in the limbo menu, never dropped, impossible on cup
+  servers. Every number is a `vg_fun_venom_*` cvar (spin-up, spin-down,
+  fire rate, damage, spread, belt, reserve, heat on/off, heat time,
+  cooling, lock time), settable per map. **The mod ships no model or
+  sound for it yet:** until the owner's assets are in the mod pk3 the
+  server reports `vg_fun_venom_available 0` and answers "Venom assets
+  not installed"; the client never loads the weapon, so there are no
+  missing-file warnings or placeholder boxes. Bots use it like an
+  SMG. Details and the exact file list: `docs/VG_FUN_MODE.md`.
+
 ## v0.13.1 — ESC menu and admin menu fixes (2026-12-06)
 
 > A bug-fix release. The **ADMIN** entry of the ESC menu works with a

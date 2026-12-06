@@ -1666,3 +1666,21 @@ msgstr "Spaßbefehle für den ausgewählten Spieler: Ohrfeige, Schleudern, Hochs
 
 msgid "Fun commands: off on this server, or not allowed at your admin level"
 msgstr "Spaßbefehle: auf diesem Server aus oder auf deinem Admin-Level nicht erlaubt"
+
+msgid "^3Venom:^7 only available in fun mode (vg_fun 1)."
+msgstr "^3Venom:^7 nur im Fun-Modus verfügbar (vg_fun 1)."
+
+msgid "^3Venom:^7 Venom assets not installed. The weapon stays off until its models and sounds are in the mod pk3."
+msgstr "^3Venom:^7 Venom-Assets nicht installiert. Die Waffe bleibt aus, bis ihre Modelle und Sounds im Mod-pk3 sind."
+
+msgid "Venom for everyone"
+msgstr "Venom für alle"
+
+msgid "Venom replaces the soldier MG"
+msgstr "Venom ersetzt das Soldaten-MG"
+
+msgid "was shredded by"
+msgstr "wurde zerfetzt von"
+
+msgid "'s Venom"
+msgstr "s Venom"

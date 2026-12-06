@@ -40,6 +40,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_venom.h"   /* VanguardMod: fun-mode Venom barrels */
 
 #define SYRINGE_VISUAL_RECOVERY_TIME 650
 
@@ -58,7 +59,11 @@ weapon_t weapBanksMultiPlayer[MAX_WEAP_BANKS_MP][MAX_WEAPS_IN_BANK_MP] =
 	{ WP_DYNAMITE,         WP_MEDKIT,            WP_AMMO,         WP_SATCHEL,      WP_SATCHEL_DET, 0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
 	{ WP_LANDMINE,         WP_MEDIC_ADRENALINE,  0,               0,               0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
 	{ WP_BINOCULARS,       0,                    0,               0,               0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
-	{ 0,                   0,                    0,               0,               0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
+	/* VanguardMod v0.14.0: bank 9 = the fun-mode Venom. Bank 3 (the
+	 * primaries) is full (MAX_WEAPS_IN_BANK_MP); a bank of its own also
+	 * keeps it apart from the class primary when vg_fun_venom 2 gives it
+	 * in addition. Only ever selectable while the server gave it. */
+	{ WP_VENOM,            0,                    0,               0,               0,              0,                0,                      0,                       0,       0,      0,              0,                  0,         0,          0,          0,        0,     0       },
 };
 
 static char *weapAnimNumberStr[] =
@@ -1831,6 +1836,9 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 
 	// add gun
 	trap_R_AddRefEntityToScene(&gun);
+	/* VanguardMod v0.14.0: the Venom's rotating barrels on tag_barrel
+	 * (optional model; no-op for every other weapon). */
+	vg_CG_VenomAddBarrel(&gun, cent, ps);
 	// and for akimbo add the gun to the other hand again
 	if ((!ps || cg.renderingThirdPerson) && GetWeaponTableData(weaponNum)->attributes & WEAPON_ATTRIBUT_AKIMBO)
 	{
@@ -2329,7 +2337,10 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			CG_PositionEntityOnTag(&barrel, &gun, "tag_scope", 0, NULL);
 			CG_AddWeaponWithPowerups(&barrel, cent->currentState.powerups, ps, cent);
 		}
-		else if (GetWeaponTableData(weaponNum)->type & WEAPON_TYPE_MG)
+		/* VanguardMod: the Venom is WEAPON_TYPE_MG but has no bipod
+		 * model; adding a refEntity with model 0 would draw the
+		 * renderer's default model, so require the model. */
+		else if ((GetWeaponTableData(weaponNum)->type & WEAPON_TYPE_MG) && weapon->modModels[0])
 		{
 			barrel.hModel = weapon->modModels[0];
 			barrel.frame  = (GetWeaponTableData(weaponNum)->type & WEAPON_TYPE_SET) ? 0 : 1;

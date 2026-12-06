@@ -35,6 +35,7 @@
 
 #include "../qcommon/q_shared.h"
 #include "bg_public.h"
+#include "bg_vg_i18n.h"   /* VanguardMod: VG_N_ marks the Venom obituary for the catalogue */
 #include "../../etmain/ui/menudef.h"
 
 #ifdef GAMEDLL
@@ -220,6 +221,31 @@ weaponTable_t weaponTable[WP_NUM_WEAPONS] =
 	{ WP_BAZOOKA,              ITEM_WEAPON_BAZOOKA,               TEAM_ALLIES, SK_HEAVY_WEAPONS,                            WP_NONE,                WP_PANZERFAUST,          WP_NONE,  WP_BAZOOKA,           WP_BAZOOKA,           400,   0,     0,          400,         300,         WEAPON_TYPE_PANZER,                        WEAPON_FIRING_MODE_ONE_SHOT,                                 WEAPON_ATTRIBUT_CHARGE_TIME | WEAPON_ATTRIBUT_SHAKE,                                                                                                         0,      0,     "BAZOOKA",             WS_BAZOOKA,         qtrue,  qfalse, 4,      1,   1,      0,         DELAY_HW,      2000,        0,          0,                0,      0,       0,               250,            250,             0,                0,              32000.f,  { 14, 10, 0 },    0,                 { 0, 0 },       { 0, 0 },      "rocket",          "bazooka",               SK_SOLDIER_PROJECTILE_STAMINA,    {1, .66f},      MOD_BAZOOKA,              MOD_BAZOOKA              },  // WP_BAZOOKA               // 53
 	{ WP_MP34,                 ITEM_WEAPON_MP34,                  TEAM_AXIS,   SK_LIGHT_WEAPONS,                            WP_NONE,                WP_STEN,                 WP_NONE,  WP_MP34,              WP_MP34,              14,    200,   0.6f,       0,           0,           WEAPON_TYPE_SMG,                           WEAPON_FIRING_MODE_AUTOMATIC,                                WEAPON_ATTRIBUT_FAST_RELOAD | WEAPON_ATTRIBUT_SILENCED | WEAPON_ATTRIBUT_KEEP_DESGUISE | WEAPON_ATTRIBUT_FALL_OFF,                                           0,      0,     "MP 34",               WS_MP34,            qtrue,  qtrue,  96,     1,   32,     3100,      DELAY_LOW,     150,         0,          15,               1200,   540,     2000,            250,            250,             0,                0,              0,        { 14, 6, -4 },    0,                 { 0, 0 },       { 0, 0 },      "",                "mp34",                  0,                                {1, 1},         MOD_MP34,                 MOD_MP34                 },  // WP_MP34                  // 54   // Solothurn S1-100 SMG
 	{ WP_AIRSTRIKE,            ITEM_WEAPON_AIRSTRIKE,             TEAM_FREE,   SK_SIGNALS,                                  WP_NONE,                WP_NONE,                 WP_NONE,  WP_AIRSTRIKE,         WP_AIRSTRIKE,         400,   0,     0,          400,         400,         WEAPON_TYPE_NONE,                          WEAPON_FIRING_MODE_NONE,                                     WEAPON_ATTRIBUT_CHARGE_TIME | WEAPON_ATTRIBUT_SHAKE,                                                                                                         0,      0,     "",                    WS_AIRSTRIKE,       qfalse, qfalse, 1,      0,   1,      0,         50,            1000,        0,          0,                0,      0,       0,               250,            250,             0,                0,              0,        { 14, 6, -4 },    0,                 { 0, 0 },       { 0, 0 },      "air strike",      "airstrike",             SK_FIELDOPS_FIRE_SUPPORT_STAMINA, {1, .66f},      MOD_AIRSTRIKE,            MOD_AIRSTRIKE            },  // WP_AIRSTRIKE             // 55   // airstrike shell bomb
+	/* VanguardMod v0.14.0: the fun-mode Venom (bg_vg_venom.h). Our own
+	 * numbers, anchored on the WP_MOBILE_MG42 row above; the cvar-driven
+	 * fields (damage, spread, maxAmmo, maxClip, nextShotTime, maxHeat,
+	 * coolRate, heatRecoveryTime) are overwritten at run time from the
+	 * vg_fun_venom_* settings by vg_BG_VenomSync (bg_pmove.c), the values
+	 * here are those settings' defaults. Choices that are not cvars:
+	 *   item ITEM_NONE    no map item and no pickup: the gun must not
+	 *                     leave the fun mode through a dropped weapon or
+	 *                     a mapper's entity (cup mode can never get it);
+	 *                     nothing calls G_DropWeapon for it because it is
+	 *                     in no class table (TossWeapons and the pickup
+	 *                     swap only drop class primaries).
+	 *   TEAM_FREE         both teams carry the same gun, weapEquiv = itself.
+	 *   WEAPON_TYPE_MG    MG brass, the stock crouch/prone spread bonus,
+	 *                     the MG heat bar and the MG view jitter; NOT
+	 *                     SETTABLE, there is no bipod to deploy.
+	 *   FALL_OFF          damage drops with distance like the SMGs: a hip
+	 *                     gatling should not out-range a deployed MG42.
+	 *   indexWeaponStat   WS_MG42: the stats protocol has a fixed weapon
+	 *                     list, Venom hits are counted as MG hits.
+	 *   reload 3500 ms    a little slower than the MG42 belt (3000).
+	 *   aimSpreadScaleAdd 12 (MG42 20): the spin-up already limits spam.
+	 *   weapFile "venom"  weapons/venom.weap, parsed by cgame only when
+	 *                     the asset contract is met (cg_vg_venom.c). */
+	{ WP_VENOM,                ITEM_NONE,                         TEAM_FREE,   SK_HEAVY_WEAPONS,                            WP_NONE,                WP_VENOM,                WP_NONE,  WP_VENOM,             WP_VENOM,             14,    900,   0.9f,       0,           0,           WEAPON_TYPE_MG,                            WEAPON_FIRING_MODE_AUTOMATIC,                                WEAPON_ATTRIBUT_FALL_OFF,                                                                                                                                    0,      0,     "VENOM",               WS_MG42,            qtrue,  qtrue,  300,    1,   150,    3500,      DELAY_LOW,     40,          0,          12,               4000,   800,     2500,            250,            250,             0,                0,              3000.f,   { 14, 6, -4 },    150,               { .5f, .15f },  { .8f, .2f },  "",                "venom",                 0,                                {1, 1},         MOD_VENOM,                MOD_VENOM                },  // WP_VENOM                 // 56   // VanguardMod fun-mode rotary gun
 };
 
 /**
@@ -332,6 +358,13 @@ modTable_t modTable[MOD_NUM_MODS] =
 	{ MOD_BAZOOKA,                            WP_BAZOOKA,              qfalse,    qtrue,      WEAPON_CLASS_FOR_MOD_EXPLOSIVE, qfalse,      "was blasted by",            "'s Bazooka",                     "vaporized himself",                     NULL,                                     "MOD_BAZOOKA",                            SK_HEAVY_WEAPONS,                            3.f,             3.f,             {0.f, 0.f, 0.f, 0.f}, qfalse,      "rocket launcher",     3,            WS_BAZOOKA         },
 	{ MOD_BACKSTAB,                           WP_NONE,                 qfalse,    qfalse,     WEAPON_CLASS_FOR_MOD_NO,        qtrue,       "was backstabbed by",        "'s knife arts",                  "killed himself",                        NULL,                                     "MOD_BACKSTAB",                           SK_LIGHT_WEAPONS,                            5.f,             0.f,             {0.f, 0.f, 0.f, 0.f}, qfalse,      "backstab",            1,            WS_KNIFE           },
 	{ MOD_MP34,                               WP_MP34,                 qtrue,     qfalse,     WEAPON_CLASS_FOR_MOD_NO,        qfalse,      "was killed by",             "'s MP 34",                       "killed himself",                        NULL,                                     "MOD_MP34",                               SK_LIGHT_WEAPONS,                            3.f,             0.f,             {5.f, 3.f, 3.f, 3.f}, qtrue,       "",                    2,            WS_MP34            },
+	/* VanguardMod v0.14.0: the fun-mode Venom. Body hits only like the
+	 * mobile MG (no headshot multiplier: 25 rounds a second with head
+	 * bonus would be an instant kill machine); heavy-weapons XP. The
+	 * obituary texts are marked with VG_N_ so the extractor puts them in
+	 * our catalogue: cgame translates them with CG_TranslateString like
+	 * the stock ones (cg_event.c), whose German comes from ETLegacy. */
+	{ MOD_VENOM,                              WP_VENOM,                qfalse,    qfalse,     WEAPON_CLASS_FOR_MOD_NO,        qfalse,      VG_N_("was shredded by"),    VG_N_("'s Venom"),                "killed himself",                        NULL,                                     "MOD_VENOM",                              SK_HEAVY_WEAPONS,                            3.f,             0.f,             {0.f, 0.f, 0.f, 0.f}, qfalse,      "venom",               2,            WS_MG42            },
 };
 
 // *INDENT-ON*

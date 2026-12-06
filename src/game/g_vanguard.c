@@ -43,6 +43,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"
+#include "g_vg_fun_venom.h"   /* fun-mode Venom: cvars, asset check, CS_VG_FUN key */
 
 /* ================================================================== */
 /* Dev mode                                                           */
@@ -886,6 +887,11 @@ void vg_Fun_Init(void)
 	 * uniform stealing. The cvars, their defaults and ranges live in
 	 * g_vg_fun_a.c (one call here keeps this shared file merge-friendly). */
 	vg_FunA_RegisterCvars();
+	/* Fun-mode Venom (v0.14.0, g_vg_fun_venom.c): its tunables from the
+	 * one settings table in bg_vg_venom.c, then the asset check that
+	 * decides whether the gun can be handed out on this map at all. */
+	vg_FunVenom_RegisterCvars();
+	vg_FunVenom_Init();
 
 	/* Map settings ("for mappers", g_vg_funmap.c): SP_worldspawn already
 	 * collected the worldspawn keys; now that every vg_fun_* cvar is
@@ -972,6 +978,11 @@ void vg_Fun_UpdateConfigstring(void)
 		vg_Fun_EffectiveString(s_vg_fun_cs_keys[i], value, sizeof(value));
 		Info_SetValueForKey(info, s_vg_fun_cs_keys[i], value);
 	}
+	/* Venom (v0.14.0): all its pmove settings as ONE packed key "vgv"
+	 * (~50 bytes instead of ~300 for twelve separate keys; the info
+	 * string is limited to MAX_INFO_STRING). bg_pmove.c unpacks it in
+	 * cgame (vg_pm_venom_read). */
+	vg_FunVenom_AppendConfigstring(info, sizeof(info));
 
 	if (strcmp(info, s_vg_fun_cs_last) != 0)
 	{

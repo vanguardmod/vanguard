@@ -34,6 +34,7 @@
 */
 
 #include "cg_local.h"
+#include "cg_vg_venom.h"   /* VanguardMod: fun-mode Venom asset gate */
 
 /**
  * @brief Read information for weapon animations (first/length/fps)
@@ -1808,11 +1809,27 @@ void CG_RegisterWeapon(int weaponNum, qboolean force)
 	    CG_Error( "Couldn't find weapon %i", weaponNum );
 	}*/
 
+	/* VanguardMod v0.14.0: the fun-mode Venom ships without models and
+	 * sounds until the owner delivers them. Parse venom.weap only when
+	 * every required file exists (cg_vg_venom.c); otherwise leave the
+	 * weapon unregistered and silent - the server refuses the gun in the
+	 * same case, so it is never drawn. */
+	if (weaponNum == WP_VENOM && !vg_CG_VenomCanRegister())
+	{
+		weaponInfo->weaponIconScale = 1;
+		return;
+	}
+
 	if (GetWeaponTableData(weaponNum)->weapFile)
 	{
 		if (!CG_RegisterWeaponFromWeaponFile(va("weapons/%s.weap", GetWeaponTableData(weaponNum)->weapFile), weaponInfo))
 		{
 			CG_Printf(S_COLOR_RED "WARNING: failed to register media for weapon %i from %s.weap\n", weaponNum, GetWeaponTableData(weaponNum)->weapFile);
+		}
+		/* VanguardMod: the Venom's sound machine and optional files. */
+		if (weaponNum == WP_VENOM)
+		{
+			vg_CG_VenomRegisterExtras(weaponInfo);
 		}
 	}
 	else

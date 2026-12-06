@@ -248,7 +248,23 @@ static const char *const s_whitelist[] =
 	"vg_fun_livesteal_cone",
 	"vg_fun_livesteal_cooldown",
 	"vg_fun_livesteal_notify",
-	"vg_fun_livesteal_xp"
+	"vg_fun_livesteal_xp",
+	/* Fun-mode Venom (v0.14.0, g_vg_fun_venom.c). A map may switch it
+	 * on and tune it; it still only works when the server has the
+	 * Venom assets (vg_fun_venom_available, deliberately not listed:
+	 * it is the answer of a file check, not a setting). */
+	"vg_fun_venom",
+	"vg_fun_venom_spinup",
+	"vg_fun_venom_spindown",
+	"vg_fun_venom_firerate",
+	"vg_fun_venom_damage",
+	"vg_fun_venom_spread",
+	"vg_fun_venom_clip",
+	"vg_fun_venom_ammo",
+	"vg_fun_venom_heat",
+	"vg_fun_venom_heat_time",
+	"vg_fun_venom_cooldown",
+	"vg_fun_venom_heat_recovery"
 };
 
 #define VG_FUNMAP_WL_COUNT ((int)(sizeof(s_whitelist) / sizeof(s_whitelist[0])))

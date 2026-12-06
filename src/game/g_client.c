@@ -42,6 +42,7 @@
 #include "g_local.h"
 #include "../../etmain/ui/menudef.h"
 #include "g_strparse.h"
+#include "g_vg_fun_venom.h"   /* VanguardMod: vg_fun_venom spawn hook */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -1408,6 +1409,13 @@ void SetWolfSpawnWeapons(gclient_t *client)
 			AddWeaponToPlayer(client, weaponClassInfo->weapon, weaponClassInfo->startingAmmo, weaponClassInfo->startingClip, qfalse);
 		}
 	}
+
+	/* VanguardMod fun mode (v0.14.0): vg_fun_venom - the soldier's
+	 * mobile MG becomes the Venom (1) or everyone gets it (2). Runs
+	 * last so it sees the final primary. No-op in cup mode, without the
+	 * Venom assets or with vg_fun_venom 0 (g_vg_fun_venom.c). A weapon
+	 * war returned above and gives its own loadout. */
+	vg_FunVenom_SpawnWeapons(client, weaponPrimary);
 }
 
 /**

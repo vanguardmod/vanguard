@@ -34,6 +34,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_venom.h"   /* VanguardMod: fun-mode Venom spin + sounds */
 
 #define SWING_RIGHT 1.f
 #define SWING_LEFT  2.f
@@ -2825,6 +2826,13 @@ void CG_Player(centity_t *cent)
 
 	healthPct = (double)(ci->health) / (double)(CG_GetPlayerMaxHealth(ci->clientNum, ci->cls, ci->team));
 	character = CG_CharacterForClientinfo(ci, cent);
+
+	/* VanguardMod v0.14.0: fun-mode Venom barrel spin and its spin-up /
+	 * firing loop / spin-down sounds. Here, before any early return of
+	 * the drawing code, so the sounds also run while the model is not
+	 * drawn (e.g. the own body in first person). No-op for every other
+	 * weapon (cg_vg_venom.c). */
+	vg_CG_VenomPlayerFrame(cent);
 
 	if (cent->currentState.eFlags & EF_MOUNTEDTANK)
 	{

@@ -16,6 +16,16 @@ msgstr ""
 
 
 #. vg_Tr
+#: src/game/bg_misc.c
+msgid "was shredded by"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_misc.c
+msgid "'s Venom"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "list the commands you may use, or show one"
 msgstr ""
@@ -1588,6 +1598,26 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_sprees.c
 msgid "fear kills ({1} ms)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_venom.c
+msgid "^3Venom:^7 only available in fun mode (vg_fun 1)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_venom.c
+msgid "^3Venom:^7 Venom assets not installed. The weapon stays off until its models and sounds are in the mod pk3."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_venom.c
+msgid "Venom for everyone"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_venom.c
+msgid "Venom replaces the soldier MG"
 msgstr ""
 
 #. vg_Tr
