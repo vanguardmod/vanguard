@@ -2350,6 +2350,10 @@ msgid "Not available: fun commands are off on this server, or not allowed at you
 msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
+msgid "Not available: needs vg_fun 1 on this server and the permission at your admin level"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
 msgid "ADMIN FUN"
 msgstr ""
 
@@ -2435,6 +2439,234 @@ msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
 msgid "Every use is announced to all players and written to the admin log. Players with a level as high as yours or higher are never affected."
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "WEAPON WAR (from the next spawn)"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "PANZER"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war panzer"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "SNIPER"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war sniper"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "RIFLE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war rifle"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "KNIFE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war knife"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "GRENADE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war grenade"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "R-NADE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war riflenade"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "FLAMER"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war flamethrower"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "POISON"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war poison"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "SMOKE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war smoke"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "BINOCS"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war binoculars"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "PLIERS"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war pliers"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "MORTAR"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war mortar"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "SMG"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war smg"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "MG"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war mg"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "PISTOL"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war pistol"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "OFF"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!war off: end the weapon war"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "INSANITY (click to switch on/off)"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "INSTANT SPAWN"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity instantspawn: respawn at once"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "AMMO"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity ammo: unlimited ammo"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "NO CHARGE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity nocharge: no waiting for the charge bar"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "MORTAR CAM"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity mortarcam: camera follows your mortar shell"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "ROCKET CAM"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity rocketcam: camera follows your rocket"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "GUIDED"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity guided: rockets follow the crosshair"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "HOMING"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity homing: rockets seek enemies"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "DOG TAGS"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity dogtags: dead players drop dog tags"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "POISON NEEDLE"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity poison: syringes poison enemies"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "KILLER HP"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity killerhp: you see your killer's health"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity kick: kick grenades away"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "KILLER CAM"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity killercam: the view follows your killer after death"
 msgstr ""
 
 #: etmain/ui/vg_adminpanel.menu
@@ -2696,6 +2928,10 @@ msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "Fun commands off: needs vg_fun 1 + vg_fun_tyranny 1."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Off: needs vg_fun 1 on this server."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c

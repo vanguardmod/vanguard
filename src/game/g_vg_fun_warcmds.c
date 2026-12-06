@@ -110,6 +110,22 @@ static const char *vg_FW_ModeList(void)
 	return buf;
 }
 
+/**
+ * @brief After a change: send the new state to the admin who made it,
+ *        if his FUN panel can show it (it is open while he clicks), so
+ *        the green frames move at once. The panel's own refresh request
+ *        (vgadm_perms) is rate-limited to one per second and would often
+ *        be dropped right after the panel opened. Other admins get the
+ *        state the next time they open the panel.
+ */
+static void vg_FW_PushState(const vg_admin_ctx_t *ctx)
+{
+	if (ctx->clientNum >= 0 && ctx->level > 0 && vg_Admin_PanelClient(ctx->clientNum))
+	{
+		vg_FunWar_SendState(ctx->clientNum);
+	}
+}
+
 /*
  * !war [mode|off]
  *
@@ -152,6 +168,7 @@ void vg_admin_cmdWar(vg_admin_ctx_t *ctx)
 	{
 		vg_Admin_Reply(ctx, VG_ADMIN_PFX "this map's settings keep the weapon war at %s", ctx->args.argv[0], vg_WW_Name(vg_WW_Parse(cur, NULL)));
 		vg_Admin_Log(ctx, "overridden", -1, va("war %s (map keeps %s)", name, cur));
+		vg_FW_PushState(ctx);
 		return;
 	}
 
@@ -164,6 +181,7 @@ void vg_admin_cmdWar(vg_admin_ctx_t *ctx)
 		vg_Admin_Announce("^3war:^7 %s^7 started a weapon war: %s (from the next spawn)", ctx->name, vg_TrStr(name));
 	}
 	vg_Admin_Log(ctx, "ok", -1, va("war %s", name));
+	vg_FW_PushState(ctx);
 }
 
 /**
@@ -232,6 +250,7 @@ void vg_admin_cmdInsanity(vg_admin_ctx_t *ctx)
 	{
 		vg_Admin_Reply(ctx, VG_ADMIN_PFX "this map's settings keep %s as it is", ctx->args.argv[0], f->name);
 		vg_Admin_Log(ctx, "overridden", -1, va("insanity %s %d", f->name, on));
+		vg_FW_PushState(ctx);
 		return;
 	}
 
@@ -244,4 +263,46 @@ void vg_admin_cmdInsanity(vg_admin_ctx_t *ctx)
 		vg_Admin_Announce("^3insanity:^7 %s^7 switched %s off", ctx->name, f->name);
 	}
 	vg_Admin_Log(ctx, "ok", -1, va("insanity %s %d (%s %d -> %d)", f->name, on, f->cvar, cur, nv));
+	vg_FW_PushState(ctx);
+}
+
+/*
+ * vgadm_war <funmode 0|1> <mode index> <insanity bits> (v0.14.0)
+ *
+ * State line for the WEAPON WAR / INSANITY rows of the admin menu's FUN
+ * panel (etmain/ui/vg_adminfun.menu). Sent by g_vg_admin.c right after
+ * vgadm_fun, to the same admins (level > 0, panel-capable cgame), so the
+ * panel can frame the running war mode and every switch that is on.
+ *
+ *   funmode   vg_fun (the commands refuse on a cup server, so the
+ *             buttons are greyed there);
+ *   mode      index into the war table of bg_vg_funwar.c (0 = off);
+ *             an index, not the word, so cgame can range-check it
+ *             against VG_WW_COUNT and the UI never sees server text;
+ *   bits      bit i = !insanity feature i (vg_INS_Get order) is on,
+ *             from the effective values (map settings included).
+ *
+ * Purely cosmetic like every vgadm_* line: the commands check all gates
+ * again. Only sent to clients that announced the panel protocol
+ * (vg_Admin_PanelClient), like vgadm_fun; their cgame comes from this
+ * server's mod pk3, so it knows the line (cg_vg_admin.c).
+ */
+void vg_FunWar_SendState(int slot)
+{
+	char cur[32];
+	int  bits = 0;
+	int  i;
+
+	vg_Fun_GetString("vg_fun_weaponwar", "", cur, sizeof(cur));
+	for (i = 0; i < vg_INS_Count() && i < 30; i++)
+	{
+		const vg_ins_feature_t *f = vg_INS_Get(i);
+
+		if (vg_INS_IsOn(f, vg_Fun_GetInt(f->cvar, 0)))
+		{
+			bits |= 1 << i;
+		}
+	}
+	trap_SendServerCommand(slot, va("vgadm_war %d %d %d", vg_fun.integer ? 1 : 0,
+	                                (int)vg_WW_Parse(cur, NULL), bits));
 }

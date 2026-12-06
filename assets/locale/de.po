@@ -1763,3 +1763,181 @@ msgstr "KILLERKAMERA:"
 
 msgid "Killed by"
 msgstr "Getötet von"
+
+# v0.14.0 FUN panel: WEAPON WAR / INSANITY rows
+msgid "Not available: needs vg_fun 1 on this server and the permission at your admin level"
+msgstr "Nicht verfügbar: braucht vg_fun 1 auf diesem Server und die Berechtigung auf deinem Admin-Level"
+
+msgid "WEAPON WAR (from the next spawn)"
+msgstr "WAFFENKRIEG (ab dem nächsten Spawn)"
+
+msgid "PANZER"
+msgstr "PANZER"
+
+msgid "!war panzer"
+msgstr "!war panzer"
+
+msgid "SNIPER"
+msgstr "SNIPER"
+
+msgid "!war sniper"
+msgstr "!war sniper"
+
+msgid "RIFLE"
+msgstr "GEWEHR"
+
+msgid "!war rifle"
+msgstr "!war rifle"
+
+msgid "KNIFE"
+msgstr "MESSER"
+
+msgid "!war knife"
+msgstr "!war knife"
+
+msgid "GRENADE"
+msgstr "GRANATE"
+
+msgid "!war grenade"
+msgstr "!war grenade"
+
+msgid "R-NADE"
+msgstr "GEW.-GRAN."
+
+msgid "!war riflenade"
+msgstr "!war riflenade"
+
+msgid "FLAMER"
+msgstr "FLAMMENW."
+
+msgid "!war flamethrower"
+msgstr "!war flamethrower"
+
+msgid "POISON"
+msgstr "GIFT"
+
+msgid "!war poison"
+msgstr "!war poison"
+
+msgid "SMOKE"
+msgstr "RAUCH"
+
+msgid "!war smoke"
+msgstr "!war smoke"
+
+msgid "BINOCS"
+msgstr "FERNGLAS"
+
+msgid "!war binoculars"
+msgstr "!war binoculars"
+
+msgid "PLIERS"
+msgstr "ZANGE"
+
+msgid "!war pliers"
+msgstr "!war pliers"
+
+msgid "MORTAR"
+msgstr "MÖRSER"
+
+msgid "!war mortar"
+msgstr "!war mortar"
+
+msgid "SMG"
+msgstr "MP"
+
+msgid "!war smg"
+msgstr "!war smg"
+
+msgid "MG"
+msgstr "MG"
+
+msgid "!war mg"
+msgstr "!war mg"
+
+msgid "PISTOL"
+msgstr "PISTOLE"
+
+msgid "!war pistol"
+msgstr "!war pistol"
+
+msgid "OFF"
+msgstr "AUS"
+
+msgid "!war off: end the weapon war"
+msgstr "!war off: Waffenkrieg beenden"
+
+msgid "INSANITY (click to switch on/off)"
+msgstr "INSANITY (Klick schaltet ein/aus)"
+
+msgid "INSTANT SPAWN"
+msgstr "SOFORT-SPAWN"
+
+msgid "!insanity instantspawn: respawn at once"
+msgstr "!insanity instantspawn: sofort wieder spawnen"
+
+msgid "AMMO"
+msgstr "MUNITION"
+
+msgid "!insanity ammo: unlimited ammo"
+msgstr "!insanity ammo: unendlich Munition"
+
+msgid "NO CHARGE"
+msgstr "OHNE LADEN"
+
+msgid "!insanity nocharge: no waiting for the charge bar"
+msgstr "!insanity nocharge: kein Warten auf den Ladebalken"
+
+msgid "MORTAR CAM"
+msgstr "MÖRSERKAMERA"
+
+msgid "!insanity mortarcam: camera follows your mortar shell"
+msgstr "!insanity mortarcam: Kamera folgt deiner Mörsergranate"
+
+msgid "ROCKET CAM"
+msgstr "RAKETENKAMERA"
+
+msgid "!insanity rocketcam: camera follows your rocket"
+msgstr "!insanity rocketcam: Kamera folgt deiner Rakete"
+
+msgid "GUIDED"
+msgstr "GELENKT"
+
+msgid "!insanity guided: rockets follow the crosshair"
+msgstr "!insanity guided: Raketen folgen dem Fadenkreuz"
+
+msgid "HOMING"
+msgstr "ZIELSUCHE"
+
+msgid "!insanity homing: rockets seek enemies"
+msgstr "!insanity homing: Raketen suchen Gegner"
+
+msgid "DOG TAGS"
+msgstr "HUNDEMARKEN"
+
+msgid "!insanity dogtags: dead players drop dog tags"
+msgstr "!insanity dogtags: Tote lassen Hundemarken fallen"
+
+msgid "POISON NEEDLE"
+msgstr "GIFTSPRITZE"
+
+msgid "!insanity poison: syringes poison enemies"
+msgstr "!insanity poison: Spritzen vergiften Gegner"
+
+msgid "KILLER HP"
+msgstr "KILLER-HP"
+
+msgid "!insanity killerhp: you see your killer's health"
+msgstr "!insanity killerhp: du siehst die Gesundheit deines Killers"
+
+msgid "!insanity kick: kick grenades away"
+msgstr "!insanity kick: Granaten wegkicken"
+
+msgid "KILLER CAM"
+msgstr "KILLERKAMERA"
+
+msgid "!insanity killercam: the view follows your killer after death"
+msgstr "!insanity killercam: nach dem Tod folgt die Sicht deinem Killer"
+
+msgid "Off: needs vg_fun 1 on this server."
+msgstr "Aus: braucht vg_fun 1 auf diesem Server."

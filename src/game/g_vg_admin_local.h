@@ -75,6 +75,9 @@ extern const int            vg_admin_numFunCmds;
  * vg_admin_funCmds. */
 void vg_admin_cmdWar(vg_admin_ctx_t *ctx);
 void vg_admin_cmdInsanity(vg_admin_ctx_t *ctx);
+/* v0.14.0: state line of the FUN panel's WAR / INSANITY rows (vgadm_war),
+ * sent by vg_admin_sendPerms right after vgadm_fun. */
+void vg_FunWar_SendState(int slot);
 
 /* -------- shared helpers, implemented in g_vg_admin.c -------- */
 

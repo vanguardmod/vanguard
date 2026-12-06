@@ -482,6 +482,19 @@ reconnecting. The cvars are `ui_vg_admf_<command>`, `ui_vg_admf_any`,
 box); like every admin menu cvar they only change what is drawn, the
 server checks every command again.
 
+**WEAPON WAR and INSANITY rows (v0.14.0).** Below the eight commands:
+one button per war mode (PANZER ... PISTOL, OFF; sends `!war <mode>`)
+and one per [`!insanity` switch](#weapon-wars-and-insanity-switches-v0140)
+(INSTANT SPAWN ... KILLER CAM; a click toggles it, `!insanity <name>
+on|off`). The running war mode and every switch that is on have a green
+frame. The rows need the permission (`war` / `insanity`) and `vg_fun 1`,
+not `vg_fun_tyranny`; otherwise they are greyed and a click says why.
+The FUN ... button opens the panel if any of its buttons is usable. The
+state comes from `vgadm_war` (sent with `vgadm_fun`, and again to the
+admin right after each change, so the frames move at once); cvars
+`ui_vg_admw_live`, `ui_vg_admi_live`, `ui_vg_admw_cur`,
+`ui_vg_admi_<switch>`.
+
 ## Admin panel
 
 Since v0.12.0. Nothing an admin needs should require the console. The
@@ -527,6 +540,7 @@ into qagame and cgame, and into the unit tests).
 |-----------|---------|---------|
 | server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0`. cgame passes level and validated names on to the UI as `vgadm_ui_perms` (tab completion, button state) |
 | server → client | `vgadm_fun <tyranny> <all>` | v0.13.0, only to admins (level > 0) with a panel client, right after `vgadm_perms`: `tyranny` 1 if the fun commands can run (`vg_fun 1` and `vg_fun_tyranny 1`), `all` 1 if they accept `all` (`vg_fun_tyranny_all 1`); each 0 or 1, anything else counts as 0. cgame passes them on as `vgadm_ui_fun` (FUN panel) |
+| server → client | `vgadm_war <funmode> <mode> <bits>` | v0.14.0, same audience and moment as `vgadm_fun`, and to the admin after each `!war` / `!insanity` change: `funmode` 1 with `vg_fun 1`; `mode` the index of the running war mode in the table of `src/game/bg_vg_funwar.c` (0 = off); `bits` bit *i* = `!insanity` switch *i* (table order) is on. cgame range-checks all three (out of range = 0) and passes them on as `vgadm_ui_war` (FUN panel) |
 | client → server | `vgadm_perms` | ask for `vgadm_perms` (and `vgadm_fun`) again; sent by cgame at start and by the admin menu / FUN panel when they open; one answer per second |
 | client → server | `vgadm_list` | request the player list (permission `listplayers`, one answer per second) |
 | server → client | `vgadm_list <first> <slot>:<level>:<shortid>:<marks> ...` | one entry per connected player, 16 per command, `first` = 1 on the first chunk; `-` for no short id / no marks |

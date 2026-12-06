@@ -1365,6 +1365,10 @@ void vg_Admin_SendPerms(int slot)
 		int all = on && vg_Fun_GetInt("vg_fun_tyranny_all", 0) ? 1 : 0;
 
 		trap_SendServerCommand(slot, va("vgadm_fun %d %d", on, all));
+		/* v0.14.0: and the state of the WEAPON WAR / INSANITY rows
+		 * (running war mode, switches that are on; g_vg_fun_warcmds.c).
+		 * Same audience and same moment, for the same reason. */
+		vg_FunWar_SendState(slot);
 	}
 }
 
