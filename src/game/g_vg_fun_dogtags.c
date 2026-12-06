@@ -36,7 +36,10 @@
  * shipped in the mod pk3 under etmain/models/vanguard/dogtag/; Blender
  * sources in assets-source/dogtag/): two oval plates on a short chain,
  * one MD3 per team - dogtag_axis.md3 (grey plates, red AXIS label) and
- * dogtag_allies.md3 (olive plates, blue ALLIED label). Each MD3 names
+ * dogtag_allies.md3 (olive plates, blue ALLIED label; wahke brightened
+ * that texture after v0.13.1 - +15 % luma, -15 % chroma on the plates -
+ * because the darker olive vanished in shadowed corners; see
+ * assets-source/dogtag/README.txt). Each MD3 names
  * its own TGA as the surface shader, so no skin is needed (the entity
  * sets no modelindex2, so CG_General uses none) and no shader script
  * either: the renderer builds its default image shader from the TGA

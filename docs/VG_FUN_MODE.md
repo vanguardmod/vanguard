@@ -877,8 +877,16 @@ go to the server), `/vg_dogtags` for the tally.
   fell (not on suicides, team kills or world deaths unless `_anydeath
   1`). The tag is VanguardMod's own dog tag model (by wahke) in the
   **victim's** team look: `models/vanguard/dogtag/dogtag_axis.md3`
-  (grey, red AXIS label) or `dogtag_allies.md3` (olive, blue ALLIED
-  label), shipped in the mod pk3 (sources in `assets-source/dogtag/`).
+  (grey, red AXIS label) or `dogtag_allies.md3` (light grey-green
+  olive, blue ALLIED label), shipped in the mod pk3 (sources in
+  `assets-source/dogtag/`). The allied plates were brightened by wahke
+  after the first release so the tag stays visible in shadow: +15 %
+  encoded luma and -15 % chroma on the olive plate and edge pixels
+  only (badge, glyphs and chain unchanged, no glow);
+  `assets-source/dogtag/brighten_allies_dogtag.py` is his reproducible
+  script (needs Pillow and NumPy, documentation only - not used by the
+  build or CI). The original texture is in git history, commit
+  `75b7b2f`.
   It is drawn at 2x size, upright (roll 90, chain on top), hovering
   11 units above the floor, spinning (120 deg/s) and bobbing 1.5 units
   (2 s period), so it reads as a pickup. The pickup box stays the old
@@ -890,6 +898,10 @@ go to the server), `/vg_dogtags` for the tally.
   the victim **denies** it (tag removed, counted as "denied"). The
   victim himself counts like a team mate: after his respawn he can deny
   his own tag (intended - walking back to it is the counter-play).
+  This holds even if he switched team in between: the identity (client
+  slot + connect time stored in the tag) is checked before the team,
+  so his own tag is always a deny, never a confirm (fixed after
+  v0.13.1; before, a team switch turned it into a free "confirm").
   Corpses, spectators and play-dead players do not pick tags up.
 - Tags vanish after `_lifetime` s; at most `_max` lie on the map (the
   oldest goes). A revive removes the revived player's newest tag
