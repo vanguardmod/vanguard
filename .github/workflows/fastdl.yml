@@ -27,6 +27,8 @@
 # Without them the run ends with a notice, not a failure (forks, fresh
 # clones, before the owner set them up).
 #
+# Variable (optional): FASTDL_TRANSPORT = auto (default) | sftp | shell.
+#
 # Plain ssh/sftp from the runner, no third-party action: only OpenSSH ever
 # sees the key (scripts/ci/fastdl.sh header).
 
@@ -135,6 +137,11 @@ jobs:
           FASTDL_SSH_KEY: ${{ secrets.FASTDL_SSH_KEY }}
           FASTDL_PATH: ${{ secrets.FASTDL_PATH }}
           FASTDL_KNOWN_HOSTS: ${{ secrets.FASTDL_KNOWN_HOSTS }}
+          # Repository variable, not a secret: auto (default) tries SFTP and
+          # falls back to plain ssh commands when the server's SFTP
+          # subsystem is broken (Plesk chroot with a stale sftp-server);
+          # sftp / shell force one (scripts/ci/fastdl.sh, "Transports").
+          FASTDL_TRANSPORT: ${{ vars.FASTDL_TRANSPORT || 'auto' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           TAG: ${{ steps.rel.outputs.tag }}
           KEEP_TAGS: ${{ steps.rel.outputs.keep }}

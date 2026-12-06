@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
 #
-# fastdl.sh — keep the FastDL web space in sync (SFTP only).
+# fastdl.sh — keep the FastDL web space in sync (over SFTP or plain SSH).
 #
 # Usage:
 #   scripts/ci/fastdl.sh mod  <pk3-dir> <keep-tag>...
@@ -17,18 +17,36 @@
 # Environment (GitHub Actions secrets, see docs/FASTDL.md):
 #   FASTDL_HOST, FASTDL_PORT (default 22), FASTDL_USER, FASTDL_SSH_KEY
 #   (private key, OpenSSH format), FASTDL_PATH (web space root, absolute or
-#   relative to the SFTP login directory), FASTDL_KNOWN_HOSTS (known_hosts
+#   relative to the login directory), FASTDL_KNOWN_HOSTS (known_hosts
 #   line(s) of the server; host key pinning, there is no trust-on-first-use).
+#   FASTDL_TRANSPORT  auto (default) | sftp | shell, see "Transports" below
+#                     (repository variable, not a secret)
 #   DRY_RUN=1   connect and list (read-only), print the changes, change nothing
 #   REHASH=1    maps: ignore the checksum cache and hash every map again
 #
 # Exit codes: 0 = done or skipped (secrets missing: a notice, not a failure,
 # so forks and fresh clones stay green); 1 = error.
 #
-# WHY plain sftp (and not rsync or a marketplace action):
-#   * a Plesk subscription user often gets a chrooted shell or SFTP only;
-#     rsync needs an rsync binary and a shell on the server, sftp needs
-#     neither, so this works on every SSH-capable web space;
+# Transports:
+#   sftp   OpenSSH sftp in batch mode. Needs no shell on the server, so it
+#          also works for SFTP-only accounts.
+#   shell  plain `ssh host 'command'` with nothing but bash builtins and
+#          cat, ls, mkdir, mv, rm on the server. WHY it exists: Plesk's
+#          "/bin/bash (chrooted)" users get a minimal chroot whose copy of
+#          sftp-server can be stale (built against an older OpenSSL than
+#          the host has: "OpenSSL version mismatch"); the SFTP subsystem
+#          then dies right after login, and modern scp (which speaks the
+#          SFTP protocol) fails the same way. The chroot still has bash and
+#          coreutils' basics, which is all this transport uses (no find,
+#          stat, sha256sum, sed, awk, cut or wc on the server: hashing and
+#          parsing happen on the runner).
+#   auto   try an sftp "pwd" first; if that fails but a plain ssh command
+#          works, use shell and say so with a ::notice::. A connection
+#          failure (host key, user, key) fails in both probes and stops.
+#
+# WHY no rsync and no marketplace action:
+#   * rsync needs an rsync binary on the server, which a Plesk chroot or an
+#     SFTP-only account does not have;
 #   * no third-party action handles our key or host; the runner's own
 #     OpenSSH client is the only thing that sees the secrets.
 #
@@ -36,9 +54,14 @@
 #   * only files matching our own naming patterns are ever deleted
 #     (vanguard_v*.pk3, zzz_vanguard_modules_v*.pk3 and our temp files), so
 #     a wrong FASTDL_PATH can at worst fail, never wipe someone's site;
-#   * uploads go to a temp name and are renamed into place (OpenSSH's sftp
-#     uses the atomic posix-rename extension), so a client never downloads
-#     a half-uploaded pk3 and a game server never reads half a manifest;
+#   * uploads go to a temp name and are renamed into place (sftp: the
+#     atomic posix-rename extension; shell: `mv -f` inside one folder,
+#     which is rename(2) and atomic), so a client never downloads a
+#     half-uploaded pk3 and a game server never reads half a manifest;
+#   * the shell transport builds remote command lines, so every remote
+#     path is checked against a plain character set and single-quoted
+#     (rq); names read from the server are only used after they passed our
+#     name patterns. Nothing unchecked is ever pasted into a command;
 #   * old mod versions are kept for N releases: a game server that has not
 #     been updated yet still points its clients at its (older) pk3.
 
@@ -55,6 +78,14 @@ MAP_RE='^[A-Za-z0-9_+-][A-Za-z0-9_.+-]{0,63}[.]pk3$'
 # Mod pk3s: our release naming (scripts/ci/backfill-macos.sh).
 MOD_RE='^(vanguard_|zzz_vanguard_modules_)(v[0-9A-Za-z.+-]+)[.]pk3$'
 TAG_RE='^v[0-9A-Za-z.+-]+$'
+# Temp leftovers of an interrupted upload of ours. Plain characters only:
+# a leftover with any other name is left alone instead of being put on a
+# remote command line (shell transport).
+TMP_RE='^[.](vanguard_|zzz_vanguard_modules_)[A-Za-z0-9._+-]*[.]pk3[.]tmp$'
+# Every remote path the script touches must match this: FASTDL_PATH's own
+# rule plus "+" (allowed in map and tag names). No quote, space, "$", ";"
+# or backslash can reach a remote command line.
+RPATH_RE='^[A-Za-z0-9._/~+-]+$'
 
 # is_stock_or_mod NAME: true for names that are not custom maps.
 is_stock_or_mod() {
@@ -78,15 +109,36 @@ check_secrets() {
 	fi
 	FASTDL_PORT="${FASTDL_PORT:-22}"
 	[[ "${FASTDL_PORT}" =~ ^[0-9]{1,5}$ ]] || die "FASTDL_PORT must be a number"
-	# Everything below ends up in an sftp batch file between double quotes
-	# or on the ssh command line: allow plain characters only, so neither a
-	# typo nor a crafted secret can inject a batch command.
+	# Everything below ends up in an sftp batch file between double quotes,
+	# in a remote shell command between single quotes, or on the ssh
+	# command line: allow plain characters only, so neither a typo nor a
+	# crafted secret can inject a command.
 	[[ "${FASTDL_PATH}" =~ ^[A-Za-z0-9._/~-]+$ ]] || die "FASTDL_PATH may only contain letters, digits and . _ / ~ -"
 	[[ "${FASTDL_HOST}" =~ ^[A-Za-z0-9.:-]+$ ]] || die "FASTDL_HOST is not a plain host name or IP address"
 	[[ "${FASTDL_USER}" =~ ^[A-Za-z0-9._-]+$ ]] || die "FASTDL_USER may only contain letters, digits and . _ -"
 	REMOTE="${FASTDL_PATH%/}"
 	# "/" alone would mean the server's root: never a web space.
 	[ -n "${REMOTE}" ] || die "FASTDL_PATH must not be /"
+	# "~/x" means x in the login folder. Neither transport expands "~"
+	# reliably (sftp batch lines and single-quoted shell words keep it
+	# literal), but both start in the login folder, so the relative path
+	# "x" means the same folder in both. The literal "~/" sits in a
+	# variable so it is stripped, never expanded on the runner.
+	# shellcheck disable=SC2088
+	local tilde='~/'
+	if [ "${REMOTE}" = "~" ]; then
+		REMOTE=.
+	elif [ "${REMOTE#"${tilde}"}" != "${REMOTE}" ]; then
+		REMOTE="${REMOTE#"${tilde}"}"
+		[ -n "${REMOTE}" ] || REMOTE=.
+	fi
+	# Checked before connecting, so a typo in the repository variable fails
+	# fast instead of after a probe.
+	FASTDL_TRANSPORT="${FASTDL_TRANSPORT:-auto}"
+	case "${FASTDL_TRANSPORT}" in
+		auto|sftp|shell) ;;
+		*) die "FASTDL_TRANSPORT must be auto, sftp or shell (got '${FASTDL_TRANSPORT}')" ;;
+	esac
 }
 
 setup_ssh() {
@@ -105,8 +157,9 @@ setup_ssh() {
 	# a server whose host key is not pinned in FASTDL_KNOWN_HOSTS is refused.
 	# No -q: it would also hide ssh's diagnostics such as "Host key
 	# verification failed", the most useful line when the setup is wrong.
-	SFTP=(sftp -P "${FASTDL_PORT}"
-		-o BatchMode=yes
+	# Shared by both transports, so sftp and shell pin and authenticate
+	# exactly the same way.
+	local opts=(-o BatchMode=yes
 		-o StrictHostKeyChecking=yes
 		-o UserKnownHostsFile="${kh}"
 		-o GlobalKnownHostsFile=/dev/null
@@ -115,81 +168,229 @@ setup_ssh() {
 		-o ConnectTimeout=20
 		-o ServerAliveInterval=15
 		-o ServerAliveCountMax=4)
+	# sftp takes the port as -P, ssh as -p.
+	SFTP=(sftp -P "${FASTDL_PORT}" "${opts[@]}")
+	# -T: no terminal. A pty would turn the binary pk3 stream into text
+	# (CR/LF translation) and mix in a login banner.
+	SSH=(ssh -p "${FASTDL_PORT}" -T "${opts[@]}")
 	# Kept apart from the options: sftp wants every option (also -b)
 	# before the destination.
-	SFTP_DEST="${FASTDL_USER}@${FASTDL_HOST}"
+	DEST="${FASTDL_USER}@${FASTDL_HOST}"
 }
 
+# --- transport: sftp -------------------------------------------------------
 # sftp_batch FILE: run an sftp batch (abort on the first failing command
 # unless it starts with "-"). Output without sftp's echoed "sftp>" lines.
 sftp_batch() {
 	local rc=0
 	# Output to a file first: in a pipe, grep's exit status would hide a
 	# failed connection.
-	"${SFTP[@]}" -b "$1" "${SFTP_DEST}" > "${WORK}/sftp.out" 2>&1 || rc=$?
+	"${SFTP[@]}" -b "$1" "${DEST}" > "${WORK}/sftp.out" 2>&1 || rc=$?
 	grep -v '^sftp>' "${WORK}/sftp.out" || true
 	return "${rc}"
 }
 
-# remote_ls DIR: "size name" per regular file in DIR (empty if DIR does not
-# exist). Parsed from "ls -ln": perms links uid gid size mon day time name.
-# Names with spaces are skipped by the callers' name checks anyway.
+# --- transport: shell ------------------------------------------------------
+# rq PATH: PATH as ONE word for the remote shell, in single quotes. Refuses
+# (return 1, prints nothing) a path outside RPATH_RE; since that set has
+# no "'", wrapping in single quotes cannot be broken out of. (A leading
+# "~/" never gets here: check_secrets turns it into a relative path.)
+# Callers use `q="$(rq "$p")" || die ...`: a die inside $(...) would only
+# end the subshell.
+rq() {
+	[[ "$1" =~ ${RPATH_RE} ]] || return 1
+	printf "'%s'" "$1"
+}
+
+# ssh_cmd CMD: run CMD in the remote shell. Our stdin goes to CMD (callers
+# give /dev/null or the file to upload), CMD's stdout to our stdout.
+# Returns CMD's exit status. ssh's own failure (exit 255: connection, host
+# key, authentication) prints ssh's message and ends the script, so callers
+# must not run this inside $(...); they redirect to a file instead.
+ssh_cmd() {
+	local rc=0
+	"${SSH[@]}" "${DEST}" "$1" 2> "${WORK}/ssh.err" || rc=$?
+	if [ "${rc}" -eq 255 ]; then
+		cat "${WORK}/ssh.err" >&2
+		die "SSH connection failed (host, port, user, key or FASTDL_KNOWN_HOSTS wrong?)"
+	fi
+	# A failing remote command: show what it said (e.g. "Permission
+	# denied", "No space left on device"); the caller decides what it means.
+	[ "${rc}" -eq 0 ] || cat "${WORK}/ssh.err" >&2
+	return "${rc}"
+}
+
+# --- transport selection ---------------------------------------------------
+# probe_sftp: true if an sftp session opens and answers "pwd".
+probe_sftp() {
+	printf 'pwd\n' > "${WORK}/probe.batch"
+	sftp_batch "${WORK}/probe.batch" > "${WORK}/probe-sftp.out" 2>&1
+}
+
+# probe_shell: true if a plain remote command runs and prints exactly what
+# it should. The exact match matters: a login script that prints a banner
+# on stdout would corrupt every file `cat` downloads, so such a server is
+# refused here rather than producing broken checksums later.
+probe_shell() {
+	local rc=0
+	"${SSH[@]}" "${DEST}" 'echo fastdl-shell-ok' \
+		< /dev/null > "${WORK}/probe-shell.out" 2> "${WORK}/probe-shell.err" || rc=$?
+	[ "${rc}" -eq 0 ] && [ "$(cat "${WORK}/probe-shell.out")" = fastdl-shell-ok ]
+}
+
+# choose_transport: set TRANSPORT to sftp or shell (FASTDL_TRANSPORT).
+choose_transport() {
+	case "${FASTDL_TRANSPORT}" in
+		sftp)
+			# No probe: the first listing shows sftp's own error.
+			TRANSPORT=sftp ;;
+		shell)
+			if ! probe_shell; then
+				cat "${WORK}/probe-shell.err" "${WORK}/probe-shell.out" >&2
+				die "remote command over SSH failed or printed unexpected output (FASTDL_TRANSPORT=shell needs a shell login; see docs/FASTDL.md)"
+			fi
+			TRANSPORT=shell ;;
+		auto)
+			if probe_sftp; then
+				TRANSPORT=sftp
+			elif probe_shell; then
+				# Notice, not warning: on a Plesk chroot with a stale
+				# sftp-server this is the normal, working path. The repo
+				# variable FASTDL_TRANSPORT=shell skips the probe.
+				printf '::notice::fastdl: SFTP subsystem not usable on the server (%s); using the shell transport (plain ssh commands). Set the repository variable FASTDL_TRANSPORT=shell to skip this probe.\n' \
+					"$(grep -v '^[[:space:]]*$' "${WORK}/probe-sftp.out" | tail -n 1)"
+				TRANSPORT=shell
+			else
+				# Both failed: a connection problem, not a transport one.
+				# sftp's output carries ssh's diagnostics (e.g. "Host key
+				# verification failed"); it never contains the key.
+				cat "${WORK}/probe-sftp.out" >&2
+				die "SSH/SFTP connection failed (host, port, user, key or FASTDL_KNOWN_HOSTS wrong?)"
+			fi ;;
+	esac
+	log "transport: ${TRANSPORT}"
+}
+
+# --- remote operations (both transports) -----------------------------------
+# remote_ls DIR: "size mon-day-time name" per regular file in DIR (empty if
+# DIR does not exist). Parsed from "ls -ln": perms links uid gid size mon
+# day time name. Names with spaces are skipped by the callers' name checks.
 remote_ls() {
-	local b="${WORK}/ls.batch" out
-	printf -- '-ls -lna "%s"\n' "$1" > "${b}"
-	# On failure show sftp's own message (it names the cause, e.g. "Host
-	# key verification failed"; it never contains the key).
-	out="$(sftp_batch "${b}")" || { printf '%s\n' "${out}" >&2
-		die "SFTP connection failed (host, port, user, key or FASTDL_KNOWN_HOSTS wrong?)"; }
+	local raw="${WORK}/ls.raw" q
+	if [ "${TRANSPORT}" = sftp ]; then
+		printf -- '-ls -lna "%s"\n' "$1" > "${WORK}/ls.batch"
+		# On failure show sftp's own message (it names the cause, e.g.
+		# "Host key verification failed"; it never contains the key).
+		sftp_batch "${WORK}/ls.batch" > "${raw}" || { cat "${raw}" >&2
+			die "SFTP connection failed (host, port, user, key or FASTDL_KNOWN_HOSTS wrong? With FASTDL_TRANSPORT=sftp a broken SFTP subsystem also ends here; try auto or shell)"; }
+	else
+		q="$(rq "$1")" || die "unsafe remote path: $1"
+		# A missing folder is an empty listing (like sftp's "-ls"), any
+		# other ls failure is an error: an empty listing by mistake would
+		# empty maps.txt. Trailing "/": list the folder even if it is a
+		# symlink (Plesk docroots can be). LC_ALL=C: English month names,
+		# the same columns sftp prints, so the maps cache stays valid
+		# when the transport changes.
+		ssh_cmd "if [ -d ${q} ]; then LC_ALL=C ls -lna -- ${q}/; fi" < /dev/null > "${raw}" \
+			|| die "listing $1 failed"
+	fi
 	# The name is everything after the 8th field (so "Bad Name.pk3" stays
 	# whole and is refused by the name checks, instead of turning into
 	# "Name.pk3"); a directory prefix, if the server sends one, is cut off.
-	printf '%s\n' "${out}" | awk 'NF >= 9 && substr($1, 1, 1) == "-" {
+	awk 'NF >= 9 && substr($1, 1, 1) == "-" {
 		n = $0
 		for (i = 0; i < 8; i++) sub(/^[ \t]*[^ \t]+[ \t]+/, "", n)
 		sub(".*/", "", n)
-		print $5, $6 "-" $7 "-" $8, n }'
+		print $5, $6 "-" $7 "-" $8, n }' "${raw}"
 }
 
-# Change staging. Every run collects its changes first and sends them in
-# ONE sftp session, ordered: mkdir, all uploads (to temp names), all
-# renames into place, all deletions. Renames come after every upload, so a
-# failed upload leaves the live files untouched.
-stage_init() {
-	: > "${WORK}/st.mkdir"; : > "${WORK}/st.put"; : > "${WORK}/st.mv"; : > "${WORK}/st.rm"
+# fetch LIST: download files. LIST has one "optional<TAB>remote<TAB>local"
+# line per file; optional=1 means a missing remote file is fine (then the
+# local file does not exist afterwards), optional=0 means it is an error.
+fetch() {
+	local opt rpath lpath q rc
+	[ -s "$1" ] || return 0
+	if [ "${TRANSPORT}" = sftp ]; then
+		# One session for all files; "-get" ignores a missing file.
+		while IFS=$'\t' read -r opt rpath lpath; do
+			if [ "${opt}" = 1 ]; then printf -- '-'; fi
+			printf 'get "%s" "%s"\n' "${rpath}" "${lpath}"
+		done < "$1" > "${WORK}/fetch.batch"
+		sftp_batch "${WORK}/fetch.batch" > /dev/null || die "SFTP download failed"
+		return 0
+	fi
+	while IFS=$'\t' read -r opt rpath lpath; do
+		q="$(rq "${rpath}")" || die "unsafe remote path: ${rpath}"
+		rc=0
+		# Exit 3 = "not there", told apart from a failing cat. </dev/null
+		# for ssh, not for the loop: ssh would otherwise eat the LIST.
+		ssh_cmd "[ -f ${q} ] || exit 3; cat -- ${q}" < /dev/null > "${lpath}" || rc=$?
+		if [ "${rc}" -eq 3 ] && [ "${opt}" = 1 ]; then
+			rm -f -- "${lpath}"
+		elif [ "${rc}" -ne 0 ]; then
+			die "download of ${rpath} failed"
+		fi
+	done < "$1"
 }
-# stage_mkdir DIR / stage_rm PATH: "-" prefix = an error is ignored (the
-# folder exists already / the file is gone already).
-stage_mkdir() { printf -- '-mkdir "%s"\n' "$1" >> "${WORK}/st.mkdir"; }
-stage_rm()    { printf -- '-rm "%s"\n' "$1" >> "${WORK}/st.rm"; }
+
+# Change staging. Every run collects its changes first and then applies
+# them in this order: mkdir, all uploads (to temp names), all renames into
+# place, all deletions. Renames come after every upload, so a failed
+# upload leaves the live files untouched. Records are transport-neutral
+# (tab-separated); commit_changes turns them into sftp batch lines or
+# remote shell commands.
+stage_init() {
+	: > "${WORK}/st.mkdir"; : > "${WORK}/st.put"; : > "${WORK}/st.rm"
+}
+# stage_mkdir DIR / stage_rm PATH: an error is ignored (sftp) or cannot
+# happen (shell: mkdir -p, rm -f): the folder exists already / the file
+# is gone already.
+stage_mkdir() { printf '%s\n' "$1" >> "${WORK}/st.mkdir"; }
+stage_rm()    { printf '%s\n' "$1" >> "${WORK}/st.rm"; }
 # stage_put LOCAL REMOTE_DIR NAME: upload as REMOTE_DIR/.NAME.tmp, then
 # rename to REMOTE_DIR/NAME.
-stage_put() {
-	printf 'put "%s" "%s/.%s.tmp"\n' "$1" "$2" "$3" >> "${WORK}/st.put"
-	printf '%s\n' "$2/.$3.tmp $2/$3" >> "${WORK}/st.mv"
-}
+stage_put() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "${WORK}/st.put"; }
 
-# commit_changes WHAT: run (or, with DRY_RUN=1, print) the staged changes.
+# commit_changes WHAT: apply (or, with DRY_RUN=1, print) the staged changes.
 commit_changes() {
-	local b="${WORK}/commit.batch" fb="${WORK}/fallback.batch" tmp dst
+	local local_f dir name p
 	if ! [ -s "${WORK}/st.put" ] && ! [ -s "${WORK}/st.rm" ]; then
 		log "$1: nothing to change"
 		return 0
 	fi
-	{
-		cat "${WORK}/st.mkdir" "${WORK}/st.put"
-		while read -r tmp dst; do printf 'rename "%s" "%s"\n' "${tmp}" "${dst}"; done < "${WORK}/st.mv"
-		cat "${WORK}/st.rm"
-	} > "${b}"
 	if [ "${DRY_RUN:-0}" = 1 ]; then
-		log "$1: DRY RUN, would run:"
-		sed 's/^/    /' "${b}"
+		# The same plan for both transports, so the dry-run log reads the
+		# same whichever one the server needs.
+		log "$1: DRY RUN (${TRANSPORT}), would run:"
+		{
+			while read -r p; do printf 'mkdir  %s\n' "${p}"; done < "${WORK}/st.mkdir"
+			while IFS=$'\t' read -r local_f dir name; do
+				printf 'upload %s -> %s/.%s.tmp\n' "${local_f}" "${dir}" "${name}"
+			done < "${WORK}/st.put"
+			while IFS=$'\t' read -r local_f dir name; do
+				printf 'rename %s/.%s.tmp -> %s/%s\n' "${dir}" "${name}" "${dir}" "${name}"
+			done < "${WORK}/st.put"
+			while read -r p; do printf 'delete %s\n' "${p}"; done < "${WORK}/st.rm"
+		} | sed 's/^/    /'
 		return 0
 	fi
-	if sftp_batch "${b}" >/dev/null; then
-		log "$1: done"
-		return 0
-	fi
+	if [ "${TRANSPORT}" = sftp ]; then commit_sftp "$1"; else commit_shell "$1"; fi
+	log "$1: done"
+}
+
+commit_sftp() {
+	local b="${WORK}/commit.batch" fb="${WORK}/fallback.batch" local_f dir name p
+	{
+		while read -r p; do printf -- '-mkdir "%s"\n' "${p}"; done < "${WORK}/st.mkdir"
+		while IFS=$'\t' read -r local_f dir name; do
+			printf 'put "%s" "%s/.%s.tmp"\n' "${local_f}" "${dir}" "${name}"
+		done < "${WORK}/st.put"
+		while IFS=$'\t' read -r local_f dir name; do
+			printf 'rename "%s/.%s.tmp" "%s/%s"\n' "${dir}" "${name}" "${dir}" "${name}"
+		done < "${WORK}/st.put"
+		while read -r p; do printf -- '-rm "%s"\n' "${p}"; done < "${WORK}/st.rm"
+	} > "${b}"
+	sftp_batch "${b}" > /dev/null && return 0
 	# OpenSSH's sftp renames with the posix-rename extension, which
 	# replaces an existing file atomically. A server without it refuses to
 	# rename onto an existing file; then delete the old file first (a
@@ -197,11 +398,57 @@ commit_changes() {
 	# are not repeated: they finished before the first rename was tried.
 	warn "$1: rename onto existing files refused (server without posix-rename?); retrying with delete + rename"
 	{
-		while read -r tmp dst; do printf -- '-rm "%s"\nrename "%s" "%s"\n' "${dst}" "${tmp}" "${dst}"; done < "${WORK}/st.mv"
-		cat "${WORK}/st.rm"
+		while IFS=$'\t' read -r local_f dir name; do
+			printf -- '-rm "%s/%s"\nrename "%s/.%s.tmp" "%s/%s"\n' \
+				"${dir}" "${name}" "${dir}" "${name}" "${dir}" "${name}"
+		done < "${WORK}/st.put"
+		while read -r p; do printf -- '-rm "%s"\n' "${p}"; done < "${WORK}/st.rm"
 	} > "${fb}"
-	sftp_batch "${fb}" >/dev/null || die "$1: SFTP commands failed (see the log above)"
-	log "$1: done"
+	sftp_batch "${fb}" > /dev/null || die "$1: SFTP commands failed (see the log above)"
+}
+
+commit_shell() {
+	local local_f dir name p q qt qd size rsize cmd=""
+	# 1. Folders, in one connection.
+	while read -r p; do
+		q="$(rq "${p}")" || die "unsafe remote path: ${p}"
+		cmd+=" ${q}"
+	done < "${WORK}/st.mkdir"
+	if [ -n "${cmd}" ]; then
+		ssh_cmd "mkdir -p --${cmd}" < /dev/null || die "$1: mkdir failed"
+	fi
+	# 2. Uploads, one connection per file: the file is the ssh stdin and
+	# `cat` writes it to the temp name. `ls -ln` of the result comes back
+	# in the same connection; the size check runs here (the server has no
+	# wc or stat). umask 022: the web server, another user, must be able
+	# to read the file. The loop reads its list on fd 3 because ssh's
+	# stdin is the pk3.
+	while IFS=$'\t' read -r local_f dir name <&3; do
+		qt="$(rq "${dir}/.${name}.tmp")" || die "unsafe remote path: ${dir}/.${name}.tmp"
+		ssh_cmd "umask 022 && cat > ${qt} && LC_ALL=C ls -ln -- ${qt}" \
+			< "${local_f}" > "${WORK}/put.ls" || die "$1: upload of ${dir}/${name} failed"
+		size="$(wc -c < "${local_f}" | tr -d ' ')"
+		rsize="$(awk 'NF >= 9 { print $5; exit }' "${WORK}/put.ls")"
+		[ "${rsize}" = "${size}" ] \
+			|| die "$1: ${dir}/.${name}.tmp has ${rsize:-no} bytes on the server, ${size} expected (upload truncated? disk quota?); nothing renamed"
+	done 3< "${WORK}/st.put"
+	# 3. Renames and deletions in one connection, renames first; "&&"
+	# stops at the first failure. `mv -f` in the same folder is
+	# rename(2): it replaces the old file atomically, so unlike sftp there
+	# is no delete + rename fallback.
+	cmd=""
+	while IFS=$'\t' read -r local_f dir name; do
+		qt="$(rq "${dir}/.${name}.tmp")" || die "unsafe remote path: ${dir}/.${name}.tmp"
+		qd="$(rq "${dir}/${name}")" || die "unsafe remote path: ${dir}/${name}"
+		cmd+="${cmd:+ && }mv -f -- ${qt} ${qd}"
+	done < "${WORK}/st.put"
+	p=""
+	while read -r name; do
+		q="$(rq "${name}")" || die "unsafe remote path: ${name}"
+		p+=" ${q}"
+	done < "${WORK}/st.rm"
+	[ -z "${p}" ] || cmd+="${cmd:+ && }rm -f --${p}"
+	ssh_cmd "${cmd}" < /dev/null || die "$1: remote rename/delete failed (see the log above)"
 }
 
 # --- mod -------------------------------------------------------------------
@@ -227,7 +474,7 @@ cmd_mod() {
 		name="$(basename "${f}")"
 		[[ "${name}" =~ ${MOD_RE} ]] || die "not a VanguardMod release pk3: ${name}"
 		keep+="${BASH_REMATCH[2]} "
-		size="$(wc -c < "${f}")"
+		size="$(wc -c < "${f}" | tr -d ' ')"
 		rsize="${remote_size[${name}]:-}"
 		if [ "${rsize}" = "${size}" ]; then
 			log "vanguard/${name}: already on the web space (${size} bytes)"
@@ -248,7 +495,7 @@ cmd_mod() {
 		warn "no keep list given; old versions are NOT deleted"
 	else
 		for name in "${!remote_size[@]}"; do
-			if [[ "${name}" =~ ^[.](vanguard_|zzz_vanguard_modules_).*[.]pk3[.]tmp$ ]]; then
+			if [[ "${name}" =~ ${TMP_RE} ]]; then
 				stage_rm "${dst}/${name}"
 				continue
 			fi
@@ -266,7 +513,10 @@ cmd_mod() {
 # Cache: <FASTDL_PATH>/etmain/.maps-cache, one "sha256 size mon-day-time
 # name" line per map, so a run only downloads maps that are new or whose
 # size or modification time changed. Without it every hourly run would
-# download every map just to hash it.
+# download every map just to hash it. Maps are downloaded over the same
+# transport (not over HTTPS): the checksum is then that of the file on the
+# web space itself, not of a copy a CDN or proxy may still be caching, and
+# no public URL has to be configured.
 cmd_maps() {
 	local dst="${REMOTE}/etmain" size stamp name sha line
 	declare -A cache=()
@@ -276,11 +526,10 @@ cmd_maps() {
 		log "etmain/ is empty or missing on the web space; nothing to list"
 	fi
 
-	# Old manifest and cache (absent on the first run: "-get" ignores that).
-	local b="${WORK}/get.batch"
-	printf -- '-get "%s/maps.txt" "%s/maps.old"\n-get "%s/.maps-cache" "%s/cache.old"\n' \
-		"${dst}" "${WORK}" "${dst}" "${WORK}" > "${b}"
-	sftp_batch "${b}" >/dev/null || true
+	# Old manifest and cache (absent on the first run: optional).
+	printf '1\t%s/maps.txt\t%s/maps.old\n1\t%s/.maps-cache\t%s/cache.old\n' \
+		"${dst}" "${WORK}" "${dst}" "${WORK}" > "${WORK}/get.list"
+	fetch "${WORK}/get.list"
 	if [ -f "${WORK}/cache.old" ] && [ "${REHASH:-0}" != 1 ]; then
 		while read -r sha size stamp name; do
 			[ -n "${name:-}" ] && cache["${name}"]="${sha} ${size} ${stamp}"
@@ -288,7 +537,7 @@ cmd_maps() {
 	fi
 
 	# Pass 1: decide which maps need hashing.
-	local need="${WORK}/need.batch" dl="${WORK}/dl"
+	local need="${WORK}/need.list" dl="${WORK}/dl"
 	mkdir -p "${dl}"
 	: > "${need}"
 	while read -r size stamp name; do
@@ -305,11 +554,11 @@ cmd_maps() {
 		if [ -n "${line}" ] && [ "${line#* }" = "${size} ${stamp}" ]; then
 			continue
 		fi
-		printf 'get "%s/%s" "%s/%s"\n' "${dst}" "${name}" "${dl}" "${name}" >> "${need}"
+		printf '0\t%s/%s\t%s/%s\n' "${dst}" "${name}" "${dl}" "${name}" >> "${need}"
 	done < "${listing}"
 	if [ -s "${need}" ]; then
-		log "downloading $(wc -l < "${need}") new or changed map(s) to hash them"
-		sftp_batch "${need}" >/dev/null || die "downloading maps for hashing failed"
+		log "downloading $(wc -l < "${need}" | tr -d ' ') new or changed map(s) to hash them"
+		fetch "${need}"
 	fi
 
 	# Pass 2: write the new manifest and cache, sorted by name.
@@ -353,8 +602,8 @@ case "${mode}" in
 		for t in "${@:2}"; do
 			[[ "${t}" =~ ${TAG_RE} ]] || die "invalid keep tag: ${t}"
 		done
-		check_secrets; setup_ssh; cmd_mod "$@" ;;
+		check_secrets; setup_ssh; choose_transport; cmd_mod "$@" ;;
 	maps)
-		check_secrets; setup_ssh; cmd_maps ;;
+		check_secrets; setup_ssh; choose_transport; cmd_maps ;;
 	*) die "unknown mode: ${mode}" ;;
 esac
