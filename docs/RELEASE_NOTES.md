@@ -125,6 +125,11 @@ in `docs/VG_FUN_MODE.md` ("Weapon wars, cameras, `!war` and
 - **ESC menu version label:** the red version label under the logo is
   centred under the logo again; since v0.13.1 it sat about a third of
   the logo's width too far right. Players and admins.
+- **`/vg_funinfo` in German: "keine" instead of "none":** with
+  `cl_lang de` and no fun feature switched on, the line read "Aktive
+  Funktionen: none"; the word was sent for translation but missing in
+  the catalogue. The string extractor now also collects texts sent
+  with `vg_TrStr("...")`, so this cannot slip through again. Players.
 
 ## v0.13.1 — ESC menu and admin menu fixes (2026-12-06)
 

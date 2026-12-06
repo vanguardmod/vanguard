@@ -1635,8 +1635,12 @@ void vg_FunMods_PrintActive(gentity_t *ent)
 		return;
 	}
 	/* i18n: the list holds vg_Tr segments; as a %s argument they are
-	 * nested segments, which the cgame translates too. */
-	CP(va("print \"%s\n\"", vg_Tr("^7Fun mode is on. Active features: ^3%s", list[0] ? list : vg_TrStr("none"))));
+	 * nested segments, which the cgame translates too. The empty-list
+	 * word goes through VG_N_ so tools/vg_i18n_extract.py puts it in the
+	 * catalogue: a bare vg_TrStr("none") was sent as a segment but had
+	 * no msgid, so German players read "Aktive Funktionen: none"
+	 * (QA 2026-12-06). */
+	CP(va("print \"%s\n\"", vg_Tr("^7Fun mode is on. Active features: ^3%s", list[0] ? list : vg_TrStr(VG_N_("none")))));
 	/* Map settings line(s), translated the same way: the map name is a
 	 * plain value, mapList consists of nested segments. */
 	if (mapList[0])

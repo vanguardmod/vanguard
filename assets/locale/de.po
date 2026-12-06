@@ -553,6 +553,10 @@ msgstr "^7Der Spaßmodus ist auf diesem Server aus (Cup-Regeln, vg_fun 0)."
 msgid "^7Fun mode is on. Active features: ^3{1}"
 msgstr "^7Der Spaßmodus ist an. Aktive Funktionen: ^3{1}"
 
+#. /vg_funinfo: the "Active features" list when nothing is on
+msgid "none"
+msgstr "keine"
+
 msgid "^7Fun mode: ^3{1}^7 (details: /vg_funinfo)"
 msgstr "^7Spaßmodus: ^3{1}^7 (Details: /vg_funinfo)"
 

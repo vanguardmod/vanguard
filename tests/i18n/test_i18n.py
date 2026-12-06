@@ -70,6 +70,30 @@ class MsgidRule(unittest.TestCase):
         self.assertIsNone(ex.read_string_arg("(fmt, a)", 1, {}))
         self.assertIsNone(ex.read_string_arg('("a" + b)', 1, {}))
 
+    def test_trstr_literal_extracted(self):
+        # vg_TrStr("literal") sends the literal as a segment, so the
+        # extractor must pick it up like VG_N_("literal"); a bare
+        # vg_TrStr("none") once had no msgid and stayed English in
+        # German clients (QA 2026-12-06). A non-literal argument (a
+        # variable or a VG_N_ marker) yields nothing from this rule.
+        def strs(text):
+            out = []
+            for pat, mode, skip in ex.SERVER_CALLS:
+                if mode != "str":
+                    continue
+                for m in pat.finditer(text):
+                    s = ex.read_string_arg(text, m.end(), {})
+                    if s is not None:
+                        out.append(s)
+            return out
+
+        self.assertEqual(strs('x = vg_TrStr("none");'), ["none"])
+        self.assertEqual(strs('x = vg_TrStr(name);'), [])
+        # the VG_N_ rule finds the marked literal, the vg_TrStr rule not
+        self.assertEqual(strs('x = vg_TrStr(VG_N_("off"));'), ["off"])
+        # ... and the repository catalogue carries the /vg_funinfo word.
+        self.assertIn("none", ex.extract([]))
+
     def test_comments_ignored(self):
         text = '/* vg_Tr("in a comment") */ x; // vg_Tr("also")\nvg_Tr("real")'
         stripped = ex.strip_comments(text)
