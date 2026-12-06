@@ -56,6 +56,7 @@
 #include "g_vanguard.h"
 #include "g_vg_fun_venom.h"
 #include "bg_vg_venom.h"
+#include "bg_vg_funwar.h"   /* vg_WW_Parse: Venom war without assets (v0.14.0) */
 #include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"   /* Bot_Event_RemoveWeapon / Bot_WeaponGameToBot */
@@ -302,6 +303,20 @@ void vg_FunVenom_AppendConfigstring(char *info, int size)
 	}
 	vg_Venom_PackSettings(values, packed, sizeof(packed));
 	Info_SetValueForKey(info, "vgv", packed);
+
+	/* A Venom war without the Venom's assets runs as no war in qagame
+	 * (vg_FM_ParseWeaponWar, vg_pm_weaponwar_mode): tell cgame "off"
+	 * too, or it would predict the war's reload multiplier. Overwrites
+	 * the raw value the key loop just mirrored. */
+	{
+		char ww[32];
+
+		vg_Fun_EffectiveString("vg_fun_weaponwar", ww, sizeof(ww));
+		if (vg_WW_Parse(ww, NULL) == VG_WW_VENOM && !vg_FunVenom_Allowed())
+		{
+			Info_SetValueForKey(info, "vg_fun_weaponwar", "off");
+		}
+	}
 }
 
 void vg_FunVenom_AddInfo(char *buf, int size)

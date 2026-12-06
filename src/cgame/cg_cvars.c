@@ -184,6 +184,8 @@ vmCvar_t mv_sensitivity;
 
 #ifdef FEATURE_EDV
 vmCvar_t demo_weaponcam;
+vmCvar_t cg_vgMissileCam;   /* VanguardMod fun cameras */
+vmCvar_t cg_vgKillerCam;
 vmCvar_t demo_followDistance;
 vmCvar_t demo_yawPitchRollSpeed;
 vmCvar_t demo_freecamspeed;
@@ -427,6 +429,11 @@ static cvarTable_t cvarTable[] =
 	{ &cg_debugPlayerHitboxes,                "cg_debugPlayerHitboxes",                "0",           CVAR_CHEAT,                   0 },
 	{ &cg_debugBullets,                       "cg_debugBullets",                       "0",           CVAR_CHEAT,                   0 },
 	// VanguardMod dev mode render filters (see cg_cvars.h)
+	/* VanguardMod fun cameras (cg_vg_funcams.c): the player's own choice,
+	 * can only switch off what the server allows (vg_fun_missilecam,
+	 * vg_fun_killercam). Missile cam bits: 1 rocket, 2 mortar. */
+	{ &cg_vgMissileCam,                       "cg_vgMissileCam",                       "3",           CVAR_ARCHIVE,                 0 },
+	{ &cg_vgKillerCam,                        "cg_vgKillerCam",                        "1",           CVAR_ARCHIVE,                 0 },
 	{ &cg_vanguardDevHitboxes,                "cg_vanguardDevHitboxes",                "1",           CVAR_ARCHIVE,                 0 },
 	{ &cg_vanguardDevAlpha,                   "cg_vanguardDevAlpha",                   "0.4",         CVAR_ARCHIVE,                 0 },
 	{ &cg_vanguardDevMultibox,                "cg_vanguardDevMultibox",                "1",           CVAR_ARCHIVE,                 0 },

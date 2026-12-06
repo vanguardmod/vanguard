@@ -29,8 +29,9 @@
  *
  *   shove           vg_fun_shove, _strength, _cooldown
  *   goomba stomp    vg_fun_goomba, _damage
- *   weapon wars     vg_fun_weaponwar (panzer|sniper|rifle|knife),
- *                   _ammo_regen, _damage, _reload
+ *   weapon wars     vg_fun_weaponwar (mode table in bg_vg_funwar.c),
+ *                   _ammo_regen, _damage, _reload, _charge,
+ *                   _pliers_damage, _pliers_rate, _smoke_damage
  *   headshot-only   vg_fun_headshotonly
  *   instagib        vg_fun_instagib
  *   infinite sprint vg_fun_infinitesprint   (pmove only: bg_pmove.c)
@@ -75,6 +76,7 @@
 
 #include "g_local.h"
 #include "g_vanguard.h"
+#include "g_vg_fun_venom.h"       /* Venom war weapon, gate and info line (v0.14.0) */
 #include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"   /* Bot_Event_RemoveWeapon (weapon wars) */
@@ -136,8 +138,13 @@ typedef struct
 	float goombaDamage;        /* multiplier, 0.1..10                           */
 
 	vg_weaponwar_t weaponWar;  /* parsed vg_fun_weaponwar                       */
-	int warAmmoRegen;          /* seconds, 0 = fall back to regenAmmo, 0..300   */
+	int warAmmoRegen;          /* effective seconds (mode default applied),
+	                            * 0 = fall back to regenAmmo, 0..300            */
 	float warDamage;           /* multiplier, 0.1..10                           */
+	float warCharge;           /* raw vg_fun_weaponwar_charge, 0 = mode default  */
+	int pliersDamage;          /* pliers war: damage per hit, 1..200            */
+	int pliersRate;            /* pliers war: ms between two hits, 100..2000    */
+	int smokeDamage;           /* smoke war: HP per second in the cloud, 0..50  */
 
 	qboolean headshotOnly;     /* vg_fun_headshotonly                           */
 	qboolean instagib;         /* vg_fun_instagib                               */
@@ -163,45 +170,38 @@ static int vg_FM_ClampInt(int v, int lo, int hi)
 }
 
 /**
- * @brief Turn the vg_fun_weaponwar string into the mode enum. Unknown
+ * @brief Turn the vg_fun_weaponwar string into the mode enum (table
+ *        parser in bg_vg_funwar.c, shared with cgame and !war). Unknown
  *        values (typos) count as off, and the admin gets one hint per
  *        change in the server console so a typo does not go unnoticed.
+ *        "off" / "none" are explicit spellings of "no weapon war": a map
+ *        setting cannot be empty (g_vg_funmap_core.c refuses empty
+ *        values), so a map that wants to switch a server-wide weapon war
+ *        off for itself writes "off". Accepted silently.
  */
 static vg_weaponwar_t vg_FM_ParseWeaponWar(const char *s)
 {
-	static char lastWarned[32] = "";
+	static char    lastWarned[32] = "";
+	int            known;
+	vg_weaponwar_t mode = vg_WW_Parse(s, &known);
 
-	/* "off" / "none" are explicit spellings of "no weapon war": a map
-	 * setting cannot be empty (g_vg_funmap_core.c refuses empty values),
-	 * so a map that wants to switch a server-wide weapon war off for
-	 * itself writes "off". Accepted silently, without the typo hint. */
-	if (!s[0] || !Q_stricmp(s, "off") || !Q_stricmp(s, "none"))
+	if (!known && Q_stricmp(s, lastWarned))
 	{
-		return VG_WW_NONE;
-	}
-	if (!Q_stricmp(s, "panzer"))
-	{
-		return VG_WW_PANZER;
-	}
-	if (!Q_stricmp(s, "sniper"))
-	{
-		return VG_WW_SNIPER;
-	}
-	if (!Q_stricmp(s, "rifle"))
-	{
-		return VG_WW_RIFLE;
-	}
-	if (!Q_stricmp(s, "knife"))
-	{
-		return VG_WW_KNIFE;
-	}
-
-	if (Q_stricmp(s, lastWarned))
-	{
-		G_Printf("VG_Fun: unknown vg_fun_weaponwar \"%s\" (use panzer, sniper, rifle, knife or \"\") - weapon war off\n", s);
+		G_Printf("VG_Fun: unknown vg_fun_weaponwar \"%s\" (use panzer, sniper, rifle, knife, grenade, riflenade, "
+		         "flamethrower, poison, smoke, binoculars, pliers, mortar, smg, mg, pistol, venom or \"\") - weapon war off\n", s);
 		Q_strncpyz(lastWarned, s, sizeof(lastWarned));
 	}
-	return VG_WW_NONE;
+	/* v0.14.0: a Venom war set through the cvar or a map while the
+	 * Venom's assets are missing runs as "no war" (!war refuses it
+	 * up front). bg_pmove.c and the CS_VG_FUN mirror apply the same
+	 * rule, so prediction agrees. Hint only with developer 1: the
+	 * asset check itself already logged the missing file. */
+	if (mode == VG_WW_VENOM && !vg_FunVenom_Allowed())
+	{
+		G_DPrintf("VG_Fun: vg_fun_weaponwar venom ignored - Venom not available\n");
+		return VG_WW_NONE;
+	}
+	return mode;
 }
 
 void vg_FunMods_Refresh(void)
@@ -217,8 +217,15 @@ void vg_FunMods_Refresh(void)
 
 	vg_Fun_GetString("vg_fun_weaponwar", "", ww, sizeof(ww));
 	s_fm.weaponWar    = vg_FM_ParseWeaponWar(ww);
-	s_fm.warAmmoRegen = vg_FM_ClampInt(vg_Fun_GetInt("vg_fun_weaponwar_ammo_regen", 0), 0, 300);
+	/* -1 = never (also for the refilled grenade-type modes), 0 = the
+	 * mode's default (bg_vg_funwar.c), N = every N seconds. */
+	s_fm.warAmmoRegen = vg_WW_RegenSeconds(s_fm.weaponWar, vg_Fun_GetInt("vg_fun_weaponwar_ammo_regen", 0));
 	s_fm.warDamage    = Com_Clamp(0.1f, 10.0f, vg_Fun_GetFloat("vg_fun_weaponwar_damage", 1.0f));
+	/* 0 = the mode's default charge speed; clamped in vg_WW_ChargePercent. */
+	s_fm.warCharge     = vg_Fun_GetFloat("vg_fun_weaponwar_charge", 0.0f);
+	s_fm.pliersDamage  = vg_FM_ClampInt(vg_Fun_GetInt("vg_fun_weaponwar_pliers_damage", 25), 1, 200);
+	s_fm.pliersRate    = vg_FM_ClampInt(vg_Fun_GetInt("vg_fun_weaponwar_pliers_rate", 500), 100, 2000);
+	s_fm.smokeDamage   = vg_FM_ClampInt(vg_Fun_GetInt("vg_fun_weaponwar_smoke_damage", 5), 0, 50);
 
 	s_fm.headshotOnly   = vg_Fun_GetInt("vg_fun_headshotonly", 0) ? qtrue : qfalse;
 	s_fm.instagib       = vg_Fun_GetInt("vg_fun_instagib", 0) ? qtrue : qfalse;
@@ -391,63 +398,137 @@ void vg_FunGoomba_Check(gentity_t *ent, int preGroundEntityNum, float preVelocit
 /* Weapon wars                                                        */
 /* ------------------------------------------------------------------ */
 
-/**
- * @brief The Axis-side weapon of the war mode (WP_NONE for knife/off).
- *        The Allied one is its weapEquiv in the weapon table, the same
- *        mapping the stock code uses when weapons change teams.
+/*
+ * Since v0.14.0 the modes are rows of one table (bg_vg_funwar.c: name,
+ * weapon, flags, defaults) instead of a switch per mode, so this file
+ * only knows how to turn the table's abstract weapon into a weapon_t
+ * and how to hand out a loadout. See bg_vg_funwar.h for why.
  */
-static weapon_t vg_FM_WarWeaponAxis(vg_weaponwar_t mode)
+
+/**
+ * @brief The Axis-side weapon_t of an abstract war weapon (WP_NONE for
+ *        VG_WWW_NONE). The Allied weapon is the table's weapEquiv,
+ *        except for rifle grenades (see vg_FM_WarWeapon).
+ *
+ * This switch is the one place where a future war weapon (venom) needs
+ * a weapon_t: add its VG_WWW_* case here.
+ */
+static weapon_t vg_FM_WarWeaponAxis(int www)
 {
-	switch (mode)
+	switch (www)
 	{
-	case VG_WW_PANZER: return WP_PANZERFAUST;   /* Allies: WP_BAZOOKA                      */
-	case VG_WW_SNIPER: return WP_K43;           /* Allies: WP_GARAND (scope = weapAlts)    */
-	case VG_WW_RIFLE:  return WP_KAR98;         /* Allies: WP_CARBINE (no rifle grenades)  */
-	default:           return WP_NONE;
+	case VG_WWW_PANZER:     return WP_PANZERFAUST;      /* Allies: WP_BAZOOKA                    */
+	case VG_WWW_K43:        return WP_K43;              /* Allies: WP_GARAND (scope = weapAlts)  */
+	case VG_WWW_KAR98:      return WP_KAR98;            /* Allies: WP_CARBINE                    */
+	case VG_WWW_GRENADE:    return WP_GRENADE_LAUNCHER; /* Allies: WP_GRENADE_PINEAPPLE          */
+	case VG_WWW_RIFLENADE:  return WP_GPG40;            /* Allies: WP_M7 (no weapEquiv, below)   */
+	case VG_WWW_FLAMER:     return WP_FLAMETHROWER;     /* both teams                            */
+	case VG_WWW_SYRINGE:    return WP_MEDIC_SYRINGE;    /* both teams                            */
+	case VG_WWW_SMOKEBOMB:  return WP_SMOKE_BOMB;       /* both teams (covert smoke grenade)     */
+	case VG_WWW_BINOCULARS: return WP_BINOCULARS;       /* both teams                            */
+	case VG_WWW_PLIERS:     return WP_PLIERS;           /* both teams                            */
+	case VG_WWW_MORTAR:     return WP_MORTAR2;          /* Allies: WP_MORTAR                     */
+	case VG_WWW_SMG:        return WP_MP40;             /* Allies: WP_THOMPSON                   */
+	case VG_WWW_MG:         return WP_MOBILE_MG42;      /* Allies: WP_MOBILE_BROWNING            */
+	case VG_WWW_PISTOL:     return WP_LUGER;            /* Allies: WP_COLT                       */
+	/* Both teams (weapEquiv is itself). Only while the Venom may be
+	 * handed out (fun mode + assets): without them the war gives no
+	 * weapon instead of one whose models the clients lack; normally
+	 * vg_FM_ParseWeaponWar has already turned the war off. */
+	case VG_WWW_VENOM:      return vg_FunVenom_Allowed() ? WP_VENOM : WP_NONE;
+	default:                return WP_NONE;
 	}
 }
 
 /**
- * @brief The war weapon for a team, WP_NONE for knife war / off.
+ * @brief The war weapon of a mode for a team, WP_NONE for knife war /
+ *        off.
  */
 static weapon_t vg_FM_WarWeapon(vg_weaponwar_t mode, team_t team)
 {
-	weapon_t w = vg_FM_WarWeaponAxis(mode);
+	const vg_ww_mode_t *m = vg_WW_Mode(mode);
+	weapon_t           w;
 
+	if (!m)
+	{
+		return WP_NONE;
+	}
+	w = vg_FM_WarWeaponAxis(m->weapon);
 	if (w != WP_NONE && team == TEAM_ALLIES)
 	{
-		w = GetWeaponTableData(w)->weapEquiv;
+		/* The weapon table deliberately has no weapEquiv between the
+		 * two rifle-grenade launchers (see its comment and
+		 * CG_OutOfAmmoChange), so map them by hand. */
+		if (w == WP_GPG40)
+		{
+			return WP_M7;
+		}
+		if (GetWeaponTableData(w)->weapEquiv)
+		{
+			w = GetWeaponTableData(w)->weapEquiv;
+		}
 	}
 	return w;
 }
 
 /**
- * @brief Starting ammo for a weapon, taken from the class table of the
- *        class that normally carries it (e.g. the soldier's panzer
- *        entry), so a weapon war gives the same ammo as the stock game.
+ * @brief Is this weapon (either team's variant, or its alternative)
+ *        the current war weapon? Used for the "keep in hand" and the
+ *        regeneration paths.
+ */
+static qboolean vg_FM_IsWarWeapon(weapon_t w)
+{
+	weapon_t ax = vg_FM_WarWeapon(s_fm.weaponWar, TEAM_AXIS);
+	weapon_t al = vg_FM_WarWeapon(s_fm.weaponWar, TEAM_ALLIES);
+
+	if (w == WP_NONE || ax == WP_NONE)
+	{
+		return qfalse;
+	}
+	return (w == ax || w == al
+	        || w == GetWeaponTableData(ax)->weapAlts || w == GetWeaponTableData(al)->weapAlts) ? qtrue : qfalse;
+}
+
+/**
+ * @brief Starting ammo for a weapon: the class-table entry of the class
+ *        that normally carries it (primary, secondary, grenade or misc
+ *        slot), so a war gives the same ammo as the stock game. When
+ *        several classes carry it (grenades: soldier 4, medic 1), the
+ *        biggest entry wins — in a grenade war every class should get
+ *        the soldier's four, not the medic's one.
  *        Falls back to one clip in the weapon and two in reserve.
  */
 static void vg_FM_StartingAmmo(weapon_t w, team_t team, int *ammo, int *clip)
 {
-	int pc, i;
+	int pc, i, best = -1;
+
+	*clip = GetWeaponTableData(w)->maxClip;
+	*ammo = 2 * GetWeaponTableData(w)->maxClip;
 
 	for (pc = 0; pc < NUM_PLAYER_CLASSES; pc++)
 	{
 		bg_playerclass_t *ci = GetPlayerClassesData(team, pc);
+		bg_weaponclass_t *cand[3 * MAX_WEAPS_PER_CLASS + 1];
+		int              n = 0;
 
-		for (i = 0; i < MAX_WEAPS_PER_CLASS && ci->classPrimaryWeapons[i].weapon; i++)
+		for (i = 0; i < MAX_WEAPS_PER_CLASS; i++)
 		{
-			if (ci->classPrimaryWeapons[i].weapon == w)
+			cand[n++] = &ci->classPrimaryWeapons[i];
+			cand[n++] = &ci->classSecondaryWeapons[i];
+			cand[n++] = &ci->classMiscWeapons[i];
+		}
+		cand[n++] = &ci->classGrenadeWeapon;
+
+		for (i = 0; i < n; i++)
+		{
+			if (cand[i]->weapon == w && cand[i]->startingAmmo + cand[i]->startingClip > best)
 			{
-				*ammo = ci->classPrimaryWeapons[i].startingAmmo;
-				*clip = ci->classPrimaryWeapons[i].startingClip;
-				return;
+				best  = cand[i]->startingAmmo + cand[i]->startingClip;
+				*ammo = cand[i]->startingAmmo;
+				*clip = cand[i]->startingClip;
 			}
 		}
 	}
-
-	*clip = GetWeaponTableData(w)->maxClip;
-	*ammo = 2 * GetWeaponTableData(w)->maxClip;
 }
 
 /**
@@ -455,10 +536,17 @@ static void vg_FM_StartingAmmo(weapon_t w, team_t team, int *ammo, int *clip)
  *        revives and resupply possible, so every map stays playable.
  *        Everything that kills on its own (grenades, pistols, landmines,
  *        satchels, rifle grenades, smoke/airstrike markers, binoculars =
- *        artillery) is left out — "only that weapon (+ knife)".
+ *        artillery) is left out — "only that weapon (+ knife)". The war
+ *        weapon itself is never handed out twice (poison war: the
+ *        medic's own syringe IS the war weapon; pliers war: the
+ *        engineer's pliers).
  */
-static qboolean vg_FM_WarKeepsItem(weapon_t w)
+static qboolean vg_FM_WarKeepsItem(weapon_t w, weapon_t warWeapon)
 {
+	if (w == warWeapon)
+	{
+		return qfalse;
+	}
 	switch (w)
 	{
 	case WP_PLIERS:            /* engineer: build / defuse          */
@@ -473,6 +561,25 @@ static qboolean vg_FM_WarKeepsItem(weapon_t w)
 	}
 }
 
+/**
+ * @brief Take a weapon away again right after AddWeaponToPlayer gave it
+ *        (knife in the pliers war, rifle grenades in the rifle war), and
+ *        tell Omni-bot, which got the "weapon added" event for it.
+ */
+static void vg_FM_TakeWeapon(gclient_t *client, weapon_t w)
+{
+	if (w == WP_NONE || !COM_BitCheck(client->ps.weapons, w))
+	{
+		return;
+	}
+	COM_BitClear(client->ps.weapons, w);
+#ifdef FEATURE_OMNIBOT
+	Bot_Event_RemoveWeapon(client->ps.clientNum, Bot_WeaponGameToBot(w));
+#else
+	(void)client;
+#endif
+}
+
 /*
  * Called by SetWolfSpawnWeapons after it cleared all weapons and gave
  * the knife. Gives the war weapon (current weapon) and the kept class
@@ -480,11 +587,18 @@ static qboolean vg_FM_WarKeepsItem(weapon_t w)
  *
  * Classes stay selectable as usual: the class still decides the tools
  * (pliers, syringe, ...), health, charge bars and skills; only the
- * firearm is replaced. Panzer for a non-soldier works because the
- * panzer's charge-bar check in pmove keys off the weapon (soldier charge
- * time, g_soldierChargeTime), not off the class; it shares that bar
- * (classWeaponTime) with the class tools, so e.g. a medic firing the
- * panzer has to wait for the bar before the next med pack.
+ * firearm is replaced. Any class can carry any weapon in ETLegacy: the
+ * player animations are per weapon type in the shared animation script
+ * (not per class), and the charge-bar checks in pmove key off the
+ * weapon's skill (panzer = soldier charge time, smoke = covert ops,
+ * ...), not off the class. A medic firing the panzer therefore shares
+ * his class bar (classWeaponTime) with his med packs.
+ *
+ * The three exceptions that ARE class checks in the stock code and that
+ * the war modes need are hooked separately: binocular artillery
+ * (vg_FunWeaponWar_AnyArtillery), the poison syringe for non-medics
+ * (g_vg_fun_d.c reads vg_FunWeaponWar_Mode) and the pliers damage
+ * (vg_FunWeaponWar_Pliers).
  *
  * Bots: AddWeaponToPlayer sends the Omni-bot "weapon added" event for
  * the war weapon; Bot_Event_ResetWeapons already ran at the start of
@@ -492,12 +606,13 @@ static qboolean vg_FM_WarKeepsItem(weapon_t w)
  */
 qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 {
-	team_t           team = client->sess.sessionTeam;
-	bg_playerclass_t *classInfo;
-	weapon_t         w;
-	int              i, ammo, clip;
+	team_t             team = client->sess.sessionTeam;
+	const vg_ww_mode_t *m   = vg_WW_Mode(s_fm.weaponWar);
+	bg_playerclass_t   *classInfo;
+	weapon_t           w;
+	int                i, ammo, clip;
 
-	if (s_fm.weaponWar == VG_WW_NONE || (team != TEAM_AXIS && team != TEAM_ALLIES))
+	if (!m || (team != TEAM_AXIS && team != TEAM_ALLIES))
 	{
 		return qfalse;
 	}
@@ -506,7 +621,27 @@ qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 	if (w != WP_NONE)
 	{
 		vg_FM_StartingAmmo(w, team, &ammo, &clip);
-		AddWeaponToPlayer(client, w, ammo, clip, qtrue);
+
+		if (m->flags & VG_WWF_ALT_ONLY)
+		{
+			/* Rifle-grenade war: the launcher only works on its rifle
+			 * (weapAlts = Kar98 / Carbine), exactly like the stock
+			 * engineer loadout. The rifle comes WITHOUT bullets: "rifle
+			 * grenades only". When the last grenade is fired, stock
+			 * pmove switches to the (empty) rifle; the refill puts a
+			 * grenade back and weapalt switches to the launcher again. */
+			weapon_t base = GetWeaponTableData(w)->weapAlts;
+
+			if (base != WP_NONE)
+			{
+				AddWeaponToPlayer(client, base, 0, 0, qfalse);
+			}
+			AddWeaponToPlayer(client, w, ammo, clip, qtrue);
+		}
+		else
+		{
+			AddWeaponToPlayer(client, w, ammo, clip, qtrue);
+		}
 
 		/* The rifle war gives the plain rifle: AddWeaponToPlayer also set
 		 * its alternative (the rifle-grenade launcher). Take that bit away
@@ -514,13 +649,18 @@ qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 		 * anyway, and rifle grenades are exactly what "rifle only" is
 		 * meant to exclude. The sniper war keeps its weapAlts (the scope),
 		 * which is the same rifle, not another weapon. */
-		if (s_fm.weaponWar == VG_WW_RIFLE && GetWeaponTableData(w)->weapAlts)
+		if ((m->flags & VG_WWF_NO_ALT) && GetWeaponTableData(w)->weapAlts)
 		{
-			COM_BitClear(client->ps.weapons, GetWeaponTableData(w)->weapAlts);
-#ifdef FEATURE_OMNIBOT
-			Bot_Event_RemoveWeapon(client->ps.clientNum, Bot_WeaponGameToBot(GetWeaponTableData(w)->weapAlts));
-#endif
+			vg_FM_TakeWeapon(client, GetWeaponTableData(w)->weapAlts);
 		}
+	}
+
+	/* Pliers war: the pliers are the melee weapon, the knife the caller
+	 * already gave goes away again. */
+	if (m->flags & VG_WWF_NO_KNIFE)
+	{
+		vg_FM_TakeWeapon(client, WP_KNIFE);
+		vg_FM_TakeWeapon(client, WP_KNIFE_KABAR);
 	}
 
 	/* Class tools, with the same skill gating as the stock loop. */
@@ -529,7 +669,7 @@ qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 	{
 		bg_weaponclass_t *wc = &classInfo->classMiscWeapons[i];
 
-		if (!vg_FM_WarKeepsItem(wc->weapon))
+		if (!vg_FM_WarKeepsItem(wc->weapon, w))
 		{
 			continue;
 		}
@@ -543,11 +683,243 @@ qboolean vg_FunWeaponWar_SpawnWeapons(gclient_t *client)
 	return qtrue;
 }
 
+qboolean vg_FunWeaponWar_AnyArtillery(void)
+{
+	const vg_ww_mode_t *m = vg_WW_Mode(s_fm.weaponWar);
+
+	return (m && (m->flags & VG_WWF_ARTILLERY)) ? qtrue : qfalse;
+}
+
+/*
+ * Pliers war: the pliers hurt. Stock pliers never damage players (the
+ * engineer trace looks for constructibles, dynamite and MG nests), so
+ * this runs first in Weapon_Engineer with a knife-like trace (same
+ * reach CH_KNIFE_DIST, same antilag G_HistoricalTrace, bodies ignored).
+ * Only a living ENEMY in front takes the hit; everything else falls
+ * through to the stock pliers code, so building, defusing and repairing
+ * work as always during a pliers war.
+ *
+ * The pliers "fire" every frame while the button is held (they are a
+ * continuous tool), so the hit has its own rate limit
+ * (vg_fun_weaponwar_pliers_rate ms) — otherwise 20 hits per second
+ * would make them a chainsaw.
+ *
+ * Means of death: MOD_KNIFE (obituary "was stabbed by"): a new MOD_*
+ * would have to be mirrored in every table of meansOfDeath_t (cgame,
+ * Lua, Omni-bot, stats), the same reason the goomba stomp reuses
+ * MOD_CRUSH. vg_fun_weaponwar_damage scales it like any war weapon.
+ */
+qboolean vg_FunWeaponWar_Pliers(gentity_t *ent)
+{
+	static int nextHit[MAX_CLIENTS];
+	trace_t    tr;
+	vec3_t     fwd, rgt, upv, start, end;
+	gentity_t  *traceEnt;
+	int        slot;
+
+	if (s_fm.weaponWar != VG_WW_PLIERS || !ent->client)
+	{
+		return qfalse;
+	}
+	slot = (int)(ent - g_entities);
+	if (slot < 0 || slot >= MAX_CLIENTS)
+	{
+		return qfalse;
+	}
+
+	AngleVectors(ent->client->ps.viewangles, fwd, rgt, upv);
+	CalcMuzzlePoint(ent, WP_KNIFE, fwd, rgt, upv, start);
+	VectorMA(start, CH_KNIFE_DIST, fwd, end);
+
+	G_TempTraceIgnoreBodies();
+	G_HistoricalTrace(ent, &tr, start, NULL, NULL, end, ent->s.number, MASK_SHOT);
+	G_ResetTempTraceIgnoreEnts();
+
+	if (tr.fraction >= 1.0f || tr.entityNum >= MAX_CLIENTS)
+	{
+		return qfalse;
+	}
+	traceEnt = &g_entities[tr.entityNum];
+	if (!traceEnt->client || traceEnt->health <= 0 || traceEnt->client->ps.pm_type != PM_NORMAL
+	    || OnSameTeam(ent, traceEnt))
+	{
+		return qfalse;
+	}
+
+	/* An enemy is in reach: the pliers are busy with him either way
+	 * (no stock action on a player), only the damage waits for the
+	 * rate limit. */
+	if (nextHit[slot] > level.time && nextHit[slot] - level.time <= s_fm.pliersRate)
+	{
+		return qtrue;
+	}
+	nextHit[slot] = level.time + s_fm.pliersRate;
+
+	G_Damage(traceEnt, ent, ent, fwd, tr.endpos, s_fm.pliersDamage, 0, MOD_KNIFE);
+	if (g_developer.integer)
+	{
+		G_Printf("VG_War: pliers hit attacker=%d victim=%d damage=%d health=%d\n",
+		         slot, tr.entityNum, s_fm.pliersDamage, traceEnt->health);
+	}
+	return qtrue;
+}
+
+/*
+ * Smoke war twist: choking smoke. Stock covert-ops smoke only blocks the
+ * view; in a smoke-only war that would be a war nobody can win. So while
+ * the smoke war runs, every smoke cloud hurts ENEMIES of the thrower who
+ * stand inside it (radius = the cloud's current radius, effect1Time, the
+ * same value cgame draws) and can be reached from its centre without a
+ * wall in between: vg_fun_weaponwar_smoke_damage HP once per second
+ * (0 = plain stock smoke). The thrower's team mates and the thrower
+ * himself are never hurt — you can hide in your own smoke.
+ *
+ * Damage goes through G_Damage without a point (like poison): spawn
+ * shield, friendly-fire rules, instagib and headshot-only (no head =
+ * no damage) all apply as for any hit. MOD_SMOKEBOMB is the stock MOD of
+ * the weapon, so kills are credited to the thrower without a new MOD.
+ *
+ * Called from weapon_smokeBombExplode (g_weapon.c) every think while the
+ * cloud exists. The per-cloud tick time lives in a table indexed by the
+ * entity number; a new cloud in a reused slot is recognised by its
+ * different explode time.
+ */
+void vg_FunWeaponWar_SmokeTick(gentity_t *smoke)
+{
+	static int lastTick[MAX_GENTITIES];
+	static int explodeAt[MAX_GENTITIES];
+	gentity_t  *owner;
+	team_t     ownerTeam;
+	int        num, i;
+	float      radius;
+
+	if (s_fm.weaponWar != VG_WW_SMOKE || s_fm.smokeDamage <= 0 || smoke->s.effect1Time <= 0)
+	{
+		return;
+	}
+	num = (int)(smoke - g_entities);
+	if (num < 0 || num >= MAX_GENTITIES)
+	{
+		return;
+	}
+	if (explodeAt[num] != smoke->grenadeExplodeTime)
+	{
+		explodeAt[num] = smoke->grenadeExplodeTime;
+		lastTick[num]  = level.time;   /* first damage one second after the cloud starts */
+		return;
+	}
+	if (level.time - lastTick[num] < 1000)
+	{
+		return;
+	}
+	lastTick[num] = level.time;
+
+	owner = (smoke->r.ownerNum >= 0 && smoke->r.ownerNum < MAX_CLIENTS) ? &g_entities[smoke->r.ownerNum] : NULL;
+	if (!owner || !owner->client)
+	{
+		return;   /* thrower left: the cloud is just smoke now */
+	}
+	ownerTeam = owner->client->sess.sessionTeam;
+	radius    = (float)smoke->s.effect1Time;
+
+	for (i = 0; i < level.maxclients; i++)
+	{
+		gentity_t *e = &g_entities[i];
+		trace_t   tr;
+		vec3_t    from, to;
+
+		if (!e->inuse || !e->client || e->health <= 0 || e->client->ps.pm_type != PM_NORMAL
+		    || e->client->sess.sessionTeam == ownerTeam
+		    || (e->client->sess.sessionTeam != TEAM_AXIS && e->client->sess.sessionTeam != TEAM_ALLIES))
+		{
+			continue;
+		}
+		if (Distance(e->r.currentOrigin, smoke->r.currentOrigin) > radius)
+		{
+			continue;
+		}
+		VectorCopy(smoke->r.currentOrigin, from);
+		from[2] += 16.0f;   /* the canister lies on the floor */
+		VectorCopy(e->r.currentOrigin, to);
+		trap_Trace(&tr, from, NULL, NULL, to, smoke->s.number, MASK_SOLID);
+		if (tr.fraction < 1.0f)
+		{
+			continue;   /* a wall between cloud centre and player */
+		}
+		G_Damage(e, smoke, owner, NULL, NULL, s_fm.smokeDamage, DAMAGE_NO_KNOCKBACK, MOD_SMOKEBOMB);
+		if (g_developer.integer)
+		{
+			G_Printf("VG_War: smoke tick cloud=%d owner=%d victim=%d damage=%d health=%d\n",
+			         num, smoke->r.ownerNum, i, s_fm.smokeDamage, e->health);
+		}
+	}
+}
+
+/*
+ * Faster charge during a weapon war (vg_fun_weaponwar_charge, or the
+ * mode's own default: binoculars 25 %, smoke 50 %). The stock bar is
+ * full when level.time - classWeaponTime >= the class charge time; every
+ * frame this moves classWeaponTime back a little more (bg_vg_funwar.c
+ * vg_WW_ChargeShift), so the bar fills 100/p times as fast. Same
+ * networked-value approach as vg_fun_nocharge: pmove and the HUD read
+ * ps.classWeaponTime as they always do, cgame follows the snapshot.
+ *
+ * Only while the bar is not yet full (measured against the LONGEST
+ * class charge time of the team, because the war weapon's skill decides
+ * which bar applies — smoke uses the covert bar even for a medic):
+ * beyond that the value would just drift into the past for no effect.
+ * Paused matches stop the bar as in the stock game.
+ */
+void vg_FunWeaponWar_Frame(void)
+{
+	static int carry[MAX_CLIENTS];
+	int        percent, i;
+
+	percent = vg_WW_ChargePercent(s_fm.weaponWar, s_fm.warCharge);
+	if (s_fm.weaponWar == VG_WW_NONE || percent >= 100 || level.match_pause != PAUSE_NONE
+	    || level.frameTime <= 0)
+	{
+		return;
+	}
+
+	for (i = 0; i < level.maxclients; i++)
+	{
+		gentity_t *e = &g_entities[i];
+		gclient_t *cl;
+		int       t, maxCharge, shift;
+
+		if (!e->inuse || !e->client || e->health <= 0)
+		{
+			continue;
+		}
+		cl = e->client;
+		if (cl->sess.sessionTeam != TEAM_AXIS && cl->sess.sessionTeam != TEAM_ALLIES)
+		{
+			continue;
+		}
+		t         = cl->sess.sessionTeam - 1;
+		maxCharge = level.soldierChargeTime[t];
+		maxCharge = MAX(maxCharge, level.medicChargeTime[t]);
+		maxCharge = MAX(maxCharge, level.engineerChargeTime[t]);
+		maxCharge = MAX(maxCharge, level.fieldopsChargeTime[t]);
+		maxCharge = MAX(maxCharge, level.covertopsChargeTime[t]);
+		if (level.time - cl->ps.classWeaponTime >= maxCharge)
+		{
+			carry[i] = 0;
+			continue;
+		}
+		shift                  = vg_WW_ChargeShift(percent, level.frameTime, &carry[i]);
+		cl->ps.classWeaponTime -= shift;
+	}
+}
+
 /**
  * @brief Does this means of death belong to the current war weapon?
  *        Used for the weapon-war damage multiplier. Compares the
- *        weapon shown for the MOD (modTable weaponIcon), so the scoped
- *        and unscoped rifle and both teams' variants all match.
+ *        weapon shown for the MOD (modTable weaponIcon) with both
+ *        teams' war weapon and their alternatives, so the scoped and
+ *        unscoped rifle, the set mortar and both teams' variants all
+ *        match. The few MODs without a matching icon are listed.
  */
 static qboolean vg_FM_IsWarMod(int mod)
 {
@@ -561,18 +933,25 @@ static qboolean vg_FM_IsWarMod(int mod)
 
 	switch (s_fm.weaponWar)
 	{
-	case VG_WW_PANZER:
-		return (w == WP_PANZERFAUST || w == WP_BAZOOKA) ? qtrue : qfalse;
-	case VG_WW_SNIPER:
-		return (w == WP_K43 || w == WP_K43_SCOPE || w == WP_GARAND || w == WP_GARAND_SCOPE) ? qtrue : qfalse;
-	case VG_WW_RIFLE:
-		return (w == WP_KAR98 || w == WP_CARBINE) ? qtrue : qfalse;
+	case VG_WW_NONE:
+		return qfalse;
 	case VG_WW_KNIFE:
 		/* MOD_BACKSTAB has no weapon icon of its own. Thrown knives
 		 * (vg_fun_throwknives) use MOD_KNIFE too and are scaled as well. */
 		return (w == WP_KNIFE || w == WP_KNIFE_KABAR || mod == MOD_BACKSTAB) ? qtrue : qfalse;
+	case VG_WW_PLIERS:
+		/* The pliers hit is credited as MOD_KNIFE (see above). */
+		return (mod == MOD_KNIFE) ? qtrue : qfalse;
+	case VG_WW_BINOCULARS:
+		/* Artillery shells: their MOD shows no binoculars icon. */
+		return (mod == MOD_ARTY) ? qtrue : qfalse;
+	case VG_WW_SMOKE:
+		return (mod == MOD_SMOKEBOMB) ? qtrue : qfalse;
+	case VG_WW_POISON:
+		/* Poison ticks are MOD_SYRINGE (g_vg_fun_poison.c). */
+		return (mod == MOD_SYRINGE) ? qtrue : qfalse;
 	default:
-		return qfalse;
+		return vg_FM_IsWarWeapon(w);
 	}
 }
 
@@ -761,6 +1140,63 @@ static void vg_FM_AddClips(gentity_t *ent)
 	}
 }
 
+/**
+ * @brief Weapon-war refill: one unit of the war weapon.
+ *
+ * Firearms and launchers get one clip (maxClip, capped by Add_Ammo at
+ * the class/skill maximum, like the general refill). Modes with
+ * VG_WWF_TOPUP (grenades, rifle grenades, syringes) get ONE grenade /
+ * syringe per tick, up to the war cap = the war's starting amount. That
+ * cap deliberately ignores the class maximum (BG_MaxAmmoForWeapon gives
+ * a medic one grenade, a soldier four): in a grenade war every class
+ * fights with the same four. The unit goes into the reserve and
+ * Fill_Clip moves it into the "clip" where pmove takes it from, which
+ * is what Add_Ammo does for grenades as well; for grenades the weapon
+ * bit comes back too (pmove removes the weapon with the last grenade).
+ * Tools without ammo (pliers, binoculars, smoke = charge bar) get
+ * nothing: the bar is their limit.
+ */
+static void vg_FM_AddWarAmmo(gentity_t *ent)
+{
+	gclient_t          *cl = ent->client;
+	const vg_ww_mode_t *m  = vg_WW_Mode(s_fm.weaponWar);
+	weapon_t           w   = vg_FM_WarWeapon(s_fm.weaponWar, cl->sess.sessionTeam);
+	int                ammo, clip, ammoIdx, clipIdx;
+
+	if (!m || w == WP_NONE || !GetWeaponTableData(w)->useAmmo)
+	{
+		return;
+	}
+	ammoIdx = GetWeaponTableData(w)->ammoIndex;
+	clipIdx = GetWeaponTableData(w)->clipIndex;
+
+	if (m->flags & VG_WWF_TOPUP)
+	{
+		vg_FM_StartingAmmo(w, cl->sess.sessionTeam, &ammo, &clip);
+		if (cl->ps.ammo[ammoIdx] + cl->ps.ammoclip[clipIdx] >= ammo + clip)
+		{
+			return;
+		}
+		cl->ps.ammo[ammoIdx]++;
+		if (GetWeaponTableData(w)->type & WEAPON_TYPE_GRENADE)
+		{
+			COM_BitSet(cl->ps.weapons, w);
+		}
+		/* Rifle grenades and grenades fire from the "clip" slot. */
+		Fill_Clip(&cl->ps, w);
+	}
+	else
+	{
+		Add_Ammo(ent, w, GetWeaponTableData(w)->maxClip > 0 ? GetWeaponTableData(w)->maxClip : 1, qfalse);
+	}
+
+	if (g_developer.integer)
+	{
+		G_Printf("VG_Regen: war ammo client=%d weapon=%d reserve=%d clip=%d\n",
+		         (int)(ent - g_entities), (int)w, cl->ps.ammo[ammoIdx], cl->ps.ammoclip[clipIdx]);
+	}
+}
+
 /*
  * Health: +vg_fun_regen_health HP per second up to the maximum, once the
  * player has taken no damage for vg_fun_regen_health_delay seconds
@@ -784,6 +1220,26 @@ void vg_FunMods_ClientThink(gentity_t *ent)
 	    || client->sess.sessionTeam == TEAM_SPECTATOR)
 	{
 		return;
+	}
+
+	/* Rifle-grenade war: the rifle under the launcher stays EMPTY.
+	 * vg_FunWeaponWar_SpawnWeapons gives it without bullets, but ammo
+	 * packs (Add_Ammo fills every weapon the player holds) and ammo
+	 * cabinets would load it, and the rig soak showed bots happily
+	 * shooting Kar98/Carbine bullets in a "rifle grenades only" war.
+	 * Zeroing it here (every think, before pmove reads it) is cheaper
+	 * and safer than hooking every ammo source. */
+	if (s_fm.weaponWar != VG_WW_NONE && vg_WW_Mode(s_fm.weaponWar)
+	    && (vg_WW_Mode(s_fm.weaponWar)->flags & VG_WWF_ALT_ONLY))
+	{
+		weapon_t lw = vg_FM_WarWeapon(s_fm.weaponWar, client->sess.sessionTeam);
+		weapon_t base = (lw != WP_NONE) ? GetWeaponTableData(lw)->weapAlts : WP_NONE;
+
+		if (base != WP_NONE && COM_BitCheck(client->ps.weapons, base))
+		{
+			client->ps.ammo[GetWeaponTableData(base)->ammoIndex]     = 0;
+			client->ps.ammoclip[GetWeaponTableData(base)->clipIndex] = 0;
+		}
 	}
 
 	if (s_fm.regenHealth > 0)
@@ -822,7 +1278,17 @@ void vg_FunMods_ClientThink(gentity_t *ent)
 		}
 		else if (level.time >= client->vgRegenAmmoNext)
 		{
-			vg_FM_AddClips(ent);
+			/* During a war with its own refill: the war weapon (works
+			 * for grenades, rifle grenades and syringes too, which the
+			 * general clip refill skips). Otherwise the general refill. */
+			if (s_fm.weaponWar != VG_WW_NONE && s_fm.warAmmoRegen > 0)
+			{
+				vg_FM_AddWarAmmo(ent);
+			}
+			else
+			{
+				vg_FM_AddClips(ent);
+			}
 			client->vgRegenAmmoNext = level.time + ammoInterval * 1000;
 		}
 	}
@@ -988,15 +1454,36 @@ void vg_FunDrag_Release(gentity_t *ent)
 static const char *vg_FM_WarName(vg_weaponwar_t mode)
 {
 	/* VG_N_ marks the names for the .pot; the caller sends them with
-	 * vg_TrStr so they are translated as well (docs/I18N.md). */
-	switch (mode)
+	 * vg_TrStr so they are translated as well (docs/I18N.md). They are
+	 * spelled exactly like the mode words of the table in
+	 * bg_vg_funwar.c, in vg_weaponwar_t order (index = mode). The table
+	 * there is the source of truth for parsing; this list only exists
+	 * because xgettext needs the literals. The size check below breaks
+	 * the build when a mode is added there but not here. */
+	static const char *names[VG_WW_COUNT] =
 	{
-	case VG_WW_PANZER: return VG_N_("panzer");
-	case VG_WW_SNIPER: return VG_N_("sniper");
-	case VG_WW_RIFLE:  return VG_N_("rifle");
-	case VG_WW_KNIFE:  return VG_N_("knife");
-	default:           return VG_N_("off");
-	}
+		VG_N_("off"),
+		VG_N_("panzer"),
+		VG_N_("sniper"),
+		VG_N_("rifle"),
+		VG_N_("knife"),
+		VG_N_("grenade"),
+		VG_N_("riflenade"),
+		VG_N_("flamethrower"),
+		VG_N_("poison"),
+		VG_N_("smoke"),
+		VG_N_("binoculars"),
+		VG_N_("pliers"),
+		VG_N_("mortar"),
+		VG_N_("smg"),
+		VG_N_("mg"),
+		VG_N_("pistol"),
+		VG_N_("venom")
+	};
+	typedef char vg_fm_warname_size_check[(sizeof(names) / sizeof(names[0]) == VG_WW_COUNT) ? 1 : -1];
+
+	(void)sizeof(vg_fm_warname_size_check);
+	return (mode > VG_WW_NONE && mode < VG_WW_COUNT) ? names[mode] : names[0];
 }
 
 /**
@@ -1041,6 +1528,9 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	{
 		VG_FM_ADD(vg_Tr("weapon war: %s", vg_TrStr(vg_FM_WarName(s_fm.weaponWar))));
 	}
+	/* v0.14.0: vg_fun_venom (adds ", " itself; nothing when off or not
+	 * available). */
+	vg_FunVenom_AddInfo(buf, size);
 	if (s_fm.headshotOnly)
 	{
 		VG_FM_ADD(vg_Tr("headshots only"));
@@ -1076,6 +1566,28 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	if (s_fm.dragBodies)
 	{
 		VG_FM_ADD(vg_Tr("medics drag bodies"));
+	}
+	/* v0.14.0 cameras (g_vg_fun_cams.c / cgame cg_vg_funcams.c): read
+	 * here directly (rare: info lines only), cup-locked like the rest. */
+	{
+		int mc = vg_Fun_GetInt("vg_fun_missilecam", 0);
+
+		if ((mc & (VG_CAM_ROCKET | VG_CAM_MORTAR)) == (VG_CAM_ROCKET | VG_CAM_MORTAR))
+		{
+			VG_FM_ADD(vg_Tr("rocket and mortar cam"));
+		}
+		else if (mc & VG_CAM_ROCKET)
+		{
+			VG_FM_ADD(vg_Tr("rocket cam"));
+		}
+		else if (mc & VG_CAM_MORTAR)
+		{
+			VG_FM_ADD(vg_Tr("mortar cam"));
+		}
+		if (vg_Fun_GetInt("vg_fun_killercam", 0))
+		{
+			VG_FM_ADD(vg_Tr("killer cam"));
+		}
 	}
 	/* Fun group D: play dead, poison, dog tags, hurt speed (g_vg_fun_d.c). */
 	vg_FunD_AddInfo(buf, size);

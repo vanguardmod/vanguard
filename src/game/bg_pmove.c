@@ -51,6 +51,12 @@
 #include "bg_local.h"
 /* VanguardMod v0.14.0: spin rules and settings of the fun-mode Venom. */
 #include "bg_vg_venom.h"
+#ifndef CGAMEDLL
+/* qagame only (g_vg_fun_venom.c): fun mode + assets present. cgame has
+ * no such check; it reads the result through CS_VG_FUN. */
+qboolean vg_FunVenom_Allowed(void);
+#endif
+#include "bg_vg_funwar.h"   /* VanguardMod: weapon-war mode table (shared with qagame) */
 
 typedef enum
 {
@@ -173,32 +179,59 @@ static qboolean vg_pm_fun_on(const char *name)
 }
 
 /**
- * @brief vg_pm_weaponwar_on
+ * @brief vg_pm_weaponwar_mode
  *
- * VanguardMod fun-mode pack: is a weapon war running (vg_fun_weaponwar
- * one of panzer/sniper/rifle/knife)? Must accept exactly the values
- * qagame's vg_FM_ParseWeaponWar (g_vg_funmods.c) accepts, otherwise a
- * typo would make cgame predict a weapon-war reload the server does not
- * apply. cgame reads the raw value from CS_VG_FUN.
+ * VanguardMod fun-mode pack: which weapon war runs (vg_fun_weaponwar),
+ * VG_WW_NONE for none. Parsed with the same table qagame uses
+ * (bg_vg_funwar.c vg_WW_Parse), so both sides accept exactly the same
+ * words — before v0.14.0 this was a second hand-written list that had
+ * to be kept in sync with g_vg_funmods.c; a typo there made cgame
+ * predict a war the server did not run. cgame reads the raw value from
+ * CS_VG_FUN.
  */
-static qboolean vg_pm_weaponwar_on(void)
+static vg_weaponwar_t vg_pm_weaponwar_mode(void)
 {
 	char buf[64];
 
 	if (!vg_pm_cvar_int("vg_fun", 0))
 	{
-		return qfalse;
+		return VG_WW_NONE;
 	}
 #ifdef CGAMEDLL
 	Q_strncpyz(buf, Info_ValueForKey(CG_ConfigString(CS_VG_FUN), "vg_fun_weaponwar"), sizeof(buf));
 #else
 	/* Effective value incl. map settings, see the declaration above. */
 	vg_Fun_EffectiveString("vg_fun_weaponwar", buf, sizeof(buf));
+	/* v0.14.0: a Venom war without the Venom's assets runs as no war in
+	 * qagame (g_vg_funmods.c vg_FM_ParseWeaponWar); cgame gets "off" in
+	 * CS_VG_FUN for that case (vg_FunVenom_AppendConfigstring), so both
+	 * sides agree on the war reload multiplier. */
+	{
+		vg_weaponwar_t vgMode = vg_WW_Parse(buf, NULL);
+
+		return (vgMode == VG_WW_VENOM && !vg_FunVenom_Allowed()) ? VG_WW_NONE : vgMode;
+	}
 #endif
-	/* "off"/"none" (accepted silently by qagame's parser too) and every
-	 * other word fall through to qfalse, as before. */
-	return (!Q_stricmp(buf, "panzer") || !Q_stricmp(buf, "sniper")
-	        || !Q_stricmp(buf, "rifle") || !Q_stricmp(buf, "knife")) ? qtrue : qfalse;
+	/* "off"/"none" and unknown words are VG_WW_NONE, as in qagame. */
+	return vg_WW_Parse(buf, NULL);
+}
+
+/**
+ * @brief Is a weapon war running? (see vg_pm_weaponwar_mode)
+ */
+static qboolean vg_pm_weaponwar_on(void)
+{
+	return vg_pm_weaponwar_mode() != VG_WW_NONE ? qtrue : qfalse;
+}
+
+/**
+ * @brief Does the running war have this table flag (VG_WWF_*)?
+ */
+static qboolean vg_pm_weaponwar_flag(int flag)
+{
+	const vg_ww_mode_t *m = vg_WW_Mode(vg_pm_weaponwar_mode());
+
+	return (m && (m->flags & flag)) ? qtrue : qfalse;
 }
 
 /**
@@ -3665,7 +3698,7 @@ static void PM_SwitchIfEmpty(void)
 	 * while it still has rockets; the charge bar still limits the fire
 	 * rate. Both sides see vg_fun_weaponwar (CS_VG_FUN), so prediction
 	 * agrees. Never true in cup mode. */
-	if ((GetWeaponTableData(pm->ps->weapon)->type & WEAPON_TYPE_PANZER) && vg_pm_weaponwar_on()
+	if ((GetWeaponTableData(pm->ps->weapon)->type & (WEAPON_TYPE_PANZER | WEAPON_TYPE_MORTAR)) && vg_pm_weaponwar_flag(VG_WWF_KEEP_EMPTY)
 	    && (pm->ps->ammoclip[GetWeaponTableData(pm->ps->weapon)->clipIndex] || pm->ps->ammo[GetWeaponTableData(pm->ps->weapon)->ammoIndex]))
 	{
 		return;
@@ -4415,7 +4448,12 @@ static void PM_Weapon(void)
 	// PC_FIELDOPS needs to zoom to call artillery
 	if ((pm->ps->eFlags & EF_ZOOMING) || pm->ps->weapon == WP_BINOCULARS)
 	{
-		if (pm->ps->stats[STAT_PLAYER_CLASS] == PC_FIELDOPS)
+		/* VanguardMod fun mode: in the binocular weapon war every class
+		 * calls artillery (VG_WWF_ARTILLERY; qagame checks the same in
+		 * FireWeapon / Weapon_Artillery). Both sides read the war from
+		 * CS_VG_FUN / the cvar, so prediction agrees; never in cup mode. */
+		if (pm->ps->stats[STAT_PLAYER_CLASS] == PC_FIELDOPS
+		    || ((pm->ps->stats[STAT_KEYS] & (1 << INV_BINOCS)) && vg_pm_weaponwar_flag(VG_WWF_ARTILLERY)))
 		{
 			pm->ps->weaponTime += 500;
 			PM_AddEventExt(EV_FIRE_WEAPON, 1);

@@ -91,6 +91,15 @@ static const char *const s_whitelist[] =
 	"vg_fun_weaponwar_ammo_regen",
 	"vg_fun_weaponwar_damage",
 	"vg_fun_weaponwar_reload",
+	"vg_fun_weaponwar_charge",
+	"vg_fun_weaponwar_pliers_damage",
+	"vg_fun_weaponwar_pliers_rate",
+	"vg_fun_weaponwar_smoke_damage",
+	/* Cameras (v0.14.0): a map may switch them on/off for itself
+	 * (e.g. a mortar-only map with the mortar cam). */
+	"vg_fun_missilecam",
+	"vg_fun_killercam",
+	"vg_fun_killercam_time",
 	"vg_fun_headshotonly",
 	"vg_fun_instagib",
 	"vg_fun_infinitesprint",

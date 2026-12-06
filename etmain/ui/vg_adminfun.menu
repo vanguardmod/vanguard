@@ -25,6 +25,21 @@
 // (vg_fun_tyranny_all 1, cvar ui_vg_admfunall); when the server turns
 // it off, the UI also clears the box (ui_vg_adm_funall).
 //
+// v0.14.0: WEAPON WAR and INSANITY rows below the eight commands, one
+// button per war mode (!war <mode>) and per !insanity switch (a click
+// toggles it: !insanity <name> 1 or 0). Their state comes from the
+// server's vgadm_war line (sent with vgadm_fun, src/game/g_vg_admin.c),
+// which cgame range-checks and hands over as vgadm_ui_war:
+//   ui_vg_admw_live     1 = !war usable (vg_fun 1 + permission "war")
+//   ui_vg_admi_live     1 = !insanity usable (vg_fun 1 + "insanity")
+//   ui_vg_admw_cur      the running war mode (word, "off" = none)
+//   ui_vg_admi_<name>   1 = that switch is on
+// The running mode and every switch that is on get a green frame
+// (the "vgsbon" twin of VGSTATEBTN, drawn over the button). These
+// commands need no vg_fun_tyranny and no target: they change server
+// settings like rcon. After a click the panel asks for the state again,
+// so the frames follow.
+//
 // Labels: English here, German from assets/locale/de.po (cl_lang); see
 // the top of ui/vg_admin.menu for the upstream-msgid rule.
 #include "ui/menudef.h"
@@ -78,6 +93,65 @@
 		hideCvar	{ "1" } \
 		tooltip		_("Not available: fun commands are off on this server, or not allowed at your admin level") \
 		action		{ uiScript vgAdmin fundenied } \
+	}
+
+// v0.14.0 rows: WEAPON WAR (9 per row, 17 buttons incl. VENOM and OFF)
+// and INSANITY (7 per row, 13 buttons incl. VENOM), below the hint of
+// the fun commands. The Venom made the rows one button wider instead of
+// adding a third row, so the LAST RESULTS list keeps its height.
+// WAR_COL / INS_COL keep every button inside FULL_W (9*62+8*4 = 590,
+// 7*81+6*4 = 591, both <= 596), so nothing leaves the menuDef rect
+// (clicks outside it are dropped).
+#define WAR_W			62
+#define WAR_COL(n)		(FUN_X + (n) * (WAR_W + 4))
+#define WAR_Y			146
+#define INS_W			81
+#define INS_COL(n)		(FUN_X + (n) * (INS_W + 4))
+#define INS_Y			198
+
+// A war/insanity button: live button while VGSB_LIVE is 1, else a grey
+// twin (same idea as VGFUNBTN) whose click says why (uiScript vgAdmin
+// wardenied). VGSB_STATE / VGSB_VALUE: the cvar and value that mean
+// "this one is running / on" - then the "vgsbon" item frames it in
+// green. It is a decoration drawn after the button, so it never takes
+// the mouse; its fill is translucent so the label stays readable.
+#define VGSTATEBTN(VGSB_X, VGSB_Y, VGSB_W, VGSB_TEXT, VGSB_ACTION, VGSB_LIVE, VGSB_STATE, VGSB_VALUE, VGSB_TIP) \
+	BUTTONEXT( VGSB_X, VGSB_Y, VGSB_W, BTN_H, VGSB_TEXT, .2, 11, VGSB_ACTION, tooltip VGSB_TIP cvarTest VGSB_LIVE showCvar { "1" } ) \
+	itemDef { \
+		name		"vgsboff" ## VGSB_TEXT \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGSB_X) $evalfloat(VGSB_Y) $evalfloat(VGSB_W) BTN_H \
+		type		ITEM_TYPE_BUTTON \
+		text		VGSB_TEXT \
+		textfont	UI_FONT_COURBD_30 \
+		textscale	.2 \
+		textalign	ITEM_ALIGN_CENTER \
+		textalignx	$evalfloat(0.5 * (VGSB_W)) \
+		textaligny	11 \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.03 .03 .03 .3 \
+		forecolor	.32 .32 .32 1 \
+		border		WINDOW_BORDER_FULL \
+		bordercolor	.15 .15 .15 .5 \
+		visible		1 \
+		cvarTest	VGSB_LIVE \
+		hideCvar	{ "1" } \
+		tooltip		_("Not available: needs vg_fun 1 on this server and the permission at your admin level") \
+		action		{ uiScript vgAdmin wardenied } \
+	} \
+	itemDef { \
+		name		"vgsbon" ## VGSB_TEXT \
+		group		GROUP_NAME \
+		rect		$evalfloat(VGSB_X) $evalfloat(VGSB_Y) $evalfloat(VGSB_W) BTN_H \
+		style		WINDOW_STYLE_FILLED \
+		backcolor	.1 .6 .1 .25 \
+		border		WINDOW_BORDER_FULL \
+		bordersize	1 \
+		bordercolor	.2 .9 .2 1 \
+		visible		1 \
+		cvarTest	VGSB_STATE \
+		showCvar	{ VGSB_VALUE } \
+		decoration \
 	}
 
 menuDef {
@@ -165,12 +239,50 @@ menuDef {
 // Hint //
 	LABEL( FUN_X, FUN_Y+2*BTN_STEP+4, FULL_W, 20, _("Every use is announced to all players and written to the admin log. Players with a level as high as yours or higher are never affected."), .16, ITEM_ALIGN_LEFT, 0, 8 )
 
+// Weapon war (v0.14.0): one button per mode, the running one framed //
+	LABEL( FUN_X, WAR_Y-12, FULL_W, 10, _("WEAPON WAR (from the next spawn)"), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	VGSTATEBTN( WAR_COL(0), WAR_Y+0*BTN_STEP, WAR_W, _("PANZER"), uiScript vgAdmin war panzer, "ui_vg_admw_live", "ui_vg_admw_cur", "panzer", _("!war panzer") )
+	VGSTATEBTN( WAR_COL(1), WAR_Y+0*BTN_STEP, WAR_W, _("SNIPER"), uiScript vgAdmin war sniper, "ui_vg_admw_live", "ui_vg_admw_cur", "sniper", _("!war sniper") )
+	VGSTATEBTN( WAR_COL(2), WAR_Y+0*BTN_STEP, WAR_W, _("RIFLE"), uiScript vgAdmin war rifle, "ui_vg_admw_live", "ui_vg_admw_cur", "rifle", _("!war rifle") )
+	VGSTATEBTN( WAR_COL(3), WAR_Y+0*BTN_STEP, WAR_W, _("KNIFE"), uiScript vgAdmin war knife, "ui_vg_admw_live", "ui_vg_admw_cur", "knife", _("!war knife") )
+	VGSTATEBTN( WAR_COL(4), WAR_Y+0*BTN_STEP, WAR_W, _("GRENADE"), uiScript vgAdmin war grenade, "ui_vg_admw_live", "ui_vg_admw_cur", "grenade", _("!war grenade") )
+	VGSTATEBTN( WAR_COL(5), WAR_Y+0*BTN_STEP, WAR_W, _("R-NADE"), uiScript vgAdmin war riflenade, "ui_vg_admw_live", "ui_vg_admw_cur", "riflenade", _("!war riflenade") )
+	VGSTATEBTN( WAR_COL(6), WAR_Y+0*BTN_STEP, WAR_W, _("FLAMER"), uiScript vgAdmin war flamethrower, "ui_vg_admw_live", "ui_vg_admw_cur", "flamethrower", _("!war flamethrower") )
+	VGSTATEBTN( WAR_COL(7), WAR_Y+0*BTN_STEP, WAR_W, _("POISON"), uiScript vgAdmin war poison, "ui_vg_admw_live", "ui_vg_admw_cur", "poison", _("!war poison") )
+	VGSTATEBTN( WAR_COL(8), WAR_Y+0*BTN_STEP, WAR_W, _("SMOKE"), uiScript vgAdmin war smoke, "ui_vg_admw_live", "ui_vg_admw_cur", "smoke", _("!war smoke") )
+	VGSTATEBTN( WAR_COL(0), WAR_Y+1*BTN_STEP, WAR_W, _("BINOCS"), uiScript vgAdmin war binoculars, "ui_vg_admw_live", "ui_vg_admw_cur", "binoculars", _("!war binoculars") )
+	VGSTATEBTN( WAR_COL(1), WAR_Y+1*BTN_STEP, WAR_W, _("PLIERS"), uiScript vgAdmin war pliers, "ui_vg_admw_live", "ui_vg_admw_cur", "pliers", _("!war pliers") )
+	VGSTATEBTN( WAR_COL(2), WAR_Y+1*BTN_STEP, WAR_W, _("MORTAR"), uiScript vgAdmin war mortar, "ui_vg_admw_live", "ui_vg_admw_cur", "mortar", _("!war mortar") )
+	VGSTATEBTN( WAR_COL(3), WAR_Y+1*BTN_STEP, WAR_W, _("SMG"), uiScript vgAdmin war smg, "ui_vg_admw_live", "ui_vg_admw_cur", "smg", _("!war smg") )
+	VGSTATEBTN( WAR_COL(4), WAR_Y+1*BTN_STEP, WAR_W, _("MG"), uiScript vgAdmin war mg, "ui_vg_admw_live", "ui_vg_admw_cur", "mg", _("!war mg") )
+	VGSTATEBTN( WAR_COL(5), WAR_Y+1*BTN_STEP, WAR_W, _("PISTOL"), uiScript vgAdmin war pistol, "ui_vg_admw_live", "ui_vg_admw_cur", "pistol", _("!war pistol") )
+	VGSTATEBTN( WAR_COL(6), WAR_Y+1*BTN_STEP, WAR_W, _("VENOM"), uiScript vgAdmin war venom, "ui_vg_admw_live", "ui_vg_admw_cur", "venom", _("!war venom: the Venom rotary gun (only with its assets installed)") )
+	VGSTATEBTN( WAR_COL(7), WAR_Y+1*BTN_STEP, WAR_W, _("OFF"), uiScript vgAdmin war off, "ui_vg_admw_live", "ui_vg_admw_cur", "off", _("!war off: end the weapon war") )
+
+// Insanity switches (v0.14.0): a click toggles, the ones that are on are framed //
+	LABEL( FUN_X, INS_Y-12, FULL_W, 10, _("INSANITY (click to switch on/off)"), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	VGSTATEBTN( INS_COL(0), INS_Y+0*BTN_STEP, INS_W, _("INSTANT SPAWN"), uiScript vgAdmin ins instantspawn, "ui_vg_admi_live", "ui_vg_admi_instantspawn", "1", _("!insanity instantspawn: respawn at once") )
+	VGSTATEBTN( INS_COL(1), INS_Y+0*BTN_STEP, INS_W, _("AMMO"), uiScript vgAdmin ins ammo, "ui_vg_admi_live", "ui_vg_admi_ammo", "1", _("!insanity ammo: unlimited ammo") )
+	VGSTATEBTN( INS_COL(2), INS_Y+0*BTN_STEP, INS_W, _("NO CHARGE"), uiScript vgAdmin ins nocharge, "ui_vg_admi_live", "ui_vg_admi_nocharge", "1", _("!insanity nocharge: no waiting for the charge bar") )
+	VGSTATEBTN( INS_COL(3), INS_Y+0*BTN_STEP, INS_W, _("MORTAR CAM"), uiScript vgAdmin ins mortarcam, "ui_vg_admi_live", "ui_vg_admi_mortarcam", "1", _("!insanity mortarcam: camera follows your mortar shell") )
+	VGSTATEBTN( INS_COL(4), INS_Y+0*BTN_STEP, INS_W, _("ROCKET CAM"), uiScript vgAdmin ins rocketcam, "ui_vg_admi_live", "ui_vg_admi_rocketcam", "1", _("!insanity rocketcam: camera follows your rocket") )
+	VGSTATEBTN( INS_COL(5), INS_Y+0*BTN_STEP, INS_W, _("GUIDED"), uiScript vgAdmin ins guided, "ui_vg_admi_live", "ui_vg_admi_guided", "1", _("!insanity guided: rockets follow the crosshair") )
+	VGSTATEBTN( INS_COL(6), INS_Y+0*BTN_STEP, INS_W, _("HOMING"), uiScript vgAdmin ins homing, "ui_vg_admi_live", "ui_vg_admi_homing", "1", _("!insanity homing: rockets seek enemies") )
+	VGSTATEBTN( INS_COL(0), INS_Y+1*BTN_STEP, INS_W, _("DOG TAGS"), uiScript vgAdmin ins dogtags, "ui_vg_admi_live", "ui_vg_admi_dogtags", "1", _("!insanity dogtags: dead players drop dog tags") )
+	VGSTATEBTN( INS_COL(1), INS_Y+1*BTN_STEP, INS_W, _("POISON NEEDLE"), uiScript vgAdmin ins poison, "ui_vg_admi_live", "ui_vg_admi_poison", "1", _("!insanity poison: syringes poison enemies") )
+	VGSTATEBTN( INS_COL(2), INS_Y+1*BTN_STEP, INS_W, _("KILLER HP"), uiScript vgAdmin ins killerhp, "ui_vg_admi_live", "ui_vg_admi_killerhp", "1", _("!insanity killerhp: you see your killer's health") )
+	VGSTATEBTN( INS_COL(3), INS_Y+1*BTN_STEP, INS_W, _("KICK"), uiScript vgAdmin ins kick, "ui_vg_admi_live", "ui_vg_admi_kick", "1", _("!insanity kick: kick grenades away") )
+	VGSTATEBTN( INS_COL(4), INS_Y+1*BTN_STEP, INS_W, _("KILLER CAM"), uiScript vgAdmin ins killercam, "ui_vg_admi_live", "ui_vg_admi_killercam", "1", _("!insanity killercam: the view follows your killer after death") )
+	VGSTATEBTN( INS_COL(5), INS_Y+1*BTN_STEP, INS_W, _("VENOM"), uiScript vgAdmin ins venom, "ui_vg_admi_live", "ui_vg_admi_venom", "1", _("!insanity venom: the soldier's mobile MG becomes the Venom (only with its assets installed)") )
+
 // Results: the same rows as LAST RESULTS in the admin menu //
-	LABEL( FUN_X, 142, FULL_W, 10, _("LAST RESULTS"), .16, ITEM_ALIGN_LEFT, 0, 8 )
+	LABEL( FUN_X, 240, FULL_W, 10, _("LAST RESULTS"), .16, ITEM_ALIGN_LEFT, 0, 8 )
 	itemDef {
 		name			"vgFunResults"
 		group			GROUP_NAME
-		rect			FUN_X 153 FULL_W 266
+		// v0.14.0: starts lower (war/insanity rows above), ends where it
+		// always did (y 419, above BACK).
+		rect			FUN_X 251 FULL_W 168
 		type			ITEM_TYPE_LISTBOX
 		textfont		UI_FONT_COURBD_21
 		textscale		.14

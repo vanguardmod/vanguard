@@ -242,6 +242,10 @@ static const struct
 	{ "pop",         'O' },
 	{ "burn",        'U' },
 	{ "lol",         'D' },
+	/* v0.14.0: letters still free; X = crossed swords (war),
+	 * N = iNsanity. */
+	{ "war",         'X' },
+	{ "insanity",    'N' },
 	/* v0.14.0 Omni-bot control: 'I' as in "AI players" - the
 	 * upper-case sibling of 'i' (listplayers, the human players), in
 	 * the spirit of b/B, k/K, s/S above. Still free before this. */

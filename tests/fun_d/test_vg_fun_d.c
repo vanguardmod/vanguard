@@ -124,16 +124,25 @@ static void test_playdead(void)
 static void test_tags(void)
 {
 	/* teams as in the game: 1 axis, 2 allies, 3 spectator, 0 free */
-	check(vg_FunDCore_TagOutcome(2, 1, 1) == VG_TAG_CONFIRM, "allied picks axis tag: confirm");
-	check(vg_FunDCore_TagOutcome(1, 2, 0) == VG_TAG_CONFIRM, "axis picks allied tag: confirm (deny off)");
-	check(vg_FunDCore_TagOutcome(1, 1, 1) == VG_TAG_DENY, "team mate: deny");
-	check(vg_FunDCore_TagOutcome(1, 1, 0) == VG_TAG_IGNORE, "team mate, deny off: ignore");
+	check(vg_FunDCore_TagOutcome(2, 1, 0, 1) == VG_TAG_CONFIRM, "allied picks axis tag: confirm");
+	check(vg_FunDCore_TagOutcome(1, 2, 0, 0) == VG_TAG_CONFIRM, "axis picks allied tag: confirm (deny off)");
+	check(vg_FunDCore_TagOutcome(1, 1, 0, 1) == VG_TAG_DENY, "team mate: deny");
+	check(vg_FunDCore_TagOutcome(1, 1, 0, 0) == VG_TAG_IGNORE, "team mate, deny off: ignore");
 	/* v0.13.0 decision: the victim himself counts like a team mate (his
 	 * team equals the tag team), so he denies his own tag after respawn. */
-	check(vg_FunDCore_TagOutcome(2, 2, 1) == VG_TAG_DENY, "victim himself (same team): deny");
-	check(vg_FunDCore_TagOutcome(0, 1, 1) == VG_TAG_IGNORE, "no team: ignore");
-	check(vg_FunDCore_TagOutcome(1, 0, 1) == VG_TAG_IGNORE, "tag without team: ignore");
-	check(vg_FunDCore_TagOutcome(-1, 2, 1) == VG_TAG_IGNORE, "negative team: ignore");
+	check(vg_FunDCore_TagOutcome(2, 2, 1, 1) == VG_TAG_DENY, "victim himself (same team): deny");
+	/* Bug fix (v0.13.x): the victim switched team after his death (a bot
+	 * rebalanced to the other side, or /team). The identity is checked
+	 * before the team, so his own tag is still a deny, never a confirm. */
+	check(vg_FunDCore_TagOutcome(1, 2, 1, 1) == VG_TAG_DENY, "own tag after team switch: deny");
+	check(vg_FunDCore_TagOutcome(2, 1, 1, 1) == VG_TAG_DENY, "own tag after team switch (other way): deny");
+	/* ... and with deny off he just walks over it like any team mate. */
+	check(vg_FunDCore_TagOutcome(1, 2, 1, 0) == VG_TAG_IGNORE, "own tag after team switch, deny off: ignore");
+	/* Identity does not override "no team" (spectators never pick up). */
+	check(vg_FunDCore_TagOutcome(0, 2, 1, 1) == VG_TAG_IGNORE, "own tag, collector without team: ignore");
+	check(vg_FunDCore_TagOutcome(0, 1, 0, 1) == VG_TAG_IGNORE, "no team: ignore");
+	check(vg_FunDCore_TagOutcome(1, 0, 0, 1) == VG_TAG_IGNORE, "tag without team: ignore");
+	check(vg_FunDCore_TagOutcome(-1, 2, 0, 1) == VG_TAG_IGNORE, "negative team: ignore");
 }
 
 static void test_rank(void)

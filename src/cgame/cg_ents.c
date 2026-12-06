@@ -34,6 +34,7 @@
  */
 
 #include "cg_local.h"
+#include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
 #include "../game/bg_ebs.h"
 
 /**
@@ -1515,7 +1516,11 @@ static void CG_Missile(centity_t *cent)
 		}
 	}
 
-	if ((cgs.sv_cheats || cg.demoPlayback) && cent->currentState.clientNum == cg.predictedPlayerState.clientNum)
+	/* VanguardMod fun mode: besides sv_cheats / demos, the stock missile
+	 * camera also follows the own rocket / mortar shell when the server
+	 * allows it (vg_fun_missilecam) and the player wants it
+	 * (cg_vgMissileCam), see cg_vg_funcams.c. Never in cup mode. */
+	if ((cgs.sv_cheats || cg.demoPlayback || CG_VG_MissileCamFor(cent)) && cent->currentState.clientNum == cg.predictedPlayerState.clientNum)
 	{
 		if (cent->currentState.pos.trType != TR_STATIONARY)
 		{

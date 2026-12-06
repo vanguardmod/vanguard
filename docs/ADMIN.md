@@ -135,6 +135,9 @@ to letter strings (key `letters`, see below).
 | `pop` | `O` | `!pop` (v0.13.0, fun mode only) |
 | `burn` | `U` | `!burn` (v0.13.0, fun mode only) |
 | `lol` | `D` | `!lol` (v0.13.0, fun mode only) |
+| `war` | `X` | `!war` (v0.14.0, fun mode only, see [Weapon wars and insanity switches](#weapon-wars-and-insanity-switches-v0140)) |
+| `insanity` | `N` | `!insanity` (v0.14.0, fun mode only) |
+
 | `bot` | `I` | `!bot` (v0.14.0, Omni-bot control, see [Bot control](#bot-control-v0140)) |
 | `immune` | `!` | cannot be targeted by anyone but the console |
 
@@ -195,6 +198,9 @@ players can call an admin.
 throw pip pop burn lol`) are granted only by `*` (levels 4 and 5 of the
 default file). Give them to lower levels by name (`flags = ... pip pop`)
 if you want; they also need `vg_fun 1` and `vg_fun_tyranny 1`.
+
+**Upgrading to v0.14.0:** `war` and `insanity` are granted only by `*`
+as well. They need `vg_fun 1`, but not `vg_fun_tyranny`.
 
 **Upgrading to v0.14.0:** `bot` (`!bot`, letter `I`) is granted only by
 `*` as well, so after the update only levels 4 and 5 of the default
@@ -357,6 +363,26 @@ target. Not during the intermission. Targets must be alive on a team
 They work typed (`!slap name`), from the console (`vg_adm slap 3`) and
 from the **FUN panel** of the admin menu (FUN ... button, see
 [FUN panel](#fun-panel-v0130)).
+
+## Weapon wars and insanity switches (v0.14.0)
+
+`!war [mode|off]` sets the weapon war (`vg_fun_weaponwar`, from the
+next spawn) and `!insanity [feature] [0|1]` lists or switches the
+"insanity" fun features (instant spawn, unlimited ammo, unlimited
+charge, rocket/mortar cam, guided/homing rockets, dog tags, poison,
+killer health, kickable dynamite, killer cam). Without arguments both
+show the current state.
+
+- They can only set the cvars of their two tables (the whitelist in
+  `src/game/bg_vg_funwar.c`); a cvar name is never taken from the admin.
+- Gates: the permission (`war` / `insanity`, only `*` by default), fun
+  mode (`vg_fun 1`; on a cup server they refuse with a message), not
+  during the intermission. No `vg_fun_tyranny` and no target: they
+  change server settings like rcon, nobody is hurt.
+- Every change is announced to all players and written to the admin
+  log (`war smoke`, `insanity ammo 1 (vg_fun_infiniteammo 0 -> 3)`).
+- Modes, switch names and what each one sets: `docs/VG_FUN_MODE.md`,
+  section "Weapon wars, cameras, `!war` and `!insanity` (v0.14.0)".
 
 ## Bot control (v0.14.0)
 
@@ -569,6 +595,21 @@ reconnecting. The cvars are `ui_vg_admf_<command>`, `ui_vg_admf_any`,
 box); like every admin menu cvar they only change what is drawn, the
 server checks every command again.
 
+**WEAPON WAR and INSANITY rows (v0.14.0).** Below the eight commands:
+one button per war mode (PANZER ... PISTOL, OFF; sends `!war <mode>`)
+and one per [`!insanity` switch](#weapon-wars-and-insanity-switches-v0140)
+(INSTANT SPAWN ... KILLER CAM; a click toggles it, `!insanity <name>
+on|off`). The running war mode and every switch that is on have a green
+frame. The rows need the permission (`war` / `insanity`) and `vg_fun 1`,
+not `vg_fun_tyranny`; otherwise they are greyed and a click says why.
+The FUN ... button opens the panel if any of its buttons is usable;
+`/vg_adminmenu fun` opens it directly (bindable:
+`bind F10 "vg_adminmenu fun"`). The
+state comes from `vgadm_war` (sent with `vgadm_fun`, and again to the
+admin right after each change, so the frames move at once); cvars
+`ui_vg_admw_live`, `ui_vg_admi_live`, `ui_vg_admw_cur`,
+`ui_vg_admi_<switch>`.
+
 ## Admin panel
 
 Since v0.12.0. Nothing an admin needs should require the console. The
@@ -614,6 +655,9 @@ into qagame and cgame, and into the unit tests).
 |-----------|---------|---------|
 | server → client | `vgadm_perms <level> [command ...]` | the client's level and the admin commands it may use; sent at every `ClientBegin`, after `!setlevel` (to the target) and after `!readconfig` (to everybody); `vgadm_perms 0` with `vg_admin 0`. cgame passes level and validated names on to the UI as `vgadm_ui_perms` (tab completion, button state) |
 | server → client | `vgadm_fun <tyranny> <all>` | v0.13.0, only to admins (level > 0) with a panel client, right after `vgadm_perms`: `tyranny` 1 if the fun commands can run (`vg_fun 1` and `vg_fun_tyranny 1`), `all` 1 if they accept `all` (`vg_fun_tyranny_all 1`); each 0 or 1, anything else counts as 0. cgame passes them on as `vgadm_ui_fun` (FUN panel) |
+| server → client | `vgadm_war <funmode> <mode> <bits>` | v0.14.0, same audience and moment as `vgadm_fun`, and to the admin after each `!war` / `!insanity` change: `funmode` 1 with `vg_fun 1`; `mode` the index of the running war mode in the table of `src/game/bg_vg_funwar.c` (0 = off); `bits` bit *i* = `!insanity` switch *i* (table order) is on. cgame range-checks all three (out of range = 0) and passes them on as `vgadm_ui_war` (FUN panel) |
+| client → server | `vgadm_perms` | ask for `vgadm_perms` (and `vgadm_fun`) again; sent by cgame at start and by the admin menu / FUN panel when they open; one answer per second |
+
 | server → client | `vgadm_bot <on> <bots> <axis> <allies> <humans> <maxclients> <minbots> <maxbots> <difficulty> <moveskill> <balance> <versus> <ratio>` | v0.14.0, only to admins whose level holds `bot`, with a panel client: right after `vgadm_fun`, and again whenever the state changes. `on` 0 = Omni-bot not running, 1 = running but settings not read yet, 2 = all fields valid; `versus` 0 off, 1/2 = bots on Axis/Allies. 13 integers, each range-checked by `vg_AdmProto_ParseBot` (counts 0..64, min/max -1..64, difficulty -1..6, moveskill 0..4); cgame passes them on as `vgadm_ui_bot` (BOTS panel), the UI checks them again |
 | client → server | `vgadm_perms` | ask for `vgadm_perms` (and `vgadm_fun`, `vgadm_bot`) again; sent by cgame at start and by the admin menu / FUN panel when they open; one answer per second |
 | client → server | `vgadm_list` | request the player list (permission `listplayers`, one answer per second) |
