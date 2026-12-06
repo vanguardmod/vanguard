@@ -81,6 +81,17 @@ jobs:
           python3 tests/changelog/test_gen_changelogs.py
           python3 tools/gen_changelogs.py --check
 
+      - name: Vendored SQLite + Lua match the upstream releases
+        run: |
+          # v0.15.0: qagame/tvgame link vendor/sqlite3 (SQLite 3.54.1)
+          # and vendor/lua (Lua 5.4.9) statically. Downloads the pinned
+          # release archives, checks the published checksums and
+          # compares every vendored file byte for byte, so a local edit
+          # or a half-done update of the vendored code cannot slip in.
+          # Pins and update procedure: header of the script.
+          set -euo pipefail
+          scripts/ci/verify-vendored-libs.sh
+
       - name: Install build deps
         run: |
           sudo apt-get update -qq
@@ -99,8 +110,8 @@ jobs:
           cmake -B build \
             -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF -DFEATURE_OMNIBOT=ON \
             -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+            -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+            -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
             -DINSTALL_EXTRA=OFF
 
       - name: Build

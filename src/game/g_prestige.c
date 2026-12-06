@@ -17,6 +17,13 @@
  * You should have received a copy of the GNU General Public License
  * along with ET: Legacy. If not, see <http://www.gnu.org/licenses/>.
  */
+/*
+ * Modifications for VanguardMod:
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * v0.15.0: GUID check before the quoted SQL (G_DB_GuidUsable).
+ */
 /**
  * @file g_prestige.c
  * @brief Prestige tracking
@@ -158,6 +165,13 @@ void G_GetClientPrestige(gclient_t *cl)
 	// retrieve guid
 	trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
 	guid = Info_ValueForKey(userinfo, "cl_guid");
+	// VANGUARDMOD v0.15.0: refuse GUIDs that cannot be put into the
+	// quoted SQL below (g_guidCheck 0 lets any value through), see
+	// G_DB_GuidUsable in g_db.c.
+	if (!G_DB_GuidUsable(guid))
+	{
+		return;
+	}
 
 	// assign guid
 	pr_data.guid = (const unsigned char *)guid;
@@ -230,6 +244,13 @@ void G_SetClientPrestige(gclient_t *cl, qboolean streakUp)
 	// retrieve guid
 	trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
 	guid = Info_ValueForKey(userinfo, "cl_guid");
+	// VANGUARDMOD v0.15.0: refuse GUIDs that cannot be put into the
+	// quoted SQL below (g_guidCheck 0 lets any value through), see
+	// G_DB_GuidUsable in g_db.c.
+	if (!G_DB_GuidUsable(guid))
+	{
+		return;
+	}
 
 	pr_data.guid = (const unsigned char *)guid;
 

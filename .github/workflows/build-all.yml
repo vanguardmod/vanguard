@@ -191,8 +191,12 @@ jobs:
 
       # Shared flag set — identical to the package job and to the
       # canonical commands in docs/BUILDING.md. Only the mod modules are
-      # built; every engine/optional-library feature is off so no
-      # third-party dev packages are needed on any runner.
+      # built; the engine features are off. Since v0.15.0 qagame carries
+      # SQLite (XP save, prestige, skill rating) and Lua (lua_modules):
+      # BUNDLED_LIBS=ON builds both from vendor/ (pinned upstream
+      # releases, cmake/VanguardBundledLibs.cmake) and links them
+      # statically, so still no third-party dev package is needed on
+      # any runner and server owners install nothing new.
       - name: Configure
         env:
           TAG: ${{ inputs.tag }}
@@ -209,8 +213,8 @@ jobs:
             ${VFLAGS[@]+"${VFLAGS[@]}"} \
             -DBUILD_MOD_PK3=OFF \
             -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+            -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+            -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
             -DINSTALL_EXTRA=OFF
 
       - name: Build
@@ -438,8 +442,8 @@ jobs:
             "-DVANGUARD_EXTRA_MOD_DIRS=${EXTRA}" \
             ${VFLAGS[@]+"${VFLAGS[@]}"} \
             -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+            -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+            -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
             -DINSTALL_EXTRA=OFF
 
       - name: Build linux-x86_64 + generate pk3
