@@ -316,6 +316,18 @@ static void testCams(void)
 	check(vg_CAM_MissileBits(0, 3) == 0, "server off = off (cup)");
 	check(vg_CAM_MissileBits(255, 255) == 3, "unknown bits ignored");
 
+	/* /vg_killercam and /vg_missilecam (v0.15.0 key bindings): a bare
+	 * command toggles off <-> full on; switch words set; junk = -1. */
+	check(vg_CAM_ToggleValue(1, NULL, 1) == 0, "killer cam on -> off");
+	check(vg_CAM_ToggleValue(0, "", 1) == 1, "killer cam off -> on");
+	check(vg_CAM_ToggleValue(3, NULL, 3) == 0, "missile cams on -> off");
+	check(vg_CAM_ToggleValue(0, NULL, 3) == 3, "missile cams off -> both on");
+	check(vg_CAM_ToggleValue(1, NULL, 3) == 0, "rocket-only counts as on");
+	check(vg_CAM_ToggleValue(0, "on", 3) == 3, "on sets the full value");
+	check(vg_CAM_ToggleValue(3, "aus", 3) == 0, "German aus switches off");
+	check(vg_CAM_ToggleValue(0, "1", 1) == 1 && vg_CAM_ToggleValue(1, "0", 1) == 0, "1/0 work");
+	check(vg_CAM_ToggleValue(1, "maybe", 1) == -1, "junk argument = usage");
+
 	check(!vg_CAM_KillerCamActive(0, 5000, 3), "no death, no cam");
 	check(vg_CAM_KillerCamActive(1000, 1000, 3), "starts at death");
 	check(vg_CAM_KillerCamActive(1000, 3999, 3), "runs 3 s");

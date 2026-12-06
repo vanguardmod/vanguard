@@ -5,6 +5,128 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### XP save, prestige, skill rating and Lua scripts (v0.15.0)
+
+Until now the release modules were built without SQLite and Lua, so
+`g_xpSaver`, `g_prestige`, `g_skillRating` and `lua_modules` were
+accepted but did nothing. They work now on every platform (Linux
+x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
+
+- **XP save** (`g_xpSaver`, off by default): players get their XP and
+  medals back when they reconnect, stored by GUID. Bits: 1 save and
+  restore, 2 keep over `map_restart`, 4 never reset (otherwise the
+  saves are wiped at every new map, in Campaign at every new
+  campaign), 8 drop the old client of a duplicate GUID, 16 not in
+  Stopwatch, 32 import old `xpsave/<GUID>.xp` files. Nothing is saved
+  during warmup or for bots. Turning it on takes effect from the next
+  map.
+- **`g_xpSaverMaxAge`** (default 86400 s): saves not updated for
+  longer are deleted at the next map start. **0 = keep forever** (in
+  ETLegacy 0 expired everything at once).
+- **Prestige** (`g_prestige`) and **skill rating** (`g_skillRating`)
+  are on by default, as in ETLegacy (1 and 2). Set them to 0 if your
+  server should not track them. Skill rating is not used in Stopwatch
+  and Last Man Standing.
+- **Own database** `vg_progress.db` in the mod folder of the server's
+  homepath (new cvar `vg_progressdb`; empty = no database, the three
+  features switch off with a warning). VanguardMod does not use the
+  engine's `etl.db`: two SQLite copies on one file can corrupt it, and
+  ETLegacy 2.86 drops the prestige table from `etl.db`. `db_mode` and
+  `db_uri` therefore no longer matter for VanguardMod. Each map logs
+  `VanguardMod database: <path> (SQLite 3.54.1, schema 1)`. Back it up
+  by copying the file while the server is stopped; delete it to reset
+  everything.
+- **Lua scripts** (`lua_modules`, `g_luaModuleList`,
+  `lua_allowedModules`): Lua 5.4.9 with the ETLegacy Lua API and
+  `luasql.sqlite3`. Nothing is loaded unless the admin lists scripts
+  (the log says `Lua 5.4 API: no Lua files set`). Native Lua C modules
+  (DLL/.so) cannot be loaded on any platform; pure-Lua modules from the
+  mod folder and its `lualibs/` work. Scripts can use the full `io`
+  and `os` libraries, so only run scripts you trust.
+- **Nothing new to install**: SQLite 3.54.1 (public domain) and Lua
+  5.4.9 (MIT) are compiled into qagame/tvgame, statically and
+  byte-identical to the official releases (checked in CI). The server
+  modules grow by about 2 MB each; the client pk3 is unchanged.
+- **Fixes taken along**: after a failed database start ETLegacy left
+  XP save switched on and printed a wrong warning; GUIDs are no longer
+  put into SQL text unchecked (relevant with `g_guidCheck 0`); the
+  saved-XP age is computed in UTC.
+
+### Key bindings page (draft for v0.15.0)
+
+- **Options → Controls → VANGUARDMOD** (new fourth button, hotkey `V`):
+  bind every VanguardMod player command like a stock key, with the
+  stock "press a key" flow (click or ENTER, BACKSPACE clears, ESC
+  cancels, a used key moves over). Lines: Drop Ammo (Magazine)
+  (`vg_drop clip`), Drop Weapon, Drop Grenade, Give Adrenaline, Throw
+  Knife, Play Dead, Use (Activate), Active Fun Features, Dog Tags,
+  Killer Cam On/Off, Missile Cam On/Off, Admin Menu, Admin Fun Panel,
+  Admin Results, Admin Chat.
+- **Nothing is bound by default**; the Controls menu's DEFAULT leaves
+  these lines empty. Suggested keys, all free in both stock layouts:
+  `docs/INSTALL_CLIENT.md` "Key bindings".
+- Fun-mode keys work on every server: where the feature is off, the
+  server answers with a translated "... is disabled on this server".
+- **New client commands** `/vg_killercam [on|off]` and
+  `/vg_missilecam [on|off]`: switch your own killer / missile camera
+  (the `cg_vgKillerCam` / `cg_vgMissileCam` cvars) from a key, with a
+  confirmation line that also says when the server has that camera off.
+- Keyboard: ENTER on a bind line selected with the arrow keys / TAB now
+  starts the key capture in every Controls page (before, only a mouse
+  click did).
+- The fun-mode player commands complete with TAB in the console.
+
+## v0.14.0 — Own dog tag and clip models, weapon wars, cameras and bot control (2026-12-06)
+
+> The release of VanguardMod's **own artwork**: dog tags and dropped
+> clips now use wahke's own models instead of stock placeholders, the
+> allied dog tag is brighter and easier to spot, and a poisoned player
+> sees wahke's green poison vignette. Fun servers get eleven more
+> weapon wars, a missile cam, a mortar cam and a killer cam, the admin
+> commands `!war` and `!insanity` with matching rows in the FUN panel,
+> and the Venom rotary gun (switched on automatically once its weapon
+> assets are installed; the mod does not ship them yet). Every server
+> gets `!bot` and a BOTS panel to manage Omni-bots without rcon. Fixed:
+> picking up your own dog tag after a team switch counts as a deny
+> again, the ESC menu version label is centred, and `/vg_funinfo`
+> says "keine" in German. **Config:** nothing to change; the new
+> permissions `war`, `insanity` and `bot` are granted only by `*`
+> (levels 4 and 5 in the default file) - add them to a lower level's
+> `flags` if its admins should use them. All fun features stay off by
+> default and are ignored on cup servers. The bundled manual is
+> v0.10.0 (English and German).
+
+### Deutsch (Kurzfassung)
+
+<!-- Why a German summary inside the English notes: this section is the GitHub release text (release.yml) -->
+<!-- and the in-game CHANGELOG (tools/gen_changelogs.py), both read by German players and admins too. -->
+<!-- One comment per line: gen_changelogs.py drops only lines that start with "<!--". -->
+
+- **Eigene Grafiken von wahke:** Dog Tags und mit `/vg_drop clip`
+  fallen gelassene Magazine haben jetzt eigene Modelle statt der
+  Standard-Platzhalter; das alliierte Dog Tag ist heller und besser
+  zu sehen; vergiftete Spieler sehen eine grüne Gift-Vignette
+  (abschwächen oder abschalten mit `cg_vg_poisonVignette`).
+- **Fun-Modus:** elf weitere Waffenkriege (`vg_fun_weaponwar`: grenade,
+  riflenade, flamethrower, poison, smoke, binoculars, pliers, mortar,
+  smg, mg, pistol), Raketen- und Mörserkamera (`vg_fun_missilecam`),
+  Killer-Kamera (`vg_fun_killercam`), die Admin-Befehle `!war` und
+  `!insanity` mit eigenen Zeilen im FUN-Panel und die Venom-Drehlaufwaffe
+  (nur sobald ihre Waffen-Assets installiert sind; die Mod liefert sie
+  noch nicht mit). Alles ist standardmäßig aus und auf Cup-Servern
+  wirkungslos.
+- **Bots für Admins:** `!bot` und das BOTS-Panel im Admin-Menü steuern
+  die Omni-Bots ohne rcon (Bots hinzufügen und entfernen, min/max,
+  Schwierigkeit, Teamausgleich, Menschen gegen Bots). Neue Berechtigung
+  `bot` (Buchstabe `I`).
+- **Korrekturen:** das eigene Dog Tag nach einem Teamwechsel zählt
+  wieder als „Deny“, die Versionsangabe unter dem Logo im ESC-Menü ist
+  wieder mittig, `/vg_funinfo` zeigt auf Deutsch „keine“ statt „none“.
+- **Konfiguration:** nichts zu ändern. Die neuen Berechtigungen `war`,
+  `insanity` und `bot` hat standardmäßig nur `*` (Level 4 und 5); wer
+  sie einem niedrigeren Level geben will, ergänzt sie in dessen
+  `flags`. Das beiliegende Handbuch ist v0.10.0 (Englisch und Deutsch).
+
 ### Fun mode: weapon wars, cameras, `!war` and `!insanity`
 
 All off by default, ignored on cup servers, settable by maps; details

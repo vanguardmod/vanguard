@@ -106,6 +106,14 @@ class ConvertTests(unittest.TestCase):
         # bold with code inside: code returns to bold white, not body grey
         self.assertIn("^7bold ^8code^7 inside^9", self.text)
 
+    def test_german_transliteration(self):
+        # v0.14.0 notes carry a German summary: umlauts, sharp s and the
+        # German low quote must read as German ASCII, not "fur"/"?", and
+        # an upper-case umlaut inside an all-caps word stays all caps.
+        self.assertEqual(gc.to_ascii("f\u00fcr gr\u00fcne Stra\u00dfe"), "fuer gruene Strasse")
+        self.assertEqual(gc.to_ascii("N\u00c4CHSTE \u00d6l"), "NAECHSTE Oel")
+        self.assertEqual(gc.to_ascii("\u201eDeny\u201c"), '"Deny"')
+
     def test_blank_row_between_top_level_bullets(self):
         # v0.11.1: one empty row between top-level bullets (readability),
         # none between a bullet and its nested item.

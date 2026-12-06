@@ -836,6 +836,32 @@ static bind_t g_bindings[] =
 	{ "cycle cg_spawntimer_set 2147483647 0 1000", -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "+zoom;+attack;-attack;-zoom",               -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "edithud",                                   K_F7,            -1,  -1,              -1,  -1, -1, -1 },
+
+	/* VanguardMod v0.15.0: the mod's own bindable commands, shown in
+	 * Options -> Controls -> VANGUARDMOD (ui/options_controls_vanguard.menu).
+	 * An ITEM_TYPE_BIND item only works for a command listed in this
+	 * table (Binding_IDFromName), so every bind line of that menu needs
+	 * its entry here - tests/keybinds/test_keybinds.py checks both ways.
+	 * All defaults are -1 on purpose: VanguardMod never takes a key from
+	 * a player (stock layouts and existing configs stay untouched), and
+	 * "DEFAULT" in the Controls menu therefore leaves these unbound.
+	 * The keys the manual suggests (all free in default.cfg and
+	 * default_left.cfg) are only documentation. Lowercase, see above. */
+	{ "vg_drop clip",                              -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_drop weapon",                            -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_drop nade",                              -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_adrenother",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_throwknife",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_playdead",                               -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_tripmine",                               -1,              -1,  -1,              -1,  -1, -1, -1 },   /* v0.15.0 fun trip mine, no default key */
+	{ "vg_funinfo",                                -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_dogtags",                                -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_killercam",                              -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_missilecam",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_adminmenu",                              -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_adminmenu fun",                          -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_adminpanel",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_adminpanel chat",                        -1,              -1,  -1,              -1,  -1, -1, -1 },
 };
 
 static const int g_bindCount = sizeof(g_bindings) / sizeof(bind_t);

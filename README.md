@@ -19,20 +19,15 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.13.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.1)**
-  (2026-12-06): bug fixes - the ESC menu's ADMIN entry works with a
-  mouse click again, the complete logo under the ESC menu, wrapped
-  LAST RESULTS in the admin menu, bots can no longer be moved to the
-  spectators. No config changes.
-- **Previous:** [v0.13.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.0)
-  (2026-12-06): five fun-mode feature groups for public servers, all
-  off by default and ignored on cup servers.
-- **Next release (on `main`, not released yet):** `!bot` and a BOTS
-  panel in the admin menu (Omni-bot control, new permission `bot` /
-  letter `I`), the green poison vignette (`cg_vg_poisonVignette`),
-  VanguardMod's own dog tag and clip models, and a fix for the ESC
-  menu version label. Details under `## Unreleased` in
-  [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
+- **Latest release: [v0.14.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.14.0)**
+  (2026-12-06): VanguardMod's own artwork by wahke (dog tag models with
+  a brighter allied tag, clip models, poison vignette), eleven more
+  weapon wars, missile / mortar / killer cams, `!war` and `!insanity`,
+  the Venom rotary gun (once its assets are installed), `!bot` and a
+  BOTS panel for Omni-bots. No config changes.
+- **Previous:** [v0.13.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.1)
+  (2026-12-06): bug fixes for the ESC menu's ADMIN entry and logo, the
+  admin menu's LAST RESULTS, bots no longer movable to the spectators.
 
 ## Download
 
@@ -102,19 +97,30 @@ features (all off / at cup values unless `vg_fun 1`):
 | Free gravity (absolute value, e.g. moon maps) | `vg_fun_gravity` | v0.11.0 |
 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | v0.11.0 |
 | Play dead (`/vg_playdead`, stock death / revive animations) | `vg_fun_playdead`, `_classes`, `_mintime`, `_maxtime`, `_cooldown`, `_getup`, `_objective`, `_bots` | v0.13.0 |
-| Poison syringes (cured by health packs / cabinets / adrenaline); next release: green screen vignette while poisoned, client cvar `cg_vg_poisonVignette` | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | v0.13.0 |
-| Dog tags (`/vg_dogtags`, kill confirmed / denied); next release: VanguardMod's own dog tag models | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | v0.13.0 |
+| Poison syringes (cured by health packs / cabinets / adrenaline); since v0.14.0 a green screen vignette while poisoned, client cvar `cg_vg_poisonVignette` | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | v0.13.0 |
+| Dog tags (`/vg_dogtags`, kill confirmed / denied); since v0.14.0 VanguardMod's own dog tag models | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | v0.13.0 |
 | Wounded players are slower | `vg_fun_hurtspeed`, `_start`, `_floor`, `_classes` | v0.13.0 |
-| Drop / give items (`/vg_drop weapon\|nade\|clip`); next release: VanguardMod's own clip models | `vg_fun_drop`, `_weapons`, `_cooldown`, `_teamonly`, `_lifetime`, `_nades`, `_clips`, `_max`, `_perplayer` | v0.13.0 |
+| Drop / give items (`/vg_drop weapon\|nade\|clip`); since v0.14.0 VanguardMod's own clip models | `vg_fun_drop`, `_weapons`, `_cooldown`, `_teamonly`, `_lifetime`, `_nades`, `_clips`, `_max`, `_perplayer` | v0.13.0 |
 | Any class picks up any weapon | `vg_fun_pickany`, `_classes`, `_weapons` | v0.13.0 |
 | Pack throwing (further, higher, lobs) | `vg_fun_packthrow`, `_pitch`, `_up`, `_packs` | v0.13.0 |
 | Medics share adrenaline (`/vg_adrenother`, syringe, `+activate`) | `vg_fun_adrenshare`, `_range`, `_duration`, `_self`, `_xp` | v0.13.0 |
 | Take over a dead teammate's class | `vg_fun_classsteal`, `_ms`, `_classes`, `_ammo`, `_keep`, `_charge`, `_limits` | v0.13.0 |
 | Steal a uniform from behind (victim stays alive) | `vg_fun_livesteal`, `_ms`, `_range`, `_cone`, `_cooldown`, `_notify`, `_xp` | v0.13.0 |
+| More weapon wars: grenade, riflenade, flamethrower, poison, smoke, binoculars, pliers, mortar, smg, mg, pistol | `vg_fun_weaponwar`, `_charge`, `_pliers_damage`, `_pliers_rate`, `_smoke_damage` | v0.14.0 |
+| Missile cam / mortar cam (picture-in-picture, players opt out with `cg_vgMissileCam`) | `vg_fun_missilecam` | v0.14.0 |
+| Killer cam (view follows your killer after death, `cg_vgKillerCam 0` opts out) | `vg_fun_killercam`, `_time` | v0.14.0 |
+| Venom rotary gun (available only once its weapon assets are installed; the mod does not ship them yet) | `vg_fun_venom`, `_spinup`, `_spindown`, `_firerate`, `_damage`, `_spread`, `_clip`, `_ammo`, `_heat`, `_heat_time`, `_heat_recovery`, `_cooldown` | v0.14.0 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
 same list on join and with `/vg_funinfo`. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
+
+**Key bindings (next release, v0.15.0):** every player command of the
+mod (drop ammo / weapon / grenade, throw knife, play dead, give
+adrenaline, `/vg_funinfo`, dog tags, killer / missile cam switches, the
+admin menus) can be bound in **Options → Controls → VANGUARDMOD**, with
+the stock "press a key" flow. Nothing is bound by default; suggested
+free keys: [`docs/INSTALL_CLIENT.md`](docs/INSTALL_CLIENT.md#key-bindings-v0150).
 
 **For mappers:** a map can choose its own fun settings (e.g. always
 `vg_fun_weaponwar sniper`, or `vg_fun_gravity 200` on a moon map) with
@@ -230,6 +236,23 @@ every build. It only collects and logs — nothing is kicked or banned:
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
 
+## XP save, prestige, skill rating and Lua (v0.15.0)
+
+The server module carries SQLite and Lua (statically linked, nothing to
+install), so these ETLegacy features work on every platform:
+
+| Feature | Cvars | Default |
+|---|---|---|
+| XP save: XP and medals come back on reconnect (by GUID) | `g_xpSaver` (bitmask, e.g. `15`), `g_xpSaverMaxAge` (seconds, `0` = keep forever) | off |
+| Prestige (collect at intermission once every skill is maxed) | `g_prestige` | on (`1`) |
+| Skill rating (not in Stopwatch / LMS) | `g_skillRating` (`1`, `2` = with map bias) | on (`2`) |
+| Lua scripts (ETLegacy Lua API, `luasql.sqlite3`; no native C modules) | `lua_modules`, `g_luaModuleList`, `lua_allowedModules` | none loaded |
+
+The data lives in the mod's own database `vg_progress.db` in the mod
+folder of the server homepath (`vg_progressdb`), not in the engine's
+`etl.db`. Details: the release notes (`docs/RELEASE_NOTES.md`, v0.15.0)
+and the manual's server admin chapter.
+
 ## Admin system
 
 Built in (no Lua needed): admins get a **level** with named permissions
@@ -247,10 +270,11 @@ map and team controls; a name history (hashed id, names, first/last
 seen — no IPs) with `!finger` and `!seen`; admin chat (`!ac`, `/ac`);
 `!report <player> <reason>` for players; offline bans by id
 (`!ban #1a2b3c4d 7d`); `/!` tab completion.
-Next release: `!bot` (Omni-bot control: add / kick bots, min / max
+Since v0.14.0: `!bot` (Omni-bot control: add / kick bots, min / max
 bots, difficulty, team balance, humans vs bots) and a **BOTS ...**
-panel in the admin menu, behind the new permission `bot` (letter `I`,
-by default only levels 4 and 5).
+panel in the admin menu, behind the permission `bot` (letter `I`, by
+default only levels 4 and 5), and `!war` / `!insanity` for fun servers
+(permissions `war` / `X` and `insanity` / `N`, by default only `*`).
 Players are identified by `guid_sha256` (never the raw GUID); an admin
 can only act on lower levels; ambiguous names are refused, slot numbers
 are exact. First admin: `vg_admin_setlevel <slot> 5` from the server
@@ -309,8 +333,8 @@ commands CI runs). Short version on Debian/Ubuntu:
     cmake -B build \
         -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF -DFEATURE_OMNIBOT=ON \
         -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+        -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
         -DINSTALL_EXTRA=OFF
     cmake --build build -j
 
@@ -407,6 +431,9 @@ never in a public issue.
 - [`docs/CVAR_RULES.md`](docs/CVAR_RULES.md) — the cup client cvar rules (table with reasons, on/off, gotchas)
 - [`docs/I18N.md`](docs/I18N.md) — in-game languages (English/German):
   `vg_Tr` server texts, catalogue workflow, CI check
+- [`docs/INSTALL_CLIENT.md`](docs/INSTALL_CLIENT.md) — client install
+  and the key bindings page (Options → Controls → VANGUARDMOD) with the
+  suggested free keys
 - [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — per-release notes;
   the in-game CHANGELOG menu shows the same notes, generated into
   `etmain/changelogs/` by `tools/gen_changelogs.py` (see

@@ -1,3 +1,11 @@
+# Modifications for VanguardMod:
+# SPDX-FileCopyrightText: 2026 wahke
+# SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Vanguard-specific addition: fall back to cmake/VanguardBundledLibs.cmake
+# (vendored SQLite + Lua) for mod-only builds when libs/ is absent.
+
 #-----------------------------------------------------------------
 # Bundled Libs
 #-----------------------------------------------------------------
@@ -7,6 +15,13 @@
 if(EXISTS "${CMAKE_SOURCE_DIR}/libs/CMakeLists.txt")
 	message(STATUS "Using bundled libraries located at ${CMAKE_SOURCE_DIR}/libs")
     include(libs/CMakeLists.txt)
+# VANGUARDMOD (v0.15.0): no libs/ submodule in this repo. The mod build
+# gets SQLite and Lua from vendor/ instead (the only bundled libraries
+# qagame/tvgame need); everything else still requires libs/ and fails
+# with a clear message inside VanguardBundledLibs.cmake.
+elseif(BUILD_MOD AND NOT BUILD_CLIENT AND NOT BUILD_SERVER)
+	include(cmake/VanguardBundledLibs.cmake)
+# END VANGUARDMOD
 else()
 	message(STATUS "======================================================")
 	message(STATUS "Bundled libraries were not found on your system!")

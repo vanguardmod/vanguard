@@ -81,6 +81,17 @@ jobs:
           python3 tests/changelog/test_gen_changelogs.py
           python3 tools/gen_changelogs.py --check
 
+      - name: Vendored SQLite + Lua match the upstream releases
+        run: |
+          # v0.15.0: qagame/tvgame link vendor/sqlite3 (SQLite 3.54.1)
+          # and vendor/lua (Lua 5.4.9) statically. Downloads the pinned
+          # release archives, checks the published checksums and
+          # compares every vendored file byte for byte, so a local edit
+          # or a half-done update of the vendored code cannot slip in.
+          # Pins and update procedure: header of the script.
+          set -euo pipefail
+          scripts/ci/verify-vendored-libs.sh
+
       - name: Install build deps
         run: |
           sudo apt-get update -qq
@@ -99,8 +110,8 @@ jobs:
           cmake -B build \
             -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF -DFEATURE_OMNIBOT=ON \
             -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-            -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-            -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+            -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+            -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
             -DINSTALL_EXTRA=OFF
 
       - name: Build
@@ -297,6 +308,19 @@ jobs:
           # Needs no build.
           set -euo pipefail
           tests/i18n/run_tests.sh
+
+      - name: Key bindings page tests (VANGUARDMOD controls menu)
+        run: |
+          # Options -> Controls -> VANGUARDMOD (v0.15.0) is pure data in
+          # several files and every slip fails silently in the game: a
+          # bind line without a g_bindings entry in src/ui/ui_shared.c
+          # never takes a key. tests/keybinds/run_tests.sh checks menu,
+          # g_bindings, the command tables, that VanguardMod binds no
+          # key by default and that the keys suggested in
+          # docs/INSTALL_CLIENT.md are free in both stock layouts.
+          # Needs no build.
+          set -euo pipefail
+          tests/keybinds/run_tests.sh
 
       - name: WolfGuard global ban list tests (Ed25519, VGBANLIST 1 parser)
         run: |
@@ -627,6 +651,29 @@ jobs:
             echo "::error::Check that vg_Fun_* subsystem in g_vanguard.c is compiled and the master cvar registered in g_cvars.c."
             exit 1
           fi
+
+  # -------------------------------------------------------------------
+  # fastdl — scripts/ci/fastdl.sh (FastDL upload + maps manifest) against
+  # a real OpenSSH sftp server started as the runner user on 127.0.0.1
+  # (tests/fastdl/run_tests.sh), plus shellcheck. Seconds, no secrets.
+  # -------------------------------------------------------------------
+  fastdl:
+    name: FastDL script tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # sshd is not preinstalled on every runner image; the client is.
+      - name: Install openssh-server
+        run: |
+          if [ ! -x /usr/sbin/sshd ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends openssh-server
+          fi
+      - name: shellcheck
+        run: shellcheck -S warning scripts/ci/fastdl.sh tests/fastdl/run_tests.sh
+      - name: SFTP tests (upload, prune, host key pinning, manifest)
+        run: tests/fastdl/run_tests.sh
 
   # -------------------------------------------------------------------
   # all-platforms — the full release build (all platforms + pk3 + ZIPs

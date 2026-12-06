@@ -2444,6 +2444,170 @@ msgstr ""
 msgid "VANGUARDMOD"
 msgstr ""
 
+#: etmain/ui/options_controls.menu
+msgid "^_VANGUARDMOD"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "CONTROLS: VANGUARDMOD"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "FUN MODE: ITEMS"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Drop Ammo (Magazine):"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Drops spare magazines of your weapon for teammates\n(only where the server enables vg_fun_drop)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Drop Weapon:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Drops the weapon in your hand for a teammate\n(only where the server enables vg_fun_drop)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Drop Grenade:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Drops grenades as a pickup - nothing explodes\n(only where the server enables vg_fun_drop)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Give Adrenaline:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Medic: gives your adrenaline to the teammate you aim at\n(only where the server enables vg_fun_adrenshare)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "FUN MODE: ACTIONS"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Throw Knife:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Throws your knife\n(only where the server enables vg_fun_throwknives)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Play Dead:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Lie down and play dead; press again, jump or fire to get up\n(only where the server enables vg_fun_playdead)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Trip Mine:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Engineer: selects the trip mine, again switches back\n(only where the server enables vg_fun_tripmines)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "The stock Use key. Fun mode also uses it to shove, kick grenades,\ndrag bodies and steal uniforms (where the server enables them)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "NOTES"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Fun-mode keys work only on servers that switch the feature on. Elsewhere the server tells you that it is off."
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Nothing here is bound by default. Click a line or select it and press ENTER, then press a key. BACKSPACE clears, ESC cancels."
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Suggested free keys are listed in the manual, chapter Key bindings."
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "INFO AND CAMERAS"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Active Fun Features:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Lists the fun-mode features this server has switched on"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Dog Tags:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Shows the dog tags collected this map\n(only where the server enables vg_fun_dogtags)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Killer Cam On/Off:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Switches your own killer cam on or off (cg_vgKillerCam)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Missile Cam On/Off:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Switches your own rocket and mortar cam on or off (cg_vgMissileCam)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "ADMIN (SERVER ADMINS ONLY)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Admin Menu:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Opens the admin menu (player list and actions)"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Admin Fun Panel:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Opens the FUN panel: fun actions, weapon wars, insanity"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Admin Results:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Opens the admin panel with the latest command results"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Admin Chat:"
+msgstr ""
+
+#: etmain/ui/options_controls_vanguard.menu
+msgid "Opens the admin panel on the admin chat"
+msgstr ""
+
 #: etmain/ui/profile_create.menu
 msgid "Please choose your initial settings below. You can change these at any time and access more advanced options by visiting the Options Menu. Should more than one person wish to play VanguardMod, you can create additional profiles by visiting the Profiles Menu."
 msgstr ""
@@ -3479,6 +3643,38 @@ msgstr ""
 
 #: src/cgame/cg_vg_funcams.c
 msgid "Killed by"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "^7Killer cam: ^2on"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "^7Killer cam: ^1off"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "^7Killer cam: ^2on^7 - but this server has it switched off (vg_fun_killercam)."
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "Usage: /vg_killercam [on|off]"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "^7Missile cam: ^2on"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "^7Missile cam: ^1off"
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "^7Missile cam: ^2on^7 - but this server has it switched off (vg_fun_missilecam)."
+msgstr ""
+
+#: src/cgame/cg_vg_funcams.c
+msgid "Usage: /vg_missilecam [on|off]"
 msgstr ""
 
 #: src/ui/ui_main_changelog.c

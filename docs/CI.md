@@ -1,13 +1,15 @@
 # CI / CD
 
-VanguardMod has four GitHub Actions workflows:
+VanguardMod has six GitHub Actions workflows:
 
 | File | Trigger | Purpose |
 |------|---------|---------|
 | `.github/workflows/build-all.yml` | `workflow_call` only (reusable) | builds the 6 required platforms, the multi-platform pk3 and the server/client ZIPs (+ macOS if `build-macos` delivered in time), and verifies them |
 | `.github/workflows/build-macos.yml` | `workflow_call` only (reusable) | the optional macOS universal build (`Build macos (optional)`, `continue-on-error`) |
-| `.github/workflows/ci.yml` | push to main, PRs targeting main | fast Linux feature gates (`build-linux`) + `build-all` + `build-macos` |
-| `.github/workflows/release.yml` | push of any tag matching `v*`; manual run with an existing tag | `build-all` + `build-macos` with the version pinned to the tag + GitHub Release; manual run = macOS backfill |
+| `.github/workflows/ci.yml` | push to main, PRs targeting main | fast Linux feature gates (`build-linux`) + FastDL script tests (`fastdl`) + `build-all` + `build-macos` |
+| `.github/workflows/release.yml` | push of any tag matching `v*`; manual run with an existing tag | `build-all` + `build-macos` with the version pinned to the tag + GitHub Release; manual run = macOS backfill; after a backfill calls `fastdl.yml` |
+| `.github/workflows/fastdl.yml` | release published; `workflow_call` from `release.yml`; manual run with a tag | uploads the release's mod pk3s to the FastDL web space and prunes old versions (`docs/FASTDL.md`) |
+| `.github/workflows/fastdl-maps.yml` | hourly; manual run | regenerates `etmain/maps.txt` on the FastDL web space (`docs/FASTDL.md`) |
 
 **Required vs optional platforms.** Linux x86_64/i386/aarch64/armv7 and
 Windows x64/x86 are required: a missing or broken one fails the run and
@@ -173,7 +175,16 @@ from the finished pk3/ZIP:
   table, Mach-O per slice),
 - Omni-bot glue in `qagame` (≥ 5 "omni" strings — the v0.5.2-rc1
   regression check, formerly only for Linux/Windows) on every platform
-  that has an Omni-bot runtime (all but armv7).
+  that has an Omni-bot runtime (all but armv7),
+- since v0.15.0, `qagame` and `tvgame`: the vendored SQLite (qagame)
+  and Lua 5.4 are compiled in, appear in no dynamic dependency (ELF
+  NEEDED, PE imports, Mach-O load commands: they must be static) and
+  export no `sqlite3_*` / `lua_*` / `luaL_*` / `luaopen_*` symbol.
+
+`build-linux` also runs `scripts/ci/verify-vendored-libs.sh`: it
+downloads the pinned SQLite and Lua release archives, checks the
+published checksums and compares every file in `vendor/sqlite3/` and
+`vendor/lua/` byte for byte.
 
 The Vanguard feature gates (string/symbol checks for vg_fun, perf
 cache, branding, …) stay in `ci.yml`'s `build-linux` job: they test
@@ -258,9 +269,9 @@ tag:
 
 VFLAGS=(-DCI_ETL_TAG=v0.4.4 -DCI_ETL_DESCRIBE=v0.4.4)
 COMMON_FLAGS=(-DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON
-              -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF
-              -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF
-              -DFEATURE_PRESTIGE=OFF -DINSTALL_EXTRA=OFF)
+              -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON
+              -DFEATURE_DBMS=ON -DFEATURE_RATING=ON
+              -DFEATURE_PRESTIGE=ON -DINSTALL_EXTRA=OFF)
 
 # 1. Win64
 rm -rf build-windows

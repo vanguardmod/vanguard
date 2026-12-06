@@ -42,11 +42,13 @@ files ever disagree, those files win.
   (Loup Vaillant, Michael Savage, Fabio Scotoni; CC0-1.0 or
   BSD-2-Clause, `vendor/monocypher/LICENCE.md`; Ed25519 check of the
   global WolfGuard ban list, qagame only) are compiled into the release
-  modules;
-  LuaSQL (Kepler Project, MIT, `vendor/luasql/LICENSE`) and tinydir
-  (tinydir authors, BSD-2-Clause) are only in the source tree. The
-  release builds link no other libraries (no Lua, SQLite, SDL2, zlib,
-  ...).
+  modules; since v0.15.0 also [SQLite](https://www.sqlite.org) 3.54.1
+  (public domain, `vendor/sqlite3/`), [Lua](https://www.lua.org) 5.4.9
+  (Lua.org, PUC-Rio, MIT, `vendor/lua/LICENSE`) and LuaSQL (Kepler
+  Project, MIT, `vendor/luasql/LICENSE`) in qagame and tvgame, for XP
+  save, prestige, skill rating and Lua scripts. tinydir (tinydir
+  authors, BSD-2-Clause) is only in the source tree. The release builds
+  link no other libraries (no SDL2, zlib, curl, ...).
 - **Fonts and sounds** in the pk3, inherited from ET: Legacy: Liberation
   Sans, Courier Prime and JetBrains Mono (SIL Open Font License 1.1,
   licence text inside the pk3) and "Ticking Clock 2.WAV" by vince2323

@@ -115,6 +115,56 @@ cJSON is vendored under `vendor/cjson/` (v1.7.18, MIT) and compiled
 into each module, so `libcjson-dev` is not needed (important for the
 MinGW targets, which have no system cJSON).
 
+SQLite and Lua are vendored too (since v0.15.0), so no `libsqlite3-dev`
+or `liblua5.4-dev` is needed either:
+
+| Library | Version | Path | Licence | Used by |
+|---|---|---|---|---|
+| SQLite (amalgamation) | 3.54.1 | `vendor/sqlite3/` | public domain | qagame (XP save, prestige, skill rating, LuaSQL), tvgame (LuaSQL) |
+| Lua | 5.4.9 | `vendor/lua/` (library sources only) | MIT | qagame, tvgame (`lua_modules`) |
+
+Why vendored and how:
+
+- Upstream ETLegacy builds its bundled libraries from the
+  `etlegacy-libs` submodule (`libs/`), which this repository does not
+  import. Before v0.15.0 every build therefore ran with
+  `-DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF -DFEATURE_DBMS=OFF`, and
+  `g_xpSaver`, `g_prestige`, `g_skillRating` and `lua_modules` did
+  nothing. Now `-DBUNDLED_LIBS=ON` in a mod-only build (no `libs/`)
+  makes `cmake/ETLBundledLibs.cmake` include
+  `cmake/VanguardBundledLibs.cmake`, which builds the targets the
+  upstream CMake expects (`bundled_sqlite3`, `bundled_lua_int`) from
+  `vendor/`. Any other `BUNDLED_*` option stops the configure step with
+  a clear error, because it would need `libs/`.
+- Both are linked **statically** and their symbols stay hidden
+  (`-fvisibility=hidden` on Linux/macOS, only `dllEntry`/`vmMain`
+  exported from the DLLs): no new runtime dependency for server owners,
+  and on Linux the module's `sqlite3_*` calls can never be bound to the
+  engine's own SQLite copy. `scripts/ci/verify-mod-libs.sh` checks this
+  for every platform (check 5).
+- SQLite is compiled with `SQLITE_THREADSAFE=0` (the game uses it from
+  the main thread only) and `SQLITE_OMIT_LOAD_EXTENSION` (no dlopen);
+  Lua with `LUA_USE_POSIX` but without `LUA_USE_DLOPEN`, and the mod
+  removes the C-module searchers at run time on every platform
+  (`src/game/g_lua.c`).
+- The files are byte-identical to the official release archives.
+  `scripts/ci/verify-vendored-libs.sh` (run in `ci.yml`) downloads the
+  pinned archives, checks the published checksums and compares every
+  file. To update a library, replace the files from the new release,
+  then update the table and pins in that script, this table, the
+  version strings in `cmake/VanguardBundledLibs.cmake`, `NOTICE` and
+  `ACKNOWLEDGEMENTS.md`.
+
+To build without them (for example to bisect), configure with
+`-DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF -DFEATURE_DBMS=OFF
+-DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF`; `g_xp_saver_stub.c` then
+replaces the XP saver.
+
+Size cost (Linux x86_64, stripped): qagame 1.96 MB -> 3.89 MB, tvgame
+0.25 MB -> 2.13 MB; cgame grows by about 15 KB (prestige/rating
+display), ui is unchanged. The client pk3 is practically unchanged
+because qagame/tvgame are not in it.
+
 Clone with full history (`git clone` without `--depth`): the version
 string comes from `git describe --tags`.
 
@@ -123,8 +173,8 @@ string comes from `git describe --tags`.
     cmake -B build \
         -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF -DFEATURE_OMNIBOT=ON \
         -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+        -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
         -DINSTALL_EXTRA=OFF
     cmake --build build -j
 
@@ -140,8 +190,8 @@ download (see `docs/TESTING.md`).
         -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF \
         -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON \
         -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+        -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
         -DINSTALL_EXTRA=OFF
     cmake --build build-windows -j
 
@@ -169,8 +219,8 @@ Same flags as the Linux build above, with:
         -DCROSS_COMPILE32=OFF -DFEATURE_OMNIBOT=OFF ...
 
 (`...` = `-DBUILD_MOD_PK3=OFF -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF
--DBUILD_MOD=ON -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF -DFEATURE_DBMS=OFF
--DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF -DINSTALL_EXTRA=OFF`.)
+-DBUILD_MOD=ON -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON -DFEATURE_DBMS=ON
+-DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON -DINSTALL_EXTRA=OFF`.)
 `CROSS_COMPILE32` cannot be used for ARM (`cmake/ETLPlatform.cmake`
 refuses `CROSS_COMPILE32 AND ETL_ARM`); a toolchain file is the
 upstream-recommended way (`cmake/ETLCrossCompile32.cmake` notice).
@@ -183,8 +233,8 @@ Needs Xcode command-line tools and CMake.
         '-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64' \
         -DFEATURE_OMNIBOT=ON -DFORCE_OMNIBOT=ON \
         -DBUILD_MOD_PK3=OFF -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+        -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
         -DINSTALL_EXTRA=OFF
     cmake --build build-macos -j
 
