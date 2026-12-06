@@ -147,11 +147,13 @@ menuDef {
 			 * older VanguardMod invites are listed in docs/RELEASE_NOTES.md
 			 * under v0.3.0 and v0.7.0.1, kept out of here so a grep for an
 			 * old code only finds history). v0.16.0 points it at
-			 * the current invite pQP5MJr4ca, the one link the owner now
-			 * uses everywhere (website, org profile, server banners), so
-			 * players who click here land in the same community. Keep it
-			 * in step with the credits line in credits_vanguardmod.menu. */
-			uiScript validate_openURL "https://discord.gg/pQP5MJr4ca"
+			 * https://vanguardmod.com/discord, a website route that
+			 * 302-redirects to the current invite (set once in the site's
+			 * VGM_DISCORD_INVITE). Owner: a new invite must not need a mod
+			 * release, so no raw invite code is baked into the pk3 any
+			 * more. Keep it in step with the credits line in
+			 * credits_vanguardmod.menu. */
+			uiScript validate_openURL "https://vanguardmod.com/discord"
 		}
 	}
 

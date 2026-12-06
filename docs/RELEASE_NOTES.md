@@ -117,13 +117,15 @@ Details in `docs/ADMIN.md` ("Server banners", "Level editor").
 
 - **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").
 
-### New Discord invite
+### Discord link that never goes stale
 
 - **Discord link:** the "JOIN OUR DISCORD" button in the main menu and
-  the VanguardMod credits now point to the current community invite
-  `discord.gg/pQP5MJr4ca` (Deutsch: der Discord-Knopf im Hauptmenü und
-  die Credits zeigen den neuen Einladungslink). The ETLegacy Discord in
-  the ETLegacy credits is unchanged.
+  the VanguardMod credits now use `vanguardmod.com/discord`, which
+  always forwards to the current community invite, so a new invite no
+  longer needs a mod update (Deutsch: der Discord-Knopf im Hauptmenü und
+  die Credits nutzen `vanguardmod.com/discord`, das immer zur aktuellen
+  Einladung weiterleitet). The ETLegacy Discord in the ETLegacy credits
+  is unchanged.
 
 ## v0.15.0 — Key bindings, XP save and Lua, dog tag stats and trip mines (2026-12-06)
 
