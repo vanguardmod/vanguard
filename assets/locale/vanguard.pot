@@ -2513,15 +2513,15 @@ msgid "Unable to load selected changelog file."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
+msgid "You have no admin level on this server."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
 msgid "expired"
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "The admin menu works only on a server."
-msgstr ""
-
-#: src/ui/ui_vg_admin.c
-msgid "You have no admin level on this server."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c

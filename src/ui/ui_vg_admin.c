@@ -72,9 +72,20 @@ static struct
 	qboolean     funOn;                      /* vg_fun + vg_fun_tyranny  */
 	qboolean     funAll;                     /* + vg_fun_tyranny_all     */
 	int          funPerms;
+	/* v0.13.1: menu to open as soon as the server confirms the level
+	 * (see UI_VgAdmin_Open), and the realTime of that request. */
+	char         pendingOpen[32];
+	int          pendingTime;
 } uiVgAdm;
 
+/* How long a deferred open (pendingOpen) waits for the server's
+ * vgadm_perms answer before it is dropped: long enough for a laggy
+ * server, short enough that a late answer never pops the menu up out
+ * of the blue. */
+#define UI_VGADM_PENDING_MS 5000
+
 static void UI_VgAdmin_Send(const char *line);
+static void UI_VgAdmin_Open(const char *menuName);
 
 /* ------------------------------------------------------------------ */
 /* Admin panel state (v0.12.0)                                         */
@@ -296,6 +307,51 @@ void UI_VgAdmin_Perms_f(void)
 		{
 			UI_VgAdmin_Send("vgadm_list");
 		}
+	}
+
+	/* v0.13.1: a menu the admin asked for while the level was not
+	 * known yet (UI_VgAdmin_Open). Opened only if the server's answer
+	 * confirms a level and came within UI_VGADM_PENDING_MS; otherwise
+	 * the request is dropped with the old console hint. */
+	if (uiVgAdm.pendingOpen[0])
+	{
+		char menuName[32];
+
+		Q_strncpyz(menuName, uiVgAdm.pendingOpen, sizeof(menuName));
+		uiVgAdm.pendingOpen[0] = '\0';
+		if (uiInfo.uiDC.realTime - uiVgAdm.pendingTime <= UI_VGADM_PENDING_MS)
+		{
+			if (uiVgAdm.level > 0)
+			{
+				UI_VgAdmin_Open(menuName);
+			}
+			else
+			{
+				Com_Printf("%s\n", __("You have no admin level on this server."));
+			}
+		}
+	}
+}
+
+/* v0.13.1: called once from UI_Init. The UI module can be restarted
+ * while the client stays on the server (ui_restart; newer ET Legacy
+ * clients restart the UI on their own in more places). Its memory -
+ * the admin level above - starts at 0 again, but cgame keeps running
+ * and does not ask the server again, so the admin's ESC-menu ADMIN
+ * entry (shown from the surviving ui_vg_adminlevel cvar) opened
+ * nothing. Hide the entry until the server answers (cvar "0") and ask
+ * for this client's level and permissions now; the answer comes back
+ * through cgame as vgadm_ui_perms like on a fresh connect. Not
+ * connected: nothing to ask, cgame's init does it on the next connect. */
+void UI_VgAdmin_Init(void)
+{
+	uiClientState_t cs;
+
+	trap_Cvar_Set("ui_vg_adminlevel", "0");
+	trap_GetClientState(&cs);
+	if (cs.connState == CA_ACTIVE)
+	{
+		UI_VgAdmin_Send("vgadm_perms");
 	}
 }
 
@@ -679,9 +735,20 @@ static void UI_VgAdmin_Open(const char *menuName)
 	}
 	if (uiVgAdm.level <= 0)
 	{
-		/* Typed "!admintest" style hint: the level comes from the
-		 * server; nothing a client sets can change it. */
-		Com_Printf("%s\n", __("You have no admin level on this server."));
+		/* v0.13.1: the level lives in this module's memory, the
+		 * ui_vg_adminlevel cvar that shows the ESC menu's ADMIN entry
+		 * survives a restart of the UI module (ui_restart, the UI
+		 * restart of newer ET Legacy clients). Afterwards the entry
+		 * was visible but the level here was 0, so ADMIN "did
+		 * nothing" - only this console line said why. UI_VgAdmin_Init
+		 * now asks the server again after such a restart; for the
+		 * window until the answer arrives (or a slow server), ask
+		 * once more and open the menu when the answer confirms a
+		 * level (UI_VgAdmin_Perms_f). The level still comes only from
+		 * the server: a non-admin gets level 0 back and nothing opens. */
+		Q_strncpyz(uiVgAdm.pendingOpen, menuName, sizeof(uiVgAdm.pendingOpen));
+		uiVgAdm.pendingTime = uiInfo.uiDC.realTime;
+		UI_VgAdmin_Send("vgadm_perms");
 		return;
 	}
 	/* The menu's onOpen asks the server for levels, short ids and
