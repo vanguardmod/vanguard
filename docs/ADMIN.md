@@ -702,13 +702,16 @@ UI, and pinned by `tests/admin` (one block per message type).
 
 ### Decision: plain text files, not SQLite
 
-SQLite is bundled in the tree (`FEATURE_DBMS`), but the mod modules are
-built without it: in `cmake/ETLBuildMod.cmake` qagame only links SQLite
-together with Lua (`FEATURE_LUASQL`). Using it would mean compiling and
-shipping SQLite into qagame for all seven release platforms (including
-the cross builds) — a sizeable binary and build-matrix change for a
-data set of a few hundred records. The text files win on the points
-that matter here:
+When this was decided (v0.11.0), the mod modules were built without
+SQLite: in `cmake/ETLBuildMod.cmake` qagame only linked SQLite together
+with Lua (`FEATURE_LUASQL`), and using it would have meant compiling and
+shipping SQLite into qagame for all seven release platforms — a sizeable
+binary and build-matrix change for a data set of a few hundred records.
+Since v0.15.0 the release modules do carry SQLite (for XP save, prestige
+and skill rating in `vg_progress.db`, see `docs/BUILDING.md`), so the
+size argument is gone, but the admin data stays in text files on
+purpose: the points below still decide it, and admins edit these files
+by hand. The text files win on the points that matter here:
 
 - **Robustness:** a line-based format with sections survives partial
   edits; unknown keys and sections are skipped, a bad record is

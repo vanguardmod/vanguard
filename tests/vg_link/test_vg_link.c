@@ -273,6 +273,15 @@ static void testPlayerLine(void)
 	      "player: longest line is 94 chars");
 }
 
+/* VG_Match winner names: the CS_MULTI_MAPWINNER encoding. */
+static void testWinner(void)
+{
+	checkStr(vg_Link_WinnerName(0), "axis", "winner: 0 -> axis");
+	checkStr(vg_Link_WinnerName(1), "allies", "winner: 1 -> allies");
+	checkStr(vg_Link_WinnerName(-1), "draw", "winner: -1 (unset) -> draw");
+	checkStr(vg_Link_WinnerName(7), "draw", "winner: garbage -> draw");
+}
+
 int main(void)
 {
 	testVectors();
@@ -280,6 +289,7 @@ int main(void)
 	testGuid();
 	testTable();
 	testPlayerLine();
+	testWinner();
 	printf("test_vg_link: %d passed, %d failed\n", s_passed, s_failed);
 	return s_failed ? 1 : 0;
 }

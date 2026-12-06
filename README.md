@@ -19,15 +19,16 @@ Website: <https://vanguardmod.com>
      the first thing people read, and the old README claimed
      "no gameplay code yet" long after v0.7 shipped. -->
 
-- **Latest release: [v0.14.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.14.0)**
-  (2026-12-06): VanguardMod's own artwork by wahke (dog tag models with
-  a brighter allied tag, clip models, poison vignette), eleven more
-  weapon wars, missile / mortar / killer cams, `!war` and `!insanity`,
-  the Venom rotary gun (once its assets are installed), `!bot` and a
-  BOTS panel for Omni-bots. No config changes.
-- **Previous:** [v0.13.1](https://github.com/vanguardmod/vanguard/releases/tag/v0.13.1)
-  (2026-12-06): bug fixes for the ESC menu's ADMIN entry and logo, the
-  admin menu's LAST RESULTS, bots no longer movable to the spectators.
+- **Latest release: [v0.15.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.15.0)**
+  (2026-12-06): key bindings for every mod command (Options → Controls
+  → VANGUARDMOD), XP save, prestige, skill rating and Lua scripts in the
+  release builds (own database `vg_progress.db`), dog tags in the
+  scoreboard, +stats and a "Soul Collector" award, trip mines for
+  engineers on fun servers. Config: `g_prestige` / `g_skillRating` are
+  on by default and now work - set them to 0 to opt out.
+- **Previous:** [v0.14.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.14.0)
+  (2026-12-06): VanguardMod's own artwork by wahke, eleven more weapon
+  wars, missile / mortar / killer cams, `!war`, `!insanity`, `!bot`.
 
 ## Download
 
@@ -98,7 +99,7 @@ features (all off / at cup values unless `vg_fun 1`):
 | Map settings for mappers (worldspawn keys / `maps/<mapname>.vgfun`) | `vg_fun_mapsettings` (operator switch) | v0.11.0 |
 | Play dead (`/vg_playdead`, stock death / revive animations) | `vg_fun_playdead`, `_classes`, `_mintime`, `_maxtime`, `_cooldown`, `_getup`, `_objective`, `_bots` | v0.13.0 |
 | Poison syringes (cured by health packs / cabinets / adrenaline); since v0.14.0 a green screen vignette while poisoned, client cvar `cg_vg_poisonVignette` | `vg_fun_poison`, `_damage`, `_interval`, `_duration`, `_lethal`, `_cure`, `_cooldown`, `_ammo`, `_range`, `_effects`, `_slow` | v0.13.0 |
-| Dog tags (`/vg_dogtags`, kill confirmed / denied); since v0.14.0 VanguardMod's own dog tag models; v0.15.0 (unreleased): scoreboard column, +stats row, "Soul Collector" award, games.log stats block | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | v0.13.0 |
+| Dog tags (`/vg_dogtags`, kill confirmed / denied); since v0.14.0 VanguardMod's own dog tag models; since v0.15.0 a scoreboard column, +stats row, "Soul Collector" award, games.log stats block | `vg_fun_dogtags`, `_lifetime`, `_max`, `_xp`, `_deny`, `_revive`, `_announce`, `_anydeath` | v0.13.0 |
 | Wounded players are slower | `vg_fun_hurtspeed`, `_start`, `_floor`, `_classes` | v0.13.0 |
 | Drop / give items (`/vg_drop weapon\|nade\|clip`); since v0.14.0 VanguardMod's own clip models | `vg_fun_drop`, `_weapons`, `_cooldown`, `_teamonly`, `_lifetime`, `_nades`, `_clips`, `_max`, `_perplayer` | v0.13.0 |
 | Any class picks up any weapon | `vg_fun_pickany`, `_classes`, `_weapons` | v0.13.0 |
@@ -110,13 +111,13 @@ features (all off / at cup values unless `vg_fun 1`):
 | Missile cam / mortar cam (picture-in-picture, players opt out with `cg_vgMissileCam`) | `vg_fun_missilecam` | v0.14.0 |
 | Killer cam (view follows your killer after death, `cg_vgKillerCam 0` opts out) | `vg_fun_killercam`, `_time` | v0.14.0 |
 | Venom rotary gun (available only once its weapon assets are installed; the mod does not ship them yet) | `vg_fun_venom`, `_spinup`, `_spindown`, `_firerate`, `_damage`, `_spread`, `_clip`, `_ammo`, `_heat`, `_heat_time`, `_heat_recovery`, `_cooldown` | v0.14.0 |
-| Trip mines (next release): engineers mount a mine on a wall, a wire spans the corridor, enemies set it off; owner / enemy engineers defuse with pliers; stock W:ET stand-ins for every asset not yet delivered | `vg_fun_tripmines`, `_classes`, `_arm`, `_wire`, `_damage`, `_radius`, `_delay`, `_per_player`, `_per_team`, `_wire_visible`, `_charge` | v0.15.0 |
+| Trip mines: engineers mount a mine on a wall, a wire spans the corridor, enemies set it off; owner / enemy engineers defuse with pliers; stock W:ET stand-ins for every asset not yet delivered | `vg_fun_tripmines`, `_classes`, `_arm`, `_wire`, `_damage`, `_radius`, `_delay`, `_per_player`, `_per_team`, `_wire_visible`, `_charge` | v0.15.0 |
 
 `vg_status` (server console) prints the mode and every registered
 sub-cvar with its cup default plus the active features; players get the
 same list on join and with `/vg_funinfo`. Details: [`docs/VG_FUN_MODE.md`](docs/VG_FUN_MODE.md).
 
-**Key bindings (next release, v0.15.0):** every player command of the
+**Key bindings (since v0.15.0):** every player command of the
 mod (drop ammo / weapon / grenade, throw knife, play dead, trip mine, give
 adrenaline, `/vg_funinfo`, dog tags, killer / missile cam switches, the
 admin menus) can be bound in **Options → Controls → VANGUARDMOD**, with
