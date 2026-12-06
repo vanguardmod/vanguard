@@ -1008,6 +1008,12 @@ static const char *s_vg_fun_cs_keys[] =
 	 * placement in prediction too; without it the client would predict
 	 * the landmine's half bar and get corrected by the server. */
 	"vg_fun_tripmines_charge",
+	/* v0.15.0: not a pmove value either. cgame shows the dog tag
+	 * scoreboard column, the weapon-stats line and the "Soul Collector"
+	 * award only while vg_fun and vg_fun_dogtags are on here, so a
+	 * server without the feature looks exactly like stock (and a stale
+	 * vgdt from before a switch-off is not drawn any more). */
+	"vg_fun_dogtags",
 };
 
 void vg_Fun_UpdateConfigstring(void)

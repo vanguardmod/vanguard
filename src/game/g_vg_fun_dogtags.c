@@ -31,6 +31,12 @@
  * most vg_fun_dogtags_max lie on the map (the oldest goes first), and a
  * revive removes the tag of the revived player (vg_fun_dogtags_revive).
  * The tally is shown by /vg_dogtags and as a top-3 line at intermission.
+ * Since v0.15.0 it is also part of the ET player stats (only while the
+ * feature is on): a scoreboard column (vg_FunDT_SendScores -> "vgdt"),
+ * a line in the weapon-stats window (vg_FunDT_WsTail), the "Soul
+ * Collector" end-of-match award (vg_FunDT_AppendEndgameAward) and a
+ * games.log stats block at the start of the intermission
+ * (vg_DT_LogStats). Formats and their compatibility rules: bg_vg_dogtags.h.
  *
  * Model: VanguardMod's own dog tags (made by wahke after v0.13.1,
  * shipped in the mod pk3 under etmain/models/vanguard/dogtag/; Blender
@@ -83,6 +89,8 @@
 
 #include "g_vg_fun_d.h"
 #include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
+#include "bg_vg_dogtags.h"        /* stats wire/log formats + award rule (v0.15.0) */
+#include "g_vg_link_core.h"       /* vg_Link_GuidValid / vg_Link_GuidHash: guid_sha256 for the log */
 
 #define VG_DT_CLASSNAME     "vg_dogtag"
 /* Team models, the VICTIM's team (see the file comment). The paths are
@@ -486,6 +494,150 @@ static void vg_DT_PrintRanking(void)
 	}
 }
 
+/* ------------------------------------------------------------------ */
+/* Dog tags in the ET player stats (v0.15.0)                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * @brief Collect the per-client tally into plain arrays (index = client
+ *        number) for the SDK-free rules in bg_vg_dogtags.c.
+ *
+ * Eligible = connected and on Axis or Allies: spectators have no
+ * scoreboard column, cannot win the award and are not logged (a player
+ * who moved to spectator keeps his pers tally, but his match is over as
+ * far as the stats are concerned - the same rule the stock awards use
+ * with sessionTeam).
+ *
+ * @return the number of slots filled (level.maxclients, capped)
+ */
+static int vg_DT_Snapshot(int *eligible, int *collected, int *denied)
+{
+	int i, n = level.maxclients < MAX_CLIENTS ? level.maxclients : MAX_CLIENTS;
+
+	for (i = 0; i < n; i++)
+	{
+		gclient_t *c = &level.clients[i];
+
+		eligible[i] = c->pers.connected == CON_CONNECTED
+		              && (c->sess.sessionTeam == TEAM_AXIS || c->sess.sessionTeam == TEAM_ALLIES);
+		collected[i] = eligible[i] ? c->pers.vgDogTags : 0;
+		denied[i]    = eligible[i] ? c->pers.vgDogTagsDenied : 0;
+	}
+	return n;
+}
+
+void vg_FunDT_SendScores(gentity_t *ent)
+{
+	int  eligible[MAX_CLIENTS], collected[MAX_CLIENTS], denied[MAX_CLIENTS];
+	char cmd[MAX_STRING_CHARS];
+	int  n;
+
+	/* Feature off: send nothing at all, so a cup or non-dog-tag server
+	 * puts exactly the stock bytes on the wire (owner requirement). */
+	if (!vg_FunD_Cfg()->dtOn || !ent || !ent->client)
+	{
+		return;
+	}
+	/* Bots never draw a scoreboard; skip the useless command. */
+	if (ent->r.svFlags & SVF_BOT)
+	{
+		return;
+	}
+	n = vg_DT_Snapshot(eligible, collected, denied);
+	/* MAX_STRING_CHARS (1024) holds 64 clients at the clamp limit (see
+	 * VG_DTS_MAX_COUNT); -1 would mean a cut command, which the builder
+	 * already emptied, so nothing is sent then. */
+	if (vg_DTS_BuildScoreCmd(cmd, sizeof(cmd), eligible, collected, denied, n) >= 0)
+	{
+		trap_SendServerCommand(ent - g_entities, cmd);
+	}
+}
+
+const char *vg_FunDT_WsTail(gentity_t *target)
+{
+	/* Static: the callers paste it straight into one va()/CP() call;
+	 * va()'s own buffers are already used by G_createStats there. */
+	static char tail[32];
+
+	tail[0] = '\0';
+	if (!vg_FunD_Cfg()->dtOn || !target || !target->client)
+	{
+		return tail;
+	}
+	vg_DTS_BuildWsTail(tail, sizeof(tail), target->client->pers.vgDogTags, target->client->pers.vgDogTagsDenied);
+	return tail;
+}
+
+void vg_FunDT_AppendEndgameAward(char *buffer, int size)
+{
+	int eligible[MAX_CLIENTS], collected[MAX_CLIENTS], denied[MAX_CLIENTS];
+	int n, w;
+
+	/* Off: no extra triple, CS_ENDGAME_STATS stays byte-identical to
+	 * stock, and the cgame (which reads the triple only when present)
+	 * shows no "Soul Collector" line. */
+	if (!vg_FunD_Cfg()->dtOn)
+	{
+		return;
+	}
+	n = vg_DT_Snapshot(eligible, collected, denied);
+	w = vg_DTS_Winner(collected, denied, eligible, n);
+	if (w >= 0)
+	{
+		/* "<clientNum> <value> <team>" like every stock award; the value
+		 * is the collected count the debriefing shows in brackets. */
+		Q_strcat(buffer, size, va("%i %i %i ", w, vg_DTS_Clamp(collected[w]), level.clients[w].sess.sessionTeam));
+	}
+	else
+	{
+		/* Stock "nobody" encoding: client -1, team TEAM_FREE = hidden. */
+		Q_strcat(buffer, size, "-1 0 0 ");
+	}
+}
+
+/**
+ * @brief games.log stats block at the start of the intermission: one
+ *        line per player on a team, then a trailer with the line count
+ *        so a parser can tell a complete block from a cut log.
+ *
+ * Contract (docs/VG_FUN_MODE.md "Dog tags in the stats", parsed by the
+ * website): see vg_DTS_FormatStatsLine. The GUID is the guid_sha256 that
+ * WolfGuard and /vg_link report (players.guid on the website), never the
+ * raw cl_guid; bots get "bot", a client without a valid GUID "-".
+ */
+static void vg_DT_LogStats(void)
+{
+	int  eligible[MAX_CLIENTS], collected[MAX_CLIENTS], denied[MAX_CLIENTS];
+	int  i, n, lines = 0;
+	char guid[VG_LINK_G_LEN + 1];
+	char line[MAX_STRING_CHARS];
+
+	n = vg_DT_Snapshot(eligible, collected, denied);
+	for (i = 0; i < n; i++)
+	{
+		gentity_t *e = &g_entities[i];
+		gclient_t *c = &level.clients[i];
+
+		if (!eligible[i])
+		{
+			continue;
+		}
+		if (e->r.svFlags & SVF_BOT)
+		{
+			Q_strncpyz(guid, "bot", sizeof(guid));
+		}
+		else if (!vg_Link_GuidValid(c->pers.cl_guid) || vg_Link_GuidHash(c->pers.cl_guid, guid) != 0)
+		{
+			Q_strncpyz(guid, "-", sizeof(guid));
+		}
+		vg_DTS_FormatStatsLine(line, sizeof(line), i, c->sess.sessionTeam == TEAM_AXIS ? "axis" : "allies",
+		                       collected[i], denied[i], guid, vg_Fun_ModeString(), c->pers.netname);
+		G_LogPrintf("VG_DogTag: %s\n", line);
+		lines++;
+	}
+	G_LogPrintf("VG_DogTag: stats end players=%d\n", lines);
+}
+
 void vg_FunDT_Frame(void)
 {
 	const vg_fund_cfg_t *cfg = vg_FunD_Cfg();
@@ -506,6 +658,10 @@ void vg_FunDT_Frame(void)
 		if (cfg->dtOn)
 		{
 			vg_DT_PrintRanking();
+			/* Same moment as the ranking and as G_BuildEndgameStats
+			 * (intermission start): the tally is final, nobody can pick
+			 * up a tag during the intermission. */
+			vg_DT_LogStats();
 		}
 	}
 }

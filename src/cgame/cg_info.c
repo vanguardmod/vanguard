@@ -1093,6 +1093,7 @@ void CG_GameStatsDraw(void)
 			 (
 				 4 + 2 * tSpacing +                                 // Rank/XP/Skill Rating
 				 1 + tSpacing +
+				 (gs->strVgDogTags[0] ? tSpacing : 0) +             // VanguardMod: dog tag row
 				 4 + 2 * tSpacing +                                 // Skill columns
 				 1 +                                                // Skillz
 				 tSpacing * ((gs->cSkills > 0) ? gs->cSkills : 1)
@@ -1216,6 +1217,15 @@ void CG_GameStatsDraw(void)
 		x  = (Ccg_WideX(SCREEN_WIDTH) / 2) - (GS_W / 2);
 		y += 1 + tSpacing;
 		CG_Text_Paint_Ext(x + 4, y, tScale, tScale, tColor, gs->strRank, 0.0f, 0, tStyle, tFont);
+
+		/* VanguardMod v0.15.0: dog tags collected / denied this map, one
+		 * row under rank/XP (empty string = feature off, no row; the
+		 * height above counts the row the same way). */
+		if (gs->strVgDogTags[0])
+		{
+			y += tSpacing;
+			CG_Text_Paint_Ext(x + 4, y, tScale, tScale, tColor, gs->strVgDogTags, 0.0f, 0, tStyle, tFont);
+		}
 
 		// Skill info
 		y += 2 + tSpacing;

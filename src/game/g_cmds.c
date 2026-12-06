@@ -484,6 +484,14 @@ void G_SendScore(gentity_t *ent)
 	}
 #endif
 
+	/* VanguardMod v0.15.0: dog tag counts for the scoreboard column, as a
+	 * separate "vgdt" command like sra/prestige above - the 7-field
+	 * sc0/sc1 entries cannot grow without breaking every cgame's
+	 * parser. Sent before sc0 because sc0 may return early below; the
+	 * cgame stores the counts by client number, so order does not
+	 * matter. Nothing is sent while vg_fun_dogtags is off. */
+	vg_FunDT_SendScores(ent);
+
 	Q_strncpyz(startbuffer, va(
 				   "sc0 %i %i",
 				   level.teamScores[TEAM_AXIS],

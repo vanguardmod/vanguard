@@ -1424,7 +1424,8 @@ void G_statsall_cmd(gentity_t *ent, unsigned int dwCommand, int fDump)
 		{
 			continue;
 		}
-		CP(va("ws %s\n", G_createStats(player)));
+		/* VanguardMod v0.15.0: dog tag tail ("" while the feature is off) */
+		CP(va("ws %s%s\n", G_createStats(player), vg_FunDT_WsTail(player)));
 	}
 }
 
