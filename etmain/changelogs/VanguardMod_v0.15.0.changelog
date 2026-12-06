@@ -130,6 +130,8 @@ macOS).
 * ^7Fixes taken along^9: after a failed database start ETLegacy left XP save
   switched on and printed a wrong warning; GUIDs are no longer put into SQL text
   unchecked (relevant with ^8g_guidCheck 0^9); the saved-XP age is computed in UTC.
+  The skill rating line in ^8games.log^9 (^8SkillRating: GUID: ...^9) names the player
+  by the guid_sha256 (as ^8VG_Player^9 does) instead of ETLegacy's raw GUID.
 
 ^3Key bindings page
 
