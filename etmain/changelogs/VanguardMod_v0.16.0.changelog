@@ -7,8 +7,9 @@ camping and Omni-bots seek. Admins get rotating ^7server banners^9 (^8!banner^9,
 page of the admin menu, optional German text) and an in-game ^7level editor^9
 (^8!level^9, LEVELS page) with server-side safety rules. ^7Trip mines^9 are now engineer
 only and share the landmine key (weapon bank 7, press it again to switch); the
-limbo panel tags the engineer's loadout with "+ TRIP MINE" and the HUD counts
-the mines left. The mod pk3 is now named with ^7zero-padded numbers^9
+limbo panel tags the engineer's loadout with "+ TRIP MINE", the HUD counts the
+mines left, and placed mines now sit flush on the wall with the wire leaving
+from the fuse. The mod pk3 is now named with ^7zero-padded numbers^9
 (^8vanguard_v000.016.000.pk3^9) so the newest release always wins over old
 downloads; the version shown in game stays v0.16.0. ^7Server admins:^9 Pterodactyl
 servers need ^7egg v1.3.0^9 (import it, then reinstall once) to auto-update to this
@@ -35,7 +36,8 @@ and German).
 
 * ^7Stolperdraht-Minen:^9 nur noch fuer Pioniere, auf derselben Taste wie die
   Landmine (Waffenslot 7, nochmal druecken wechselt); das Limbo-Menue zeigt "+
-  STOLPERDRAHT-MINE", das HUD die Anzahl.
+  STOLPERDRAHT-MINE", das HUD die Anzahl; gelegte Minen sitzen jetzt gerade an
+  der Wand, der Draht geht vom Zuender aus.
 
 * ^7pk3-Name mit Nullen:^9 ^8vanguard_v000.016.000.pk3^9, damit die neueste Version
   immer gewinnt. Alte ^8vanguard_v0.*.pk3^9 duerfen geloescht werden. Pterodactyl

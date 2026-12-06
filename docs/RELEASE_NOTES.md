@@ -15,7 +15,8 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 > (`!level`, LEVELS page) with server-side safety rules. **Trip mines**
 > are now engineer only and share the landmine key (weapon bank 7, press
 > it again to switch); the limbo panel tags the engineer's loadout with
-> "+ TRIP MINE" and the HUD counts the mines left. The mod pk3 is now
+> "+ TRIP MINE", the HUD counts the mines left, and placed mines now
+> sit flush on the wall with the wire leaving from the fuse. The mod pk3 is now
 > named with **zero-padded numbers** (`vanguard_v000.016.000.pk3`) so
 > the newest release always wins over old downloads; the version shown
 > in game stays v0.16.0. **Server admins:** Pterodactyl servers need
@@ -45,7 +46,8 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   nicht Teil von `*` - von Hand im Owner-Level eintragen).
 - **Stolperdraht-Minen:** nur noch für Pioniere, auf derselben Taste wie
   die Landmine (Waffenslot 7, nochmal drücken wechselt); das Limbo-Menü
-  zeigt „+ STOLPERDRAHT-MINE“, das HUD die Anzahl.
+  zeigt „+ STOLPERDRAHT-MINE“, das HUD die Anzahl; gelegte Minen sitzen
+  jetzt gerade an der Wand, der Draht geht vom Zünder aus.
 - **pk3-Name mit Nullen:** `vanguard_v000.016.000.pk3`, damit die neueste
   Version immer gewinnt. Alte `vanguard_v0.*.pk3` dürfen gelöscht
   werden. Pterodactyl braucht **Egg v1.3.0** (importieren, einmal neu
