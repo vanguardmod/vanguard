@@ -153,6 +153,13 @@ static void test_protection(void)
 	check(!vg_Admin_CanTarget(2, 0, 3, 0), "lower level may not");
 	check(!vg_Admin_CanTarget(5, 0, 0, 1), "immune target is protected from players");
 	check(vg_Admin_CanTarget(0, 1, 5, 1), "console may target anyone, immune too");
+	/* !put: bots never go to the spectators (stock Omni-bot scripts
+	 * break on a spectator bot and kick it), team moves are fine. */
+	check(!vg_Admin_PutAllowed(1, 's'), "bot may not be put to the spectators");
+	check(vg_Admin_PutAllowed(1, 'r'), "bot may be put to axis");
+	check(vg_Admin_PutAllowed(1, 'b'), "bot may be put to allies");
+	check(vg_Admin_PutAllowed(0, 's'), "human may be put to the spectators");
+	check(vg_Admin_PutAllowed(0, 'r'), "human may be put to axis");
 
 	check(vg_Admin_SetLevelAllowed(4, 0, 1, 0, 3), "setlevel: below own level ok");
 	check(!vg_Admin_SetLevelAllowed(4, 0, 1, 0, 4), "setlevel: own level refused (no peers)");
