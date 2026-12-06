@@ -1112,13 +1112,14 @@ static int WM_TeamScoreboard(int x, int y, team_t team, float fade, int maxrows,
 
 	/* VanguardMod v0.15.0: dog tag column heading (see the row code). A
 	 * translation may be longer than the column ("Marken"); it may grow
-	 * to the left over the gap after "C R" (9 px), and is scaled down
-	 * beyond that so it never runs into the class/rank heading. */
+	 * to the left by 4 px into the gap after "C R" and is scaled down
+	 * beyond that, so it never touches the class/rank heading (rig
+	 * check: with 9 px the German "Marken" ran into the "R"). */
 	if (CG_VgDT_ColumnWidth())
 	{
 		const char *dtLabel = __("Tags");   /* __ = CG_TranslateString, the form the extractor reads */
 		float      dtScaleX = 0.24f;
-		int        dtMax    = CG_VgDT_ColumnWidth() + 9;
+		int        dtMax    = CG_VgDT_ColumnWidth() + 4;
 		int        dtW      = CG_Text_Width_Ext(dtLabel, dtScaleX, 0, FONT_TEXT);
 
 		if (dtW > dtMax && dtW > 0)
