@@ -39,6 +39,7 @@
  */
 
 #include "../game/g_local.h"
+#include "g_vg_fun_hns.h"   /* VanguardMod: Hide 'n Seek blocks objective wins (v0.16.0) */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -3568,6 +3569,15 @@ qboolean G_ScriptAction_SetWinner(gentity_t *ent, char *params)
 		return qtrue;
 	}
 
+	/* VanguardMod Hide 'n Seek (v0.16.0): while it runs, the round wins
+	 * decide the map winner (g_vg_fun_hns.c), not an objective. The
+	 * action is skipped, but returns qtrue like a done action so the
+	 * map script carries on with its next line (wm_announce etc.). */
+	if (vg_FunHns_BlocksObjectiveEnd())
+	{
+		return qtrue;
+	}
+
 	token = COM_Parse(&pString);
 	if (!token[0])
 	{
@@ -3882,6 +3892,16 @@ qboolean G_ScriptAction_EndRound(gentity_t *ent, char *params)
 {
 	if (g_gamestate.integer == GS_INTERMISSION)
 	{
+		return qtrue;
+	}
+
+	/* VanguardMod Hide 'n Seek (v0.16.0): a completed objective must not
+	 * end the map in the middle of the rounds; the map ends by its
+	 * timelimit (or vg_fun_hns_maxrounds). Logged so a server operator
+	 * can see that the map script tried. */
+	if (vg_FunHns_BlocksObjectiveEnd())
+	{
+		G_LogPrintf("VG_HnS: wm_endround ignored (Hide 'n Seek runs)\n");
 		return qtrue;
 	}
 

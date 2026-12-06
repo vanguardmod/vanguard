@@ -37,6 +37,7 @@
 #include "cg_vg_funcams.h"   /* VanguardMod fun cameras (missile / killer cam) */
 #include "cg_cvars.h"
 #include "cg_vg_admin.h"   /* VanguardMod admin menu state */
+#include "cg_vg_hns.h"     /* VanguardMod Hide 'n Seek client state (v0.16.0) */
 
 displayContextDef_t cgDC;
 
@@ -2289,6 +2290,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	 * the server sends the real level at ClientBegin. */
 	CG_VgAdmin_Init();
 	CG_VG_FunCams_Reset();   /* VanguardMod fun cameras: no killer cam left over from the last map */
+	CG_VG_Hns_Reset();       /* VanguardMod Hide 'n Seek: no pings / phase cues from the last map */
 
 	// moved this up so it's initialized for the loading screen
 	CG_LoadHudMenu();      // load new hud stuff

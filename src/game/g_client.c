@@ -43,6 +43,7 @@
 #include "../../etmain/ui/menudef.h"
 #include "g_strparse.h"
 #include "g_vg_fun_venom.h"   /* VanguardMod: vg_fun_venom spawn hook */
+#include "g_vg_fun_hns.h"     /* VanguardMod: Hide 'n Seek loadout + disconnect (v0.16.0) */
 
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -1297,6 +1298,15 @@ void SetWolfSpawnWeapons(gclient_t *client)
 	//
 	weaponClassInfo = &classInfo->classKnifeWeapon;
 	AddWeaponToPlayer(client, weaponClassInfo->weapon, weaponClassInfo->startingAmmo, weaponClassInfo->startingClip, qtrue);
+
+	/* VanguardMod Hide 'n Seek (v0.16.0, g_vg_fun_hns.c): during a round
+	 * hiders get vg_fun_hns_hider_weapon (knife only by default) and
+	 * seekers vg_fun_hns_seeker_weapon; "class" falls through to the
+	 * weapon war / stock loadout below. qfalse while the mode is off. */
+	if (vg_FunHns_SpawnWeapons(client))
+	{
+		return;
+	}
 
 	/* VanguardMod fun mode: weapon wars (vg_fun_weaponwar). When a war
 	 * is on, the knife above plus the war weapon and the class tools
@@ -3674,6 +3684,9 @@ void ClientDisconnect(int clientNum)
 	 * instant-spawn and damage-XP state so the next player in the slot
 	 * starts clean. */
 	vg_FunC_ClientDisconnect(clientNum);
+	/* VanguardMod Hide 'n Seek (v0.16.0): log a hider who leaves, free
+	 * the slot's round state. */
+	vg_FunHns_ClientDisconnect(clientNum);
 
 #ifdef FEATURE_RATING
 	// rating already recorded before intermission

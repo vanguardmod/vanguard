@@ -591,7 +591,11 @@ const vg_admin_cmd_t vg_admin_funCmds[] =
 	/* v0.14.0 server-setting commands (g_vg_fun_warcmds.c): no target,
 	 * no vg_fun_tyranny needed, only fun mode and their permission. */
 	{ "war",      VG_PERM_WAR,      vg_admin_cmdWar,      "[mode|off]",      VG_N_("fun mode: show or set the weapon war (vg_fun_weaponwar)") },
-	{ "insanity", VG_PERM_INSANITY, vg_admin_cmdInsanity, "[feature] [0|1]", VG_N_("fun mode: list or switch the insanity features (instant spawn, unlimited ammo, cams, ...)") }
+	{ "insanity", VG_PERM_INSANITY, vg_admin_cmdInsanity, "[feature] [0|1]", VG_N_("fun mode: list or switch the insanity features (instant spawn, unlimited ammo, cams, ...)") },
+	/* v0.16.0 (g_vg_fun_warcmds.c): the "insanity" permission, because
+	 * !insanity hns switches the very same cvar: a permission of its own
+	 * would protect nothing. */
+	{ "hns",      VG_PERM_INSANITY, vg_admin_cmdHns,      "[on|off|restart]", VG_N_("fun mode: Hide 'n Seek status, switch it on or off, or restart the round") }
 };
 
 const int vg_admin_numFunCmds = (int)(sizeof(vg_admin_funCmds) / sizeof(vg_admin_funCmds[0]));
