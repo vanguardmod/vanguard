@@ -22,8 +22,8 @@ nur den OpenSSH-Client des Runners nutzt: `sftp`, oder einfache
 Aufbau des Webspace (ETLegacy fragt `<sv_wwwBaseURL>/<Ordner>/<Datei>` an):
 
 ```
-<FASTDL_PATH>/vanguard/vanguard_v0.14.0.pk3          Mod (Workflow)
-<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v0.14.0.pk3
+<FASTDL_PATH>/vanguard/vanguard_v0.15.0.pk3          Mod (Workflow)
+<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v0.15.0.pk3
 <FASTDL_PATH>/etmain/<map>.pk3                       eigene Maps (lädt der Owner hoch)
 <FASTDL_PATH>/etmain/maps.txt                        Manifest (Workflow)
 <FASTDL_PATH>/etmain/.maps-cache                     Prüfsummen-Cache (Workflow)

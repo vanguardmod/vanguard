@@ -106,3 +106,8 @@ build/
 # They must never be committed; this only guards against accidents —
 # keep them outside the repository (e.g. ~/vanguardmod-keys/).
 *.key
+
+# Python bytecode (e.g. from running tests/changelog with pytest); never
+# committed - a .pyc slipped into the v0.15.0 release-prep commit once.
+__pycache__/
+*.pyc

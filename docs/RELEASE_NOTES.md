@@ -9,16 +9,71 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 - **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").
 
-### Match winner in games.log
+## v0.15.0 — Key bindings, XP save and Lua, dog tag stats and trip mines (2026-12-06)
 
-- **games.log:** new line `VG_Match: winner=<axis|allies|draw>` at the
-  start of the intermission, after the `VG_Player` roster: the winner
-  the debriefing shows. Stats tools (server-tools `stats-shipper`) can
-  now count wins on objective maps, which ended with `Timelimit hit.` /
-  `Wolf EndRound.` and no winner in the log. Details in
-  `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
+> Every VanguardMod player command can now be bound in **Options →
+> Controls → VANGUARDMOD**, with the stock "press a key" flow and
+> nothing bound by default. The release modules finally carry
+> **SQLite and Lua** on every platform: **XP save** (`g_xpSaver`, off
+> by default), **prestige** and **skill rating** work, stored in the
+> mod's own database `vg_progress.db` (new cvar `vg_progressdb`), and
+> admins can run **Lua scripts** (`lua_modules`). Fun servers show the
+> **dog tags** in the scoreboard ("Tags"), the +stats panel and a new
+> "Soul Collector" award, with a stats block in `games.log`; every
+> server logs a `VG_Player` line with each player's GUID hash (never the
+> raw GUID) and a `VG_Match` line with the winner for stats tools; and on fun servers engineers get
+> **trip mines** (`vg_fun_tripmines`, also
+> `!insanity tripmines`). Polish: a re-laid-out credits page, the
+> `!insanity` and `!war` messages in the player's language, a correct
+> KICK tooltip in the FUN panel. **Config:** `g_prestige` (1) and
+> `g_skillRating` (2) are on by default as in ETLegacy and now really
+> work - set them to 0 if your server should not track them; XP save
+> stays off until you set `g_xpSaver` (bit 4 keeps XP across maps).
+> All fun features stay off by default and are ignored on cup
+> servers. The bundled manual is v0.11.0 (English and German).
 
-### Dog tags in the player stats (planned for v0.15.0)
+### Deutsch (Kurzfassung)
+
+<!-- Why a German summary inside the English notes: this section is the GitHub release text (release.yml) -->
+<!-- and the in-game CHANGELOG (tools/gen_changelogs.py), both read by German players and admins too. -->
+<!-- One comment per line: gen_changelogs.py drops only lines that start with "<!--". -->
+
+- **Tastenbelegung:** alle Spielerbefehle der Mod (Munition, Waffe
+  oder Granate abwerfen, Messer werfen, tot stellen, Stolperdraht-Mine,
+  Adrenalin geben, Hundemarken, Killer- und Raketenkamera, Admin-Menüs)
+  lassen sich unter **Einstellungen → Steuerung → VANGUARDMOD** wie normale
+  Tasten belegen. Standardmäßig ist nichts belegt.
+- **XP speichern, Prestige, Skill-Rating und Lua:** die Server-Module
+  enthalten jetzt SQLite und Lua auf allen Plattformen. `g_xpSaver`
+  (standardmäßig aus) gibt Spielern ihre XP beim Wiederverbinden
+  zurück, `g_prestige` und `g_skillRating` funktionieren. Alles liegt
+  in der eigenen Datenbank `vg_progress.db` im Mod-Ordner (neue
+  Variable `vg_progressdb`), nicht in der `etl.db` der Engine.
+  Lua-Skripte (`lua_modules`) laufen nur, wenn der Admin sie einträgt.
+- **Hundemarken in der Statistik (Fun-Modus):** neue Scoreboard-Spalte
+  „Marken“, eine Zeile „Hundemarken / Verhindert“ in +stats, die
+  Auszeichnung „Seelensammler“ und ein Statistikblock in `games.log`.
+- **Statistik-Zeile für alle Server:** `games.log` bekommt pro Spieler
+  eine Zeile `VG_Player` mit dem GUID-Hash (nie die echte GUID, nie die
+  IP) und am Matchende eine Zeile `VG_Match` mit dem Sieger, damit
+  Statistik-Tools auch Cup-Matches den Spielern und Siegen zuordnen.
+- **Stolperdraht-Minen (Fun-Modus, `vg_fun_tripmines`):** Pioniere
+  bringen eine Mine an der Wand an, ein Draht spannt sich über den
+  Gang, Gegner lösen sie aus; Besitzer und gegnerische Pioniere
+  entschärfen sie mit der Zange. Modell und Sounds sind noch
+  W:ET-Platzhalter.
+- **Feinschliff:** neu angeordnete Credits-Seite, `!insanity`- und
+  `!war`-Meldungen in der Sprache des Spielers, richtiger KICK-Tooltip
+  (Dynamit) im FUN-Panel.
+- **Konfiguration:** `g_prestige` (1) und `g_skillRating` (2) sind wie
+  in ETLegacy standardmäßig an und wirken jetzt wirklich; auf 0 setzen,
+  wenn der Server sie nicht erfassen soll. XP speichern bleibt aus, bis
+  `g_xpSaver` gesetzt ist (Bit 4 behält die XP über Mapwechsel). Alle
+  Fun-Funktionen bleiben standardmäßig aus und sind auf Cup-Servern
+  wirkungslos. Das beiliegende Handbuch ist v0.11.0 (Englisch und
+  Deutsch).
+
+### Dog tags in the player stats
 
 Only on servers with `vg_fun 1` and `vg_fun_dogtags 1`; everything else
 stays stock. Details in `docs/VG_FUN_MODE.md` ("Dog tags in the stats").
@@ -34,7 +89,7 @@ stays stock. Details in `docs/VG_FUN_MODE.md` ("Dog tags in the stats").
   name=…` plus `VG_DogTag: stats end players=N`) for stats tools; the
   website's fun leaderboard can list dog tags from it.
 
-### Player GUID hashes in games.log (planned for v0.15.0)
+### Player GUID hashes in games.log
 
 - **games.log:** new line `VG_Player: client=<n> guid=<hash|bot|->
   team=<axis|allies|spectator>` at every ClientBegin and for every
@@ -45,7 +100,16 @@ stays stock. Details in `docs/VG_FUN_MODE.md` ("Dog tags in the stats").
   tags on the vanguardmod.com leaderboards. Details in
   `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
 
-### XP save, prestige, skill rating and Lua scripts (v0.15.0)
+### Match winner in games.log
+
+- **games.log:** new line `VG_Match: winner=<axis|allies|draw>` at the
+  start of the intermission, after the `VG_Player` roster: the winner
+  the debriefing shows. Stats tools (server-tools `stats-shipper`) can
+  now count wins on objective maps, which ended with `Timelimit hit.` /
+  `Wolf EndRound.` and no winner in the log. Details in
+  `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
+
+### XP save, prestige, skill rating and Lua scripts
 
 Until now the release modules were built without SQLite and Lua, so
 `g_xpSaver`, `g_prestige`, `g_skillRating` and `lua_modules` were
@@ -97,7 +161,7 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   keeps; before, the next map restored the old XP and the point could
   be collected again at every intermission.
 
-### Key bindings page (draft for v0.15.0)
+### Key bindings page
 
 - **Options → Controls → VANGUARDMOD** (new fourth button, hotkey `V`):
   bind every VanguardMod player command like a stock key, with the
@@ -122,7 +186,7 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   click did).
 - The fun-mode player commands complete with TAB in the console.
 
-### Polish from the v0.14.0 release check (draft for v0.15.0)
+### Polish from the v0.14.0 release check
 
 - **Credits page re-laid out** (EN + DE): ARTWORK / GRAFIK no longer
   sits right under BUILT ON / BASIERT AUF, and the upstream hint no
@@ -143,7 +207,7 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
 - **German scoreboard header**: "Konfiguration" instead of ETLegacy's
   typo "Konfiguartion" (found in the v0.15.0 release screenshots).
 
-### Fun mode: trip mines (draft for v0.15.0)
+### Fun mode: trip mines
 
 Off by default, ignored on cup servers, settable by maps; details in
 `docs/VG_FUN_MODE.md` ("Trip mines (v0.15.0)").
