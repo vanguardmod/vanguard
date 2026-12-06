@@ -602,7 +602,9 @@ and one per [`!insanity` switch](#weapon-wars-and-insanity-switches-v0140)
 on|off`). The running war mode and every switch that is on have a green
 frame. The rows need the permission (`war` / `insanity`) and `vg_fun 1`,
 not `vg_fun_tyranny`; otherwise they are greyed and a click says why.
-The FUN ... button opens the panel if any of its buttons is usable. The
+The FUN ... button opens the panel if any of its buttons is usable;
+`/vg_adminmenu fun` opens it directly (bindable:
+`bind F10 "vg_adminmenu fun"`). The
 state comes from `vgadm_war` (sent with `vgadm_fun`, and again to the
 admin right after each change, so the frames move at once); cvars
 `ui_vg_admw_live`, `ui_vg_admi_live`, `ui_vg_admw_cur`,

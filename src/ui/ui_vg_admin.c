@@ -100,6 +100,7 @@ static struct
 #define UI_VGADM_PENDING_MS 5000
 
 static void UI_VgAdmin_Send(const char *line);
+static void UI_VgAdmin_BuildRows(void);
 static void UI_VgAdmin_Open(const char *menuName);
 static void UI_VgAdmin_BotCvars(void);
 
@@ -1027,8 +1028,39 @@ static void UI_VgAdmin_Open(const char *menuName)
 	Menus_ActivateByName(menuName, qtrue);
 }
 
+/* From the admin menu's FUN button (uiScript vgAdmin funopen) and from
+ * "/vg_adminmenu fun", before the FUN panel opens: the panel's "Target:"
+ * line shows the selected player (or a hint), and the flags are asked
+ * for again so the buttons match the server right now. No selection is
+ * no error here: the "all players" box, !war or !insanity may be what
+ * the admin wants. */
+static void UI_VgAdmin_FunOpen(void)
+{
+	UI_VgAdmin_BuildRows();
+	if (uiVgAdm.selRow >= 0 && uiVgAdm.selRow < uiVgAdm.numRows)
+	{
+		trap_Cvar_Set("ui_vg_adm_funtarget", va("#%d  %s", uiVgAdm.rows[uiVgAdm.selRow].slot, uiVgAdm.rows[uiVgAdm.selRow].name));
+	}
+	else
+	{
+		trap_Cvar_Set("ui_vg_adm_funtarget", __("no player selected"));
+	}
+	UI_VgAdmin_Send("vgadm_perms");
+}
+
 void UI_VgAdmin_OpenMenu_f(void)
 {
+	/* v0.14.0: "/vg_adminmenu fun" opens the FUN panel directly (bind
+	 * F10 "vg_adminmenu fun"): weapon wars and insanity switches without
+	 * a detour through the player list. Same gates as the menu: the
+	 * level check of UI_VgAdmin_Open; the panel shows greyed buttons
+	 * where the server would refuse. Fixed word only. */
+	if (!Q_stricmp(UI_Argv(1), "fun"))
+	{
+		UI_VgAdmin_FunOpen();
+		UI_VgAdmin_Open("vg_adminfun");
+		return;
+	}
 	UI_VgAdmin_Open("vg_admin");
 }
 
@@ -1353,21 +1385,7 @@ void UI_VgAdmin_Script(char **args)
 	/* ---- v0.13.0 FUN panel (vg_adminfun.menu) ---- */
 	if (!Q_stricmp(action, "funopen"))
 	{
-		/* From the admin menu's FUN button, before it opens the panel:
-		 * the panel's "Target:" line shows the selected player (or a
-		 * hint), and the flags are asked for again so the buttons
-		 * match the server right now. No selection is no error here:
-		 * the "all players" box may be what the admin wants. */
-		UI_VgAdmin_BuildRows();
-		if (uiVgAdm.selRow >= 0 && uiVgAdm.selRow < uiVgAdm.numRows)
-		{
-			trap_Cvar_Set("ui_vg_adm_funtarget", va("#%d  %s", uiVgAdm.rows[uiVgAdm.selRow].slot, uiVgAdm.rows[uiVgAdm.selRow].name));
-		}
-		else
-		{
-			trap_Cvar_Set("ui_vg_adm_funtarget", __("no player selected"));
-		}
-		UI_VgAdmin_Send("vgadm_perms");
+		UI_VgAdmin_FunOpen();
 		return;
 	}
 	if (!Q_stricmp(action, "fundenied"))

@@ -3347,15 +3347,15 @@ msgid "The admin menu works only on a server."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
+msgid "no player selected"
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
 msgid "Select a player first."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "Not allowed at your admin level."
-msgstr ""
-
-#: src/ui/ui_vg_admin.c
-msgid "no player selected"
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
