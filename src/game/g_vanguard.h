@@ -752,6 +752,26 @@ void vg_FunD_PoisonCure(struct gentity_s *ent, int source);
 /** @brief ReviveEntity hook: removes the revived player's dog tag. */
 void vg_FunD_DogTagRevived(struct gentity_s *ent);
 
+/*
+ * Dog tags in the ET player stats (v0.15.0, g_vg_fun_dogtags.c; wire
+ * and log formats in bg_vg_dogtags.h). Every hook does nothing while
+ * vg_fun_dogtags is not effectively on, so a server without the
+ * feature sends exactly the stock data.
+ */
+
+/** @brief G_SendScore hook: the "vgdt" companion of sc0/sc1 for the
+ *         scoreboard column. */
+void vg_FunDT_SendScores(struct gentity_s *ent);
+
+/** @brief Weapon-stats hook: " vgdt <collected> <denied>" to append to a
+ *         "ws"/"wws"/"gstats" command about target, or "" (static
+ *         buffer, valid until the next call). */
+const char *vg_FunDT_WsTail(struct gentity_s *target);
+
+/** @brief G_BuildEndgameStats hook: appends the "Soul Collector" award
+ *         triple to the CS_ENDGAME_STATS buffer. */
+void vg_FunDT_AppendEndgameAward(char *buffer, int size);
+
 /** @brief Omni-bot hook: qtrue if bots should see ent as dead (play dead). */
 qboolean vg_FunD_LooksDead(struct gentity_s *ent);
 /* qtrue while the player lies on the ground playing dead (EF_VG_PLAYDEAD,

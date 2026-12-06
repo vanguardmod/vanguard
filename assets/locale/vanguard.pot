@@ -3526,9 +3526,27 @@ msgstr ""
 msgid "Admin chat (/ac) and player reports (!report) while you are on the server."
 msgstr ""
 
+#: src/cgame/cg_debriefing.c
+msgid "Soul Collector"
+msgstr ""
+
 #, c-format
 #: src/cgame/cg_loadpanel.c
 msgid "^0Built on ETLegacy %s"
+msgstr ""
+
+#: src/cgame/cg_scoreboard.c
+msgid "Tags"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_dogtags.c
+msgid "Dog tags: %3d    Denied: %3d"
+msgstr ""
+
+#, c-format
+#: src/cgame/cg_vg_dogtags.c
+msgid "^3Dog tags: ^7%3d   ^3Denied: ^7%3d\n"
 msgstr ""
 
 #: src/cgame/cg_vg_funcams.c

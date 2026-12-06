@@ -5,6 +5,22 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Dog tags in the player stats (planned for v0.15.0)
+
+Only on servers with `vg_fun 1` and `vg_fun_dogtags 1`; everything else
+stays stock. Details in `docs/VG_FUN_MODE.md` ("Dog tags in the stats").
+
+- **Scoreboard:** new column "Tags" (German: "Marken") with the dog tags
+  each player collected this map.
+- **+stats panel / weapon stats:** a "Dog tags / Denied" row under
+  rank and XP.
+- **Intermission awards:** new award "Soul Collector" (German:
+  "Seelensammler") for the most collected tags.
+- **games.log:** a documented stats block at match end
+  (`VG_DogTag: stats client=… collected=… denied=… guid=… mode=fun
+  name=…` plus `VG_DogTag: stats end players=N`) for stats tools; the
+  website's fun leaderboard can list dog tags from it.
+
 ### XP save, prestige, skill rating and Lua scripts (v0.15.0)
 
 Until now the release modules were built without SQLite and Lua, so

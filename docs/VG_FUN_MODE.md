@@ -918,13 +918,75 @@ Players: Options → Controls → VANGUARDMOD (v0.15.0) or
 - **Tally:** per map (cleared on every map load / `map_restart`).
   `/vg_dogtags` prints collected / denied per player; at the start of
   the intermission everybody gets a top-3 line (`Dog tags: 1. ...`).
-  Log lines `VG_DogTag: confirm|deny|ranking ...` for stats tools.
+  Log lines `VG_DogTag: confirm|deny|ranking ...` (informational; the
+  stable, parseable data is the stats block below).
 - Why `ET_GAMEMODEL` and not an item: a new `bg_itemlist` entry
   would shift item indices; `ET_GAMEMODEL` carries the model scale in
   `s.angles2`, which the client applies (`ET_GENERAL` ignores it). The
   model needs no skin: the shader path in the MD3 is the texture next
   to it. The old stock mine marker (and its pitch/origin hack from
   v0.13.0, vanguard#82) is gone.
+
+### Dog tags in the stats
+
+Since v0.15.0 the tally is part of the stock ET player stats, but only
+while the feature is on (`vg_fun 1` and `vg_fun_dogtags 1`, map
+settings and `!insanity dogtags` included). With the feature off the
+server sends byte-identical stock data and the client shows the stock
+screens.
+
+| Where | What | How it gets there |
+|---|---|---|
+| Scoreboard (TAB) | column **Tags** (DE *Marken*) between class/rank and XP: tags collected this map; the name column is 24 px narrower while it is shown, XP/ping/lives stay in place | server command `vgdt <k> {<client> <collected> <denied>}*k`, sent with every `sc0`/`sc1` update (`G_SendScore` -> `vg_FunDT_SendScores`) |
+| +stats panel and `/wstats`, `/statsall`, end-of-round stats | row `Dog tags: n    Denied: n` (DE `Hundemarken: … Verhindert: …`) under rank/XP | tail ` vgdt <collected> <denied>` after the last field of `gstats`/`wws`/`ws` (`vg_FunDT_WsTail`); **not** added to the `WeaponStats:` log line |
+| Intermission awards | **Soul Collector** (DE *Seelensammler*) after the stock awards: most collected; tie -> more denied; then the lower client number; nobody with a tag -> no award | one extra `<client> <value> <team>` triple at the end of `CS_ENDGAME_STATS` (`vg_FunDT_AppendEndgameAward`) |
+| games.log | stats block (below) | `vg_DT_LogStats` at intermission start |
+
+Display gate on the client: `CS_VG_FUN` now mirrors `vg_fun_dogtags`;
+cgame draws the column/row only while `vg_fun` and `vg_fun_dogtags` are
+non-zero there, so switching the feature off hides them at once.
+
+**Compatibility.** The `sc0`/`sc1` entries keep their 7 fields; the
+stock weapon-stats and award parsers read a fixed sequence and ignore
+trailing data, so a cgame without these changes simply does not show
+them. `vgdt` is a new command: a cgame without the handler would print
+"Unknown client game command" - in practice impossible, because the
+cgame always comes from the server's mod pk3 (sv_pure). Old demos and
+stock servers: no tail, no triple, no `vgdt` -> stock screens.
+Bandwidth: at most ~840 bytes per scoreboard update (64 players at the
+clamp limit 9999), typically ~100 bytes; bots get no `vgdt`.
+
+**games.log stats block** (stable contract, parsed by the website's
+`DogTagStatsLineParser`). Written once at the start of the
+intermission, only while the feature is on; one line per connected
+player on Axis/Allies, ordered by client number, then a trailer.
+G_LogPrintf adds the usual time stamp:
+
+```
+VG_DogTag: stats client=<n> team=<axis|allies> collected=<n> denied=<n> guid=<hash|bot|-> mode=<fun|cup> name=<netname>
+VG_DogTag: stats end players=<number of stats lines>
+```
+
+- `collected` / `denied`: the per-map tally, clamped to 0..9999.
+- `guid`: guid_sha256 of the cl_guid (64 lower-case hex, the value
+  WolfGuard and `/vg_link` report, `players.guid` on the website);
+  `bot` for bots, `-` without a valid cl_guid. The raw cl_guid is never
+  logged.
+- `mode`: `vg_Fun_ModeString()`, always `fun` in practice (the feature
+  needs `vg_fun 1`).
+- `name`: the netname with colour codes, rest of the line (may contain
+  spaces).
+- A player who left before the intermission is not listed (his tally
+  is gone with his slot). A map change without intermission (vote,
+  `map`, `map_restart`) writes no block. The trailer lets a parser tell
+  a complete block from a cut log.
+
+Implementation: rules and formats are SDK-free in
+`src/game/bg_vg_dogtags.c` (shared by qagame and cgame; unit test
+`tests/fun_d/test_bg_vg_dogtags.c`), server glue in
+`g_vg_fun_dogtags.c`, client glue in `src/cgame/cg_vg_dogtags.c`
+(scoreboard: `cg_scoreboard.c`, panel: `cg_info.c`, award name:
+`cg_debriefing.c`, `NUM_ENDGAME_AWARDS` +1 in `cg_local.h`).
 
 ### Hurt speed (wounded players are slower)
 

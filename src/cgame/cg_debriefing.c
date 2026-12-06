@@ -3998,6 +3998,11 @@ const char *awardNames[NUM_ENDGAME_AWARDS] =
 	"Most Deaths",
 	"I Ain't Got No Friends Award",
 	"Welcome Newbie! Award",
+	/* VanguardMod v0.15.0: most dog tags collected (fun feature
+	 * vg_fun_dogtags), see NUM_ENDGAME_AWARDS in cg_local.h. Marked with
+	 * _() so tools/vg_i18n_extract.py puts it into our catalogue; the
+	 * draw code below translates every name with CG_TranslateString. */
+	_("Soul Collector"),
 };
 
 /**
