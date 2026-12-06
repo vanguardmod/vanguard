@@ -169,6 +169,21 @@ typedef enum
 	 * changes the game for everybody, like !map, but unlike !map it
 	 * persists across map changes (Omni-bot saves it to omni-bot.cfg). */
 	VG_PERM_BOT,         /* !bot                                     */
+	/* v0.16.0: server banners (!banner, g_vg_banner.c, and the BANNERS
+	 * page of the admin menu): list, add, edit, delete, reorder and
+	 * test the rotating server messages, switch the rotation on/off.
+	 * Part of "*" (Senior Admin and Server Owner get it by default):
+	 * banners are server presentation, comparable to !map. */
+	VG_PERM_BANNER,      /* !banner                                  */
+	/* v0.16.0: editing the admin levels themselves (!level and the
+	 * LEVELS page): create, delete and rename levels and change their
+	 * permissions. NOT part of "*", like IMMUNE: whoever may rewrite
+	 * the permission table can, within the rules of
+	 * vg_AdminLvl_* below, reshape the whole admin hierarchy, so a
+	 * broad grant must never hand it out by accident. The shipped
+	 * defaults give it to the top level only ("* immune leveledit");
+	 * existing levels files must add it by hand (docs/ADMIN.md). */
+	VG_PERM_LEVELEDIT,   /* !level                                   */
 	VG_PERM_IMMUNE,
 	VG_PERM_COUNT
 } vg_admin_perm_t;
@@ -224,6 +239,31 @@ int vg_Admin_ParseFlags(const char *letters, const char *flags, unsigned char pe
  *        order ("help admintest time"). Truncates at size.
  */
 void vg_Admin_FormatPerms(const unsigned char perms[VG_PERM_COUNT], char *out, int size);
+
+/**
+ * @brief Whether '*' grants a permission: every one except IMMUNE and
+ *        (v0.16.0) LEVELEDIT.
+ */
+int vg_Admin_PermInStar(int perm);
+
+/**
+ * @brief The "flags =" text that stores a permission set, as the level
+ *        editor (!level, LEVELS page) writes it (v0.16.0): "*" when the
+ *        set holds every '*' permission, followed by "immune" and/or
+ *        "leveledit" if set; otherwise the granted names in table
+ *        order. "*" is kept where it applies so a level that had
+ *        everything keeps getting the permissions of future versions.
+ *        "" for an empty set.
+ */
+void vg_Admin_FlagsFromPerms(const unsigned char perms[VG_PERM_COUNT], char *out, int size);
+
+/**
+ * @brief The letters of a permission set in table order ("hat"), "-"
+ *        for an empty set. Every permission has a unique letter, so
+ *        this is a complete, compact form of the set: the admin GUI
+ *        protocol (vgadm_lvl) and "!level perms" use it.
+ */
+void vg_Admin_PermLetters(const unsigned char perms[VG_PERM_COUNT], char *out, int size);
 
 /* ------------------------------------------------------------------ */
 /* Text helpers                                                        */
@@ -690,6 +730,98 @@ int vg_AdminDB_SearchName(const vg_admin_db_t *db, const char *name, int *matche
  *        else "". Used where a player is not connected.
  */
 const char *vg_AdminDB_KnownName(const vg_admin_db_t *db, const char *id);
+
+/* ------------------------------------------------------------------ */
+/* Level editor (v0.16.0, !level and the LEVELS page)                  */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The safety rules of the level editor, all decided here (pinned by
+ * tests/admin/test_vg_admin.c) and enforced on the server for every
+ * request, typed or from the GUI:
+ *
+ *   1. RANK: a player may only add, edit or delete levels BELOW his own
+ *      level (the console/rcon may touch every level).
+ *   2. GRANT: nobody can give a level a permission he does not hold
+ *      himself (the console holds all). Removing is allowed.
+ *   3. TOP: the highest defined level (the server owner's) can be
+ *      neither deleted nor lose a permission through the editor while
+ *      an admin holds it - not even from the console: a typo must not
+ *      lock the owner out. Hand edits of the file stay possible (and
+ *      !readconfig). An EMPTY top level (nobody holds it, e.g. a level
+ *      added above the owner's by mistake) is not protected, so it can
+ *      be removed again. Players never reach it anyway (rule 1).
+ *   4. ZERO: level 0 (everybody's default) cannot be deleted.
+ *   5. IN USE: a level that stored admins still hold cannot be deleted
+ *      (they would keep the number with no permissions); move them
+ *      first (!setlevel).
+ * Every change is logged by the glue (g_vg_admin_levels.c).
+ */
+
+/* Results of the level editor (the glue turns them into replies). */
+typedef enum
+{
+	VG_LVLERR_OK = 0,
+	VG_LVLERR_NOTFOUND,   /* no such level                            */
+	VG_LVLERR_RANK,       /* rule 1: not below the actor's level      */
+	VG_LVLERR_GRANT,      /* rule 2: grants a permission actor lacks  */
+	VG_LVLERR_TOP,        /* rule 3: delete or downgrade of the top   */
+	VG_LVLERR_ZERO,       /* rule 4: delete level 0                   */
+	VG_LVLERR_INUSE,      /* rule 5: admins still hold it             */
+	VG_LVLERR_EXISTS,     /* add: the number is taken                 */
+	VG_LVLERR_RANGE,      /* add: number < 0 or > VG_ADMIN_LEVEL_MAX  */
+	VG_LVLERR_FULL,       /* add: VG_ADMIN_MAX_LEVELS reached         */
+	VG_LVLERR_NAME        /* empty name                               */
+} vg_admin_lvlerr_t;
+
+/* Who is editing: his level and permission set (console: isConsole 1,
+ * perms ignored). */
+typedef struct
+{
+	int                 level;
+	int                 isConsole;
+	const unsigned char *perms;      /* VG_PERM_COUNT entries          */
+} vg_admin_actor_t;
+
+/** @brief The highest defined level number, or -1 without levels. */
+int vg_AdminLvl_Top(const vg_admin_db_t *db);
+
+/** @brief Number of stored admins holding a level. */
+int vg_AdminLvl_CountAdmins(const vg_admin_db_t *db, int level);
+
+/** @brief Rule 1 alone: may the actor edit that level number? */
+int vg_AdminLvl_CanEdit(const vg_admin_actor_t *a, int level);
+
+/**
+ * @brief Rule 2 alone: does going from oldp to newp grant anything the
+ *        actor lacks? 1 = fine. *badPerm receives the first such
+ *        permission (or -1).
+ */
+int vg_AdminLvl_GrantOk(const vg_admin_actor_t *a, const unsigned char oldp[VG_PERM_COUNT], const unsigned char newp[VG_PERM_COUNT], int *badPerm);
+
+/**
+ * @brief Add a level with no permissions and no greeting.
+ * @return VG_LVLERR_*
+ */
+int vg_AdminLvl_Add(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const char *name);
+
+/** @brief Delete a level (rules 1, 3, 4, 5). @return VG_LVLERR_* */
+int vg_AdminLvl_Delete(vg_admin_db_t *db, const vg_admin_actor_t *a, int level);
+
+/** @brief Rename a level (rule 1; name sanitised). @return VG_LVLERR_* */
+int vg_AdminLvl_Rename(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const char *name);
+
+/** @brief Set the greeting ("" = none; rule 1). @return VG_LVLERR_* */
+int vg_AdminLvl_SetGreeting(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const char *greeting);
+
+/**
+ * @brief Replace the permission set of a level (rules 1, 2, 3). The
+ *        level is then stored as letters "" and flags
+ *        vg_Admin_FlagsFromPerms(newp).
+ * @param badPerm receives the offending permission for GRANT/TOP, or -1
+ * @return VG_LVLERR_*
+ */
+int vg_AdminLvl_SetPerms(vg_admin_db_t *db, const vg_admin_actor_t *a, int level, const unsigned char newp[VG_PERM_COUNT], int *badPerm);
 
 /* ------------------------------------------------------------------ */
 /* !bot: Omni-bot control (v0.14.0)                                    */

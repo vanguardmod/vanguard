@@ -465,3 +465,77 @@ int vg_AdmProto_ParseBot(const char *const fields[VG_ADMPROTO_BOT_FIELDS], int v
 	}
 	return 0;
 }
+
+/* ------------------------------------------------------------------ */
+/* v0.16.0: BANNERS / LEVELS pages                                     */
+/* ------------------------------------------------------------------ */
+
+/* Check n strict decimal fields against [lo[i], hi[i]]. */
+static int vg_admproto_parseRanges(const char *const *fields, const int *lo, const int *hi, int n, int *vals)
+{
+	int i;
+
+	for (i = 0; i < n; i++)
+	{
+		if (!fields[i] || vg_AdmProto_ParseInt(fields[i], lo[i], hi[i], &vals[i]) != 0)
+		{
+			return -1;
+		}
+	}
+	return 0;
+}
+
+int vg_AdmProto_ParseBannerHdr(const char *const fields[VG_ADMPROTO_BNRHDR_FIELDS], int vals[VG_ADMPROTO_BNRHDR_FIELDS])
+{
+	/* on, interval, order, count, writable - the same bounds as
+	 * g_vg_banner_core.h (VG_BANNER_INTERVAL_MIN/MAX, VG_BANNER_MAX). */
+	static const int lo[VG_ADMPROTO_BNRHDR_FIELDS] = { 0, 10, 0, 0, 0 };
+	static const int hi[VG_ADMPROTO_BNRHDR_FIELDS] = { 1, 3600, 1, 32, 1 };
+
+	return vg_admproto_parseRanges(fields, lo, hi, VG_ADMPROTO_BNRHDR_FIELDS, vals);
+}
+
+int vg_AdmProto_ParseBanner(const char *const fields[VG_ADMPROTO_BNR_FIELDS], int vals[VG_ADMPROTO_BNR_FIELDS])
+{
+	/* num, enabled, pos, phase, mode, team, min, max */
+	static const int lo[VG_ADMPROTO_BNR_FIELDS] = { 1, 0, 0, 0, 0, 0, 0, 0 };
+	static const int hi[VG_ADMPROTO_BNR_FIELDS] = { 32, 1, 4, 3, 2, 3, 64, 64 };
+
+	return vg_admproto_parseRanges(fields, lo, hi, VG_ADMPROTO_BNR_FIELDS, vals);
+}
+
+int vg_AdmProto_ValidLetters(const char *s)
+{
+	int i;
+	int j;
+
+	if (!s || !s[0])
+	{
+		return 0;
+	}
+	if (!strcmp(s, "-"))
+	{
+		return 1;
+	}
+	for (i = 0; s[i]; i++)
+	{
+		char c = s[i];
+
+		if (i >= VG_ADMPROTO_LETTERS_MAX - 1)
+		{
+			return 0;
+		}
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '!'))
+		{
+			return 0;
+		}
+		for (j = 0; j < i; j++)
+		{
+			if (s[j] == c)
+			{
+				return 0;
+			}
+		}
+	}
+	return 1;
+}

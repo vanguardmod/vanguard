@@ -179,6 +179,13 @@ static uiConsoleCommand_t commands[] =
 	{ "vgadm_ui_chat", UI_VgAdmin_Chat_f        },
 	{ "vgadm_ui_bans", UI_VgAdmin_Bans_f        },
 	{ "vgadm_ui_ban",  UI_VgAdmin_Ban_f         },
+	/* v0.16.0 BANNERS / LEVELS pages (ui_vg_admin_pages.c), fed by cgame. */
+	{ "vgadm_ui_bnrs",  UI_VgPages_Bnrs_f       },
+	{ "vgadm_ui_bnr",   UI_VgPages_Bnr_f        },
+	{ "vgadm_ui_lvls",  UI_VgPages_Lvls_f       },
+	{ "vgadm_ui_lvl",   UI_VgPages_Lvl_f        },
+	{ "vgadm_ui_lvlah", UI_VgPages_Lvlah_f      },
+	{ "vgadm_ui_lvla",  UI_VgPages_Lvla_f       },
 	/* v0.13.0 FUN panel: may the admin fun commands run here at all
 	 * (vg_fun_tyranny, vg_fun_tyranny_all)? From cgame (vgadm_fun). */
 	{ "vgadm_ui_fun",  UI_VgAdmin_Fun_f         },

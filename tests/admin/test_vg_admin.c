@@ -1020,6 +1020,224 @@ static void test_bot(void)
 	}
 }
 
+
+/* Writer callback for the level editor round trip. */
+static void test_lvl_append(void *ctx, const char *line)
+{
+	char *buf = (char *)ctx;
+
+	if (strlen(buf) + strlen(line) < 16384)
+	{
+		strcat(buf, line);
+	}
+}
+
+/* v0.16.0: new permissions, '*' rules, flags writer, letters and the
+ * level editor's safety rules (g_vg_admin_core.h "Level editor"). */
+static void test_level_editor(void)
+{
+	unsigned char    p[VG_PERM_COUNT];
+	unsigned char    q[VG_PERM_COUNT];
+	unsigned char    owner[VG_PERM_COUNT];
+	char             flags[VG_ADMIN_FLAGS_MAX];
+	char             letters[VG_PERM_COUNT + 2];
+	vg_admin_actor_t con, lvl4, lvl3;
+	int              bad, i, e;
+	vg_admin_parser_t ps;
+	static char      wbuf[16384];
+
+	/* permissions */
+	check(vg_Admin_PermByName("banner") == VG_PERM_BANNER && vg_Admin_PermLetter(VG_PERM_BANNER) == 'd', "banner perm, letter d");
+	check(vg_Admin_PermByName("leveledit") == VG_PERM_LEVELEDIT && vg_Admin_PermLetter(VG_PERM_LEVELEDIT) == 'C', "leveledit perm, letter C");
+	check(vg_Admin_PermInStar(VG_PERM_BANNER) && !vg_Admin_PermInStar(VG_PERM_LEVELEDIT) && !vg_Admin_PermInStar(VG_PERM_IMMUNE),
+	      "* has banner but not leveledit/immune");
+	vg_Admin_ParseFlags("", "*", p, NULL, 0);
+	check(p[VG_PERM_BANNER] && !p[VG_PERM_LEVELEDIT], "flags * grants banner, not leveledit");
+	vg_Admin_ParseFlags("*", "", p, NULL, 0);
+	check(p[VG_PERM_BANNER] && !p[VG_PERM_LEVELEDIT], "letter * grants banner, not leveledit");
+
+	/* default levels: leveledit only on the top level */
+	vg_AdminDB_Clear(&db);
+	vg_AdminDB_DefaultLevels(&db);
+	check(vg_AdminDB_LevelHasPerm(&db, 5, VG_PERM_LEVELEDIT), "default: level 5 leveledit");
+	check(!vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_LEVELEDIT) && vg_AdminDB_LevelHasPerm(&db, 4, VG_PERM_BANNER),
+	      "default: level 4 banner but no leveledit");
+	for (i = 0; i < 4; i++)
+	{
+		check(!vg_AdminDB_LevelHasPerm(&db, i, VG_PERM_LEVELEDIT) && !vg_AdminDB_LevelHasPerm(&db, i, VG_PERM_BANNER),
+		      "default: levels 0-3 neither banner nor leveledit");
+	}
+	check(vg_AdminLvl_Top(&db) == 5, "top level is 5");
+
+	/* letters */
+	memset(p, 0, sizeof(p));
+	vg_Admin_PermLetters(p, letters, sizeof(letters));
+	checkStr(letters, "-", "letters of the empty set");
+	p[VG_PERM_HELP] = p[VG_PERM_KICK] = p[VG_PERM_IMMUNE] = 1;
+	vg_Admin_PermLetters(p, letters, sizeof(letters));
+	checkStr(letters, "hk!", "letters in table order");
+
+	/* flags writer: shortest form, round trip, never cut */
+	memset(p, 0, sizeof(p));
+	vg_Admin_FlagsFromPerms(p, flags, sizeof(flags));
+	checkStr(flags, "", "flags of the empty set");
+	p[VG_PERM_HELP] = p[VG_PERM_TIME] = 1;
+	vg_Admin_FlagsFromPerms(p, flags, sizeof(flags));
+	checkStr(flags, "help time", "small set as names");
+	for (i = 0; i < VG_PERM_COUNT; i++)
+	{
+		p[i] = (unsigned char)vg_Admin_PermInStar(i);
+	}
+	vg_Admin_FlagsFromPerms(p, flags, sizeof(flags));
+	checkStr(flags, "*", "all star perms as *");
+	p[VG_PERM_IMMUNE] = p[VG_PERM_LEVELEDIT] = 1;
+	vg_Admin_FlagsFromPerms(p, flags, sizeof(flags));
+	checkStr(flags, "* leveledit immune", "* plus the extras");
+	p[VG_PERM_BURN] = 0;
+	vg_Admin_FlagsFromPerms(p, flags, sizeof(flags));
+	checkStr(flags, "* -burn leveledit immune", "nearly all: * with removal");
+	/* every one of 2 * VG_PERM_COUNT patterns round-trips exactly */
+	{
+		int ok = 1;
+		int k;
+
+		for (k = 0; k < VG_PERM_COUNT * 2; k++)
+		{
+			for (i = 0; i < VG_PERM_COUNT; i++)
+			{
+				/* k < COUNT: all but perm k; else only perms <= k-COUNT */
+				p[i] = (unsigned char)(k < VG_PERM_COUNT ? (i != k) : (i <= k - VG_PERM_COUNT));
+			}
+			vg_Admin_FlagsFromPerms(p, flags, sizeof(flags));
+			if (strlen(flags) >= sizeof(flags) - 1)
+			{
+				ok = 0;
+			}
+			vg_Admin_ParseFlags("", flags, q, NULL, 0);
+			if (memcmp(p, q, sizeof(p)))
+			{
+				ok = 0;
+			}
+		}
+		check(ok, "flags writer round-trips every pattern and never fills the buffer");
+	}
+
+	/* actors */
+	memcpy(owner, db.levels[vg_AdminDB_FindLevel(&db, 5)].perms, sizeof(owner));
+	con.level  = VG_ADMIN_CONSOLE_LEVEL;
+	con.isConsole = 1;
+	con.perms  = NULL;
+	lvl4.level = 4;
+	lvl4.isConsole = 0;
+	lvl4.perms = db.levels[vg_AdminDB_FindLevel(&db, 4)].perms;
+	lvl3.level = 3;
+	lvl3.isConsole = 0;
+	lvl3.perms = db.levels[vg_AdminDB_FindLevel(&db, 3)].perms;
+
+	/* rule 1: rank */
+	check(vg_AdminLvl_CanEdit(&lvl4, 3) && !vg_AdminLvl_CanEdit(&lvl4, 4) && !vg_AdminLvl_CanEdit(&lvl4, 5), "rank: only below own level");
+	check(vg_AdminLvl_CanEdit(&con, 5), "rank: console edits everything");
+	check(vg_AdminLvl_Rename(&db, &lvl4, 4, "Peer") == VG_LVLERR_RANK, "rename own level refused");
+	check(vg_AdminLvl_Rename(&db, &lvl4, 5, "Boss") == VG_LVLERR_RANK, "rename higher level refused");
+	check(vg_AdminLvl_Add(&db, &lvl4, 4, "x") == VG_LVLERR_RANK || vg_AdminLvl_Add(&db, &lvl4, 4, "x") == VG_LVLERR_EXISTS, "add at own level refused");
+	check(vg_AdminLvl_Add(&db, &lvl4, 7, "x") == VG_LVLERR_RANK, "add above own level refused");
+
+	/* add / rename / greeting */
+	check(vg_AdminLvl_Add(&db, &lvl4, 2, "x") == VG_LVLERR_EXISTS, "add existing refused");
+	check(vg_AdminLvl_Add(&db, &lvl4, -1, "x") == VG_LVLERR_RANGE, "add negative refused");
+	check(vg_AdminLvl_Add(&db, &lvl4, 3, "") == VG_LVLERR_EXISTS, "add order: exists before name");
+	e = vg_AdminLvl_Add(&db, &lvl3, 1, "  ");
+	check(e == VG_LVLERR_EXISTS, "add level 1 exists");
+	vg_AdminLvl_Delete(&db, &con, 1);
+	check(vg_AdminLvl_Add(&db, &lvl3, 1, "  ") == VG_LVLERR_NAME, "add with empty name refused");
+	check(vg_AdminLvl_Add(&db, &lvl3, 1, "Trial \"Mod\"") == VG_LVLERR_OK && vg_AdminDB_FindLevel(&db, 1) >= 0, "add level 1");
+	checkStr(db.levels[vg_AdminDB_FindLevel(&db, 1)].name, "Trial 'Mod'", "name sanitised");
+	check(vg_AdminDB_LevelHasPerm(&db, 1, VG_PERM_HELP) == 0, "new level has no permissions");
+	check(vg_AdminLvl_Rename(&db, &lvl3, 1, "Trial") == VG_LVLERR_OK, "rename below");
+	check(vg_AdminLvl_SetGreeting(&db, &lvl3, 1, "hi [n]") == VG_LVLERR_OK
+	      && !strcmp(db.levels[vg_AdminDB_FindLevel(&db, 1)].greeting, "hi [n]"), "greeting");
+
+	/* rule 2: grant */
+	memset(p, 0, sizeof(p));
+	p[VG_PERM_KICK] = 1;
+	check(vg_AdminLvl_SetPerms(&db, &lvl3, 1, p, &bad) == VG_LVLERR_OK && vg_AdminDB_LevelHasPerm(&db, 1, VG_PERM_KICK), "grant held perm");
+	p[VG_PERM_SETLEVEL] = 1;   /* level 3 lacks setlevel */
+	check(vg_AdminLvl_SetPerms(&db, &lvl3, 1, p, &bad) == VG_LVLERR_GRANT && bad == VG_PERM_SETLEVEL, "grant missing perm refused");
+	check(!vg_AdminDB_LevelHasPerm(&db, 1, VG_PERM_SETLEVEL), "refused grant changed nothing");
+	check(vg_AdminLvl_SetPerms(&db, &lvl4, 1, p, &bad) == VG_LVLERR_OK, "level 4 (has setlevel) may grant it");
+	/* level 3 may keep (not remove) setlevel it lacks, and may remove it */
+	p[VG_PERM_MUTE] = 1;
+	check(vg_AdminLvl_SetPerms(&db, &lvl3, 1, p, &bad) == VG_LVLERR_OK, "keeping a perm the actor lacks is fine");
+	p[VG_PERM_SETLEVEL] = 0;
+	check(vg_AdminLvl_SetPerms(&db, &lvl3, 1, p, &bad) == VG_LVLERR_OK && !vg_AdminDB_LevelHasPerm(&db, 1, VG_PERM_SETLEVEL),
+	      "removing a perm the actor lacks is fine");
+	p[VG_PERM_LEVELEDIT] = 1;
+	check(vg_AdminLvl_SetPerms(&db, &lvl4, 1, p, &bad) == VG_LVLERR_GRANT && bad == VG_PERM_LEVELEDIT, "level 4 cannot grant leveledit");
+	p[VG_PERM_LEVELEDIT] = 0;
+	p[VG_PERM_IMMUNE]    = 1;
+	check(vg_AdminLvl_SetPerms(&db, &lvl4, 1, p, &bad) == VG_LVLERR_GRANT && bad == VG_PERM_IMMUNE, "level 4 cannot grant immune");
+	check(vg_AdminLvl_SetPerms(&db, &con, 1, p, &bad) == VG_LVLERR_OK, "console grants anything");
+	memset(q, 0, sizeof(q));
+	check(!vg_AdminLvl_GrantOk(&lvl3, q, owner, &bad) && bad >= 0, "GrantOk: level 3 cannot grant the owner set");
+
+	/* rule 3: top level, while an admin holds it */
+	vg_AdminDB_SetLevel(&db, ID_B, "Owner", 5, "test", 1000);
+	memcpy(p, owner, sizeof(p));
+	p[VG_PERM_KICK] = 0;
+	check(vg_AdminLvl_SetPerms(&db, &con, 5, p, &bad) == VG_LVLERR_TOP && bad == VG_PERM_KICK, "top level cannot lose a perm, even from console");
+	check(vg_AdminLvl_Delete(&db, &con, 5) == VG_LVLERR_TOP, "top level cannot be deleted, even from console");
+	check(vg_AdminLvl_SetPerms(&db, &con, 5, owner, &bad) == VG_LVLERR_OK, "top level: unchanged set is fine");
+	check(vg_AdminLvl_Rename(&db, &con, 5, "Owner") == VG_LVLERR_OK, "top level: rename from console is fine");
+	check(vg_AdminLvl_Delete(&db, &lvl4, 5) == VG_LVLERR_RANK, "top level: rank refuses level 4 first");
+	/* an empty top level (added above the owner's by mistake) can be
+	 * removed again, and the owner's level is the top one again */
+	check(vg_AdminLvl_Add(&db, &con, 7, "Oops") == VG_LVLERR_OK && vg_AdminLvl_Top(&db) == 7, "console adds level 7 above the owner");
+	check(vg_AdminLvl_Delete(&db, &con, 7) == VG_LVLERR_OK && vg_AdminLvl_Top(&db) == 5, "empty top level 7 can be deleted again");
+	check(vg_AdminLvl_Delete(&db, &con, 5) == VG_LVLERR_TOP, "held top level still protected after that");
+
+	/* rule 4: level 0, rule 5: in use */
+	check(vg_AdminLvl_Delete(&db, &con, 0) == VG_LVLERR_ZERO, "level 0 cannot be deleted");
+	vg_AdminDB_SetLevel(&db, ID_A, "A", 1, "test", 1000);
+	check(vg_AdminLvl_CountAdmins(&db, 1) == 1, "count admins");
+	check(vg_AdminLvl_Delete(&db, &lvl3, 1) == VG_LVLERR_INUSE, "level in use cannot be deleted");
+	vg_AdminDB_SetLevel(&db, ID_A, "A", 0, "test", 1000);
+	check(vg_AdminLvl_Delete(&db, &lvl3, 1) == VG_LVLERR_OK && vg_AdminDB_FindLevel(&db, 1) < 0, "delete unused level below");
+	check(vg_AdminLvl_Delete(&db, &lvl3, 1) == VG_LVLERR_NOTFOUND, "delete twice: not found");
+
+	/* storage round trip: what the editor stored is what the file says */
+	memset(p, 0, sizeof(p));
+	p[VG_PERM_HELP] = p[VG_PERM_KICK] = p[VG_PERM_BANNER] = 1;
+	vg_AdminLvl_SetPerms(&db, &con, 2, p, &bad);
+	wbuf[0] = '\0';
+	vg_AdminDB_WriteLevels(&db, test_lvl_append, wbuf);
+	vg_AdminDB_Clear(&db2);
+	vg_AdminDB_ParseBegin(&ps);
+	e = vg_AdminDB_ParseText(&db2, wbuf, &ps);
+	check(e == 0 && db2.numLevels == db.numLevels, "levels file round trip: no errors, same count");
+	check(!memcmp(db2.levels[vg_AdminDB_FindLevel(&db2, 2)].perms, p, sizeof(p)), "levels file round trip: level 2 perms");
+	check(!memcmp(db2.levels[vg_AdminDB_FindLevel(&db2, 5)].perms, owner, sizeof(owner)), "levels file round trip: owner perms");
+}
+
+/* v0.16.0: BANNERS / LEVELS page protocol fences. */
+static void test_pages_proto(void)
+{
+	const char *hdrOk[VG_ADMPROTO_BNRHDR_FIELDS]  = { "1", "90", "0", "3", "1" };
+	const char *hdrBad[VG_ADMPROTO_BNRHDR_FIELDS] = { "1", "5", "0", "3", "1" };
+	const char *rowOk[VG_ADMPROTO_BNR_FIELDS]     = { "1", "1", "4", "3", "2", "3", "0", "64" };
+	const char *rowBad[VG_ADMPROTO_BNR_FIELDS]    = { "1", "1", "5", "0", "0", "0", "0", "0" };
+	const char *rowInj[VG_ADMPROTO_BNR_FIELDS]    = { "1;quit", "1", "0", "0", "0", "0", "0", "0" };
+	int        v[VG_ADMPROTO_BNR_FIELDS];
+
+	check(vg_AdmProto_ParseBannerHdr(hdrOk, v) == 0 && v[1] == 90, "bnrs header valid");
+	check(vg_AdmProto_ParseBannerHdr(hdrBad, v) != 0, "bnrs header: interval below 10 refused");
+	check(vg_AdmProto_ParseBanner(rowOk, v) == 0 && v[2] == 4 && v[7] == 64, "bnr row valid");
+	check(vg_AdmProto_ParseBanner(rowBad, v) != 0, "bnr row: position 5 refused");
+	check(vg_AdmProto_ParseBanner(rowInj, v) != 0, "bnr row: injection refused");
+	check(vg_AdmProto_ValidLetters("-") && vg_AdmProto_ValidLetters("hatkC!"), "letters valid");
+	check(!vg_AdmProto_ValidLetters("") && !vg_AdmProto_ValidLetters("hh") && !vg_AdmProto_ValidLetters("h;quit")
+	      && !vg_AdmProto_ValidLetters("h k") && !vg_AdmProto_ValidLetters("*"), "letters: empty, duplicate, junk refused");
+}
+
 int main(void)
 {
 	test_perms();
@@ -1036,6 +1254,8 @@ int main(void)
 	test_history();
 	test_proto();
 	test_bot();
+	test_level_editor();
+	test_pages_proto();
 
 	printf("%d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

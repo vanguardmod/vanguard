@@ -118,7 +118,7 @@ static const vg_admin_cmd_t vg_admin_baseCmds[] =
 	{ "admintest",   VG_PERM_ADMINTEST,   vg_admin_cmdAdmintest,   "",                  VG_N_("show everybody your admin level") },
 	{ "time",        VG_PERM_TIME,        vg_admin_cmdTime,        "",                  VG_N_("show the server time") },
 	{ "listplayers", VG_PERM_LISTPLAYERS, vg_admin_cmdListplayers, "",                  VG_N_("slot, level, short id, team and name of every player") },
-	{ "setlevel",    VG_PERM_SETLEVEL,    vg_admin_cmdSetlevel,    "<player> <level>",  VG_N_("set the admin level of a connected player") },
+	{ "setlevel",    VG_PERM_SETLEVEL,    vg_admin_cmdSetlevel,    "<player|#id> <level>", VG_N_("set the admin level of a player (#id also for stored admins who are offline)") },
 	{ "levlist",     VG_PERM_LEVLIST,     vg_admin_cmdLevlist,     "",                  VG_N_("list the admin levels") },
 	{ "levinfo",     VG_PERM_LEVLIST,     vg_admin_cmdLevinfo,     "<level>",           VG_N_("permissions of one level") },
 	{ "readconfig",  VG_PERM_READCONFIG,  vg_admin_cmdReadconfig,  "",                  VG_N_("reload the levels file and the admin database") }
@@ -637,6 +637,143 @@ static qboolean vg_admin_writeFile(const char *name, qboolean levels)
 	return w.failed ? qfalse : qtrue;
 }
 
+/* ------------------------------------------------------------------ */
+/* v0.16.0: safe rewrite of a configuration file (levels, banners)     */
+/* ------------------------------------------------------------------ */
+
+/* Adapter: lets vg_Admin_WriteTextFile hand its buffered writer to an
+ * emitter that only knows vg_admin_writefn_t. */
+static void vg_admin_emitLevels(vg_admin_writefn_t fn, void *fnCtx, void *unused)
+{
+	(void)unused;
+	vg_AdminDB_WriteLevels(&vg_admin_db, fn, fnCtx);
+}
+
+/* Copy a file byte for byte (the backup). qtrue on success. */
+static qboolean vg_admin_copyFile(const char *from, const char *to)
+{
+	fileHandle_t in;
+	fileHandle_t out;
+	int          len  = trap_FS_FOpenFile(from, &in, FS_READ);
+	int          done = 0;
+	qboolean     ok   = qtrue;
+	char         chunk[VG_ADMIN_READ_CHUNK];
+
+	if (len < 0 || !in)
+	{
+		return qfalse;
+	}
+	if (trap_FS_FOpenFile(to, &out, FS_WRITE) < 0 || !out)
+	{
+		trap_FS_FCloseFile(in);
+		return qfalse;
+	}
+	while (done < len)
+	{
+		int want = len - done > (int)sizeof(chunk) ? (int)sizeof(chunk) : len - done;
+
+		trap_FS_Read(chunk, want, in);
+		if (trap_FS_Write(chunk, want, out) != want)
+		{
+			ok = qfalse;
+			break;
+		}
+		done += want;
+	}
+	trap_FS_FCloseFile(in);
+	trap_FS_FCloseFile(out);
+	return ok;
+}
+
+qboolean vg_Admin_WriteTextFile(const char *name, vg_admin_emit_fn emit, void *emitCtx, char *err, int errSize)
+{
+	vg_admin_writer_t w;
+	fileHandle_t      f;
+	char              tmp[MAX_QPATH];
+	int               len;
+
+	err[0] = '\0';
+	if (!vg_Admin_SafeFileName(name))
+	{
+		Q_strncpyz(err, va("\"%s\" is not a safe file name", name), errSize);
+		return qfalse;
+	}
+
+	/* 1. Read-only check. The engine's FS calls cannot stat a file,
+	 * and the temp file + rename below would happily replace a file
+	 * the owner made read-only on purpose (rename(2) only needs a
+	 * writable directory). Opening the existing file for APPEND fails
+	 * exactly when it is not writable, and writes nothing. */
+	len = trap_FS_FOpenFile(name, &f, FS_READ);
+	if (len >= 0 && f)
+	{
+		trap_FS_FCloseFile(f);
+		if (trap_FS_FOpenFile(name, &f, FS_APPEND) < 0 || !f)
+		{
+			Q_strncpyz(err, va("%s is read-only", name), errSize);
+			return qfalse;
+		}
+		trap_FS_FCloseFile(f);
+
+		/* 2. Timestamped backup of the file as it is now:
+		 * "<name>.YYYYMMDD-HHMM.bak" next to it. At most one per
+		 * minute, and an existing one is kept: a burst of GUI clicks
+		 * (one save each) then leaves the state from BEFORE the
+		 * burst, which is the one an owner wants back. The game module
+		 * cannot delete files (no FS delete syscall), so old backups
+		 * stay until the owner removes them (docs/ADMIN.md). */
+		{
+			qtime_t t;
+			char    bak[MAX_QPATH];
+
+			trap_RealTime(&t);
+			Com_sprintf(bak, sizeof(bak), "%s.%04d%02d%02d-%02d%02d.bak", name,
+			            t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
+			if (trap_FS_FOpenFile(bak, &f, FS_READ) >= 0 && f)
+			{
+				trap_FS_FCloseFile(f);
+			}
+			else if (!vg_admin_copyFile(name, bak))
+			{
+				Q_strncpyz(err, va("could not write the backup %s", bak), errSize);
+				return qfalse;
+			}
+		}
+	}
+
+	/* 3. Atomic replace, like vg_Admin_SaveDB: write a temp file, then
+	 * rename it over the old one. A full disk or a crash leaves the
+	 * old file intact. */
+	Com_sprintf(tmp, sizeof(tmp), "%s.tmp", name);
+	memset(&w, 0, sizeof(w));
+	if (trap_FS_FOpenFile(tmp, &w.f, FS_WRITE) < 0 || !w.f)
+	{
+		Q_strncpyz(err, va("could not write %s (no permission?)", tmp), errSize);
+		return qfalse;
+	}
+	emit(vg_admin_writeLine, &w, emitCtx);
+	vg_admin_writerFlush(&w);
+	trap_FS_FCloseFile(w.f);
+	if (w.failed)
+	{
+		Q_strncpyz(err, va("could not write %s (disk full?)", tmp), errSize);
+		return qfalse;
+	}
+	trap_FS_Rename(tmp, name);
+	return qtrue;
+}
+
+qboolean vg_Admin_SaveLevels(char *err, int errSize)
+{
+	return vg_Admin_WriteTextFile(vg_admin_fileName(&vg_adminlevels, "vg_adminlevels", VG_ADMIN_DEF_LEVELS),
+	                              vg_admin_emitLevels, NULL, err, errSize);
+}
+
+const char *vg_Admin_LevelsFileName(void)
+{
+	return vg_admin_fileName(&vg_adminlevels, "vg_adminlevels", VG_ADMIN_DEF_LEVELS);
+}
+
 qboolean vg_Admin_SaveDB(void)
 {
 	const char *name = vg_admin_fileName(&vg_admindb, "vg_admindb", VG_ADMIN_DEF_DB);
@@ -785,6 +922,15 @@ static void vg_admin_loadAll(void)
 
 void vg_Admin_Init(void)
 {
+	int i;
+
+	/* v0.16.0: banners first - they work with vg_admin 0 as well, so
+	 * they must load before the early return below. */
+	vg_Banner_Init();
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		vg_AdminGui_Reset(i);
+	}
 	memset(vg_admin_slots, 0, sizeof(vg_admin_slots));
 	vg_admin_nextMuteCheck   = 0;
 	vg_admin_historyDirty    = qfalse;
@@ -812,10 +958,16 @@ void vg_Admin_Frame(int levelTime)
 	int      now;
 	qboolean changed = qfalse;
 
+	/* v0.16.0: the banner rotation runs with the admin system off too
+	 * (banners are server presentation, not administration); only
+	 * editing them needs vg_admin 1. */
+	vg_Banner_Frame(levelTime);
 	if (!vg_admin.integer)
 	{
 		return;
 	}
+	/* v0.16.0: paced sending of the BANNERS / LEVELS page lists. */
+	vg_AdminGui_Frame();
 	/* v0.14.0: Omni-bot state for !bot and the BOTS panel. Before the
 	 * once-per-second gate below: it keeps its own timer, and right
 	 * after a !bot change it polls sooner (300 ms) than that gate. */
@@ -1048,6 +1200,10 @@ void vg_Admin_ClientDisconnect(int clientNum)
 		 * his last map start. Only for players who began (lastName
 		 * set): a refused or aborted connect is no visit. */
 		vg_admin_slot_t *s = &vg_admin_slots[clientNum];
+
+		/* v0.16.0: a list still being sent must not go to the next
+		 * player in this slot. */
+		vg_AdminGui_Reset(clientNum);
 
 		if (vg_admin.integer && s->id[0] && s->lastName[0] && vg_Admin_HistoryOn())
 		{
@@ -1661,6 +1817,9 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 	qboolean isAc   = !Q_stricmp(cmd, "ac") ? qtrue : qfalse;
 	qboolean isList = !Q_stricmp(cmd, "vgadm_list") ? qtrue : qfalse;
 	qboolean isBans = !Q_stricmp(cmd, "vgadm_bans") ? qtrue : qfalse;
+	/* v0.16.0: data requests of the BANNERS and LEVELS pages. */
+	qboolean isGui  = (!Q_stricmp(cmd, "vgadm_banners") || !Q_stricmp(cmd, "vgadm_levels")
+	                   || !Q_stricmp(cmd, "vgadm_lvladm")) ? qtrue : qfalse;
 
 	/* "vgadm_perms": cgame asks for its own level and command list again
 	 * (CG_VgAdmin_Init). Needed after a vid_restart or a cl_lang change:
@@ -1695,7 +1854,7 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 		return qtrue;
 	}
 
-	if (!ent || !ent->client || (cmd[0] != '!' && !isAc && !isList && !isBans))
+	if (!ent || !ent->client || (cmd[0] != '!' && !isAc && !isList && !isBans && !isGui))
 	{
 		return qfalse;
 	}
@@ -1707,6 +1866,18 @@ qboolean vg_Admin_ClientCommand(gentity_t *ent, const char *cmd)
 	if (isList)
 	{
 		vg_admin_sendList(ent);
+		return qtrue;
+	}
+	if (isGui)
+	{
+		if (!Q_stricmp(cmd, "vgadm_banners"))
+		{
+			vg_Banner_ClientRequest(ent);
+		}
+		else
+		{
+			vg_AdminLvl_ClientRequest(ent, cmd);
+		}
 		return qtrue;
 	}
 	if (isBans)
@@ -1993,12 +2164,58 @@ static void vg_admin_cmdSetlevel(vg_admin_ctx_t *ctx)
 		vg_Admin_Reply(ctx, "^3!setlevel:^7 level %d is not defined (see !levlist)", newLevel);
 		return;
 	}
-	/* Self-targeting is allowed by the resolver here so the rule below
-	 * gives the precise answer ("only below your own level"). */
-	t = vg_Admin_Target(ctx, 1, qtrue);
-	if (t < 0)
+	/* v0.16.0: also stored admins who are not connected, by "#id"
+	 * (at least 8 hex digits) - the LEVELS page of the admin menu lists
+	 * every admin of a level and changes levels with "!setlevel #id".
+	 * A "#id" that matches a connected player still resolves to him
+	 * (vg_Admin_TargetAny tries the online players first). */
+	if (ctx->args.argv[1][0] == '#')
 	{
-		return;
+		int  slot;
+		char id[VG_ADMIN_ID_LEN + 1];
+		int  r = vg_Admin_TargetAny(ctx, 1, qtrue, qtrue, &slot, id);
+
+		if (r == VG_ADMIN_TGT_NONE)
+		{
+			return;
+		}
+		if (r == VG_ADMIN_TGT_OFFLINE)
+		{
+			int oldLevel = vg_AdminDB_LevelOf(&vg_admin_db, id);
+
+			Q_strncpyz(nm, vg_AdminDB_KnownName(&vg_admin_db, id), sizeof(nm));
+			immune = vg_AdminDB_LevelHasPerm(&vg_admin_db, oldLevel, VG_PERM_IMMUNE) ? qtrue : qfalse;
+			if (!vg_Admin_SetLevelAllowed(ctx->level, vg_Admin_IsConsole(ctx), oldLevel, immune, newLevel))
+			{
+				vg_Admin_Reply(ctx, "^3!setlevel:^7 you can only change players below your level, to a level below yours");
+				vg_Admin_LogId(ctx, "denied", id, nm, ctx->args.argv[2]);
+				return;
+			}
+			if (vg_AdminDB_SetLevel(&vg_admin_db, id, nm, newLevel, ctx->name, vg_Admin_Now()) != 0)
+			{
+				vg_Admin_Reply(ctx, "^3!setlevel:^7 failed: the admin table is full");
+				vg_Admin_LogId(ctx, "failed", id, nm, ctx->args.argv[2]);
+				return;
+			}
+			vg_Admin_SaveDB();
+			/* Not connected: no announcement to the players, only the
+			 * reply and the log. */
+			vg_Admin_Reply(ctx, "^3!setlevel:^7 %s^7 (not connected) is now a level %d user (%s^7)", nm[0] ? nm : "?", newLevel, vg_admin_levelName(newLevel));
+			vg_Admin_LogId(ctx, "ok", id, nm, ctx->args.argv[2]);
+			return;
+		}
+		t = slot;
+	}
+	else
+	{
+		/* Self-targeting is allowed by the resolver here so the rule
+		 * below gives the precise answer ("only below your own
+		 * level"). */
+		t = vg_Admin_Target(ctx, 1, qtrue);
+		if (t < 0)
+		{
+			return;
+		}
 	}
 	vg_Admin_SlotName(t, nm, sizeof(nm));
 	if (!vg_admin_slots[t].id[0])
@@ -2081,6 +2298,30 @@ static void vg_admin_cmdLevinfo(vg_admin_ctx_t *ctx)
 	vg_Admin_Reply(ctx, "  greeting: %s^7", l->greeting[0] ? l->greeting : "(none)");
 	vg_Admin_Reply(ctx, "  letters:  %s", letters[0] ? letters : "(none)");
 	vg_Admin_Reply(ctx, "  permissions: %s", perms[0] ? perms : "(none)");
+}
+
+/* v0.16.0: the body of !readconfig, shared with the level editor
+ * (g_vg_admin_levels.c), which reloads the file it has just written so
+ * that what is in force is exactly what is on disk. */
+void vg_Admin_ReloadAll(void)
+{
+	int i;
+
+	/* The name history is saved lazily (once a minute); write what is
+	 * pending first, or the reload below would drop it. */
+	if (vg_admin_historyDirty)
+	{
+		vg_Admin_SaveDB();
+	}
+	vg_admin_loadAll();
+	/* Levels or permissions may have changed for everybody. */
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		if (level.clients[i].pers.connected == CON_CONNECTED)
+		{
+			vg_Admin_SendPerms(i);
+		}
+	}
 }
 
 static void vg_admin_cmdReadconfig(vg_admin_ctx_t *ctx)

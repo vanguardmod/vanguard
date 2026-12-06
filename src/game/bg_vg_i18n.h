@@ -163,6 +163,36 @@ const char *vg_TrStr(const char *msgid);
 const char *vg_TrEnglish(const char *text);
 
 /*
+ * v0.16.0 — BILINGUAL FREE TEXT. Texts an admin writes (server banners,
+ * g_vg_banner.c) are not in any catalogue, so they cannot be translated
+ * by msgid. Instead the server sends BOTH variants in one segment with
+ * the reserved msgid VG_TR_LANG_MSGID:
+ *
+ *     GS "{lang}" US english US german RS
+ *
+ * and the decoder shows the German one if the language set with
+ * vg_TrSetLanguage starts with "de" and the German text is not empty,
+ * otherwise the English one. "{lang}" is only ever written by
+ * vg_TrEncodeLang (never through vg_Tr/VG_N_), so the extractor never
+ * sees it and it is never put into a .po file. Old decoders would show "{lang}"; every
+ * client of this mod has the same cgame as its server (pure pk3).
+ */
+#define VG_TR_LANG_MSGID "{lang}"
+
+/*
+ * vg_TrEncodeLang — en/de as a bilingual segment; with an empty de the
+ * plain English text without a segment. Returns strlen(out).
+ */
+int vg_TrEncodeLang(char *out, size_t size, const char *en, const char *de);
+
+/*
+ * vg_TrSetLanguage — language for the bilingual segments of this
+ * module (cgame: the player's cl_lang, set before decoding). Default
+ * "en"; qagame never calls it, so the console gets English.
+ */
+void vg_TrSetLanguage(const char *lang);
+
+/*
  * VG_N_ — marks a string literal for the extractor without doing
  * anything at compile time (gettext's N_). For tables whose entries
  * are sent later with vg_TrStr.

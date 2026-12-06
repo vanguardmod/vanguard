@@ -26,9 +26,6 @@ msgstr "die Serverzeit zeigen"
 msgid "slot, level, short id, team and name of every player"
 msgstr "Slot, Level, Kurz-ID, Team und Name jedes Spielers"
 
-msgid "set the admin level of a connected player"
-msgstr "das Admin-Level eines verbundenen Spielers setzen"
-
 msgid "list the admin levels"
 msgstr "die Admin-Level auflisten"
 
@@ -2547,3 +2544,653 @@ msgstr "!insanity tripmines: Pioniere bringen Stolperdraht-Minen an Wänden an"
 # v0.15.0: !insanity announcement label of the trip mine switch.
 msgid "trip mines"
 msgstr "Stolperdraht-Minen"
+
+# v0.16.0: server banners (!banner, BANNERS page ui/vg_adminbanners.menu),
+# level editor (!level, LEVELS page ui/vg_adminlevels.menu, permission
+# labels of src/ui/ui_vg_admin_pages.c) and !setlevel for offline admins.
+# German hotkeys: NEU (N), TESTEN (T), BANNER SPEICHERN (S); UMSCHALTEN
+# (U), RECHTE SPEICHERN (S) - unique per page.
+msgid "set the admin level of a player (#id also for stored admins who are offline)"
+msgstr "den Admin-Level eines Spielers setzen (#id auch für gespeicherte Admins, die offline sind)"
+
+msgid "^3!setlevel:^7 {1}^7 (not connected) is now a level {2} user ({3}^7)"
+msgstr "^3!setlevel:^7 {1}^7 (nicht verbunden) ist jetzt ein Level-{2}-Benutzer ({3}^7)"
+
+msgid "server banners: list, add, edit, delete, move and test the rotating messages"
+msgstr "Server-Banner: die wechselnden Meldungen auflisten, hinzufügen, bearbeiten, löschen, verschieben und testen"
+
+msgid "edit the admin levels: add, delete, rename, greeting, permissions"
+msgstr "die Admin-Level bearbeiten: hinzufügen, löschen, umbenennen, Begrüßung, Rechte"
+
+msgid "^3!level:^7 level {1} is not defined (see !levlist)"
+msgstr "^3!level:^7 Level {1} ist nicht definiert (siehe !levlist)"
+
+msgid "^3!level:^7 you can only edit levels below your own level ({1})"
+msgstr "^3!level:^7 du kannst nur Level unter deinem eigenen Level ({1}) bearbeiten"
+
+msgid "^3!level:^7 you cannot grant '{1}': your own level does not have it"
+msgstr "^3!level:^7 du kannst '{1}' nicht vergeben: dein eigenes Level hat es nicht"
+
+msgid "^3!level:^7 level {1} is the highest level (server owner): it cannot be deleted or lose permissions here - edit the file by hand"
+msgstr "^3!level:^7 Level {1} ist das höchste Level (Server-Besitzer): es kann hier weder gelöscht werden noch Rechte verlieren - bearbeite die Datei von Hand"
+
+msgid "^3!level:^7 level 0 is everybody's default level and cannot be deleted"
+msgstr "^3!level:^7 Level 0 ist das Standard-Level aller Spieler und kann nicht gelöscht werden"
+
+msgid "^3!level:^7 {1} admin(s) still have level {2}: give them another level first (!setlevel)"
+msgstr "^3!level:^7 {1} Admin(s) haben noch Level {2}: gib ihnen zuerst ein anderes Level (!setlevel)"
+
+msgid "^3!level:^7 level {1} exists already"
+msgstr "^3!level:^7 Level {1} gibt es schon"
+
+msgid "^3!level:^7 the level number must be between 0 and {1}"
+msgstr "^3!level:^7 die Level-Nummer muss zwischen 0 und {1} liegen"
+
+msgid "^3!level:^7 no room for another level (at most {1})"
+msgstr "^3!level:^7 kein Platz für ein weiteres Level (höchstens {1})"
+
+msgid "^3!level:^7 the name must not be empty"
+msgstr "^3!level:^7 der Name darf nicht leer sein"
+
+msgid "^3!level:^7 NOT saved, nothing changed: {1}"
+msgstr "^3!level:^7 NICHT gespeichert, nichts geändert: {1}"
+
+msgid "^3!level:^7 level {1} saved to {2} and reloaded"
+msgstr "^3!level:^7 Level {1} in {2} gespeichert und neu geladen"
+
+msgid "^3usage:^7 !level <add|del|name|greeting|perms|grant|revoke> <level> ... (see !help level)"
+msgstr "^3Benutzung:^7 !level <add|del|name|greeting|perms|grant|revoke> <Level> ... (siehe !help level)"
+
+msgid "^3!level:^7 level admins letters name"
+msgstr "^3!level:^7 Level Admins Buchstaben Name"
+
+msgid "^3usage:^7 !level add <level> <name>"
+msgstr "^3Benutzung:^7 !level add <Level> <Name>"
+
+msgid "^3usage:^7 !level name <level> <new name>"
+msgstr "^3Benutzung:^7 !level name <Level> <neuer Name>"
+
+msgid "^3usage:^7 !level perms <level> <letters|->   or   !level grant|revoke <level> <permission names>"
+msgstr "^3Benutzung:^7 !level perms <Level> <Buchstaben|->   oder   !level grant|revoke <Level> <Rechte-Namen>"
+
+msgid "^3!level:^7 '{1}' is not a permission letter (see !levinfo)"
+msgstr "^3!level:^7 '{1}' ist kein Rechte-Buchstabe (siehe !levinfo)"
+
+msgid "^3!level:^7 '{1}' is not a permission name (see !levinfo)"
+msgstr "^3!level:^7 '{1}' ist kein Rechte-Name (siehe !levinfo)"
+
+msgid "^3usage:^7 !level <list|add|del|name|greeting|perms|grant|revoke> <level> ... (see !help level)"
+msgstr "^3Benutzung:^7 !level <list|add|del|name|greeting|perms|grant|revoke> <Level> ... (siehe !help level)"
+
+msgid "^3!banner:^7 NOT saved: {1} could not be read at map start. Fix it and run !banner reload."
+msgstr "^3!banner:^7 NICHT gespeichert: {1} konnte beim Kartenstart nicht gelesen werden. Behebe das und führe !banner reload aus."
+
+msgid "^3!banner:^7 NOT saved: {1}"
+msgstr "^3!banner:^7 NICHT gespeichert: {1}"
+
+msgid "^3!banner:^7 no banner with that number (1-{1}, see !banner list)"
+msgstr "^3!banner:^7 kein Banner mit dieser Nummer (1-{1}, siehe !banner list)"
+
+msgid "^3!banner:^7 {1} banner(s), rotation {2}, every {3} s, {4} order (file {5})"
+msgstr "^3!banner:^7 {1} Banner, Rotation {2}, alle {3} s, Reihenfolge {4} (Datei {5})"
+
+msgid "^3usage:^7 !banner set <number|new> <on 0/1> <position> <phase> <mode> <team> <minplayers> <maxplayers> <text> [<german text>]"
+msgstr "^3Benutzung:^7 !banner set <Nummer|new> <an 0/1> <Position> <Phase> <Modus> <Team> <minplayers> <maxplayers> <Text> [<deutscher Text>]"
+
+msgid "^3!banner:^7 on, minplayers and maxplayers must be numbers"
+msgstr "^3!banner:^7 an, minplayers und maxplayers müssen Zahlen sein"
+
+msgid "^3!banner:^7 unknown position, phase, mode or team (see !help banner)"
+msgstr "^3!banner:^7 unbekannte Position, Phase, Modus oder Team (siehe !help banner)"
+
+msgid "^3!banner:^7 the list is full ({1} banners)"
+msgstr "^3!banner:^7 die Liste ist voll ({1} Banner)"
+
+msgid "^3!banner:^7 the text is empty"
+msgstr "^3!banner:^7 der Text ist leer"
+
+msgid "^3!banner:^7 banner {1} saved to {2}"
+msgstr "^3!banner:^7 Banner {1} in {2} gespeichert"
+
+msgid "^3usage:^7 !banner edit <number> <text|de|position|on|phase|mode|team|minplayers|maxplayers> <value>"
+msgstr "^3Benutzung:^7 !banner edit <Nummer> <text|de|position|on|phase|mode|team|minplayers|maxplayers> <Wert>"
+
+msgid "^3!banner:^7 that value must be a number"
+msgstr "^3!banner:^7 dieser Wert muss eine Zahl sein"
+
+msgid "^3usage:^7 !banner add <chat|center|top|popup|console> <text>"
+msgstr "^3Benutzung:^7 !banner add <chat|center|top|popup|console> <Text>"
+
+msgid "^3!banner:^7 banner {1} deleted, {2} left"
+msgstr "^3!banner:^7 Banner {1} gelöscht, {2} übrig"
+
+msgid "^3usage:^7 !banner move <number> <up|down|new number>"
+msgstr "^3Benutzung:^7 !banner move <Nummer> <up|down|neue Nummer>"
+
+msgid "^3!banner:^7 banner {1} cannot move there"
+msgstr "^3!banner:^7 Banner {1} kann nicht dorthin verschoben werden"
+
+msgid "^3!banner:^7 banner {1} is now number {2}"
+msgstr "^3!banner:^7 Banner {1} ist jetzt Nummer {2}"
+
+msgid "^3!banner:^7 banner {1} shown ({2})"
+msgstr "^3!banner:^7 Banner {1} angezeigt ({2})"
+
+msgid "^3!banner:^7 rotation switched on"
+msgstr "^3!banner:^7 Rotation eingeschaltet"
+
+msgid "^3!banner:^7 rotation switched off"
+msgstr "^3!banner:^7 Rotation ausgeschaltet"
+
+msgid "^3usage:^7 !banner interval <seconds {1}-{2}>"
+msgstr "^3Benutzung:^7 !banner interval <Sekunden {1}-{2}>"
+
+msgid "^3!banner:^7 a banner every {1} seconds"
+msgstr "^3!banner:^7 alle {1} Sekunden ein Banner"
+
+msgid "^3usage:^7 !banner order <seq|random>"
+msgstr "^3Benutzung:^7 !banner order <seq|random>"
+
+msgid "^3!banner:^7 random order"
+msgstr "^3!banner:^7 zufällige Reihenfolge"
+
+msgid "^3!banner:^7 sequential order"
+msgstr "^3!banner:^7 Reihenfolge wie in der Liste"
+
+msgid "^3!banner:^7 {1} banner(s) loaded from {2}"
+msgstr "^3!banner:^7 {1} Banner aus {2} geladen"
+
+msgid "^3usage:^7 !banner [list|add|set|edit|del|move|test|on|off|interval|order|reload] (see !help banner)"
+msgstr "^3Benutzung:^7 !banner [list|add|set|edit|del|move|test|on|off|interval|order|reload] (siehe !help banner)"
+
+msgid "Admin Banners:"
+msgstr "Admin-Banner:"
+
+msgid "Opens the BANNERS page: rotating server messages"
+msgstr "Öffnet die Seite BANNER: wechselnde Server-Meldungen"
+
+msgid "Admin Levels:"
+msgstr "Admin-Level:"
+
+msgid "Opens the LEVELS page: admin levels and permissions"
+msgstr "Öffnet die Seite LEVEL: Admin-Level und Rechte"
+
+msgid "BANNERS ..."
+msgstr "BANNER ..."
+
+msgid "Server banners: rotating messages, where they appear, when, in English and German"
+msgstr "Server-Banner: wechselnde Meldungen, wo sie erscheinen, wann, auf Englisch und Deutsch"
+
+msgid "LEVELS ..."
+msgstr "LEVEL ..."
+
+msgid "Admin levels: permissions, names, greetings and who holds which level"
+msgstr "Admin-Level: Rechte, Namen, Begrüßungen und wer welches Level hat"
+
+msgid "Not allowed at your admin level (needs the banner permission)"
+msgstr "Auf deinem Admin-Level nicht erlaubt (braucht das Recht banner)"
+
+msgid "ADMIN BANNERS"
+msgstr "ADMIN-BANNER"
+
+msgid "ROTATION ON/OFF"
+msgstr "ROTATION AN/AUS"
+
+msgid "!banner on / !banner off: switch the whole rotation"
+msgstr "!banner on / !banner off: die ganze Rotation schalten"
+
+msgid "Shown"
+msgstr "Aktiv"
+
+msgid "Where"
+msgstr "Wo"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "^_NEW"
+msgstr "^_NEU"
+
+msgid "Empty the fields for a new banner; SAVE adds it at the end (hotkey N)"
+msgstr "Felder leeren für ein neues Banner; SPEICHERN hängt es ans Ende an (Taste N)"
+
+msgid "MOVE UP"
+msgstr "NACH OBEN"
+
+msgid "!banner move: one place earlier in the rotation"
+msgstr "!banner move: einen Platz früher in der Rotation"
+
+msgid "MOVE DOWN"
+msgstr "NACH UNTEN"
+
+msgid "!banner move: one place later in the rotation"
+msgstr "!banner move: einen Platz später in der Rotation"
+
+msgid "!banner del: remove the selected banner (saved at once)"
+msgstr "!banner del: das gewählte Banner entfernen (sofort gespeichert)"
+
+msgid "^_TEST"
+msgstr "^_TESTEN"
+
+msgid "!banner test: show the selected banner now, to you only, in its position (hotkey T)"
+msgstr "!banner test: das gewählte Banner jetzt zeigen, nur dir, an seiner Position (Taste T)"
+
+msgid "EDIT"
+msgstr "BEARBEITEN"
+
+msgid "English text:"
+msgstr "Text (EN):"
+
+msgid "The banner text; colour codes (^ plus a digit or letter) and the placeholders on the right work"
+msgstr "Der Banner-Text; Farbcodes (^ plus Ziffer oder Buchstabe) und die Platzhalter rechts funktionieren"
+
+msgid "Preview:"
+msgstr "Vorschau:"
+
+msgid "German text:"
+msgstr "Text (DE):"
+
+msgid "Optional: shown instead to players with cl_lang de; empty = everybody gets the English text"
+msgstr "Optional: wird stattdessen Spielern mit cl_lang de gezeigt; leer = alle bekommen den englischen Text"
+
+msgid "Where:"
+msgstr "Wo:"
+
+msgid "Chat"
+msgstr "Chat"
+
+msgid "Centre"
+msgstr "Mitte"
+
+msgid "Top banner"
+msgstr "Banner oben"
+
+msgid "Popup"
+msgstr "Popup"
+
+msgid "Console"
+msgstr "Konsole"
+
+msgid "Where the banner appears - see the preview on the right"
+msgstr "Wo das Banner erscheint - siehe die Vorschau rechts"
+
+msgid "Shown:"
+msgstr "Aktiv:"
+
+msgid "No = kept in the list but left out of the rotation"
+msgstr "Nein = bleibt in der Liste, wird aber nicht rotiert"
+
+msgid "When:"
+msgstr "Wann:"
+
+msgid "Any time"
+msgstr "Immer"
+
+msgid "Warmup"
+msgstr "Aufwärmphase"
+
+msgid "Match"
+msgstr "Match"
+
+msgid "Intermission"
+msgstr "Pause"
+
+msgid "Only in this game phase"
+msgstr "Nur in dieser Spielphase"
+
+msgid "Cup and fun"
+msgstr "Cup und Fun"
+
+msgid "Cup only"
+msgstr "Nur Cup"
+
+msgid "Fun only"
+msgstr "Nur Fun"
+
+msgid "Only on a cup server (vg_fun 0) or only in fun mode (vg_fun 1)"
+msgstr "Nur auf einem Cup-Server (vg_fun 0) oder nur im Fun-Modus (vg_fun 1)"
+
+msgid "Team:"
+msgstr "Team:"
+
+msgid "Everybody"
+msgstr "Alle"
+
+msgid "Only players of this team get the banner"
+msgstr "Nur Spieler dieses Teams bekommen das Banner"
+
+msgid "Players:"
+msgstr "Spieler:"
+
+msgid "At least this many players on Axis and Allies (- = no limit)"
+msgstr "Mindestens so viele Spieler bei Achsen und Alliierten (- = keine Grenze)"
+
+msgid "At most this many players on Axis and Allies (- = no limit)"
+msgstr "Höchstens so viele Spieler bei Achsen und Alliierten (- = keine Grenze)"
+
+msgid "^_SAVE BANNER"
+msgstr "BANNER ^_SPEICHERN"
+
+msgid "!banner set: save the fields as the selected banner (or a new one) - written to vg_banners.cfg at once (hotkey S)"
+msgstr "!banner set: die Felder als gewähltes (oder neues) Banner speichern - sofort in vg_banners.cfg geschrieben (Taste S)"
+
+msgid "Interval:"
+msgstr "Intervall:"
+
+msgid "Time between two banners (vg_banners_interval)"
+msgstr "Zeit zwischen zwei Bannern (vg_banners_interval)"
+
+msgid "!banner interval with the chosen value"
+msgstr "!banner interval mit dem gewählten Wert"
+
+msgid "Order:"
+msgstr "Folge:"
+
+msgid "File order"
+msgstr "Wie in der Liste"
+
+msgid "In list order, or random without repeating the last one (vg_banners_order)"
+msgstr "In Listen-Reihenfolge oder zufällig, ohne das letzte zu wiederholen (vg_banners_order)"
+
+msgid "!banner order with the chosen value"
+msgstr "!banner order mit dem gewählten Wert"
+
+msgid "WHERE IT APPEARS"
+msgstr "WO ES ERSCHEINT"
+
+msgid "Chat line, bottom of the screen"
+msgstr "Chat-Zeile, unten am Bildschirm"
+
+msgid "Centre print, lower middle of the screen"
+msgstr "Mitteilung in der unteren Bildschirmmitte"
+
+msgid "Banner line at the top"
+msgstr "Banner-Zeile oben"
+
+msgid "Popup messages, left side"
+msgstr "Popup-Meldungen, linke Seite"
+
+msgid "Console only (open with ~)"
+msgstr "Nur Konsole (mit ~ öffnen)"
+
+msgid "Placeholders: {hostname} {map} {nextmap} {players} {maxplayers} {version} {time}"
+msgstr "Platzhalter: {hostname} {map} {nextmap} {players} {maxplayers} {version} {time}"
+
+msgid "ADMIN LEVELS"
+msgstr "ADMIN-LEVEL"
+
+msgid "View only: editing levels needs the leveledit permission."
+msgstr "Nur ansehen: Level bearbeiten braucht das Recht leveledit."
+
+msgid "LEVELS (number, name, admins)"
+msgstr "LEVEL (Nummer, Name, Admins)"
+
+msgid "DELETE LEVEL"
+msgstr "LEVEL LÖSCHEN"
+
+msgid "!level del: remove the selected level (not the top level, not 0, not while admins have it)"
+msgstr "!level del: das gewählte Level entfernen (nicht das höchste, nicht 0, nicht solange Admins es haben)"
+
+msgid "NEW LEVEL"
+msgstr "NEUES LEVEL"
+
+msgid "Number:"
+msgstr "Nummer:"
+
+msgid "Number of the new level: below your own level"
+msgstr "Nummer des neuen Levels: unter deinem eigenen Level"
+
+msgid "Name:"
+msgstr "Name:"
+
+msgid "Name of the new level"
+msgstr "Name des neuen Levels"
+
+msgid "ADD LEVEL"
+msgstr "LEVEL ANLEGEN"
+
+msgid "!level add: a new level without permissions - then tick them and SAVE"
+msgstr "!level add: ein neues Level ohne Rechte - dann Rechte ankreuzen und SPEICHERN"
+
+msgid "^_TOGGLE"
+msgstr "^_UMSCHALTEN"
+
+msgid "Switch the selected permission on or off (also double-click; hotkey T) - SAVE PERMISSIONS sends it"
+msgstr "Das gewählte Recht an- oder ausschalten (auch Doppelklick; Taste U) - RECHTE SPEICHERN sendet es"
+
+msgid "^_SAVE PERMISSIONS"
+msgstr "RECHTE ^_SPEICHERN"
+
+msgid "!level perms: save the ticked permissions, back up and reload vg_adminlevels.cfg (hotkey S)"
+msgstr "!level perms: die angekreuzten Rechte speichern, vg_adminlevels.cfg sichern und neu laden (Taste S)"
+
+msgid "[x] granted   [ ] not granted   [-] you cannot grant it"
+msgstr "[x] erteilt  [ ] nicht erteilt  [-] nicht vergebbar"
+
+msgid "New name of the selected level"
+msgstr "Neuer Name des gewählten Levels"
+
+msgid "!level name: rename the selected level"
+msgstr "!level name: das gewählte Level umbenennen"
+
+msgid "Greeting:"
+msgstr "Begrüßung:"
+
+msgid "Shown when an admin of this level connects; [n] = name, [l] = level name; empty = none"
+msgstr "Wird gezeigt, wenn ein Admin dieses Levels verbindet; [n] = Name, [l] = Level-Name; leer = keine"
+
+msgid "SET"
+msgstr "SETZEN"
+
+msgid "!level greeting: set the greeting of the selected level"
+msgstr "!level greeting: die Begrüßung des gewählten Levels setzen"
+
+msgid "ADMINS OF THIS LEVEL"
+msgstr "ADMINS DIESES LEVELS"
+
+msgid "< PREV"
+msgstr "< ZURÜCK"
+
+msgid "Previous page of admins"
+msgstr "Vorige Seite der Admins"
+
+msgid "NEXT >"
+msgstr "WEITER >"
+
+msgid "Next page of admins"
+msgstr "Nächste Seite der Admins"
+
+msgid "New level:"
+msgstr "Neues Level:"
+
+msgid "Level number for the selected admin: below your own level"
+msgstr "Level-Nummer für den gewählten Admin: unter deinem eigenen Level"
+
+msgid "SET LEVEL"
+msgstr "LEVEL SETZEN"
+
+msgid "!setlevel #id: give the selected admin the new level (works while he is offline too)"
+msgstr "!setlevel #id: dem gewählten Admin das neue Level geben (geht auch, wenn er offline ist)"
+
+msgid "Changes are checked by the server: only levels below your own, and no permission your level lacks. The top level and level 0 cannot be deleted."
+msgstr "Änderungen prüft der Server: nur Level unter deinem eigenen und keine Rechte, die deinem Level fehlen. Das höchste Level und Level 0 können nicht gelöscht werden."
+
+msgid "List the commands (!help)"
+msgstr "Befehle auflisten (!help)"
+
+msgid "Own admin level (!admintest)"
+msgstr "Eigenes Admin-Level (!admintest)"
+
+msgid "Show the server time (!time)"
+msgstr "Serverzeit zeigen (!time)"
+
+msgid "Players and ids (!listplayers)"
+msgstr "Spieler und IDs (!listplayers)"
+
+msgid "Kick players"
+msgstr "Spieler kicken"
+
+msgid "Ban players for a time"
+msgstr "Spieler auf Zeit bannen"
+
+msgid "Ban players permanently"
+msgstr "Spieler dauerhaft bannen"
+
+msgid "Remove bans"
+msgstr "Banns aufheben"
+
+msgid "Show the ban list"
+msgstr "Bann-Liste zeigen"
+
+msgid "Mute and unmute players"
+msgstr "Stummschalten und freigeben"
+
+msgid "Warn players"
+msgstr "Spieler verwarnen"
+
+msgid "Move players to a team"
+msgstr "Spieler in ein Team verschieben"
+
+msgid "Ping-999 players to spectators"
+msgstr "Ping-999-Spieler zu Zuschauern"
+
+msgid "Set admin levels of players"
+msgstr "Admin-Level von Spielern setzen"
+
+msgid "Levels and their permissions"
+msgstr "Level und ihre Rechte"
+
+msgid "Reload the admin files"
+msgstr "Admin-Dateien neu laden"
+
+msgid "Lock and unlock the teams"
+msgstr "Teams sperren und entsperren"
+
+msgid "Shuffle the teams"
+msgstr "Teams mischen"
+
+msgid "Restart the map"
+msgstr "Karte neu starten"
+
+msgid "Change the map"
+msgstr "Karte wechseln"
+
+msgid "Go to the next map"
+msgstr "Zur nächsten Karte"
+
+msgid "Cancel votes"
+msgstr "Abstimmungen abbrechen"
+
+msgid "Pass votes"
+msgstr "Abstimmungen durchsetzen"
+
+msgid "Rename players"
+msgstr "Spieler umbenennen"
+
+msgid "Player details (!finger)"
+msgstr "Spieler-Details (!finger)"
+
+msgid "Last seen of a player (!seen)"
+msgstr "Zuletzt gesehen (!seen)"
+
+msgid "Report players to the admins"
+msgstr "Spieler den Admins melden"
+
+msgid "Fun: slap"
+msgstr "Fun: Ohrfeige (slap)"
+
+msgid "Fun: fling"
+msgstr "Fun: Schleudern (fling)"
+
+msgid "Fun: launch"
+msgstr "Fun: Hochschießen (launch)"
+
+msgid "Fun: throw"
+msgstr "Fun: Werfen (throw)"
+
+msgid "Fun: pip"
+msgstr "Fun: pip"
+
+msgid "Fun: pop the helmet"
+msgstr "Fun: Helm abschießen"
+
+msgid "Fun: burn"
+msgstr "Fun: Anzünden (burn)"
+
+msgid "Fun: grenade party (!lol)"
+msgstr "Fun: Granatenparty (!lol)"
+
+msgid "Fun: weapon wars (!war)"
+msgstr "Fun: Waffenkriege (!war)"
+
+msgid "Fun: insanity switches"
+msgstr "Fun: Insanity-Schalter"
+
+msgid "Omni-bot control (!bot)"
+msgstr "Omni-Bot-Steuerung (!bot)"
+
+msgid "Edit the server banners"
+msgstr "Server-Banner bearbeiten"
+
+msgid "Edit the admin levels"
+msgstr "Admin-Level bearbeiten"
+
+msgid "Immune: cannot be targeted"
+msgstr "Immun: kann nicht Ziel sein"
+
+msgid "Rotation %s, a banner every %d s, %s order, %d banner(s)%s"
+msgstr "Rotation %s, alle %d s ein Banner, Reihenfolge %s, %d Banner%s"
+
+msgid "file"
+msgstr "Liste"
+
+msgid " - FILE NOT WRITABLE"
+msgstr " - DATEI NICHT BESCHREIBBAR"
+
+msgid "New banner (SAVE adds it at the end)"
+msgstr "Neues Banner (SPEICHERN hängt es ans Ende an)"
+
+msgid "Banner %d of %d"
+msgstr "Banner %d von %d"
+
+msgid "Select a level on the left"
+msgstr "Wähle links ein Level"
+
+msgid "Level %d: %s^7 - %d admin(s)"
+msgstr "Level %d: %s^7 - %d Admin(s)"
+
+msgid "Page %d of %d, %d admin(s)"
+msgstr "Seite %d von %d, %d Admin(s)"
+
+msgid "offline"
+msgstr "offline"
+
+msgid "Type the English text first."
+msgstr "Gib zuerst den englischen Text ein."
+
+msgid "Select a banner first."
+msgstr "Wähle zuerst ein Banner."
+
+msgid "Editing banners is not allowed at your admin level."
+msgstr "Banner bearbeiten ist auf deinem Admin-Level nicht erlaubt."
+
+msgid "Select a level first."
+msgstr "Wähle zuerst ein Level."
+
+msgid "Editing levels needs the leveledit permission."
+msgstr "Level bearbeiten braucht das Recht leveledit."
+
+msgid "Select a permission first."
+msgstr "Wähle zuerst ein Recht."
+
+msgid "You cannot grant a permission your own level does not have."
+msgstr "Du kannst kein Recht vergeben, das dein eigenes Level nicht hat."
+
+msgid "Type the number and the name of the new level first."
+msgstr "Gib zuerst die Nummer und den Namen des neuen Levels ein."
+
+msgid "Select an admin in the list first."
+msgstr "Wähle zuerst einen Admin in der Liste."
+
+msgid "Type the new level number first."
+msgstr "Gib zuerst die neue Level-Nummer ein."

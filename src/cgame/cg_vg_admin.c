@@ -372,6 +372,143 @@ static void CG_VgAdmin_Ban(void)
 	trap_SendConsoleCommand(va("vgadm_ui_ban %d %s %d %s %s %s\n", num, sid, left, nm, by, reason));
 }
 
+/* ------------------------------------------------------------------ */
+/* v0.16.0: BANNERS and LEVELS pages                                   */
+/* ------------------------------------------------------------------ */
+
+/* Clean and hex-encode a raw text field (no vg_Tr decoding: banner
+ * texts, level names and admin names are shown as typed). out must
+ * hold VG_ADMPROTO_HEX_MAX. */
+static void CG_VgAdmin_RawHex(const char *in, char *out)
+{
+	char clean[VG_ADMPROTO_TEXT_MAX];
+
+	vg_AdmProto_CleanText(in, clean, sizeof(clean));
+	vg_AdmProto_HexEncode(clean, out, VG_ADMPROTO_HEX_MAX);
+}
+
+/* vgadm_bnrs <on> <interval> <order> <count> <writable> */
+static void CG_VgAdmin_BannerHdr(void)
+{
+	const char *fields[VG_ADMPROTO_BNRHDR_FIELDS];
+	char       copies[VG_ADMPROTO_BNRHDR_FIELDS][16];
+	int        vals[VG_ADMPROTO_BNRHDR_FIELDS];
+	int        i;
+
+	for (i = 0; i < VG_ADMPROTO_BNRHDR_FIELDS; i++)
+	{
+		Q_strncpyz(copies[i], CG_Argv(i + 1), sizeof(copies[i]));
+		fields[i] = copies[i];
+	}
+	if (vg_AdmProto_ParseBannerHdr(fields, vals) != 0)
+	{
+		return;
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_bnrs %d %d %d %d %d\n", vals[0], vals[1], vals[2], vals[3], vals[4]));
+}
+
+/* vgadm_bnr <8 integers> "<text>" "<text_de>" */
+static void CG_VgAdmin_Banner(void)
+{
+	const char *fields[VG_ADMPROTO_BNR_FIELDS];
+	char       copies[VG_ADMPROTO_BNR_FIELDS][16];
+	int        vals[VG_ADMPROTO_BNR_FIELDS];
+	char       en[VG_ADMPROTO_HEX_MAX];
+	char       de[VG_ADMPROTO_HEX_MAX];
+	int        i;
+
+	for (i = 0; i < VG_ADMPROTO_BNR_FIELDS; i++)
+	{
+		Q_strncpyz(copies[i], CG_Argv(i + 1), sizeof(copies[i]));
+		fields[i] = copies[i];
+	}
+	if (vg_AdmProto_ParseBanner(fields, vals) != 0)
+	{
+		return;   /* the whole row is dropped, never a partial copy */
+	}
+	/* 2 x <= 400 hex characters (200-byte texts) + 8 small numbers stay
+	 * below the 1024-byte console line. */
+	CG_VgAdmin_RawHex(CG_Argv(9), en);
+	CG_VgAdmin_RawHex(CG_Argv(10), de);
+	if (strlen(en) > 420 || strlen(de) > 420)
+	{
+		return;   /* longer than any valid banner: a broken server */
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_bnr %d %d %d %d %d %d %d %d %s %s\n", vals[0], vals[1], vals[2], vals[3], vals[4],
+	                           vals[5], vals[6], vals[7], en, de));
+}
+
+/* vgadm_lvls <mylevel> <canedit> <writable> <count> <myletters> */
+static void CG_VgAdmin_LevelsHdr(void)
+{
+	int  lvl, canEdit, writable, count;
+	char letters[VG_ADMPROTO_LETTERS_MAX];
+
+	Q_strncpyz(letters, CG_Argv(5), sizeof(letters));
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 0, VG_ADMPROTO_LEVEL_MAX, &lvl) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(2), 0, 1, &canEdit) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(3), 0, 1, &writable) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(4), 0, 32, &count) != 0
+	    || !vg_AdmProto_ValidLetters(letters))
+	{
+		return;
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_lvls %d %d %d %d %s\n", lvl, canEdit, writable, count, letters));
+}
+
+/* vgadm_lvl <level> <admins> <letters> "<name>" "<greeting>" */
+static void CG_VgAdmin_Level(void)
+{
+	int  lvl, admins;
+	char letters[VG_ADMPROTO_LETTERS_MAX];
+	char nm[VG_ADMPROTO_HEX_MAX];
+	char greet[VG_ADMPROTO_HEX_MAX];
+
+	Q_strncpyz(letters, CG_Argv(3), sizeof(letters));
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 0, VG_ADMPROTO_LEVEL_MAX, &lvl) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(2), 0, 99999, &admins) != 0
+	    || !vg_AdmProto_ValidLetters(letters))
+	{
+		return;
+	}
+	CG_VgAdmin_RawHex(CG_Argv(4), nm);
+	CG_VgAdmin_RawHex(CG_Argv(5), greet);
+	trap_SendConsoleCommand(va("vgadm_ui_lvl %d %d %s %s %s\n", lvl, admins, letters, nm, greet));
+}
+
+/* vgadm_lvlah <level> <page> <pages> <total> */
+static void CG_VgAdmin_LevelAdminsHdr(void)
+{
+	int lvl, page, pages, total;
+
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 0, VG_ADMPROTO_LEVEL_MAX, &lvl) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(2), 1, 99999, &page) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(3), 1, 99999, &pages) != 0
+	    || vg_AdmProto_ParseInt(CG_Argv(4), 0, 999999, &total) != 0)
+	{
+		return;
+	}
+	trap_SendConsoleCommand(va("vgadm_ui_lvlah %d %d %d %d\n", lvl, page, pages, total));
+}
+
+/* vgadm_lvla <level> <shortid> <slot> "<name>" */
+static void CG_VgAdmin_LevelAdmin(void)
+{
+	int  lvl, slot;
+	char sid[VG_ADMPROTO_SID_LEN + 2];
+	char nm[VG_ADMPROTO_HEX_MAX];
+
+	Q_strncpyz(sid, CG_Argv(2), sizeof(sid));
+	if (vg_AdmProto_ParseInt(CG_Argv(1), 0, VG_ADMPROTO_LEVEL_MAX, &lvl) != 0
+	    || !vg_AdmProto_ValidSid(sid)
+	    || vg_AdmProto_ParseInt(CG_Argv(3), -1, VG_ADMPROTO_MAX_SLOTS - 1, &slot) != 0)
+	{
+		return;
+	}
+	CG_VgAdmin_RawHex(CG_Argv(4), nm);
+	trap_SendConsoleCommand(va("vgadm_ui_lvla %d %s %d %s\n", lvl, sid, slot, nm));
+}
+
 qboolean CG_VgAdmin_ServerCommand(const char *cmd)
 {
 	/* Both names start with "vgadm_": one cheap test first, so the
@@ -423,6 +560,37 @@ qboolean CG_VgAdmin_ServerCommand(const char *cmd)
 	if (!Q_stricmp(cmd, "vgadm_ban"))
 	{
 		CG_VgAdmin_Ban();
+		return qtrue;
+	}
+	/* v0.16.0 BANNERS / LEVELS pages */
+	if (!Q_stricmp(cmd, "vgadm_bnrs"))
+	{
+		CG_VgAdmin_BannerHdr();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_bnr"))
+	{
+		CG_VgAdmin_Banner();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_lvls"))
+	{
+		CG_VgAdmin_LevelsHdr();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_lvl"))
+	{
+		CG_VgAdmin_Level();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_lvlah"))
+	{
+		CG_VgAdmin_LevelAdminsHdr();
+		return qtrue;
+	}
+	if (!Q_stricmp(cmd, "vgadm_lvla"))
+	{
+		CG_VgAdmin_LevelAdmin();
 		return qtrue;
 	}
 	return qfalse;
