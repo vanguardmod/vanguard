@@ -191,10 +191,11 @@ Details in ^8docs/ADMIN.md^9 ("Server banners", "Level editor").
   with a stale ^8sftp-server^9; repository variable ^8FASTDL_TRANSPORT^9, details in
   ^8docs/FASTDL.md^9 ("Transports").
 
-^3New Discord invite
+^3Discord link that never goes stale
 
 * ^7Discord link:^9 the "JOIN OUR DISCORD" button in the main menu and the
-  VanguardMod credits now point to the current community invite
-  ^8discord.gg/pQP5MJr4ca^9 (Deutsch: der Discord-Knopf im Hauptmenue und die
-  Credits zeigen den neuen Einladungslink). The ETLegacy Discord in the ETLegacy
-  credits is unchanged.
+  VanguardMod credits now use ^8vanguardmod.com/discord^9, which always forwards to
+  the current community invite, so a new invite no longer needs a mod update
+  (Deutsch: der Discord-Knopf im Hauptmenue und die Credits nutzen
+  ^8vanguardmod.com/discord^9, das immer zur aktuellen Einladung weiterleitet). The
+  ETLegacy Discord in the ETLegacy credits is unchanged.
