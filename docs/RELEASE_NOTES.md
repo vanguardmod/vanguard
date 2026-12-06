@@ -12,7 +12,9 @@ settable by maps; details and every setting in `docs/VG_FUN_MODE.md`):
 
 - **Grenade kicking** (`vg_fun_kick`): walk up to a grenade, smoke can,
   airstrike canister, dynamite or satchel and press `+activate` to kick
-  it away. Force, lift, reach, cone, cooldown, who becomes the owner,
+  it away. Armed dynamite needs its own opt-in bit 64; a kick ends its
+  plant ("defused" for the objective) so it cannot destroy an objective
+  without the planted announcement. Force, lift, reach, cone, cooldown, who becomes the owner,
   classes and teams are configurable. A player standing in front is
   still shoved as before.
 - **Party panzer** (`vg_fun_partypanzer`): one panzer shot fires a

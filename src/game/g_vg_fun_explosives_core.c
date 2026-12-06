@@ -424,3 +424,16 @@ float vg_FBC_SplashFalloff(float damage, float radius, float dist)
 	}
 	return damage * (1.0f - dist / radius);
 }
+
+int vg_FBC_DynamiteKickBit(int armed)
+{
+	/* See the header: armed dynamite has its own opt-in bit. */
+	return armed ? VG_FBC_KICK_DYNARMED : VG_FBC_KICK_DYNAMITE;
+}
+
+int vg_FBC_KickUnplants(int armed, int planted)
+{
+	/* Only an armed dynamite can carry the planted flag in the stock
+	 * code; the armed test also guards against a stale flag. */
+	return (armed && planted) ? 1 : 0;
+}
