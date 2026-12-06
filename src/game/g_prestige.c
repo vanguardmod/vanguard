@@ -312,6 +312,25 @@ void G_SetClientPrestige(gclient_t *cl, qboolean streakUp)
 
 		// reset streak
 		pr_data.streak = 0;
+
+		/* VanguardMod v0.15.0: also zero the XP save row.
+		 * Why: with g_xpSaver on, G_LogExit() stored this player's XP in
+		 * xpsave_users BEFORE the intermission (G_XPSaver_Store), and
+		 * ClientBegin on the next map (or on a reconnect) runs
+		 * G_XPSaver_Load() AFTER G_GetClientPrestige(), so the stale
+		 * pre-prestige row overwrote the skills reset just above: the
+		 * player kept all XP and could collect a prestige point at every
+		 * intermission (found in the v0.15.0 release rig check; the
+		 * official fun/insanity profiles run g_xpSaver 15 + g_prestige 1).
+		 * Storing the reset session here makes both tables agree.
+		 * G_XPSaver_Store() itself skips warmup, bots (no GUID) and an
+		 * uninitialised database; prestige is never collected in the
+		 * gametypes where the XP saver is off for the map, so the same
+		 * gate as the stock call (XPSF_ENABLE) is enough. */
+		if (g_xpSaver.integer & XPSF_ENABLE)
+		{
+			G_XPSaver_Store(cl);
+		}
 	}
 
 	// assign match data

@@ -80,6 +80,9 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   saved-XP age is computed in UTC. The skill rating line in
   `games.log` (`SkillRating: GUID: ...`) names the player by the
   guid_sha256 (as `VG_Player` does) instead of ETLegacy's raw GUID.
+  Collecting a prestige point now also resets the XP that XP save
+  keeps; before, the next map restored the old XP and the point could
+  be collected again at every intermission.
 
 ### Key bindings page (draft for v0.15.0)
 
