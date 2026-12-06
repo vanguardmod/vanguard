@@ -103,6 +103,8 @@ layouts (`default.cfg` and the left-handed `default_left.cfg`);
 | Admin Fun Panel | `vg_adminmenu fun` | - | admins only |
 | Admin Results | `vg_adminpanel` | - | admins only |
 | Admin Chat | `vg_adminpanel chat` | - | admins only |
+| Admin Banners | `vg_adminmenu banners` | - | admins only (v0.16.0) |
+| Admin Levels | `vg_adminmenu levels` | - | admins only (v0.16.0) |
 
 - Fun-mode keys are bindable everywhere. On a server that has the
   feature off, the server answers with a translated "... is disabled on

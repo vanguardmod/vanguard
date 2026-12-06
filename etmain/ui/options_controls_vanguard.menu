@@ -83,12 +83,14 @@ menuDef {
 
 // Admin //
 #define ADMIN_Y (INFO_Y + INFO_H + SUBWINDOW_OPTION_Y_PADDING)
-#define ADMIN_H SUBWINDOW_OPTION_COMPUTE_H(4)
+#define ADMIN_H SUBWINDOW_OPTION_COMPUTE_H(6)
 	SUBWINDOW(SUBWINDOW_OPTION_HEADER_X2_START, ADMIN_Y, SUBWINDOW_OPTION_HEADER_WIDTH_R, ADMIN_H, _("ADMIN (SERVER ADMINS ONLY)"))
 	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 1), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Menu:"), .2, 8, "vg_adminmenu", _("Opens the admin menu (player list and actions)"))
 	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 2), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Fun Panel:"), .2, 8, "vg_adminmenu fun", _("Opens the FUN panel: fun actions, weapon wars, insanity"))
 	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 3), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Results:"), .2, 8, "vg_adminpanel", _("Opens the admin panel with the latest command results"))
 	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 4), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Chat:"), .2, 8, "vg_adminpanel chat", _("Opens the admin panel on the admin chat"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 5), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Banners:"), .2, 8, "vg_adminmenu banners", _("Opens the BANNERS page: rotating server messages"))
+	BIND(SUBWINDOW_OPTION_X2_START, SUBWINDOW_OPTION_COMPUTE_Y(ADMIN_Y, 6), SUBWINDOW_OPTION_WIDTH_R, SUBWINDOW_OPTION_HEIGHT, _("Admin Levels:"), .2, 8, "vg_adminmenu levels", _("Opens the LEVELS page: admin levels and permissions"))
 
 // Buttons //
 	BUTTON(SUBWINDOW_OPTION_HEADER_X1_START, WINDOW_HEIGHT - 24, WINDOW_WIDTH - 12, 18, _("MSGID_MENU_BACK"), .3, 14, close options_controls_vanguard ; open options_controls)

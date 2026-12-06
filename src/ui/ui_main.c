@@ -7570,6 +7570,10 @@ static int UI_FeederCount(int feederID)
 	case FEEDER_VG_ADMINOUT_NARROW:   /* v0.13.1: results wrapped for the admin menu strip */
 	case FEEDER_VG_ADMINCHAT:
 	case FEEDER_VG_ADMINBANS:
+	case FEEDER_VG_ADMBANNERS:     /* v0.16.0 BANNERS / LEVELS pages */
+	case FEEDER_VG_ADMLEVELS:
+	case FEEDER_VG_ADMLVLPERMS:
+	case FEEDER_VG_ADMLVLADMINS:
 		return UI_VgAdmin_FeederCount(feederID);
 	default:
 		return 0;
@@ -8192,6 +8196,10 @@ const char *UI_FeederItemText(int feederID, int index, int column, qhandle_t *ha
 	case FEEDER_VG_ADMINOUT_NARROW:   /* v0.13.1: results wrapped for the admin menu strip */
 	case FEEDER_VG_ADMINCHAT:
 	case FEEDER_VG_ADMINBANS:
+	case FEEDER_VG_ADMBANNERS:     /* v0.16.0 BANNERS / LEVELS pages */
+	case FEEDER_VG_ADMLEVELS:
+	case FEEDER_VG_ADMLVLPERMS:
+	case FEEDER_VG_ADMLVLADMINS:
 		return UI_VgAdmin_FeederItemText(feederID, index, column);
 	default:
 		break;
@@ -8449,6 +8457,10 @@ static void UI_FeederSelection(int feederID, int index)
 	case FEEDER_VG_ADMINOUT_NARROW:   /* v0.13.1: results wrapped for the admin menu strip */
 	case FEEDER_VG_ADMINCHAT:
 	case FEEDER_VG_ADMINBANS:
+	case FEEDER_VG_ADMBANNERS:     /* v0.16.0 BANNERS / LEVELS pages */
+	case FEEDER_VG_ADMLEVELS:
+	case FEEDER_VG_ADMLVLPERMS:
+	case FEEDER_VG_ADMLVLADMINS:
 		UI_VgAdmin_FeederSelection(feederID, index);
 		break;
 	case FEEDER_PROFILES:

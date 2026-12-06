@@ -30,6 +30,8 @@ VanguardMod's own and do **not** match any other mod one to one.
 - [Commands (phase 1)](#commands-phase-1)
 - [Commands (phase 2)](#commands-phase-2)
 - [Bot control (v0.14.0)](#bot-control-v0140)
+- [Server banners (v0.16.0)](#server-banners-v0160)
+- [Level editor (v0.16.0)](#level-editor-v0160)
 - [In-game admin menu](#in-game-admin-menu)
 - [Admin panel](#admin-panel)
 - [Admin menu protocol](#admin-menu-protocol)
@@ -140,6 +142,8 @@ to letter strings (key `letters`, see below).
 | `insanity` | `N` | `!insanity` (v0.14.0, fun mode only) |
 
 | `bot` | `I` | `!bot` (v0.14.0, Omni-bot control, see [Bot control](#bot-control-v0140)) |
+| `banner` | `d` | `!banner` and the admin menu's BANNERS page (v0.16.0, see [Server banners](#server-banners-v0160)) |
+| `leveledit` | `C` | `!level` and editing on the admin menu's LEVELS page (v0.16.0, see [Level editor](#level-editor-v0160)); **not** part of `*` |
 | `immune` | `!` | cannot be targeted by anyone but the console |
 
 Two keys hold the permissions of a level; both are optional and they
@@ -147,17 +151,20 @@ add up:
 
 - `letters = ahtik` — one character per permission, as admins of
   letter-based systems are used to. `*` inside the string grants
-  everything except `immune`; after a `-`, the following letters are
+  everything except `immune` and `leveledit`; after a `-`, the following letters are
   removed (`*-sG`).
 - `flags = help kick ban` — permission **names**, space-separated,
   read left to right after `letters`: a name grants it, `*` grants
-  everything except `immune`, `-name` removes (`* -setlevel`).
+  everything except `immune` and `leveledit`, `-name` removes
+  (`* -setlevel`).
 
 Why two keys and not letters mixed into `flags`: a misspelt name such
 as `kik` consists only of valid letters (k, i) and would silently grant
 the wrong permissions. Keeping letters in their own key makes every
 token unambiguous. `immune` is never part of `*`, so a broad grant
-cannot make a level untouchable by accident.
+cannot make a level untouchable by accident; the same holds for
+`leveledit` (v0.16.0): rewriting the permission table is the owner's
+decision and must be granted by name.
 
 Unknown tokens are reported once at load time and ignored.
 
@@ -181,8 +188,8 @@ it:
 | 1 | Regular | + `listplayers seen` |
 | 2 | Moderator | + `kick mute warn put spec999 showbans finger adminchat` |
 | 3 | Admin | + `ban unban lock shuffle swap restart map nextmap cancelvote passvote rename levlist` |
-| 4 | Senior Admin | `*` (everything but `immune`) |
-| 5 | Server Owner | `* immune` |
+| 4 | Senior Admin | `*` (everything but `immune` and `leveledit`) |
+| 5 | Server Owner | `* immune leveledit` |
 
 An admin record whose level is not defined in the levels file keeps
 its number (protection still works) but has no permissions; the load
@@ -207,6 +214,14 @@ as well. They need `vg_fun 1`, but not `vg_fun_tyranny`.
 `*` as well, so after the update only levels 4 and 5 of the default
 file can change the bots. Add `bot` to a lower level's `flags` if your
 admins should manage bots, or remove it with `*-I` / `* -bot`.
+
+**Upgrading to v0.16.0:** `banner` (letter `d`) is part of `*`, so
+levels 4 and 5 of an existing file can edit the server banners at once.
+`leveledit` (letter `C`) is **not** part of `*`: an existing
+`vg_adminlevels.cfg` keeps working, but nobody can edit levels in the
+game until the owner adds `leveledit` to his level by hand
+(`flags = * immune leveledit`) and runs `!readconfig`. Fresh servers
+get it on level 5 from the default file.
 
 ## Issuing commands
 
@@ -493,6 +508,165 @@ registers them when a menu opens, from the translated text, so German
 has its own letters. The buttons only send `!bot ...` with fixed words
 and the selector values; the server checks everything again.
 
+## Server banners (v0.16.0)
+
+Rotating messages the server shows by itself: a welcome line, the
+website, a key-binding hint, a warmup note. Each banner has its own
+position and conditions; the rotation shows one banner every
+`vg_banners_interval` seconds (10..3600, default 90), in file order or
+at random (`vg_banners_order 0/1`; random never repeats the last one
+while there is another candidate). The first banner comes one interval
+after the map start. `vg_banners 0` stops the rotation; `!banner test`
+still works.
+
+Per banner:
+
+| Field | Values | Meaning |
+|-------|--------|---------|
+| `position` | `chat`, `center`, `top`, `popup`, `console` | chat line, centre print (`cp`), banner line at the top (`bp`), popup message on the left (`cpm`), console only (never the notify lines; new client command `vgcon` prints with `[skipnotify]`) |
+| `text` | up to 200 characters | English text with colour codes and placeholders |
+| `text_de` | optional | German text: a player with `cl_lang de` gets it instead |
+| `enabled` | `0`/`1` | `0` keeps the banner in the list but out of the rotation |
+| `phase` | `any`, `warmup`, `match`, `intermission` | only in this game phase |
+| `mode` | `any`, `cup`, `fun` | only with `vg_fun 0` / only with `vg_fun 1` |
+| `team` | `any`, `axis`, `allies`, `spectators` | only players of this team get it (sent per player) |
+| `minplayers`, `maxplayers` | 0..64, `0` = no limit | players on Axis and Allies |
+
+Placeholders, filled in on the server when the banner is shown:
+`{hostname}`, `{map}`, `{nextmap}` (follows `vstr` chains of the map
+rotation up to 8 steps; `-` when unknown, e.g. in a campaign),
+`{players}`, `{maxplayers}` (`sv_maxclients` minus private slots),
+`{version}` (`mod_version`), `{time}` (server time, HH:MM). `{{` gives
+a literal `{`; unknown names stay as they are. Inserted values are
+cleaned (no quotes or control bytes).
+
+The German text travels in a bilingual `vg_Tr` segment (reserved msgid
+`{lang}`, see [docs/I18N.md](I18N.md)): the server does not know the
+client's language, so every client gets both texts and cgame picks one
+by its latched `cl_lang`. A banner without `text_de` is sent as plain
+text.
+
+**Commands** (permission `banner`; every change is written at once and
+logged):
+
+| Command | Does |
+|---------|------|
+| `!banner` / `!banner list` | status line and the numbered list |
+| `!banner add <position> <text>` | append a banner |
+| `!banner edit <n> <field> <value>` | change one field (`text`, `de`, `position`, `on`, `phase`, `mode`, `team`, `minplayers`, `maxplayers`); `de -` clears the German text |
+| `!banner set <n\|new> <on> <pos> <phase> <mode> <team> <min> <max> <text> [<german text>]` | the whole banner in one command (what the BANNERS page sends) |
+| `!banner del <n>` | delete |
+| `!banner move <n> <up\|down\|new number>` | reorder |
+| `!banner test <n>` | show it now regardless of its conditions: to the issuer only, or to everybody from the console |
+| `!banner on` / `off` | the rotation (`vg_banners`) |
+| `!banner interval <s>` / `order <seq\|random>` | `vg_banners_interval` / `vg_banners_order` |
+| `!banner reload` | read the file again (after a hand edit) |
+
+**BANNERS page** of the admin menu (button BANNERS ... or
+`/vg_adminmenu banners`, bindable in Options → Controls →
+VANGUARDMOD): the list, NEW / MOVE UP / MOVE DOWN / DELETE / TEST, an
+edit form with English and German text (each with a colour preview
+line), selectors for position, shown, phase, mode, team and min/max
+players, SAVE BANNER, interval and order with SET, and a small mock
+screen that marks where the chosen position appears. Every button sends
+one `!banner` command, so the server checks, rate-limits, writes and
+logs exactly as for a typed command; its answer appears under LAST
+RESULTS and the list refreshes. Hotkeys N (new), T (test), S (save);
+German: N, T, S.
+
+**Storage:** `vg_banners_file` (default `vg_banners.cfg` in the mod
+folder of the homepath), a text file in the style of the levels file:
+
+```
+# vg_banners 1
+[banner]
+enabled = 1
+position = chat
+text = ^7Welcome to {hostname}^7! Map ^3{map}^7, next ^3{nextmap}
+text_de = ^7Willkommen auf {hostname}^7! Karte ^3{map}^7, danach ^3{nextmap}
+phase = any
+mode = any
+team = any
+minplayers = 0
+maxplayers = 0
+```
+
+The file is the import/export format at the same time: edit it by hand
+(then `!banner reload` or change the map), copy it to another server,
+or let the config builder write it. Unknown keys and bad lines are
+reported and skipped, a banner without text is dropped, everything else
+loads. Writes go through the same safe path as the levels file (see
+[Level editor](#level-editor-v0160)). If the file exists but cannot be
+read at map start, the mod does not overwrite it (every `!banner`
+change answers "NOT saved") until it is fixed and reloaded. At most 32
+banners.
+
+Why a text file and not the database: banners must work in every build
+(the database is optional), stay editable with any editor, and be the
+same file the config builder and the official server packages ship.
+
+## Level editor (v0.16.0)
+
+`!level` and the admin menu's LEVELS page edit `vg_adminlevels.cfg`
+from the game. Viewing needs `levlist` (or `leveledit`), editing needs
+`leveledit`, the admin list of a level needs `setlevel` (or
+`leveledit`).
+
+| Command | Does |
+|---------|------|
+| `!level list` | levels with admin count, letters and name |
+| `!level add <n> <name>` | new level without permissions |
+| `!level del <n>` | delete a level |
+| `!level name <n> <name>` / `!level greeting <n> <text\|->` | rename / greeting (`[n]` = player name, `[l]` = level name; `-` clears) |
+| `!level perms <n> <letters\|->` | set the whole permission set (letters, `-` = none; what the LEVELS page sends) |
+| `!level grant <n> <names...>` / `!level revoke <n> <names...>` | add / remove permissions by name |
+
+**Safety rules**, enforced on the server for typed commands and the GUI
+alike (`vg_AdminLvl_*` in `g_vg_admin_core.c`, unit-tested):
+
+1. **Rank:** a player edits only levels **below** his own (the console
+   edits every level).
+2. **Grant:** nobody can give a permission his own level lacks;
+   removing is allowed, keeping one he lacks is allowed.
+3. **Top level:** the highest level cannot be deleted or lose a
+   permission while an admin holds it — not even from the console, so a
+   typo cannot lock the owner out (edit the file by hand for that). An
+   empty top level (e.g. a level added above the owner's by mistake) is
+   not protected and can be removed again.
+4. **Level 0** cannot be deleted.
+5. **In use:** a level that stored admins hold cannot be deleted; move
+   them first (`!setlevel`).
+
+Every change and every refused attempt goes to the admin log with who
+did what (`level ok ... args="perms 3: +permban -kick"`, `level denied
+... args="del 0: zero"`).
+
+**Safe write** (`vg_Admin_WriteTextFile`, also used by the banners):
+the file name is checked, the existing file is opened for appending
+first (a read-only file answers "NOT saved, nothing changed: ... is
+read-only" and the levels in memory go back to the state before the
+edit), the old file is copied to `<name>.YYYYMMDD-HHMM.bak` (one backup
+per minute; the engine cannot delete files, so old backups stay until
+the owner removes them), and the new content is written to a temporary
+file and renamed over the old one. Then everything is reloaded
+(`!readconfig` behaviour), so every player gets his new command list at
+once. Levels are stored as permission names (`flags`), in the shorter
+of a plain list or `* -missing extras`.
+
+**LEVELS page** (button LEVELS ... or `/vg_adminmenu levels`): the
+levels with their admin count; for the selected level a check list of
+all permissions with readable labels (`[x]` granted, `[ ]` not, `[-]`
+the admin cannot grant it), TOGGLE (or double-click) and SAVE
+PERMISSIONS (one `!level perms` per save, so the rate limit of 5
+commands per 10 s is never in the way), rename and greeting fields, NEW
+LEVEL / DELETE LEVEL, and the stored admins of the level (short id,
+name, slot or "offline"; 10 per page) with SET LEVEL, which sends
+`!setlevel #<shortid> <n>`. Without `leveledit` the page is view-only.
+Hotkeys T (toggle), S (save); German U, S.
+
+`!setlevel` accepts `#<shortid>` for stored admins who are offline
+(v0.16.0); the change is logged and answered, but not announced.
+
 ## In-game admin menu
 
 `/vg_adminmenu` (bind it: `bind F9 vg_adminmenu`) opens the admin menu
@@ -522,6 +696,9 @@ it prints "You have no admin level on this server". The menu
   BOTH TEAMS, SHUFFLE TEAMS, SWAP SIDES, CANCEL VOTE, PASS VOTE,
   SPEC 999, BOTS ... (v0.14.0, opens the [BOTS panel](#bots-panel),
   hotkey B), and the MAP LIST of installed maps with CHANGE MAP.
+- **Bottom row (v0.16.0):** BANNERS ... and LEVELS ... open the
+  [server banners](#server-banners-v0160) and
+  [level editor](#level-editor-v0160) pages, next to CLOSE.
 - **Permission state (v0.11.1):** a button whose command is not in the
   admin's own `vgadm_perms` list is greyed out; hovering it shows "Not
   allowed at your admin level", clicking it only prints that line.
@@ -671,6 +848,12 @@ into qagame and cgame, and into the unit tests).
 | server → client | `vgadm_chat <kind> "<text>"` | v0.12.0: an admin chat line (`ac`) or report (`report`), with the normal `chat` line, to every admin holding `adminchat` |
 | client → server | `vgadm_bans <page>` | v0.12.0: one page of local bans (permission `showbans`, one answer per second, not logged) |
 | server → client | `vgadm_bans <page> <pages> <total>` then `vgadm_ban <num> <shortid> <secsleft> "<name>" "<by>" "<reason>"` | header + one command per ban (10 per page); `secsleft` -1 permanent, 0 expired |
+| client → server | `vgadm_banners` | v0.16.0: the banner list (permission `banner`, one answer per second); also pushed to the issuer after every `!banner` change |
+| server → client | `vgadm_bnrs <on> <interval> <order> <count> <writable>` then `vgadm_bnr <num> <enabled> <pos> <phase> <mode> <team> <min> <max> "<text>" "<text_de>"` | header (5 integers, `vg_AdmProto_ParseBannerHdr`) + one line per banner (8 integers, `vg_AdmProto_ParseBanner`); texts raw (colour codes, placeholders) |
+| client → server | `vgadm_levels` | v0.16.0: the levels (permission `levlist` or `leveledit`, two answers per second) |
+| server → client | `vgadm_lvls <mylevel> <canedit> 1 <count> <myletters>` then `vgadm_lvl <level> <admins> <letters> "<name>" "<greeting>"` | header + one line per level; letters checked by `vg_AdmProto_ValidLetters` (`[A-Za-z!]`, each once, or `-`) |
+| client → server | `vgadm_lvladm <level> <page>` | v0.16.0: stored admins of a level (permission `setlevel` or `leveledit`; two per second, a request inside the limit is kept and served when allowed - the latest one wins) |
+| server → client | `vgadm_lvlah <level> <page> <pages> <total>` then `vgadm_lvla <level> <shortid> <slot> "<name>"` | header + up to 10 admins; `slot` -1 = offline |
 
 Trust model: the client is never trusted — `vgadm_perms` only decides
 whether the menu opens and what tab-completes; the server checks every
@@ -914,10 +1097,16 @@ admin action, including refused ones:
 | `vg_admin_warnexpire` | `1d` | archive | how long a warning counts (duration syntax) |
 | `vg_admin_warnlimit` | `0` | archive | warnings until automatic kick, `0` = never |
 | `vg_admin_historyexpire` | `90d` | archive | phase 2: how long the name history of a player is kept after his last visit (duration syntax); `perm`/`0` = forever, `off` = no history |
+| `vg_banners` | `1` | archive | v0.16.0: banner rotation on/off |
+| `vg_banners_interval` | `90` | archive | seconds between two banners (10..3600) |
+| `vg_banners_order` | `0` | archive | `0` file order, `1` random (no repeat) |
+| `vg_banners_file` | `vg_banners.cfg` | archive | the banners file (same name rules as the other admin files) |
 
 Client-side (phase 2, set by the menu, not archived): `ui_vg_adminlevel`
 (the level the server announced, shown in the menu), `ui_vg_adm_reason`,
-`ui_vg_adm_duration`, `ui_vg_adm_newname` (the menu's input fields).
+`ui_vg_adm_duration`, `ui_vg_adm_newname` (the menu's input fields);
+v0.16.0: `ui_vg_admban_*` (BANNERS page form) and `ui_vg_admlvl_*`
+(LEVELS page fields).
 
 Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 `vg_admin_setlevel <player> <level>`. Client commands: `/!<command>`,
@@ -934,6 +1123,11 @@ Server commands: `vg_adm <command> [args]` (prefix-less), `!<command>`,
 | `src/game/bg_vg_admin_proto.{c,h}` | phase 2: admin menu wire protocol (format + validators), shared by qagame and cgame |
 | `src/cgame/cg_vg_admin.{c,h}` | phase 2: receives `vgadm_perms`/`vgadm_list`, registers `!commands` for tab completion, completes player names, hands validated data to the UI |
 | `src/ui/ui_vg_admin.{c,h}`, `etmain/ui/vg_admin.menu`, `etmain/ui/vg_adminpanel.menu`, `etmain/ui/vg_adminfun.menu` | phase 2: the in-game admin menu (`/vg_adminmenu`, feeders `FEEDER_VG_ADMINPLAYERS`/`FEEDER_VG_ADMINMAPS`, `uiScript vgAdmin <action>`); v0.12.0: the admin panel (`/vg_adminpanel`, feeders `FEEDER_VG_ADMINOUT`/`FEEDER_VG_ADMINCHAT`/`FEEDER_VG_ADMINBANS`), the ESC-menu ADMIN entry (`etmain/ui/ingame_main.menu`); v0.13.0: the FUN panel (`vgadm_ui_fun`, `uiScript vgAdmin funopen / fun <command> / fundenied`); v0.14.0: the BOTS panel (`etmain/ui/vg_adminbots.menu`, `vgadm_ui_bot`, `uiScript vgAdmin botsopen / bot <action> / botsdenied`) |
+| `src/game/g_vg_banner_core.{c,h}` | v0.16.0: SDK-free banner core: names, text cleaning, placeholders, nextmap walk, conditions, rotation, edit operations, file format |
+| `src/game/g_vg_banner.c` | v0.16.0: banner glue: cvars, load/save, rotation in `vg_Admin_Frame`, sending per position and language, `!banner`, `vgadm_bnrs`/`vgadm_bnr` |
+| `src/game/g_vg_admin_levels.c` | v0.16.0: `!level` (level editor glue: backup/restore, safe write, reload, log), the paced GUI list sender (`vg_AdminGui_Frame`: banners, levels, admins of a level, 4 lines per frame) |
+| `src/ui/ui_vg_admin_pages.c`, `etmain/ui/vg_adminbanners.menu`, `etmain/ui/vg_adminlevels.menu` | v0.16.0: BANNERS and LEVELS pages (feeders `FEEDER_VG_ADMBANNERS`, `FEEDER_VG_ADMLEVELS`, `FEEDER_VG_ADMLVLPERMS`, `FEEDER_VG_ADMLVLADMINS`; `uiScript vgAdmin bnr... / lvl...`); the UI's copy of the permission table is checked against the core by `tests/admin/test_permtable.py` |
+| `tests/banners/` | v0.16.0: unit tests of the banner core and the bilingual `vg_Tr` segment (`run_tests.sh`, C90, in CI) |
 | `tests/admin/` | unit tests of the core and the protocol (`run_tests.sh`, C90 `-pedantic -Werror`, like `tests/vg_link`; in CI) and the headless smoke test (`smoke.sh <etlded> <qagame.so> <mod-dir> <etmain>`: own `etlded` on port 27993 with a throw-away homepath, Omni-bots, a seeded name history, every phase 1 and phase 2 command and `!bot` over rcon; run by hand) |
 
 What the smoke test cannot cover headless: commands issued by a real
@@ -961,7 +1155,8 @@ a. **In-game admin menu** — done in phase 2, see
    [In-game admin menu](#in-game-admin-menu).
 b. **Config builder** (server-tools): edit levels (name, greeting,
    permission checkboxes from the table above) and write
-   `vg_adminlevels.cfg`; set the cvars.
+   `vg_adminlevels.cfg`; set the cvars. Since v0.16.0 levels and
+   banners can also be edited in the game (LEVELS / BANNERS pages).
 c. **Website remote admin** (later): manage admins and bans by
    `guid_sha256`/linked account on vanguardmod.com; needs an agent or
    backend channel to the server (same transport question as
@@ -977,7 +1172,7 @@ and `/!` tab completion. Still open:
 - website remote admin (manage admins and bans per linked account)
 - optional salted IP hash for evasion checks (privacy review first)
 - `!rename` lock, `!nextmap` preview, per-user permission overrides
-- offline `!setlevel`/`!mute` by id
+- offline `!mute` by id (offline `!setlevel #id` came in v0.16.0)
 
 (Per-permission buttons came in v0.11.1, the console-free admin panel
 and the ESC-menu entry in v0.12.0.)

@@ -860,6 +860,8 @@ static bind_t g_bindings[] =
 	{ "vg_missilecam",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "vg_adminmenu",                              -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "vg_adminmenu fun",                          -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "vg_adminmenu banners",                      -1,              -1,  -1,              -1,  -1, -1, -1 },   /* v0.16.0 BANNERS page */
+	{ "vg_adminmenu levels",                       -1,              -1,  -1,              -1,  -1, -1, -1 },   /* v0.16.0 LEVELS page */
 	{ "vg_adminpanel",                             -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "vg_adminpanel chat",                        -1,              -1,  -1,              -1,  -1, -1, -1 },
 };

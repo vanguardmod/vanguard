@@ -2127,6 +2127,17 @@ const char *CG_LocalizeServerCommand(const char *buf)
 	 * this function, and the one-argument "cp" through the CPri macro. */
 	if (vg_TrHasSegment(buf))
 	{
+		/* v0.16.0: bilingual admin texts (server banners) pick their
+		 * variant by language, the same LATCHED cl_lang that
+		 * CG_TranslateString uses (src/qcommon/i18n.c
+		 * I18N_GetEffectiveLanguage), so a banner switches language
+		 * together with every other server text. Read on every
+		 * decode: a cvar lookup is cheap, and a runtime /cl_lang must
+		 * not need a cgame restart. */
+		char lang[16];
+
+		trap_Cvar_LatchedVariableStringBuffer("cl_lang", lang, sizeof(lang));
+		vg_TrSetLanguage(lang);
 		vg_TrDecode(buf, token, sizeof(token), CG_TranslateString);
 		return token;
 	}
@@ -3187,6 +3198,20 @@ static void CG_ServerCommand(void)
 		return;
 	}
 
+	/* VanguardMod v0.16.0: "vgcon" = the "console only" position of
+	 * the server banners (g_vg_banner.c). The stock "print" also lands
+	 * in the notify lines at the top left (CG_Printf "[cgnotify]"), so
+	 * it cannot carry a text meant only for the console:
+	 * "[skipnotify]" keeps this one out of the notify area
+	 * (src/client/cl_console.c). Decoded like "print" (vg_Tr segments,
+	 * bilingual banner texts). Checked before the hash switch, like
+	 * the admin protocol, so the hash table stays upstream's. */
+	if (!Q_stricmp(cmd, "vgcon"))
+	{
+		CG_Printf("[skipnotify]%s\n", CG_LocalizeServerCommand(CG_Argv(1)));
+		return;
+	}
+
 	hash = BG_StringHashValue(cmd);
 	switch (hash)
 	{
@@ -3821,7 +3846,12 @@ static void CG_ServerCommand(void)
 		return;
 	case BP_HASH: // "bp"
 	{
-		CG_AddToBannerPrint(CG_Argv(1));
+		/* VanguardMod v0.16.0: server banners can use the top banner
+		 * print, and their text may be a vg_Tr segment (a bilingual
+		 * admin text, bg_vg_i18n.h). Stock "bp" texts have no segment
+		 * and pass through CG_LocalizeServerCommand's [lon]/[lof]
+		 * path unchanged, so only VanguardMod texts are affected. */
+		CG_AddToBannerPrint(vg_TrHasSegment(CG_Argv(1)) ? CG_LocalizeServerCommand(CG_Argv(1)) : CG_Argv(1));
 		break;
 	}
 	case XPGAIN_HASH:   // "xpgain"

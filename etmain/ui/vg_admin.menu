@@ -457,6 +457,15 @@ menuDef {
 	// whole itemDef - the CHANGE MAP button - was dropped.
 	VGBTN( COL3_X, 46+10*BTN_STEP+164, COL3_W, _("CHANGE MAP"), uiScript vgAdmin map, "ui_vg_admp_map", _("Change to the selected map") )
 
+// v0.16.0: BANNERS and LEVELS pages (ui/vg_adminbanners.menu,
+// ui/vg_adminlevels.menu) share the bottom row with CLOSE - the three
+// columns above have no free row left. Always live: each page opens for
+// every admin and shows by itself what his level may do there (greyed
+// buttons, "view only" line); the server checks every action anyway.
+// No hotkey letters: B is taken by BOTS, and the pages are also bindable
+// directly ("vg_adminmenu banners" / "vg_adminmenu levels").
 // Close //
-	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, _("CLOSE"), .3, 14, uiScript closeingame )
+	BUTTONEXT( 6, WINDOW_HEIGHT-24, 194, 18, _("BANNERS ..."), .3, 14, uiScript vgAdmin bannersopen, tooltip _("Server banners: rotating messages, where they appear, when, in English and German") )
+	BUTTONEXT( 206, WINDOW_HEIGHT-24, 194, 18, _("LEVELS ..."), .3, 14, uiScript vgAdmin levelsopen, tooltip _("Admin levels: permissions, names, greetings and who holds which level") )
+	BUTTON( 406, WINDOW_HEIGHT-24, 196, 18, _("CLOSE"), .3, 14, uiScript closeingame )
 }

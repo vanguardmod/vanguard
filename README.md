@@ -29,6 +29,39 @@ Website: <https://vanguardmod.com>
 - **Previous:** [v0.14.0](https://github.com/vanguardmod/vanguard/releases/tag/v0.14.0)
   (2026-12-06): VanguardMod's own artwork by wahke, eleven more weapon
   wars, missile / mortar / killer cams, `!war`, `!insanity`, `!bot`.
+- **Next release:** maintainer-only so far: the FastDL upload workflows
+  get a plain-`ssh` fallback for hosts whose SFTP subsystem is broken
+  (see `## Unreleased` in [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)).
+
+## Screenshots
+
+<!-- Images live in vanguardmod/media (© VanguardMod, all rights
+     reserved) and are shown here straight from that repo, never copied
+     into this GPL repo. Keep them current: after a release that changes
+     one of these screens, swap in the new media file (file names and
+     versions: the folder INDEX.md files in the media repo). State of
+     2026-12-06: every screen below matches the v0.15.0 release (dog tag
+     models since v0.14.0). -->
+
+<table>
+<tr>
+<td width="50%"><a href="https://github.com/vanguardmod/media/blob/main/menus/menus-controls-vanguardmod-en.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/menus/menus-controls-vanguardmod-en.png" alt="Options, Controls, VanguardMod: the key bindings page for the mod's own commands"></a><br>Key bindings for every mod command (Options → Controls → VANGUARDMOD)</td>
+<td width="50%"><a href="https://github.com/vanguardmod/media/blob/main/progress/progress-skill-rating.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/progress/progress-skill-rating.png" alt="Scoreboard in the Skill Rating view with win probability and map bias"></a><br>Skill rating in the scoreboard (double-TAB switches to the Prestige view)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-trip-mine.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-trip-mine.png" alt="Trip mines on a corridor wall with Axis (red) and Allied (blue) wires"></a><br>Trip mines (fun mode): Axis and Allied wire; the mine itself is a stock W:ET stand-in until VanguardMod's own model is delivered</td>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-trip-mine-killfeed.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-trip-mine-killfeed.png" alt="A trip mine kill in the kill feed with the trip mine icon"></a><br>A trip mine kill in the kill feed</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-dog-tag-model.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-dog-tag-model.png" alt="VanguardMod's own Axis and Allied dog tag models"></a><br>Dog tags (fun mode), VanguardMod's own models by wahke</td>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-dogtag-award.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-dogtag-award.png" alt="Roll of honor with the Soul Collector award"></a><br>The "Soul Collector" award for the most dog tags</td>
+</tr>
+</table>
+
+More screenshots, English and German, in
+[vanguardmod/media](https://github.com/vanguardmod/media) (© VanguardMod,
+all rights reserved, not covered by this repository's GPL) and in the
+[manual](https://github.com/vanguardmod/docs/releases/latest).
 
 ## Download
 
@@ -277,6 +310,20 @@ bots, difficulty, team balance, humans vs bots) and a **BOTS ...**
 panel in the admin menu, behind the permission `bot` (letter `I`, by
 default only levels 4 and 5), and `!war` / `!insanity` for fun servers
 (permissions `war` / `X` and `insanity` / `N`, by default only `*`).
+Since v0.16.0: **server banners** — rotating messages in chat, centre,
+top line, popup or console, each with its own conditions (game phase,
+cup/fun mode, team, player count), placeholders (`{hostname}`, `{map}`,
+`{nextmap}`, `{players}`, `{maxplayers}`, `{version}`, `{time}`) and an
+optional German text for players with `cl_lang de`; edited with
+`!banner` or the admin menu's **BANNERS ...** page and stored in
+`vg_banners.cfg` (permission `banner`, letter `d`). And a **level
+editor**: `!level` and the **LEVELS ...** page edit names, greetings
+and permissions of `vg_adminlevels.cfg` in the game, show the admins of
+each level and change their level (also offline, `!setlevel #id`); the
+server only lets an admin edit levels below his own and grant what he
+has himself, keeps the owner level intact, backs the file up and
+reloads it (permission `leveledit`, letter `C`, not part of `*`: by
+default only level 5).
 Players are identified by `guid_sha256` (never the raw GUID); an admin
 can only act on lower levels; ambiguous names are refused, slot numbers
 are exact. First admin: `vg_admin_setlevel <slot> 5` from the server
@@ -291,6 +338,10 @@ console or rcon.
 | `vg_admin_warnexpire` | `1d` | how long a warning counts |
 | `vg_admin_warnlimit` | `0` | warnings until an automatic kick, `0` = never |
 | `vg_admin_historyexpire` | `90d` | how long the name history of a player is kept after his last visit; `perm` = forever, `off` = no history |
+| `vg_banners` | `1` | server banner rotation on/off (v0.16.0) |
+| `vg_banners_interval` | `90` | seconds between two banners (10–3600) |
+| `vg_banners_order` | `0` | `0` = file order, `1` = random without repeat |
+| `vg_banners_file` | `vg_banners.cfg` | the banners file (also the import/export format) |
 
 Design, file formats and security notes: [`docs/ADMIN.md`](docs/ADMIN.md).
 
@@ -406,9 +457,9 @@ matrix".
 |---|---|
 | [vanguardmod/vanguard](https://github.com/vanguardmod/vanguard) | The mod (this repository). GPL-3.0-or-later. Releases: <https://github.com/vanguardmod/vanguard/releases> |
 | [vanguardmod/docs](https://github.com/vanguardmod/docs) | The manual, English and German (AsciiDoc → PDF/HTML). Releases: <https://github.com/vanguardmod/docs/releases> |
-| [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Tools for server operators: the config builder (GUI + CLI for `server.cfg`) and the updater `vanguard-update` |
+| [vanguardmod/server-tools](https://github.com/vanguardmod/server-tools) | Tools for server operators: the config builder (GUI + CLI for `server.cfg`), the updater `vanguard-update`, the stats-shipper (finished matches to vanguardmod.com) and the configuration of the official servers |
 | [vanguardmod/pterodactyl](https://github.com/vanguardmod/pterodactyl) | Pterodactyl egg and Docker image (`ghcr.io/vanguardmod/gameserver`) for VanguardMod game servers. MIT |
-| [vanguardmod/media](https://github.com/vanguardmod/media) | Screenshots and GIFs used by the manual and the website. All rights reserved |
+| [vanguardmod/media](https://github.com/vanguardmod/media) | Screenshots and GIFs used by the manual, the website and these READMEs, plus the asset guide and check scripts for model, texture and sound makers. All rights reserved (check scripts: MIT) |
 | [vanguardmod.com](https://vanguardmod.com) | Website. Downloads, online manual, public server list and WolfGuard ban list are being rolled out (the live site still shows "coming soon") |
 
 ## Contributing

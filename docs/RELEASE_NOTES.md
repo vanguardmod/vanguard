@@ -10,6 +10,44 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 - **pk3 file name with zero-padded numbers:** the mod pk3 is now named `vanguard_v000.015.001.pk3` (was `vanguard_v0.15.1.pk3` style). ETLegacy loads all pk3s of a mod folder sorted by name and the last one wins, and players keep every pk3 they ever downloaded: `vanguard_v0.8.0.pk3` (and every `v0.9.x`) sorted after `vanguard_v0.15.0.pk3`, so outside pure servers - the main menu - an old download replaced the current menus and showed e.g. "v0.8.0" in the corner. The padded name sorts after every older name and in version order from now on. The version shown in game stays `v0.15.1`. Players who still see an old version: delete the old `vanguard_v0.*.pk3` files. **Server admins:** Pterodactyl servers need **egg v1.3.0** (import it and reinstall once) to auto-update to this release - older start scripts look for `vanguard_v0.15.1.pk3`, warn and keep v0.15.0. `vanguard-update` (server-tools) and manual installs work unchanged; keep only one mod pk3 in `vanguard/`.
 - **FastDL: players are no longer dropped after a long download** ("CL_GetServerCommand: a reliable command was cycled out"). Cause: with `sv_wwwDlDisconnected 0` a downloading player stays connected, the server sends him no packets during the download but queues every broadcast and player update for him (about 1.7 per second with 12 bots, measured with ETL 2.86.2; no VanguardMod command spam involved). After a few minutes of downloading the 20+ MB pk3 either more than the engine's 256 buffered commands had piled up ("cycled out" or "Server command overflow") or the client gave up after 200 s without a packet ("Server connection timed out"). The Pterodactyl egg v1.3.0 now sets `sv_wwwDlDisconnected 1` (the player disconnects, downloads and reconnects by himself); for systemd servers see the official-servers README.
 
+### Server banners and level editor in the admin menu (planned for v0.16.0)
+
+Details in `docs/ADMIN.md` ("Server banners", "Level editor").
+
+- **Server banners:** rotating messages the server shows by itself, in
+  the chat, as a centre print, in the top banner line, as a popup or
+  only in the console. Each banner has conditions (warmup / match /
+  intermission, cup or fun mode, team, minimum and maximum players),
+  placeholders (`{hostname}`, `{map}`, `{nextmap}`, `{players}`,
+  `{maxplayers}`, `{version}`, `{time}`) and an optional German text
+  that players with `cl_lang de` get instead. One banner every
+  `vg_banners_interval` seconds (default 90), in file order or at
+  random (`vg_banners_order`). New cvars `vg_banners`,
+  `vg_banners_interval`, `vg_banners_order`, `vg_banners_file`.
+- **`!banner` and the BANNERS page:** list, add, edit, delete, reorder
+  and test banners with `!banner` or on the new BANNERS ... page of the
+  admin menu (`/vg_adminmenu banners`): edit form with colour preview,
+  a mock screen that shows where the banner appears, interval and
+  order. Saved at once to `vg_banners.cfg`, which is also the
+  import/export file. New permission `banner` (letter `d`, part of `*`).
+- **Level editor:** `!level` and the new LEVELS ... page
+  (`/vg_adminmenu levels`) edit the admin levels in the game: rename,
+  greeting, permissions as a check list with readable labels, add and
+  delete levels, see the admins of each level and change their level -
+  also for admins who are offline (`!setlevel #id`). Every change backs
+  `vg_adminlevels.cfg` up, writes it safely and reloads it; a read-only
+  file gives a clear error. New permission `leveledit` (letter `C`),
+  **not** part of `*`: only level 5 of the default file has it, owners
+  of existing servers add it by hand (`flags = * immune leveledit`).
+- **Safety rules (server-side):** an admin edits only levels below his
+  own and cannot grant a permission he lacks; the owner level cannot be
+  deleted or lose permissions while an admin holds it; level 0 and
+  levels still in use cannot be deleted. Every change and every refused
+  attempt is in the admin log with who did what.
+- **Key bindings:** "Admin Banners" and "Admin Levels" in Options →
+  Controls → VANGUARDMOD.
+- **German:** all new replies, menu texts and permission labels.
+
 ### FastDL upload on hosts with a broken SFTP subsystem
 
 - **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").

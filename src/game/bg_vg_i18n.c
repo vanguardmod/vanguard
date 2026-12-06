@@ -460,6 +460,49 @@ static size_t vg_TrSegmentEnd(const char *in, size_t len)
 }
 
 /*
+ * v0.16.0: language of the bilingual segments (VG_TR_LANG_MSGID). Only
+ * the first two letters matter ("de", "de_DE"). File-static like the
+ * rotating buffers below: cgame and qagame are separate modules, so
+ * each has its own copy; qagame never sets it and renders English.
+ */
+static char vg_tr_lang[8] = "en";
+
+void vg_TrSetLanguage(const char *lang)
+{
+	size_t i;
+
+	for (i = 0; lang && lang[i] && i < sizeof(vg_tr_lang) - 1; i++)
+	{
+		char c = lang[i];
+
+		vg_tr_lang[i] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+	}
+	vg_tr_lang[i] = '\0';
+}
+
+int vg_TrEncodeLang(char *out, size_t size, const char *en, const char *de)
+{
+	vg_tr_out_t o;
+
+	vg_TrOutInit(&o, out, size);
+	if (!de || !de[0])
+	{
+		/* No German text: plain English, no segment at all, so the
+		 * line looks exactly like any other server text. */
+		vg_TrPutn(&o, en ? en : "", strlen(en ? en : ""));
+		return (int)strlen(out);
+	}
+	vg_TrPutc(&o, VG_TR_GS);
+	vg_TrPutn(&o, VG_TR_LANG_MSGID, strlen(VG_TR_LANG_MSGID));
+	vg_TrPutc(&o, VG_TR_US);
+	vg_TrPutn(&o, en ? en : "", strlen(en ? en : ""));
+	vg_TrPutc(&o, VG_TR_US);
+	vg_TrPutn(&o, de, strlen(de));
+	vg_TrPutc(&o, VG_TR_RS);
+	return (int)strlen(out);
+}
+
+/*
  * vg_TrRenderSegment — seg/len is the content between GS and RS:
  * msgid, then US-separated arguments (nested segments inside an
  * argument are skipped over when splitting).
@@ -511,6 +554,27 @@ static void vg_TrRenderSegment(const char *seg, size_t len, vg_tr_out_t *o,
 	n = partLen[0] < sizeof(msgid) - 1 ? partLen[0] : sizeof(msgid) - 1;
 	memcpy(msgid, partStart[0], n);
 	msgid[n] = '\0';
+
+	/* v0.16.0 bilingual free text (vg_TrEncodeLang): the reserved
+	 * msgid VG_TR_LANG_MSGID carries an English and a German text that
+	 * an admin wrote (server banners). There is nothing to look up in a
+	 * catalogue; the decoder picks the variant for the language set
+	 * with vg_TrSetLanguage (cgame: cl_lang), English when there is no
+	 * German text or the player's language is not German. */
+	if (!strcmp(msgid, VG_TR_LANG_MSGID))
+	{
+		int pick = 1;
+
+		if (parts > 2 && partLen[2] > 0 && vg_tr_lang[0] == 'd' && vg_tr_lang[1] == 'e')
+		{
+			pick = 2;
+		}
+		if (pick < parts)
+		{
+			vg_TrDecodeSlice(partStart[pick], partLen[pick], o, translate, depth + 1);
+		}
+		return;
+	}
 
 	tr = translate ? translate(msgid) : NULL;
 	if (!tr || !tr[0])

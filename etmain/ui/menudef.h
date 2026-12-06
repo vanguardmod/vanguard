@@ -126,6 +126,10 @@
 #define FEEDER_VG_ADMINCHAT         0x63    // admin panel: admin chat and reports (v0.12.0)
 #define FEEDER_VG_ADMINBANS         0x64    // admin panel: one page of local bans (v0.12.0)
 #define FEEDER_VG_ADMINOUT_NARROW   0x65    // admin menu LAST RESULTS strip: the results wrapped at 58 characters (v0.13.1)
+#define FEEDER_VG_ADMBANNERS        0x66    // BANNERS page: the server banners (v0.16.0)
+#define FEEDER_VG_ADMLEVELS         0x67    // LEVELS page: the admin levels (v0.16.0)
+#define FEEDER_VG_ADMLVLPERMS       0x68    // LEVELS page: permissions of the selected level (v0.16.0)
+#define FEEDER_VG_ADMLVLADMINS      0x69    // LEVELS page: stored admins of the selected level (v0.16.0)
 
 // display flags
 #define CG_SHOW_BLUE_TEAM_HAS_REDFLAG       0x00000001
