@@ -145,7 +145,10 @@ void vg_admin_cmdWar(vg_admin_ctx_t *ctx)
 	vg_Fun_GetString("vg_fun_weaponwar", "", cur, sizeof(cur));
 	if (ctx->args.argc < 2)
 	{
-		vg_Admin_Reply(ctx, VG_ADMIN_PFX "weapon war: %s", ctx->args.argv[0], vg_WW_Name(vg_WW_Parse(cur, NULL)));
+		/* v0.15.0: the mode word through vg_TrStr like the announcement
+		 * (the words are catalogued in g_vg_funmods.c's VG_N_ list);
+		 * v0.14.0 showed German admins "Waffenkrieg: smg". */
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "weapon war: %s", ctx->args.argv[0], vg_TrStr(vg_WW_Name(vg_WW_Parse(cur, NULL))));
 		vg_Admin_Reply(ctx, "^3usage:^7 !war <%s>", vg_FW_ModeList());
 		return;
 	}
@@ -180,7 +183,8 @@ void vg_admin_cmdWar(vg_admin_ctx_t *ctx)
 	vg_Fun_GetString("vg_fun_weaponwar", "", cur, sizeof(cur));
 	if (vg_WW_Parse(cur, NULL) != mode)
 	{
-		vg_Admin_Reply(ctx, VG_ADMIN_PFX "this map's settings keep the weapon war at %s", ctx->args.argv[0], vg_WW_Name(vg_WW_Parse(cur, NULL)));
+		/* v0.15.0: translated mode word, see the status reply above. */
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "this map's settings keep the weapon war at %s", ctx->args.argv[0], vg_TrStr(vg_WW_Name(vg_WW_Parse(cur, NULL))));
 		vg_Admin_Log(ctx, "overridden", -1, va("war %s (map keeps %s)", name, cur));
 		vg_FW_PushState(ctx);
 		return;
@@ -282,19 +286,28 @@ void vg_admin_cmdInsanity(vg_admin_ctx_t *ctx)
 
 	if (vg_INS_IsOn(f, vg_Fun_GetInt(f->cvar, 0)) != on)
 	{
-		vg_Admin_Reply(ctx, VG_ADMIN_PFX "this map's settings keep %s as it is", ctx->args.argv[0], f->name);
+		/* v0.15.0: the translated label, not the raw command word (see
+		 * the announcement below). */
+		vg_Admin_Reply(ctx, VG_ADMIN_PFX "this map's settings keep %s as it is", ctx->args.argv[0], vg_TrStr(f->label));
 		vg_Admin_Log(ctx, "overridden", -1, va("insanity %s %d", f->name, on));
 		vg_FW_PushState(ctx);
 		return;
 	}
 
+	/* v0.15.0 (v0.14.0 release QA): the feature goes out as its label
+	 * wrapped in vg_TrStr - a nested segment the cgame translates like
+	 * the war mode in !war's announcement. v0.14.0 sent f->name, the
+	 * untranslated command word, so every player (German ones too) read
+	 * "switched killercam on". The label comes last, after a colon, so
+	 * the translations can use the label as it is (nominative) instead
+	 * of needing an inflected form of every feature name. */
 	if (on)
 	{
-		vg_Admin_Announce("^3insanity:^7 %s^7 switched %s on", ctx->name, f->name);
+		vg_Admin_Announce("^3insanity:^7 %s^7 switched on: %s", ctx->name, vg_TrStr(f->label));
 	}
 	else
 	{
-		vg_Admin_Announce("^3insanity:^7 %s^7 switched %s off", ctx->name, f->name);
+		vg_Admin_Announce("^3insanity:^7 %s^7 switched off: %s", ctx->name, vg_TrStr(f->label));
 	}
 	vg_Admin_Log(ctx, "ok", -1, va("insanity %s %d (%s %d -> %d)", f->name, on, f->cvar, cur, nv));
 	vg_FW_PushState(ctx);

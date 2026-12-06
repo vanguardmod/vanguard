@@ -1741,11 +1741,24 @@ msgstr "^3Aufruf:^7 !insanity {1} <0|1>"
 msgid "^3!{1}:^7 this map's settings keep {2} as it is"
 msgstr "^3!{1}:^7 die Einstellungen dieser Map lassen {2} unverändert"
 
-msgid "^3insanity:^7 {1}^7 switched {2} on"
-msgstr "^3Insanity:^7 {1}^7 hat {2} eingeschaltet"
+# v0.15.0: {2} is the translated feature label (bg_vg_funwar.c table,
+# nominative noun phrase), no longer the raw command word.
+msgid "^3insanity:^7 {1}^7 switched on: {2}"
+msgstr "^3Insanity:^7 {1}^7 hat eingeschaltet: {2}"
 
-msgid "^3insanity:^7 {1}^7 switched {2} off"
-msgstr "^3Insanity:^7 {1}^7 hat {2} ausgeschaltet"
+msgid "^3insanity:^7 {1}^7 switched off: {2}"
+msgstr "^3Insanity:^7 {1}^7 hat ausgeschaltet: {2}"
+
+# v0.15.0: !insanity feature labels without an earlier msgid
+# (the other labels reuse the fun-mode feature list's entries).
+msgid "dog tags"
+msgstr "Hundemarken"
+
+msgid "poison syringes"
+msgstr "Giftspritzen"
+
+msgid "kickable dynamite"
+msgstr "kickbares Dynamit"
 
 msgid "grenade"
 msgstr "Granaten"
@@ -2511,3 +2524,7 @@ msgstr "STOLPERMINEN"
 
 msgid "!insanity tripmines: engineers place trip mines on walls"
 msgstr "!insanity tripmines: Pioniere bringen Stolperdraht-Minen an Wänden an"
+
+# v0.15.0: !insanity announcement label of the trip mine switch.
+msgid "trip mines"
+msgstr "Stolperdraht-Minen"
