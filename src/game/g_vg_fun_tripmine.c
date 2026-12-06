@@ -44,7 +44,7 @@
  *   s.pos.trBase   the point on the wall (model origin = mounting surface)
  *   s.angles2      the wall normal (unit vector, the wire direction)
  *   s.origin2      the wire's end on the opposite wall; the wire runs
- *                  from the emitter (vg_TM_Emitter: the model's fuse,
+ *                  from the emitter (vg_TM_Emitter: the model's igniter,
  *                  derived from trBase + angles2 on both sides, so it is
  *                  not sent) along the normal to here
  *   s.teamNum      the owner's team; s.clientNum the owner
@@ -498,7 +498,7 @@ gentity_t *vg_FunTripmine_Fire(gentity_t *ent)
 	}
 	VectorCopy(tr.plane.normal, normal);
 
-	/* The wire: from the emitter (the drawn model's fuse, see
+	/* The wire: from the emitter (the drawn model's igniter tip, see
 	 * vg_TM_Emitter in bg_vg_tripmine.h) along the normal to the first
 	 * solid surface, at most _wire units. cgame draws the wire from the
 	 * very same point, so the line that triggers is the line you see
@@ -633,7 +633,8 @@ static void vg_TM_Explode(gentity_t *mine)
 	/* Explode in front of the wall: from the wall point itself the
 	 * radius damage's visibility traces could start inside the brush.
 	 * VG_TM_WIRE_OFS along the normal, as before v0.16.0 (not the
-	 * emitter: that moved 14 units out, which would shift the blast). */
+	 * emitter: that sits ~17 units out at the model's igniter tip,
+	 * which would shift the blast away from the wall). */
 	VectorMA(mine->s.pos.trBase, VG_TM_WIRE_OFS, mine->s.angles2, org);
 	G_SetOrigin(mine, org);
 	/* The stock landmine explosion (sound, particles, mark) via

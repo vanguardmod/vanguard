@@ -281,7 +281,9 @@ static void test_assets(void)
 	s_files[s_nfiles++] = VG_TM_WIRE_TEX_ALLIES;
 	s_files[s_nfiles++] = VG_TM_ICON_SELECT;
 	vg_TM_AssetsSummary(mock_exists, &rh, &rt, &oh, &ot);
-	check(rt == 8 && ot == 5, "assets: 8 required + 5 optional in the contract");
+	/* v0.16.0: the optional LED texture left the contract (the delivered
+	 * model has no LED surface), so 8 required + 4 optional. */
+	check(rt == 8 && ot == 4, "assets: 8 required + 4 optional in the contract");
 	check(rh == 1 && oh == 2, "assets: partial delivery counted");
 	check(!vg_TM_AssetsPresent(mock_exists, NULL), "assets: partial set is not complete");
 	check(vg_TM_WireChoice(mock_exists(VG_TM_WIRE_TEX), mock_exists(VG_TM_WIRE_TEX_AXIS), mock_exists(VG_TM_WIRE_TEX_ALLIES)) == 2,
@@ -448,6 +450,173 @@ static void test_orientation(void)
 	check(vnear(end, srvEnd[0], srvEnd[1], srvEnd[2] + 2.f), "wire end: off-line tag gives a parallel wire");
 }
 
+/* ------------------------------------------------------------------ */
+/* The delivered model (v0.16.0): flush on the wall, wire from the     */
+/* igniter, box around everything that is drawn                       */
+/* ------------------------------------------------------------------ */
+
+/* The delivered tripmine.md3's vertex bounds in md3 coordinates
+ * (measured from the file shipped as models/vanguard/tripmine/
+ * tripmine.md3; frame 0 of the only surface "s-mine"). */
+#define MD3_MIN_X (-1.17f)
+#define MD3_MAX_X 16.97f
+#define MD3_MIN_Y (-4.23f)
+#define MD3_MAX_Y 4.39f
+#define MD3_MIN_Z (-4.28f)
+#define MD3_MAX_Z 4.34f
+/* The stock landmine.md3 (the fallback): x 0..15.31, y -4.09..4.38,
+ * z -4.34..4.61. */
+#define LM_MAX_X 15.31f
+#define LM_MAX_R 4.61f
+
+/* Distance of p from the wall plane through `wall` with normal n. */
+static float wall_dist(const float p[3], const float wall[3], const float n[3])
+{
+	return (p[0] - wall[0]) * n[0] + (p[1] - wall[1]) * n[1] + (p[2] - wall[2]) * n[2];
+}
+
+static int inside(const float p[3], const float o[3], const float mins[3], const float maxs[3])
+{
+	int k;
+
+	for (k = 0; k < 3; k++)
+	{
+		if (p[k] < o[k] + mins[k] - 1e-3f || p[k] > o[k] + maxs[k] + 1e-3f)
+		{
+			return 0;
+		}
+	}
+	return 1;
+}
+
+static void test_real_model(void)
+{
+	const float s45     = (float)(1.0 / sqrt(2.0));
+	float       n[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 0 }, { 0, 0, 0 } };
+	const char  *name[6] = { "wall +X", "wall -X", "wall +Y", "wall -Y", "wall tilted (yaw 45, 30 deg slope)", "overhang 45" };
+	float       wall[3] = { -300, 40, 96 };
+	int         i, cx, cy, cz;
+
+	/* A diagonal wall leaning back 30 degrees, and a 45 degree overhang:
+	 * the "tilted wall" of the rig test. */
+	n[4][0] = (float)(sqrt(3.0) * 0.5) * s45;
+	n[4][1] = (float)(sqrt(3.0) * 0.5) * s45;
+	n[4][2] = 0.5f;   /* sin 30 deg; cos 30 = sqrt(3)/2 */
+	n[5][0] = s45;
+	n[5][1] = 0;
+	n[5][2] = -s45;
+
+	for (i = 0; i < 6; i++)
+	{
+		float axis[3][3], org[3], e[3], se[3], mins[3], maxs[3], back = 1e9f, front = -1e9f;
+		char  what[200];
+
+		vg_TM_AxisFromNormal(n[i], axis);
+
+		/* Flush: the model origin is VG_TM_OWN_BASE_X out of the wall, so
+		 * the back face (md3 x = -1.17) lies ON the wall, nothing sinks
+		 * in and nothing floats. */
+		vg_TM_ModelOrigin(wall, n[i], 1, org);
+		sprintf(what, "real model %s: origin VG_TM_OWN_BASE_X out of the wall", name[i]);
+		check(fnear(wall_dist(org, wall, n[i]), VG_TM_OWN_BASE_X), what);
+
+		/* Every corner of the model's vertex box: nearest to the wall
+		 * exactly on it, all inside the entity box (pliers find the
+		 * whole drawn model). */
+		vg_TM_Bounds(n[i], mins, maxs);
+		for (cx = 0; cx < 2; cx++)
+		{
+			for (cy = 0; cy < 2; cy++)
+			{
+				for (cz = 0; cz < 2; cz++)
+				{
+					float l[3], w[3], d;
+
+					l[0] = cx ? MD3_MAX_X : MD3_MIN_X;
+					l[1] = cy ? MD3_MAX_Y : MD3_MIN_Y;
+					l[2] = cz ? MD3_MAX_Z : MD3_MIN_Z;
+					vg_TM_LocalToWorld(org, axis, l, w);
+					d = wall_dist(w, wall, n[i]);
+					if (d < back)
+					{
+						back = d;
+					}
+					if (d > front)
+					{
+						front = d;
+					}
+					sprintf(what, "real model %s: corner %d%d%d inside the entity box", name[i], cx, cy, cz);
+					check(inside(w, wall, mins, maxs), what);
+				}
+			}
+		}
+		sprintf(what, "real model %s: back face flush on the wall", name[i]);
+		check(fabs((double)back) < 1e-3, what);
+		sprintf(what, "real model %s: igniter prongs end 18.14 out", name[i]);
+		check(fabs((double)(front - (MD3_MAX_X + VG_TM_OWN_BASE_X))) < 1e-3, what);
+
+		/* The wire leaves the igniter tip: md3 (16, 0, 0) of the drawn
+		 * model is the server's emitter. */
+		{
+			float tip[3] = { 16.f, 0.f, 0.f }, w[3];
+
+			vg_TM_LocalToWorld(org, axis, tip, w);
+			vg_TM_Emitter(wall, n[i], e);
+			sprintf(what, "real model %s: emitter is the drawn igniter tip", name[i]);
+			check(fnear(e[0], w[0]) && fnear(e[1], w[1]) && fnear(e[2], w[2]), what);
+			sprintf(what, "real model %s: emitter inside the entity box", name[i]);
+			check(inside(e, wall, mins, maxs), what);
+		}
+
+		/* Fallback: the landmine sits with its base on the wall, its box
+		 * fits the same entity box, its fuse wire runs parallel to the
+		 * server's line. */
+		vg_TM_ModelOrigin(wall, n[i], 0, org);
+		sprintf(what, "fallback %s: landmine base on the wall", name[i]);
+		check(fnear(org[0], wall[0]) && fnear(org[1], wall[1]) && fnear(org[2], wall[2]), what);
+		{
+			float tipL[3], tipW[3];
+
+			tipL[0] = LM_MAX_X;
+			tipL[1] = LM_MAX_R;
+			tipL[2] = LM_MAX_R;
+			vg_TM_LocalToWorld(org, axis, tipL, tipW);
+			sprintf(what, "fallback %s: landmine corner inside the entity box", name[i]);
+			check(inside(tipW, wall, mins, maxs), what);
+		}
+		vg_TM_StandinEmitter(wall, n[i], se);
+		{
+			float srvEnd[3], end[3], d[3], along;
+			int   k;
+
+			for (k = 0; k < 3; k++)
+			{
+				srvEnd[k] = e[k] + 200.f * n[i][k];
+			}
+			vg_TM_WireEnd(se, n[i], srvEnd, end);
+			for (k = 0; k < 3; k++)
+			{
+				d[k] = end[k] - se[k];
+			}
+			along = dot3(d, n[i]);
+			sprintf(what, "fallback %s: wire from the landmine fuse is parallel to the normal", name[i]);
+			check(fnear(d[0], along * n[i][0]) && fnear(d[1], along * n[i][1]) && fnear(d[2], along * n[i][2]), what);
+			sprintf(what, "fallback %s: wire ends on the server's far plane", name[i]);
+			check(fabs((double)(wall_dist(end, wall, n[i]) - wall_dist(srvEnd, wall, n[i]))) < 1e-3, what);
+		}
+	}
+
+	/* Zero normal: everything stays at the wall point. */
+	{
+		float zero[3] = { 0, 0, 0 }, o[3];
+
+		check(vg_TM_ModelOrigin(wall, zero, 1, o) == 0 && vnear(o, wall[0], wall[1], wall[2]),
+		      "real model: zero normal keeps the origin");
+		check(vg_TM_StandinEmitter(wall, zero, o) == 0 && vnear(o, wall[0], wall[1], wall[2]),
+		      "fallback: zero normal keeps the emitter at the origin");
+	}
+}
+
 int main(void)
 {
 	test_settings();
@@ -458,6 +627,7 @@ int main(void)
 	test_charge();
 	test_assets();
 	test_orientation();
+	test_real_model();
 
 	printf("tripmine core: %d passed, %d failed\n", s_passed, s_failed);
 	return s_failed ? 1 : 0;

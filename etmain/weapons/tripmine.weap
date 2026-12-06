@@ -1,17 +1,36 @@
 // VanguardMod v0.15.0: the fun-mode trip mine (German: Stolperdraht-Mine).
 //
-// Our own weapon definition, written for VanguardMod. It points ONLY at
-// stock files (ETLegacy's / W:ET's landmine hands, models and icons), so
-// it works on every install. The owner's own files replace single pieces
-// by code when they are installed (src/cgame/cg_vg_tripmine.c, per piece,
-// see the table in src/game/bg_vg_tripmine.h):
+// Our own weapon definition, written for VanguardMod (the weapon file
+// that came with the owner's asset delivery was used only to see which
+// paths the delivered models expect, nothing else). Since v0.16.0 the
+// owner's models ship in the mod pk3 under models/vanguard/tripmine/;
+// the pieces named HERE stay stock files so that every piece still has
+// a fallback, and cgame swaps in the delivered ones when they load
+// (src/cgame/cg_vg_tripmine.c, per piece, table in
+// src/game/bg_vg_tripmine.h):
 //   - world model        models/vanguard/tripmine/tripmine.md3
-//   - first-person model models/vanguard/tripmine/v_tripmine.md3
+//   - first-person model models/vanguard/tripmine/v_tripmine.md3 with
+//                        the team skins tripmine_axis.skin /
+//                        tripmine_allied.skin (Axis / Allied sleeve)
 //   - HUD / kill feed    icons/iconw_tripmine (else the selection icon)
 //   - selection icon     icons/iconw_tripmine_1_select
 // The wire, the sounds (place, arming beep, trigger click, defuse) and
 // the explosion (the stock landmine blast, played for WP_LANDMINE) are
 // not weapon-file features and are handled in code as well.
+//
+// First person (v0.16.0): the delivered v_tripmine.md3 is a single
+// static frame (hand + mine, no tags) built on the stock v_landmine.md3,
+// so it hangs on tag_weapon of the stock landmine hands exactly like
+// v_landmine does. The hands are what animates (raise, idle, placing,
+// drop), driven by ETLegacy's landmine weapon.cfg. The weapon.cfg that
+// came with the delivery is NOT used: it is the 2003 W:ET landmine
+// file (same numbers, only the title differs) with 12 rows, which
+// ETLegacy's cgame refuses to load ("Error parsing weapon animation
+// file": ETLegacy reads 13 rows, the 13th is DROP2), and its placing
+// animation runs to hand frame 20 while the hands have 17 frames
+// (0..16). ETLegacy's own copy is the corrected version of that very
+// file for these hands (placing 15-16, raise 2-7, drop 8-14), so the
+// trip mine moves exactly like the landmine it was modelled on.
 //
 // What is NOT here on purpose:
 //   - missileTrailFunc: a mine on a wall does not fly, no smoke trail.
@@ -20,26 +39,29 @@
 //     not spotted.
 //   - impact data: the blast is drawn as the landmine's (s.weapon is
 //     switched to WP_LANDMINE for the explosion event).
+//   - axisSkin / alliedSkin in firstPerson: they would also be put on
+//     the v_landmine fallback, whose surfaces they do not name; cgame
+//     sets them only together with v_tripmine.md3.
 //
 // Gameplay numbers (arm time, wire length, damage, limits, charge) are
 // the vg_fun_tripmines* cvars, see docs/VG_FUN_MODE.md.
 weaponDef
 {
 	client {
-		weaponConfig		"models/multiplayer/landmine/weapon.cfg"			// stock landmine hand animations
+		weaponConfig		"models/multiplayer/landmine/weapon.cfg"			// ETLegacy's landmine hand animations (see "First person" above)
 		handsModel			"models/multiplayer/landmine/v_landmine_hand.md3"	// stock landmine hands
 
 		weaponIcon			"icons/iconw_landmine"			// stand-in, replaced by code when own icons exist
 		weaponIconScale		1
 		weaponSelectedIcon	"icons/iconw_landmine_1_select"	// stand-in, replaced by code when own icons exist
 
-		missileModel		"models/multiplayer/landmine/landmine.md3"	// stand-in world model, drawn by cg_vg_tripmine.c
+		missileModel		"models/multiplayer/landmine/landmine.md3"	// fallback world model, replaced by the delivered one in cg_vg_tripmine.c
 
 		adjustLean 1 1 1
 		reviveLowerHeight 3.5
 
 		firstPerson {
-			model			"models/multiplayer/landmine/v_landmine.md3"	// stand-in, v_tripmine.md3 replaces it when present
+			model			"models/multiplayer/landmine/v_landmine.md3"	// fallback, v_tripmine.md3 (+ team skins) replaces it when it loads
 
 			dynFov90  -5.0 8.0 0.0
 			dynFov120 -4.0 2.0 0.0

@@ -144,9 +144,14 @@ menuDef {
 			clearFocus ;
 			/* VANGUARD: redirect Discord button to VanguardMod community
 			 * server (was https://discord.gg/UBAZFys, ETLegacy upstream;
-			 * was discord.gg/umnM8wVrth in v0.5.x-v0.7.0). v0.7.0.1
-			 * updates to the current invite GNSy7JTHV9. */
-			uiScript validate_openURL "https://discord.gg/GNSy7JTHV9"
+			 * older VanguardMod invites are listed in docs/RELEASE_NOTES.md
+			 * under v0.3.0 and v0.7.0.1, kept out of here so a grep for an
+			 * old code only finds history). v0.16.0 points it at
+			 * the current invite pQP5MJr4ca, the one link the owner now
+			 * uses everywhere (website, org profile, server banners), so
+			 * players who click here land in the same community. Keep it
+			 * in step with the credits line in credits_vanguardmod.menu. */
+			uiScript validate_openURL "https://discord.gg/pQP5MJr4ca"
 		}
 	}
 

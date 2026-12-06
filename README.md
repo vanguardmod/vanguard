@@ -47,7 +47,7 @@ Website: <https://vanguardmod.com>
 <td width="50%"><a href="https://github.com/vanguardmod/media/blob/main/progress/progress-skill-rating.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/progress/progress-skill-rating.png" alt="Scoreboard in the Skill Rating view with win probability and map bias"></a><br>Skill rating in the scoreboard (double-TAB switches to the Prestige view)</td>
 </tr>
 <tr>
-<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-trip-mine.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-trip-mine.png" alt="Trip mines on a corridor wall with Axis (red) and Allied (blue) wires"></a><br>Trip mines (fun mode): Axis and Allied wire; the mine itself is a stock W:ET stand-in until VanguardMod's own model is delivered</td>
+<td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-trip-mine.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-trip-mine.png" alt="Trip mines mounted on a corridor wall with Axis (red) and Allied (blue) wires"></a><br>Trip mines (fun mode): the mine on the wall with Axis and Allied wire</td>
 <td><a href="https://github.com/vanguardmod/media/blob/main/fun-modes/fun-modes-trip-mine-killfeed.png"><img src="https://raw.githubusercontent.com/vanguardmod/media/main/fun-modes/fun-modes-trip-mine-killfeed.png" alt="A trip mine kill in the kill feed with the trip mine icon"></a><br>A trip mine kill in the kill feed</td>
 </tr>
 <tr>
@@ -142,7 +142,7 @@ features (all off / at cup values unless `vg_fun 1`):
 | Missile cam / mortar cam (picture-in-picture, players opt out with `cg_vgMissileCam`) | `vg_fun_missilecam` | v0.14.0 |
 | Killer cam (view follows your killer after death, `cg_vgKillerCam 0` opts out) | `vg_fun_killercam`, `_time` | v0.14.0 |
 | Venom rotary gun (available only once its weapon assets are installed; the mod does not ship them yet) | `vg_fun_venom`, `_spinup`, `_spindown`, `_firerate`, `_damage`, `_spread`, `_clip`, `_ammo`, `_heat`, `_heat_time`, `_heat_recovery`, `_cooldown` | v0.14.0 |
-| Trip mines: engineers mount a mine on a wall, a wire spans the corridor, enemies set it off; owner / enemy engineers defuse with pliers; stock W:ET stand-ins for every asset not yet delivered | `vg_fun_tripmines` (engineers only, landmine key 7, limbo loadout tag since v0.16.0), `_classes` (deprecated), `_arm`, `_wire`, `_damage`, `_radius`, `_delay`, `_per_player`, `_per_team`, `_wire_visible`, `_charge` | v0.15.0 |
+| Trip mines: engineers mount a mine on a wall, a wire spans the corridor, enemies set it off; owner / enemy engineers defuse with pliers; own mine model (first and third person) since v0.16.0, stock W:ET stand-ins for the sounds | `vg_fun_tripmines` (engineers only, landmine key 7, limbo loadout tag since v0.16.0), `_classes` (deprecated), `_arm`, `_wire`, `_damage`, `_radius`, `_delay`, `_per_player`, `_per_team`, `_wire_visible`, `_charge` | v0.15.0 |
 | Hide 'n Seek: rounds of hiding (seekers frozen and blind, the server does not even send them the hiders) and seeking; found hiders join the seekers; taunts (sound / radar ping) against camping; XP and `VG_HnS` log lines; Omni-bots seek; `!hns on\|off\|restart` | `vg_fun_hns`, `_hidetime`, `_seektime`, `_seekers`, `_infect`, `_blind`, `_taunt`, `_bots`, ... (29 cvars, see `docs/VG_FUN_MODE.md`) | v0.16.0 |
 
 `vg_status` (server console) prints the mode and every registered

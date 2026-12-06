@@ -303,7 +303,7 @@ void vg_TM_LocalToWorld(const float origin[3], float axis[3][3], const float loc
 	}
 }
 
-int vg_TM_Emitter(const float origin[3], const float normal[3], float out[3])
+int vg_TM_MinePoint(const float origin[3], const float normal[3], float x, float y, float z, float out[3])
 {
 	float axis[3][3];
 	float local[3];
@@ -315,11 +315,33 @@ int vg_TM_Emitter(const float origin[3], const float normal[3], float out[3])
 		out[2] = origin[2];
 		return 0;
 	}
-	local[0] = VG_TM_EMIT_X;
-	local[1] = VG_TM_EMIT_Y;
-	local[2] = VG_TM_EMIT_Z;
+	local[0] = x;
+	local[1] = y;
+	local[2] = z;
 	vg_TM_LocalToWorld(origin, axis, local, out);
 	return 1;
+}
+
+int vg_TM_Emitter(const float origin[3], const float normal[3], float out[3])
+{
+	/* The delivered model's igniter tip: the server's wire start. */
+	return vg_TM_MinePoint(origin, normal, VG_TM_EMIT_X, VG_TM_EMIT_Y, VG_TM_EMIT_Z, out);
+}
+
+int vg_TM_StandinEmitter(const float origin[3], const float normal[3], float out[3])
+{
+	/* The stock landmine's fuse: only for cgame's drawn wire while the
+	 * own model is missing (the server always traces from the emitter). */
+	return vg_TM_MinePoint(origin, normal, VG_TM_STANDIN_EMIT_X, VG_TM_STANDIN_EMIT_Y, VG_TM_STANDIN_EMIT_Z, out);
+}
+
+int vg_TM_ModelOrigin(const float origin[3], const float normal[3], int ownModel, float out[3])
+{
+	/* The delivered model's back face is at md3 x = -1.17: move the
+	 * origin that far out so the face lies on the wall. The landmine's
+	 * base is at x = 0 already. Only along the normal, so the model
+	 * stays centred on the wall point the player aimed at. */
+	return vg_TM_MinePoint(origin, normal, ownModel ? VG_TM_OWN_BASE_X : 0.f, 0.f, 0.f, out);
 }
 
 void vg_TM_Bounds(const float normal[3], float mins[3], float maxs[3])
@@ -501,7 +523,10 @@ float vg_TM_ChargeCoeff(int percent, int upgraded)
 /* Assets                                                             */
 /* ------------------------------------------------------------------ */
 
-/* The contract of wishlist 3.5 (required = part of the complete set). */
+/* The contract of wishlist 3.5 (required = part of the complete set).
+ * v0.16.0: the never-delivered optional tripmine_led.tga is gone (the
+ * delivered model has no LED surface) and VG_TM_MODEL_TEX names the
+ * delivered texture, so a full install counts 8/8 + 4/4 again. */
 static const vg_tm_asset_t vg_tm_assets[] =
 {
 	{ VG_TM_MODEL,           VG_TM_ASSET_REQUIRED },
@@ -512,7 +537,6 @@ static const vg_tm_asset_t vg_tm_assets[] =
 	{ VG_TM_SND_TRIGGER,     VG_TM_ASSET_REQUIRED },
 	{ VG_TM_ICON,            VG_TM_ASSET_REQUIRED },
 	{ VG_TM_ICON_SELECT,     VG_TM_ASSET_REQUIRED },
-	{ VG_TM_MODEL_LED,       VG_TM_ASSET_OPTIONAL },
 	{ VG_TM_MODEL_VIEW,      VG_TM_ASSET_OPTIONAL },
 	{ VG_TM_SND_DEFUSE,      VG_TM_ASSET_OPTIONAL },
 	{ VG_TM_WIRE_TEX_AXIS,   VG_TM_ASSET_OPTIONAL },

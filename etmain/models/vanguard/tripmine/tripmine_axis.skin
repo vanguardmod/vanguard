@@ -1,0 +1,20 @@
+// VanguardMod v0.16.0: first-person trip mine (v_tripmine.md3), Axis look.
+//
+// Why a skin: the delivered v_tripmine.md3 names the stock Axis sleeve
+// texture for its "hand" surface, so without a skin an Allied engineer
+// would hold the mine with an Axis arm. Stock ET solves exactly this
+// with a pair of team skins per first-person model (e.g. the pliers:
+// pliers_axis.skin / pliers_allied.skin, "axisSkin" / "alliedSkin" in
+// weapons/pliers.weap); cgame picks skin[team] when it draws the gun
+// (CG_AddWeaponWithPowerups). src/cgame/cg_vg_tripmine.c registers this
+// pair only together with v_tripmine.md3: the stock v_landmine.md3
+// fallback has other surface names and keeps its own texture.
+//
+// Every surface of the model is listed: a surface missing from a skin
+// is drawn with the renderer's default shader.
+//   hand    the Axis sleeve, exactly what the model itself names
+//   s-mine  the mine body; "models/weapons2/tripmine/s-mine" is the
+//           remapping shader in scripts/vanguard_tripmine.shader (the
+//           texture ships as models/vanguard/tripmine/s-mine.jpg)
+hand,"models/weapons2/arms/arm_axis.tga"
+s-mine,"models/weapons2/tripmine/s-mine"

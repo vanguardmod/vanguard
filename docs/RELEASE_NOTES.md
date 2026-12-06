@@ -15,8 +15,9 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 > (`!level`, LEVELS page) with server-side safety rules. **Trip mines**
 > are now engineer only and share the landmine key (weapon bank 7, press
 > it again to switch); the limbo panel tags the engineer's loadout with
-> "+ TRIP MINE", the HUD counts the mines left, and placed mines now
-> sit flush on the wall with the wire leaving from the fuse. The mod pk3 is now
+> "+ TRIP MINE", the HUD counts the mines left, the mine has its own
+> model (wall and first person), sits flush on the wall and the wire
+> leaves from the igniter. The mod pk3 is now
 > named with **zero-padded numbers** (`vanguard_v000.016.000.pk3`) so
 > the newest release always wins over old downloads; the version shown
 > in game stays v0.16.0. **Server admins:** Pterodactyl servers need
@@ -47,7 +48,8 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 - **Stolperdraht-Minen:** nur noch für Pioniere, auf derselben Taste wie
   die Landmine (Waffenslot 7, nochmal drücken wechselt); das Limbo-Menü
   zeigt „+ STOLPERDRAHT-MINE“, das HUD die Anzahl; gelegte Minen sitzen
-  jetzt gerade an der Wand, der Draht geht vom Zünder aus.
+  jetzt gerade an der Wand, der Draht geht vom Zünder aus; eigenes
+  Minen-Modell (an der Wand und in der Hand).
 - **pk3-Name mit Nullen:** `vanguard_v000.016.000.pk3`, damit die neueste
   Version immer gewinnt. Alte `vanguard_v0.*.pk3` dürfen gelöscht
   werden. Pterodactyl braucht **Egg v1.3.0** (importieren, einmal neu
@@ -83,6 +85,17 @@ Details in `docs/VG_FUN_MODE.md` ("Trip mines").
   is exactly the wire that triggers; the mine's box for the pliers now
   covers the whole visible mine. Cause: the stand-in landmine model's
   axis is its local +X, but it was drawn with +Z out of the wall.
+- **Real trip mine model:** the trip mine now looks like a trip mine.
+  The owner's model ships in the mod pk3: a mine on a wooden mounting
+  block with the igniter and its trip prongs pointing out of the wall.
+  It sits flush on walls in every direction and on slanted walls, its
+  levers upright, and the wire leaves from the igniter tip (the server
+  traces the wire from that very point). In first person the engineer
+  holds the new mine in the landmine hands (raise, idle, placing and
+  drop move like the landmine); Allied players see an Allied sleeve,
+  Axis players an Axis sleeve. If the model cannot be loaded, the stock
+  landmine stands in as before. Source / author of the model are still
+  to be named by the owner (credits pending).
 
 ### Newest pk3 always wins, no more drops after long downloads
 
@@ -154,6 +167,14 @@ Details in `docs/ADMIN.md` ("Server banners", "Level editor").
 ### FastDL upload on hosts with a broken SFTP subsystem
 
 - **FastDL workflows (maintainers):** new `shell` transport (plain `ssh` commands) with `auto` fallback when the web space's SFTP subsystem fails, e.g. a Plesk chroot with a stale `sftp-server`; repository variable `FASTDL_TRANSPORT`, details in `docs/FASTDL.md` ("Transports").
+
+### New Discord invite
+
+- **Discord link:** the "JOIN OUR DISCORD" button in the main menu and
+  the VanguardMod credits now point to the current community invite
+  `discord.gg/pQP5MJr4ca` (Deutsch: der Discord-Knopf im Hauptmenü und
+  die Credits zeigen den neuen Einladungslink). The ETLegacy Discord in
+  the ETLegacy credits is unchanged.
 
 ## v0.15.0 — Key bindings, XP save and Lua, dog tag stats and trip mines (2026-12-06)
 
