@@ -94,6 +94,15 @@ if(BUNDLED_SQLITE3)
 		SQLITE_OMIT_DEPRECATED=1
 		SQLITE_DEFAULT_MEMSTATUS=0
 	)
+	if(WIN32)
+		# SQLite's Windows VFS calls GetTickCount64 (Vista+). The game
+		# modules get WINVER=0x601 (Windows 7) through shared_libraries
+		# (cmake/ETLPlatform.cmake), but this archive does not link that
+		# interface target, and MinGW's default _WIN32_WINNT is older -
+		# without the same minimum the declaration is missing. Windows 7
+		# is what the ETLegacy engine itself requires.
+		target_compile_definitions(bundled_sqlite3 PRIVATE WINVER=0x0601 _WIN32_WINNT=0x0601)
+	endif()
 	if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 		# Third-party code: do not drown the build log in warnings the
 		# mod's own -Wall finds in upstream SQLite (and never fix them
