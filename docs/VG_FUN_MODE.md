@@ -1540,8 +1540,23 @@ prediction change.
 would have to be mirrored in every table of the game (client, Lua,
 Omni-bot, stats), the same reason the goomba stomp reuses `MOD_CRUSH`.
 
-**Bots** (Omni-bot, rig test with 7 bots per mode, see the release
-notes for the counts): BOTS_PLACEHOLDER
+**Bots** (Omni-bot 0.9x, oasis, 7 to 11 bots, 120 s per mode on the
+test rig, kills counted from `games.log`). Bots fight with what they
+hold when Omni-bot treats it as a weapon, and fall back to the knife
+(the "bots only knife" effect) when it does not:
+
+| Mode | Bot behaviour | Kills in 120 s |
+|------|---------------|----------------|
+| `panzer`, `sniper`, `rifle`, `grenade`, `riflenade`, `flamethrower`, `smg`, `mg`, `pistol` | fight normally with the war weapon | 8-17, almost all with the war weapon |
+| `knife` | melee and backstabs | 7 |
+| `binoculars` | call artillery now and then, otherwise knife | 2 artillery, 5 knife |
+| `poison`, `smoke`, `mortar` | do not use syringes, smoke cans or the mortar as weapons (Omni-bot uses them for reviving / cover / map-specific mortar spots): knife only | 3-9, knife |
+| `pliers` | hit enemies with the pliers sometimes (the knife is gone), rarely kill | 0 (the only kills came from a mounted MG) |
+
+So `poison`, `smoke`, `mortar` and `pliers` are wars for humans; with
+bots only they turn into knife fights (or a quiet map with pliers).
+Nothing in the mod can change that: Omni-bot decides which weapon is an
+attack weapon in its own scripts.
 
 **Not available:** a shotgun war and a Venom war need new weapons
 (models, sounds, icons) that ETLegacy does not have. The mode table is

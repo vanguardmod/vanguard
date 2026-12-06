@@ -35,7 +35,15 @@ in `docs/VG_FUN_MODE.md` ("Weapon wars, cameras, `!war` and
   (instant spawn, unlimited ammo, no charge, rocket/mortar cam,
   guided/homing rockets, dog tags, poison, killer health, kick,
   killer cam). Only these whitelisted cvars can be changed; every
-  change is announced and logged; refused on cup servers.
+  change is announced and logged; refused on cup servers. The admin
+  menu's FUN panel gets a WEAPON WAR row (one button per mode) and an
+  INSANITY row (one toggle per switch), the running mode and the
+  switches that are on framed in green; `/vg_adminmenu fun` opens the
+  panel directly.
+- **Bots** play the panzer, sniper, rifle, grenade, rifle-grenade,
+  flamethrower, SMG, MG and pistol wars normally; in the poison, smoke
+  and mortar wars they only knife, in the pliers war they rarely kill
+  (details in `docs/VG_FUN_MODE.md`).
 
 ### New
 
