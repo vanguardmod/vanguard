@@ -670,6 +670,9 @@ msgstr "Hundemarken-Modelle: wahke"
 msgid "Clip models: wahke"
 msgstr "Magazin-Modelle: wahke"
 
+msgid "Poison vignette: wahke"
+msgstr "Gift-Vignette: wahke"
+
 msgid "For ETLegacy, Splash Damage, id Software, and Activision credits"
 msgstr "Für die Credits von ETLegacy, Splash Damage, id Software und Activision"
 

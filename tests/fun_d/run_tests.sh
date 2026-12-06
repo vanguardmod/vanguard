@@ -7,7 +7,9 @@
 # run_tests.sh — unit test of the SDK-free rules of the fun-mode group D
 # (src/game/g_vg_fun_d_core.c): hurt-speed formula, poison tick damage
 # and expiry, play-dead get-up timing, dog tag outcome and ranking,
-# class bitmask. The game smoke test (tests/fun_d/smoke.sh) needs a
+# class bitmask. Also the client-side poison vignette rules
+# (src/cgame/cg_vg_poison_core.c: gate, fade timing, alpha), because they
+# belong to the same feature and need nothing but cc either. The game smoke test (tests/fun_d/smoke.sh) needs a
 # server build and the WET assets and is run by hand.
 #
 # Built as C90 with -pedantic -Werror, like the other core tests,
@@ -25,3 +27,10 @@ trap 'rm -rf "${WORK}"' EXIT
 	"${ROOT}/tests/fun_d/test_vg_fun_d.c" "${ROOT}/src/game/g_vg_fun_d_core.c" \
 	-o "${WORK}/test_vg_fun_d" -lm
 "${WORK}/test_vg_fun_d"
+
+# Poison screen vignette (cgame side of the poison syringes): same flags,
+# compiled against src/cgame only (the core includes no SDK header).
+"${CC}" -std=c90 -Wall -Wextra -pedantic -Werror -I"${ROOT}/src/cgame" \
+	"${ROOT}/tests/fun_d/test_cg_vg_poison.c" "${ROOT}/src/cgame/cg_vg_poison_core.c" \
+	-o "${WORK}/test_cg_vg_poison" -lm
+"${WORK}/test_cg_vg_poison"

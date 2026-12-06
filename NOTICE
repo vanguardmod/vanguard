@@ -73,6 +73,10 @@ ET: Legacy — https://www.etlegacy.com
   that came with the ETLegacy tree (Enemy Territory 1.0 ... ETLegacy
   2.84) are no longer shipped; a short note in the menu points to
   https://github.com/etlegacy/etlegacy/releases instead.
+  Exception: etmain/gfx/vanguard/poison_vignette.tga (the fun mode's
+  poison screen vignette, "Poison vignette: wahke") and its shader file
+  etmain/scripts/vanguard_gfx_2d.shader are VanguardMod's own, made by
+  wahke for VanguardMod and licensed with the mod.
   Exception: etmain/models/vanguard/ holds VanguardMod's own models,
   made by wahke for VanguardMod and licensed with the mod: the fun
   mode's dog tags (dogtag/dogtag_axis.md3, dogtag_allies.md3) and

@@ -71,6 +71,11 @@ in [`NOTICE`](NOTICE).
   [`etmain/models/vanguard/clip/`](etmain/models/vanguard/clip/), are
   wahke's own work; the textures are derived from wahke's own photos.
   Sources (OBJ, MTL, TGA) in [`assets-source/clip/`](assets-source/clip/).
+- **Poison vignette: wahke.** The green screen-edge overlay a poisoned
+  player sees (fun mode "poison syringes", `vg_fun_poison`),
+  [`etmain/gfx/vanguard/poison_vignette.tga`](etmain/gfx/vanguard/poison_vignette.tga),
+  is wahke's own work, made for VanguardMod and shipped in the mod pk3.
+  It is a flat 512x512 image, so the TGA itself is the source.
 
 ## Inspiration (ideas, not code)
 

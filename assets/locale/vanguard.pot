@@ -1892,6 +1892,10 @@ msgid "Clip models: wahke"
 msgstr ""
 
 #: etmain/ui/credits_vanguardmod.menu
+msgid "Poison vignette: wahke"
+msgstr ""
+
+#: etmain/ui/credits_vanguardmod.menu
 msgid "For ETLegacy, Splash Damage, id Software, and Activision credits"
 msgstr ""
 
