@@ -246,6 +246,241 @@ msgid "^3!readconfig:^7 {1} levels, {2} admins, {3} bans, {4} mutes, {5} warning
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_admin_bot.c src/game/g_vg_funmods.c src/ui/ui_vg_admin.c
+msgid "off"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c src/game/g_vg_admin_cmds.c
+msgid "^1Axis^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c src/game/g_vg_admin_cmds.c
+msgid "^4Allies^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "auto team"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "any class"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "soldier"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "medic"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "engineer"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "field ops"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "covert ops"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c src/ui/ui_vg_admin.c
+msgid "random"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 {1} bots (Axis {2}, Allies {3}), {4} human players, {5} slots"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 Omni-bot settings not read yet - try again in a moment"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 minbots {1}, maxbots {2}, difficulty {3}, move skill {4}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 team balance {1}, humans vs bots: bots on {2}, {3} per human"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c src/ui/ui_vg_admin.c
+msgid "on"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 team balance {1}, humans vs bots off"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3usage:^7 !bot [status]   !bot add [auto|axis|allies] [class]   !bot kick <bot>   !bot kickall"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3usage:^7 !bot minbots|maxbots <n|-1>   !bot difficulty <-1..6>   !bot moveskill <0..4>"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3usage:^7 !bot balance <on|off>   !bot versus <axis|allies> [bots per human] | off"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 {1} is outside {2}..{3}, using {4}"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 unknown subcommand '{1}'"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 that is not a number"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 team must be auto, axis or allies"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 class must be soldier, medic, engineer, fieldops, covertops or any"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 use on or off"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 Omni-bot is not running on this server."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 {1}^7 is not a bot - use !kick for players"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 {1}^7 was kicked by {2}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 Omni-bot keeps the count at minbots/maxbots and may add another bot; lower maxbots to keep it down"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 internal error, nothing was changed"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 {1}^7 added a bot ({2}, {3})"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 maxbots is {1}: Omni-bot may remove the extra bot again - raise maxbots for more bots"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 all bots were kicked by {1}^7 (minbots and maxbots off)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 minbots cannot be higher than maxbots ({1}): using {2} - raise maxbots first"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 maxbots cannot be lower than minbots ({1}): using {2} - lower minbots first"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 minbots switched off by {1}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 minbots set to {1} by {2}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 maxbots switched off by {1}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 maxbots set to {1} by {2}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 bot difficulty set to {1} by {2}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 bot move skill set to {1} by {2}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 bot team balance switched on by {1}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 bot team balance switched off by {1}^7"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 humans vs bots: bots on {1}, {2} per human (by {3}^7)"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3!bot:^7 g_teamForceBalance is on: it can keep bots out of their team - set it to 0 for humans vs bots"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_bot.c
+msgid "^3bot:^7 humans vs bots switched off by {1}^7"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_admin_cmds.c src/ui/ui_vg_admin.c
 msgid "permanent"
 msgstr ""
@@ -438,16 +673,6 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
 msgid "^3put:^7 {1}^7 was moved to {2} by {3}^7"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_admin_cmds.c
-msgid "^1Axis^7"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_admin_cmds.c
-msgid "^4Allies^7"
 msgstr ""
 
 #. vg_Tr
@@ -848,6 +1073,11 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_admin_cmds.c
 msgid "report a player to the online admins"
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_admin_cmds.c
+msgid "Omni-bot control: show the bots, add or kick bots, set minbots, maxbots and difficulty"
 msgstr ""
 
 #. vg_Tr
@@ -1627,11 +1857,6 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_funmods.c
-msgid "off"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_funmods.c
 msgid "double jump"
 msgstr ""
 
@@ -1995,7 +2220,7 @@ msgstr ""
 msgid "New name for RENAME"
 msgstr ""
 
-#: etmain/ui/vg_admin.menu etmain/ui/vg_adminfun.menu
+#: etmain/ui/vg_admin.menu etmain/ui/vg_adminbots.menu etmain/ui/vg_adminfun.menu
 msgid "LAST RESULTS"
 msgstr ""
 
@@ -2192,6 +2417,18 @@ msgid "Move players with ping 999 to the spectators"
 msgstr ""
 
 #: etmain/ui/vg_admin.menu
+msgid "^_BOTS ..."
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Bot control: Omni-bot is off here, or not allowed at your level"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
+msgid "Omni-bot control: bot count, difficulty, add or kick bots (hotkey B)"
+msgstr ""
+
+#: etmain/ui/vg_admin.menu
 msgid "MAP LIST"
 msgstr ""
 
@@ -2209,6 +2446,174 @@ msgstr ""
 
 #: etmain/ui/vg_admin.menu etmain/ui/vg_adminpanel.menu
 msgid "CLOSE"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Not available: Omni-bot is off here, or not allowed at your level"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "ADMIN BOTS"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "ADD A BOT"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Team / class:"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Auto team"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Team of the new bot - auto lets Omni-bot fill the smaller team"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Any class"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Soldier"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Medic"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Engineer"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Field Ops"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Class of the new bot - any lets Omni-bot choose"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "^_ADD BOT"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot add: one more bot with this team and class (hotkey A)"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Selected player:"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "^_KICK SELECTED BOT"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot kick: remove the bot selected in the admin menu's list (hotkey K)"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "KICK A^_LL BOTS"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot kickall: minbots and maxbots off, then every bot leaves (hotkey L)"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Min bots:"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Omni-bot adds bots until at least this many bots play (off: no minimum)"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot minbots with the chosen value"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Max bots:"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Omni-bot fills up to this many players, humans included (off: no fill)"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot maxbots with the chosen value"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Random"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "0 (easiest)"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "6 (hardest)"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Bot aim and reaction; random gives every bot its own"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot difficulty with the chosen value"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Team balance:"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "ON"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot balance on: Omni-bot moves bots to keep the teams even"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "OFF"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot balance off"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Humans vs bots:"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "BOTS ON AXIS"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot versus axis: all bots on Axis, humans on Allies, 3 bots per human"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "BOTS ON ALLIES"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot versus allies: all bots on Allies, humans on Axis, 3 bots per human"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "!bot versus off: bots join both teams again"
+msgstr ""
+
+#: etmain/ui/vg_adminbots.menu
+msgid "Omni-bot keeps the bot count between min and max bots and saves these settings for the next maps. Every change is announced to all players and written to the admin log."
 msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
@@ -2529,6 +2934,29 @@ msgid "Unable to load selected changelog file."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
+msgid "Omni-bot is not running on this server."
+msgstr ""
+
+#, c-format
+#: src/ui/ui_vg_admin.c
+msgid "Bots: %d (Axis %d, Allies %d)   human players: %d   slots: %d"
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Reading the Omni-bot settings ..."
+msgstr ""
+
+#, c-format
+#: src/ui/ui_vg_admin.c
+msgid "bots on %s, %d per human"
+msgstr ""
+
+#, c-format
+#: src/ui/ui_vg_admin.c
+msgid "minbots %s   maxbots %s   difficulty %s   team balance %s   humans vs bots: %s"
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
 msgid "You have no admin level on this server."
 msgstr ""
 
@@ -2554,6 +2982,14 @@ msgstr ""
 
 #: src/ui/ui_vg_admin.c
 msgid "Fun commands off: needs vg_fun 1 + vg_fun_tyranny 1."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "The selected player is not a bot."
+msgstr ""
+
+#: src/ui/ui_vg_admin.c
+msgid "Choose a value first."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c

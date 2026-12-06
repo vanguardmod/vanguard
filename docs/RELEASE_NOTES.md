@@ -19,6 +19,25 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
   instead of the ammo pack. Pickup works as before.
 - **Credits:** new ARTWORK section in the credits menu (dog tag models
   and clip models: wahke), also in `ACKNOWLEDGEMENTS.md` and `NOTICE`.
+- **Bot control for admins (`!bot`, BOTS panel):** admins can manage
+  the Omni-bots without rcon. `!bot` shows the bots per team, minbots,
+  maxbots, difficulty and the team modes; `!bot add [team] [class]`,
+  `!bot kick <bot>`, `!bot kickall`, `!bot minbots|maxbots <n>`,
+  `!bot difficulty <-1..6>`, `!bot moveskill <0..4>`,
+  `!bot balance on|off` and `!bot versus axis|allies [n] | off` change
+  them. Numbers outside their range are clamped and the reply says so;
+  Omni-bot's own rules (minbots never above maxbots, refilling after a
+  kick) are explained up front. Every change is announced in the chat
+  and written to the admin log. Without Omni-bot the command answers
+  "Omni-bot is not running on this server". Also allowed on cup
+  servers (it is server administration, like `!map`). New permission
+  `bot` (letter `I`), by default only for levels 4 and 5 (`*`); add
+  `bot` to a lower level's `flags` if its admins should manage bots.
+  The admin menu has a **BOTS ...** button (hotkey B) that opens a
+  panel with the status, add bot (team and class), kick selected bot,
+  kick all bots, min/max bots and difficulty with APPLY, team balance
+  and humans vs bots; greyed without the permission or without
+  Omni-bot. English and German.
 - **Poison vignette:** a poisoned player (fun mode, `vg_fun_poison 1`)
   now sees a green border around the screen while the poison runs. It
   fades in and out in 200 ms, pulses gently, sits under the HUD (ammo

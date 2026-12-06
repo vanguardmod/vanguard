@@ -68,6 +68,22 @@
  *       on to the UI as "vgadm_ui_fun <tyranny> <all>" (FUN panel of
  *       the admin menu). Cosmetic: the server checks again on use.
  *
+ *   vgadm_bot <on> <bots> <axisbots> <alliesbots> <humans> <maxclients>
+ *             <minbots> <maxbots> <difficulty> <moveskill> <balance>
+ *             <versusteam> <ratio>                           (v0.14.0)
+ *       Sent right after vgadm_fun to admins (level > 0), and pushed
+ *       to admins whose level holds the bot permission whenever one of
+ *       the values changes (g_vg_admin_bot.c polls Omni-bot every 2 s):
+ *       the BOTS panel's status line and the state of the admin menu's
+ *       BOTS button. on = 0 Omni-bot is not running (button greyed),
+ *       1 running but its settings are not read yet, 2 running and
+ *       every value valid. minbots/maxbots -1 = off, difficulty -1 =
+ *       random (0..6), moveskill 0..4 (4 = random), balance 0/1,
+ *       versusteam 0 = humans vs bots off, else the bots' team (1 Axis,
+ *       2 Allies), ratio = bots per human. All 13 fields are integers;
+ *       cgame range-checks every one (a line with a bad field is
+ *       dropped whole) and passes them on as "vgadm_ui_bot ...".
+ *
  *   vgadm_bans <page> <pages> <total>
  *   vgadm_ban <num> <shortid> <secsleft> "<name>" "<by>" "<reason>"
  *       Answer to the client command "vgadm_bans <page>" (permission
@@ -105,6 +121,23 @@
 #define VG_ADMPROTO_BANS_PER_PAGE 10 /* vgadm_ban rows per vgadm_bans page */
 #define VG_ADMPROTO_SECS_MAX    630720000  /* 20 years: secsleft upper bound */
 #define VG_ADMPROTO_BANNUM_MAX  999999
+#define VG_ADMPROTO_BOT_FIELDS  13   /* integers of vgadm_bot (v0.14.0)  */
+
+/**
+ * @brief Validate the 13 integer fields of vgadm_bot (v0.14.0).
+ *
+ * Ranges (inclusive): on 0..2; bots, axisbots, alliesbots, humans
+ * 0..64; maxclients 1..64; minbots, maxbots -1..64; difficulty -1..6;
+ * moveskill 0..4; balance 0..1; versusteam 0..2; ratio 0..99. Each
+ * field is a strict decimal (vg_AdmProto_ParseInt). The client
+ * rebuilds its UI command from the values, so this is the fence that
+ * keeps a broken or hostile server line out of the console.
+ *
+ * @param fields the 13 argument strings, in protocol order
+ * @param vals   receives the values
+ * @return 0 if all valid, -1 if any is not (vals then undefined)
+ */
+int vg_AdmProto_ParseBot(const char *const fields[VG_ADMPROTO_BOT_FIELDS], int vals[VG_ADMPROTO_BOT_FIELDS]);
 
 /**
  * @brief Validate and split one "<slot>:<level>:<shortid>:<marks>" entry
