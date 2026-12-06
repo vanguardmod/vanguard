@@ -215,6 +215,11 @@ typedef struct
 
 static vg_funb_t s_fb;
 
+/* qtrue once vg_FB_UpdatePattern parsed s_fb.partyPatternText (any text,
+ * also an empty one). Statics start at qfalse and the game module is
+ * reloaded on every map load, so each map parses (and warns) once. */
+static qboolean s_fbPatternParsed = qfalse;
+
 /** @brief Clamp helper for ints (Com_Clamp works on floats). */
 static int vg_FB_ClampInt(int v, int lo, int hi)
 {
@@ -315,10 +320,19 @@ static void vg_FB_UpdatePattern(const char *text)
 {
 	int dropped = 0;
 
-	if (!Q_stricmp(text, s_fb.partyPatternText) && s_fb.partyPatternText[0])
+	/* Parse once per change of the text. The "already parsed" state is
+	 * its own flag: the old test "same text AND text not empty" treated
+	 * an EMPTY pattern as "never parsed", so `vg_fun_partypanzer_pattern
+	 * ""` re-parsed and printed the invalid-pattern warning on every
+	 * server frame (20 lines/s in the console and log; found by the
+	 * v0.13.0 QA soak). Empty is just another invalid text now: warned
+	 * about once, single rocket. The decision is the unit-tested
+	 * vg_FBC_PatternNeedsParse (g_vg_fun_explosives_core.c). */
+	if (!vg_FBC_PatternNeedsParse(s_fbPatternParsed, s_fb.partyPatternText, text))
 	{
 		return;
 	}
+	s_fbPatternParsed = qtrue;
 	Q_strncpyz(s_fb.partyPatternText, text, sizeof(s_fb.partyPatternText));
 	s_fb.partyCellCount = vg_FBC_ParsePattern(text, s_fb.partyCells, VG_FBC_PATTERN_MAX_CELLS, &dropped);
 	if (!s_fb.partyCellCount)

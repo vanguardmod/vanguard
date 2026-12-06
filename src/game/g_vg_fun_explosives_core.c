@@ -97,6 +97,40 @@ static int vg_FBC_IsSep(char c)
 	        || c == ' ' || c == '\t' || c == '\n' || c == '\r') ? 1 : 0;
 }
 
+int vg_FBC_PatternNeedsParse(int parsed, const char *cached, const char *text)
+{
+	const char *a = cached ? cached : "";
+	const char *b = text ? text : "";
+
+	if (!parsed)
+	{
+		return 1;   /* first frame of the map: always parse once */
+	}
+	/* Case-insensitive like the cvar compare in the game (Q_stricmp);
+	 * the pattern alphabet is 0/1 and the separators, so case only
+	 * matters for garbage texts, which stay invalid either way. */
+	while (*a && *b)
+	{
+		char ca = *a, cb = *b;
+
+		if (ca >= 'A' && ca <= 'Z')
+		{
+			ca = (char)(ca - 'A' + 'a');
+		}
+		if (cb >= 'A' && cb <= 'Z')
+		{
+			cb = (char)(cb - 'A' + 'a');
+		}
+		if (ca != cb)
+		{
+			return 1;
+		}
+		a++;
+		b++;
+	}
+	return (*a || *b) ? 1 : 0;
+}
+
 int vg_FBC_ParsePattern(const char *pattern, vg_fbc_cell_t *out, int maxCells, int *dropped)
 {
 	/* First pass into a fixed grid: grid[r][c] = 1/0, rowLen[r]. A
