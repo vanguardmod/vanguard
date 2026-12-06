@@ -5,6 +5,15 @@ mechanics, see `docs/RELEASE_PROCESS.md`.
 
 ## Unreleased
 
+### Match winner in games.log
+
+- **games.log:** new line `VG_Match: winner=<axis|allies|draw>` at the
+  start of the intermission, after the `VG_Player` roster: the winner
+  the debriefing shows. Stats tools (server-tools `stats-shipper`) can
+  now count wins on objective maps, which ended with `Timelimit hit.` /
+  `Wolf EndRound.` and no winner in the log. Details in
+  `docs/VG_FUN_MODE.md` ("Player GUID hashes in games.log").
+
 ### Dog tags in the player stats (planned for v0.15.0)
 
 Only on servers with `vg_fun 1` and `vg_fun_dogtags 1`; everything else
