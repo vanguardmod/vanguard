@@ -255,6 +255,13 @@ static void testInsanity(void)
 		check(vg_INS_Find(f->name) == i, "feature name finds itself");
 		check(f->kind == VG_INS_BOOL || f->kind == VG_INS_BITS || f->kind == VG_INS_VALUE, "valid kind");
 		check(f->value != 0, "on value / mask not 0");
+		/* v0.15.0 (v0.14.0 release QA): every feature has a player
+		 * label, and it is NOT the command word. The announcement sends
+		 * the label through vg_TrStr; v0.14.0 sent the raw word
+		 * ("killercam") to every player, untranslated. A label equal to
+		 * the word would bring exactly that back. */
+		check(f->label != NULL && f->label[0] != '\0', "feature has a player label");
+		check(f->label == NULL || strcmp(f->label, f->name) != 0, "label is not the raw command word");
 	}
 	/* Not on the list: the command must refuse these. */
 	check(vg_INS_Find("vg_fun") < 0, "master switch not switchable");

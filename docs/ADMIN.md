@@ -382,6 +382,10 @@ show the current state.
   change server settings like rcon, nobody is hurt.
 - Every change is announced to all players and written to the admin
   log (`war smoke`, `insanity ammo 1 (vg_fun_infiniteammo 0 -> 3)`).
+  Since v0.15.0 the announcement names the switch in each player's
+  language ("insanity: wahke switched on: killer cam", German
+  "Insanity: wahke hat eingeschaltet: Killerkamera") instead of the
+  command word; the log keeps the command word.
 - Modes, switch names and what each one sets: `docs/VG_FUN_MODE.md`,
   section "Weapon wars, cameras, `!war` and `!insanity` (v0.14.0)".
 

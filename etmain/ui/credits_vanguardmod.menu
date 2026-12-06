@@ -53,10 +53,50 @@ menuDef {
 		decoration
 	}
 
+// Layout (v0.15.0 re-layout, release QA of v0.14.0) //
+// WHY: after ARTWORK was added below BUILT ON (post v0.13.1) the page
+// ran out of height: ARTWORK sat 2 units under the last BUILT ON line
+// and the upstream hint touched the button row. Every block now follows
+// one vertical rhythm so nothing is squeezed again:
+//
+//   block  = header (12) + 2 + n lines of 10   -> 14 + 10*n units
+//   gap    = 16 units between two blocks
+//
+// LEAD DEVELOPER and COMMUNITY have one short line each, so they share a
+// row as two columns; that buys the height ARTWORK needs while
+// the logo keeps its full 100x100 size. The menu is a 640x480 virtual
+// screen, so the same coordinates hold at 4:3 and 16:9 (16:9 only adds
+// pillarbox space left/right). Widths: the longest German line (the
+// upstream hint) still fits WINDOW_WIDTH-12 at scale .2 without wrapping,
+// "LEITENDER ENTWICKLER" fits one column (200 units).
+//
+//   y  10..110 logo        116..134 title     138..148 subtitle
+//   y 164..188  LEAD DEVELOPER | COMMUNITY
+//   y 204..248  PROJECT (3 lines)
+//   y 264..308  BUILT ON (3 lines)
+//   y 324..368  ARTWORK (3 lines)
+//   y 384..406  upstream hint (2 lines, 12 apart)
+//   y 424       buttons (WINDOW_HEIGHT - 24); 18 units of air above them
+//
+// Adding a line to a block: move every later block down by 10; the hint
+// has 18 units of slack, so one more ARTWORK line still fits (then the
+// air above the buttons drops to 8 - after that, shrink the 16-unit gaps).
+// Two columns of 200 units, 12 apart, centred on the window (304):
+// left 98..298, right 310..510. Narrower than half the window on
+// purpose: two half-width columns put the names ~450 px apart at 720p
+// and the pair stopped reading as one row. 200 still fits the longest
+// header, German "LEITENDER ENTWICKLER" (~130 units at scale .19).
+// Plain numbers on purpose: the macros are used inside $evalfloat()
+// again (LABELWHITE, textalignx), and the menu parser does not evaluate
+// a nested $evalfloat. Recompute them if WINDOW_WIDTH changes.
+#define COL_W			200
+#define COL_L_X			98
+#define COL_R_X			310
+
 // Logo (large, square — no wordmark stretch) //
 	itemDef {
 		name		"logo"
-		rect		$evalfloat(.5*(WINDOW_WIDTH-100)) 12 100 100
+		rect		$evalfloat(.5*(WINDOW_WIDTH-100)) 10 100 100
 		style		WINDOW_STYLE_SHADER
 		background	"ui/assets/vanguardmod/logo_main"
 		forecolor	1 1 1 1
@@ -68,7 +108,7 @@ menuDef {
 	itemDef {
 		name		"title"
 		group		GROUP_NAME
-		rect		6 118 $evalfloat(WINDOW_WIDTH-12) 18
+		rect		6 116 $evalfloat(WINDOW_WIDTH-12) 18
 		text		"VANGUARDMOD"
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
@@ -81,51 +121,51 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 6, 142, WINDOW_WIDTH-12, 10, _("Competitive Wolfenstein: Enemy Territory mod for ETLegacy"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 138, WINDOW_WIDTH-12, 10, _("Competitive Wolfenstein: Enemy Territory mod for ETLegacy"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
-// LEAD DEVELOPER //
+// LEAD DEVELOPER (left column) //
 	itemDef {
 		name		"headerLead"
 		group		GROUP_NAME
-		rect		6 174 $evalfloat(WINDOW_WIDTH-12) 12
+		rect		COL_L_X 164 COL_W 12
 		text		_("^1LEAD DEVELOPER")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.19
 		textalign	ITEM_ALIGN_CENTER
-		textalignx	$evalfloat(.5*(WINDOW_WIDTH-12))
+		textalignx	$evalfloat(.5*COL_W)
 		textaligny	10
 		forecolor	1 1 1 1
 		visible		1
 		decoration
 	}
 
-	LABELWHITE( 6, 188, WINDOW_WIDTH-12, 10, "wahke", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( COL_L_X, 178, COL_W, 10, "wahke", .2, ITEM_ALIGN_CENTER, .5*COL_W, 8 )
 
-// COMMUNITY //
+// COMMUNITY (right column, same row) //
 	itemDef {
 		name		"headerCommunity"
 		group		GROUP_NAME
-		rect		6 212 $evalfloat(WINDOW_WIDTH-12) 12
+		rect		COL_R_X 164 COL_W 12
 		text		_("^1COMMUNITY")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.19
 		textalign	ITEM_ALIGN_CENTER
-		textalignx	$evalfloat(.5*(WINDOW_WIDTH-12))
+		textalignx	$evalfloat(.5*COL_W)
 		textaligny	10
 		forecolor	1 1 1 1
 		visible		1
 		decoration
 	}
 
-	LABELWHITE( 6, 226, WINDOW_WIDTH-12, 10, "wolffiles.eu", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( COL_R_X, 178, COL_W, 10, "wolffiles.eu", .2, ITEM_ALIGN_CENTER, .5*COL_W, 8 )
 
 // PROJECT //
 	itemDef {
 		name		"headerProject"
 		group		GROUP_NAME
-		rect		6 250 $evalfloat(WINDOW_WIDTH-12) 12
+		rect		6 204 $evalfloat(WINDOW_WIDTH-12) 12
 		text		_("^1PROJECT")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
@@ -138,15 +178,15 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 6, 264, WINDOW_WIDTH-12, 10, _("vanguardmod.com (coming soon)"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 274, WINDOW_WIDTH-12, 10, "github.com/vanguardmod/vanguard", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 284, WINDOW_WIDTH-12, 10, "Discord: discord.gg/GNSy7JTHV9", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 218, WINDOW_WIDTH-12, 10, _("vanguardmod.com (coming soon)"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 228, WINDOW_WIDTH-12, 10, "github.com/vanguardmod/vanguard", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 238, WINDOW_WIDTH-12, 10, "Discord: discord.gg/GNSy7JTHV9", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // BUILT ON //
 	itemDef {
 		name		"headerBuiltOn"
 		group		GROUP_NAME
-		rect		6 308 $evalfloat(WINDOW_WIDTH-12) 12
+		rect		6 264 $evalfloat(WINDOW_WIDTH-12) 12
 		text		_("^1BUILT ON")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
@@ -159,9 +199,9 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 6, 322, WINDOW_WIDTH-12, 10, "ETLegacy (etlegacy.com)", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 332, WINDOW_WIDTH-12, 10, "Wolfenstein: Enemy Territory", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 342, WINDOW_WIDTH-12, 10, "id Tech 3 Engine", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 278, WINDOW_WIDTH-12, 10, "ETLegacy (etlegacy.com)", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 288, WINDOW_WIDTH-12, 10, "Wolfenstein: Enemy Territory", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 298, WINDOW_WIDTH-12, 10, "id Tech 3 Engine", .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // ARTWORK //
 // VanguardMod's own art (added after v0.13.1): who made the models, textures and
@@ -172,7 +212,7 @@ menuDef {
 	itemDef {
 		name		"headerArtwork"
 		group		GROUP_NAME
-		rect		6 354 $evalfloat(WINDOW_WIDTH-12) 12
+		rect		6 324 $evalfloat(WINDOW_WIDTH-12) 12
 		text		_("^1ARTWORK")
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
@@ -185,18 +225,15 @@ menuDef {
 		decoration
 	}
 
-	// Three artwork lines, 10 units apart from 366, so the last one ends at
-	// 396, just above the upstream hint at 398 (one more line needs a move).
-	LABELWHITE( 6, 366, WINDOW_WIDTH-12, 10, _("Dog tag models: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 376, WINDOW_WIDTH-12, 10, _("Clip models: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 386, WINDOW_WIDTH-12, 10, _("Poison vignette: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 338, WINDOW_WIDTH-12, 10, _("Dog tag models: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 348, WINDOW_WIDTH-12, 10, _("Clip models: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 358, WINDOW_WIDTH-12, 10, _("Poison vignette: wahke"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // Upstream credits hint //
-// Moved down 26 units (after v0.13.1) to make room for ARTWORK; the
-// second line ends at 420, still clear of the button row at
-// WINDOW_HEIGHT - 24 = 424.
-	LABELWHITE( 6, 398, WINDOW_WIDTH-12, 10, _("For ETLegacy, Splash Damage, id Software, and Activision credits"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
-	LABELWHITE( 6, 410, WINDOW_WIDTH-12, 10, _("see ^3UPSTREAM CREDITS^7 below."), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+// One 16-unit gap below ARTWORK; two lines 12 apart (the hint is prose,
+// a little more leading than the name lists reads better).
+	LABELWHITE( 6, 384, WINDOW_WIDTH-12, 10, _("For ETLegacy, Splash Damage, id Software, and Activision credits"), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
+	LABELWHITE( 6, 396, WINDOW_WIDTH-12, 10, _("see ^3UPSTREAM CREDITS^7 below."), .2, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 8 )
 
 // Buttons //
 #ifdef FUI

@@ -36,6 +36,7 @@
 #include <stddef.h>
 
 #include "bg_vg_funwar.h"
+#include "bg_vg_i18n.h"   /* VG_N_: marks the !insanity labels for the extractor */
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -298,21 +299,30 @@ int vg_WW_ChargeShift(int percent, int frameMs, int *carry)
  *               Venom); 0 switches it off. !insanity refuses it while
  *               the Venom's assets are missing (g_vg_fun_warcmds.c).
  */
+/*
+ * Labels (last column, v0.15.0): what players read in the announcement.
+ * Most reuse msgids that already name the feature in the fun-mode join
+ * line / !funinfo list (g_vg_fun_insanity.c, g_vg_funmods.c), so de.po
+ * keeps one translation per feature and both places agree. They are
+ * noun phrases in the nominative on purpose: the announcement puts the
+ * label after a colon ("switched on: killer cam"), so German needs no
+ * accusative form of every label.
+ */
 static const vg_ins_feature_t vg_ins_features[] =
 {
-	{ "instantspawn", "vg_fun_instantspawn", VG_INS_BOOL,  1                },
-	{ "ammo",         "vg_fun_infiniteammo", VG_INS_BOOL,  3                },
-	{ "nocharge",     "vg_fun_nocharge",     VG_INS_BOOL,  1                },
-	{ "mortarcam",    "vg_fun_missilecam",   VG_INS_BITS,  VG_CAM_MORTAR    },
-	{ "rocketcam",    "vg_fun_missilecam",   VG_INS_BITS,  VG_CAM_ROCKET    },
-	{ "guided",       "vg_fun_rocket_guided", VG_INS_VALUE, 1               },
-	{ "homing",       "vg_fun_rocket_guided", VG_INS_VALUE, 2               },
-	{ "dogtags",      "vg_fun_dogtags",      VG_INS_BOOL,  1                },
-	{ "poison",       "vg_fun_poison",       VG_INS_BOOL,  1                },
-	{ "killerhp",     "vg_fun_killerhp",     VG_INS_BITS,  1                },
-	{ "kick",         "vg_fun_kick",         VG_INS_BITS,  16 | 64          },
-	{ "killercam",    "vg_fun_killercam",    VG_INS_BOOL,  1                },
-	{ "venom",        "vg_fun_venom",        VG_INS_BOOL,  1                }
+	{ "instantspawn", "vg_fun_instantspawn", VG_INS_BOOL,  1, VG_N_("instant spawn") },
+	{ "ammo",         "vg_fun_infiniteammo", VG_INS_BOOL,  3, VG_N_("infinite ammo") },
+	{ "nocharge",     "vg_fun_nocharge",     VG_INS_BOOL,  1, VG_N_("no charge cost") },
+	{ "mortarcam",    "vg_fun_missilecam",   VG_INS_BITS,  VG_CAM_MORTAR, VG_N_("mortar cam") },
+	{ "rocketcam",    "vg_fun_missilecam",   VG_INS_BITS,  VG_CAM_ROCKET, VG_N_("rocket cam") },
+	{ "guided",       "vg_fun_rocket_guided", VG_INS_VALUE, 1, VG_N_("guided rockets") },
+	{ "homing",       "vg_fun_rocket_guided", VG_INS_VALUE, 2, VG_N_("homing rockets") },
+	{ "dogtags",      "vg_fun_dogtags",      VG_INS_BOOL,  1, VG_N_("dog tags") },
+	{ "poison",       "vg_fun_poison",       VG_INS_BOOL,  1, VG_N_("poison syringes") },
+	{ "killerhp",     "vg_fun_killerhp",     VG_INS_BITS,  1, VG_N_("killer health on death") },
+	{ "kick",         "vg_fun_kick",         VG_INS_BITS,  16 | 64, VG_N_("kickable dynamite") },
+	{ "killercam",    "vg_fun_killercam",    VG_INS_BOOL,  1, VG_N_("killer cam") },
+	{ "venom",        "vg_fun_venom",        VG_INS_BOOL,  1, VG_N_("Venom replaces the soldier MG") }
 };
 
 #define VG_INS_N ((int)(sizeof(vg_ins_features) / sizeof(vg_ins_features[0])))
