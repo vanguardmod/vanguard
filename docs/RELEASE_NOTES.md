@@ -52,6 +52,57 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   put into SQL text unchecked (relevant with `g_guidCheck 0`); the
   saved-XP age is computed in UTC.
 
+## v0.14.0 — Own dog tag and clip models, weapon wars, cameras and bot control (2026-12-06)
+
+> The release of VanguardMod's **own artwork**: dog tags and dropped
+> clips now use wahke's own models instead of stock placeholders, the
+> allied dog tag is brighter and easier to spot, and a poisoned player
+> sees wahke's green poison vignette. Fun servers get eleven more
+> weapon wars, a missile cam, a mortar cam and a killer cam, the admin
+> commands `!war` and `!insanity` with matching rows in the FUN panel,
+> and the Venom rotary gun (switched on automatically once its weapon
+> assets are installed; the mod does not ship them yet). Every server
+> gets `!bot` and a BOTS panel to manage Omni-bots without rcon. Fixed:
+> picking up your own dog tag after a team switch counts as a deny
+> again, the ESC menu version label is centred, and `/vg_funinfo`
+> says "keine" in German. **Config:** nothing to change; the new
+> permissions `war`, `insanity` and `bot` are granted only by `*`
+> (levels 4 and 5 in the default file) - add them to a lower level's
+> `flags` if its admins should use them. All fun features stay off by
+> default and are ignored on cup servers. The bundled manual is
+> v0.10.0 (English and German).
+
+### Deutsch (Kurzfassung)
+
+<!-- Why a German summary inside the English notes: this section is the GitHub release text (release.yml) -->
+<!-- and the in-game CHANGELOG (tools/gen_changelogs.py), both read by German players and admins too. -->
+<!-- One comment per line: gen_changelogs.py drops only lines that start with "<!--". -->
+
+- **Eigene Grafiken von wahke:** Dog Tags und mit `/vg_drop clip`
+  fallen gelassene Magazine haben jetzt eigene Modelle statt der
+  Standard-Platzhalter; das alliierte Dog Tag ist heller und besser
+  zu sehen; vergiftete Spieler sehen eine grüne Gift-Vignette
+  (abschwächen oder abschalten mit `cg_vg_poisonVignette`).
+- **Fun-Modus:** elf weitere Waffenkriege (`vg_fun_weaponwar`: grenade,
+  riflenade, flamethrower, poison, smoke, binoculars, pliers, mortar,
+  smg, mg, pistol), Raketen- und Mörserkamera (`vg_fun_missilecam`),
+  Killer-Kamera (`vg_fun_killercam`), die Admin-Befehle `!war` und
+  `!insanity` mit eigenen Zeilen im FUN-Panel und die Venom-Drehlaufwaffe
+  (nur sobald ihre Waffen-Assets installiert sind; die Mod liefert sie
+  noch nicht mit). Alles ist standardmäßig aus und auf Cup-Servern
+  wirkungslos.
+- **Bots für Admins:** `!bot` und das BOTS-Panel im Admin-Menü steuern
+  die Omni-Bots ohne rcon (Bots hinzufügen und entfernen, min/max,
+  Schwierigkeit, Teamausgleich, Menschen gegen Bots). Neue Berechtigung
+  `bot` (Buchstabe `I`).
+- **Korrekturen:** das eigene Dog Tag nach einem Teamwechsel zählt
+  wieder als „Deny“, die Versionsangabe unter dem Logo im ESC-Menü ist
+  wieder mittig, `/vg_funinfo` zeigt auf Deutsch „keine“ statt „none“.
+- **Konfiguration:** nichts zu ändern. Die neuen Berechtigungen `war`,
+  `insanity` und `bot` hat standardmäßig nur `*` (Level 4 und 5); wer
+  sie einem niedrigeren Level geben will, ergänzt sie in dessen
+  `flags`. Das beiliegende Handbuch ist v0.10.0 (Englisch und Deutsch).
+
 ### Fun mode: weapon wars, cameras, `!war` and `!insanity`
 
 All off by default, ignored on cup servers, settable by maps; details

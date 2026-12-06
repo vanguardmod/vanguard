@@ -99,6 +99,12 @@ build every PR runs), packages, verifies and publishes the GitHub
 Release based on the tag name. No further manual edits are required.
 See `docs/CI.md` for the workflow walkthrough.
 
+**FastDL.** Publishing the draft release triggers `.github/workflows/fastdl.yml`,
+which uploads the mod pk3 to the FastDL web space and keeps the previous
+releases' pk3s there (game servers update at different times). A macOS
+backfill uploads its extra pk3 the same way. Without the `FASTDL_*`
+secrets it only prints a notice. See `docs/FASTDL.md`.
+
 The run **fails** — and nothing is published — if any **required**
 platform (Linux x86_64/i386/aarch64/armv7, Windows x64/x86) is missing
 from the pk3 or the server ZIP, or if any module has the wrong name,

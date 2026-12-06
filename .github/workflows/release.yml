@@ -396,3 +396,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: scripts/ci/backfill-macos.sh "${{ needs.plan.outputs.tag }}" mod-macos "${RUNNER_TEMP}/backfill"
+
+  # -------------------------------------------------------------------
+  # fastdl — after `complete` added zzz_vanguard_modules_<tag>.pk3 to an
+  # already published release, put that pk3 on the FastDL web space too
+  # (fastdl.yml). The main pk3 is uploaded when the owner publishes the
+  # draft (release: published in fastdl.yml); a release that is still a
+  # draft is skipped there with a notice. Without the FASTDL_* secrets:
+  # a notice, not a failure.
+  # -------------------------------------------------------------------
+  fastdl:
+    name: FastDL upload after macOS completion
+    needs: [plan, complete]
+    if: always() && needs.complete.result == 'success'
+    uses: ./.github/workflows/fastdl.yml
+    permissions:
+      contents: read
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+    # The reusable workflow reads the FASTDL_* secrets of this repository.
+    secrets: inherit

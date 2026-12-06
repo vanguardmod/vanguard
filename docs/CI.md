@@ -1,13 +1,15 @@
 # CI / CD
 
-VanguardMod has four GitHub Actions workflows:
+VanguardMod has six GitHub Actions workflows:
 
 | File | Trigger | Purpose |
 |------|---------|---------|
 | `.github/workflows/build-all.yml` | `workflow_call` only (reusable) | builds the 6 required platforms, the multi-platform pk3 and the server/client ZIPs (+ macOS if `build-macos` delivered in time), and verifies them |
 | `.github/workflows/build-macos.yml` | `workflow_call` only (reusable) | the optional macOS universal build (`Build macos (optional)`, `continue-on-error`) |
-| `.github/workflows/ci.yml` | push to main, PRs targeting main | fast Linux feature gates (`build-linux`) + `build-all` + `build-macos` |
-| `.github/workflows/release.yml` | push of any tag matching `v*`; manual run with an existing tag | `build-all` + `build-macos` with the version pinned to the tag + GitHub Release; manual run = macOS backfill |
+| `.github/workflows/ci.yml` | push to main, PRs targeting main | fast Linux feature gates (`build-linux`) + FastDL script tests (`fastdl`) + `build-all` + `build-macos` |
+| `.github/workflows/release.yml` | push of any tag matching `v*`; manual run with an existing tag | `build-all` + `build-macos` with the version pinned to the tag + GitHub Release; manual run = macOS backfill; after a backfill calls `fastdl.yml` |
+| `.github/workflows/fastdl.yml` | release published; `workflow_call` from `release.yml`; manual run with a tag | uploads the release's mod pk3s to the FastDL web space and prunes old versions (`docs/FASTDL.md`) |
+| `.github/workflows/fastdl-maps.yml` | hourly; manual run | regenerates `etmain/maps.txt` on the FastDL web space (`docs/FASTDL.md`) |
 
 **Required vs optional platforms.** Linux x86_64/i386/aarch64/armv7 and
 Windows x64/x86 are required: a missing or broken one fails the run and
