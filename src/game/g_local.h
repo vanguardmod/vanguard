@@ -1180,13 +1180,20 @@ struct gclient_s
 	 *                       (0 = not poisoned)
 	 *   vgPoisonEnd         level.time the poison ends (0 = no limit)
 	 *   vgPoisonNextTick    level.time of the next poison damage tick
-	 *   vgPoisonNextInject  this medic's earliest next injection */
+	 *   vgPoisonNextInject  this medic's earliest next injection
+	 *   vgPoisonAttackerConnect / vgPoisonAttackerTeam  the medic's
+	 *                       pers.connectTime and team at injection: the
+	 *                       slot number alone would credit a player who
+	 *                       took the slot over, or the medic after he
+	 *                       switched to the victim's team (teamkill) */
 	int vgPlayDeadStart;
 	int vgPlayDeadNextUse;
 	int vgPoisonAttacker;
 	int vgPoisonEnd;
 	int vgPoisonNextTick;
 	int vgPoisonNextInject;
+	int vgPoisonAttackerConnect;
+	int vgPoisonAttackerTeam;
 	/* VanguardMod fun mode: explosives & projectiles group
 	 * (g_vg_fun_explosives.c). Anti-spam timers, reset on every spawn by
 	 * the ClientSpawn memset (a fresh life may kick / party at once):

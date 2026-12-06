@@ -100,6 +100,11 @@ int vg_FunDCore_PoisonTickDamage(int hp, int tickDamage, int lethal)
 	return tickDamage;
 }
 
+int vg_FunDCore_PoisonCredit(int connected, int connectTimeNow, int connectTimeAtInject, int teamNow, int teamAtInject)
+{
+	return (connected && connectTimeNow == connectTimeAtInject && teamNow == teamAtInject) ? 1 : 0;
+}
+
 int vg_FunDCore_PoisonExpired(int now, int endTime)
 {
 	if (endTime == 0)

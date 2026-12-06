@@ -98,6 +98,12 @@ static void test_poison(void)
 	check(vg_FunDCore_PoisonExpired(4999, 5000) == 0, "before end");
 	check(vg_FunDCore_PoisonExpired(5000, 5000) == 1, "at end");
 	check(vg_FunDCore_PoisonExpired(6000, 5000) == 1, "after end");
+	/* credit of the poisoning medic (QA review v0.13.0) */
+	check(vg_FunDCore_PoisonCredit(1, 1200, 1200, 1, 1) == 1, "same medic, same team: credited");
+	check(vg_FunDCore_PoisonCredit(0, 1200, 1200, 1, 1) == 0, "medic gone: world");
+	check(vg_FunDCore_PoisonCredit(1, 9000, 1200, 1, 1) == 0, "slot taken over by a newcomer: world");
+	check(vg_FunDCore_PoisonCredit(1, 1200, 1200, 2, 1) == 0, "medic switched team: world (no teamkill)");
+	check(vg_FunDCore_PoisonCredit(1, 1200, 1200, 3, 1) == 0, "medic went spectator: world");
 }
 
 static void test_playdead(void)
