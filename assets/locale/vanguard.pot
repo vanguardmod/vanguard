@@ -3417,7 +3417,7 @@ msgid "!insanity killerhp: you see your killer's health"
 msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
-msgid "!insanity kick: kick grenades away"
+msgid "!insanity kick: kick dynamite away (armed too)"
 msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
