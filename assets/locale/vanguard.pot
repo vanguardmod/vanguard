@@ -26,6 +26,21 @@ msgid "'s Venom"
 msgstr ""
 
 #. vg_Tr
+#: src/game/bg_misc.c
+msgid "tripped over"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_misc.c
+msgid "'s trip mine"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_misc.c
+msgid "was caught by his own trip mine"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "list the commands you may use, or show one"
 msgstr ""
@@ -1841,6 +1856,96 @@ msgid "fear kills ({1} ms)"
 msgstr ""
 
 #. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Aim at a wall within reach to place the trip mine."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Trip mines only go on walls, not on floors or ceilings."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "The trip mine cannot be placed here."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "No opposite wall within {1} units for the wire."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Not enough room for the wire here."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "You already have {1} trip mines (the limit)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Your team already has {1} trip mines (the limit)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Only the owner or an enemy can defuse this trip mine."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Defusing trip mine..."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Trip mine taken back."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "Trip mine defused."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "^3Trip mine:^7 only available in fun mode (vg_fun 1)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "^3Trip mine:^7 trip mines are switched off on this server (vg_fun_tripmines 0)."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "^3Trip mine:^7 not available during a weapon war."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "^3Trip mine:^7 your class cannot carry trip mines on this server."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "^3Trip mine:^7 select it in weapon bank 6 and place it on a wall with fire."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "^3Trip mine:^7 you get it as soon as you are alive in a team."
+msgstr ""
+
+#. vg_Tr
+#: src/game/g_vg_fun_tripmine.c
+msgid "trip mines ({1} per player, {2} per team)"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_fun_venom.c
 msgid "^3Venom:^7 only available in fun mode (vg_fun 1)."
 msgstr ""
@@ -3141,6 +3246,14 @@ msgstr ""
 
 #: etmain/ui/vg_adminfun.menu
 msgid "!insanity venom: the soldier's mobile MG becomes the Venom (only with its assets installed)"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "TRIP MINES"
+msgstr ""
+
+#: etmain/ui/vg_adminfun.menu
+msgid "!insanity tripmines: engineers place trip mines on walls"
 msgstr ""
 
 #: etmain/ui/vg_adminpanel.menu

@@ -2287,3 +2287,75 @@ msgstr "Erst einen Wert wählen."
 # v0.14.0: !insanity listing line of the Venom switch while its assets are missing.
 msgid "  {1} {2}^7  ({3} {4}, assets not installed)"
 msgstr "  {1} {2}^7  ({3} {4}, Assets nicht installiert)"
+
+# v0.15.0: fun-mode trip mine (German name: Stolperdraht-Mine). Obituary
+# pieces are glued as "<victim> tripped over <killer>'s trip mine".
+msgid "tripped over"
+msgstr "stolperte über"
+
+msgid "'s trip mine"
+msgstr "s Stolperdraht-Mine"
+
+msgid "was caught by his own trip mine"
+msgstr "wurde von seiner eigenen Stolperdraht-Mine erwischt"
+
+msgid "Aim at a wall within reach to place the trip mine."
+msgstr "Ziele auf eine nahe Wand, um die Stolperdraht-Mine anzubringen."
+
+msgid "Trip mines only go on walls, not on floors or ceilings."
+msgstr "Stolperdraht-Minen gehen nur an Wände, nicht an Boden oder Decke."
+
+msgid "The trip mine cannot be placed here."
+msgstr "Die Stolperdraht-Mine kann hier nicht angebracht werden."
+
+msgid "No opposite wall within {1} units for the wire."
+msgstr "Keine gegenüberliegende Wand innerhalb von {1} Einheiten für den Draht."
+
+msgid "Not enough room for the wire here."
+msgstr "Hier ist nicht genug Platz für den Draht."
+
+msgid "You already have {1} trip mines (the limit)."
+msgstr "Du hast schon {1} Stolperdraht-Minen (das Limit)."
+
+msgid "Your team already has {1} trip mines (the limit)."
+msgstr "Dein Team hat schon {1} Stolperdraht-Minen (das Limit)."
+
+msgid "Only the owner or an enemy can defuse this trip mine."
+msgstr "Nur der Besitzer oder ein Gegner kann diese Stolperdraht-Mine entschärfen."
+
+msgid "Defusing trip mine..."
+msgstr "Entschärfe Stolperdraht-Mine..."
+
+msgid "Trip mine taken back."
+msgstr "Stolperdraht-Mine wieder eingesammelt."
+
+msgid "Trip mine defused."
+msgstr "Stolperdraht-Mine entschärft."
+
+msgid "^3Trip mine:^7 only available in fun mode (vg_fun 1)."
+msgstr "^3Stolperdraht-Mine:^7 nur im Fun-Modus verfügbar (vg_fun 1)."
+
+msgid "^3Trip mine:^7 trip mines are switched off on this server (vg_fun_tripmines 0)."
+msgstr "^3Stolperdraht-Mine:^7 Stolperdraht-Minen sind auf diesem Server aus (vg_fun_tripmines 0)."
+
+msgid "^3Trip mine:^7 not available during a weapon war."
+msgstr "^3Stolperdraht-Mine:^7 während eines Waffenkriegs nicht verfügbar."
+
+msgid "^3Trip mine:^7 your class cannot carry trip mines on this server."
+msgstr "^3Stolperdraht-Mine:^7 deine Klasse darf auf diesem Server keine Stolperdraht-Minen tragen."
+
+msgid "^3Trip mine:^7 select it in weapon bank 6 and place it on a wall with fire."
+msgstr "^3Stolperdraht-Mine:^7 wähle sie in Waffenfach 6 und bringe sie mit Feuer an einer Wand an."
+
+msgid "^3Trip mine:^7 you get it as soon as you are alive in a team."
+msgstr "^3Stolperdraht-Mine:^7 du bekommst sie, sobald du lebend in einem Team bist."
+
+msgid "trip mines ({1} per player, {2} per team)"
+msgstr "Stolperdraht-Minen ({1} pro Spieler, {2} pro Team)"
+
+# v0.15.0: trip mine button of the admin FUN panel (etmain/ui/vg_adminfun.menu).
+msgid "TRIP MINES"
+msgstr "STOLPERMINEN"
+
+msgid "!insanity tripmines: engineers place trip mines on walls"
+msgstr "!insanity tripmines: Pioniere bringen Stolperdraht-Minen an Wänden an"

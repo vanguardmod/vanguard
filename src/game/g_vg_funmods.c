@@ -77,6 +77,7 @@
 #include "g_local.h"
 #include "g_vanguard.h"
 #include "g_vg_fun_venom.h"       /* Venom war weapon, gate and info line (v0.14.0) */
+#include "g_vg_fun_tripmine.h"    /* trip mine info line (v0.15.0) */
 #include "bg_vg_i18n.h"           /* vg_Tr: translatable player texts (docs/I18N.md) */
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"   /* Bot_Event_RemoveWeapon (weapon wars) */
@@ -1531,6 +1532,8 @@ static void vg_FM_BuildActiveList(char *buf, int size)
 	/* v0.14.0: vg_fun_venom (adds ", " itself; nothing when off or not
 	 * available). */
 	vg_FunVenom_AddInfo(buf, size);
+	/* v0.15.0: vg_fun_tripmines (adds ", " itself; nothing when off). */
+	vg_FunTripmine_AddInfo(buf, size);
 	if (s_fm.headshotOnly)
 	{
 		VG_FM_ADD(vg_Tr("headshots only"));

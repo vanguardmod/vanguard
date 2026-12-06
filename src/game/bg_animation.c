@@ -1766,6 +1766,13 @@ void BG_UpdateConditionValue(int client, int condition, int value, qboolean chec
 	{
 		value = WP_MOBILE_MG42;
 	}
+	/* VanguardMod v0.15.0: the fun-mode trip mine is held and placed
+	 * like the landmine (same hands, same small object), so the player
+	 * models use the landmine's animations. */
+	if (condition == ANIM_COND_WEAPON && value == WP_VG_TRIPMINE)
+	{
+		value = WP_LANDMINE;
+	}
 
 	// fixed checkConversion brained-damagedness, which would try
 	// to BitSet an insane value if checkConversion was false but this

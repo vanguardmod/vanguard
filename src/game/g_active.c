@@ -35,6 +35,7 @@
 #include "g_local.h"
 #include "g_vanguard.h"        /* vg_Fun_GetInt + vg_fun (v0.7.1 falldamage) */
 #include "g_vg_fun_venom.h"    /* VanguardMod: fun-mode Venom safety net */
+#include "g_vg_fun_tripmine.h" /* VanguardMod: fun-mode trip mine give/strip (v0.15.0) */
 #include "wolfguard/wg_host.h"  /* VanguardMod: WolfGuard hook call sites */
 
 #ifdef FEATURE_OMNIBOT
@@ -1755,6 +1756,10 @@ void ClientThink_real(gentity_t *ent)
 		 * it is not allowed (cup mode, assets missing). One bit test for
 		 * everyone without it (g_vg_fun_venom.c). */
 		vg_FunVenom_ClientThink(ent);
+		/* Fun-mode trip mine (v0.15.0): hand it to the engineers (by
+		 * default) while vg_fun_tripmines is on, take it away when not
+		 * (g_vg_fun_tripmine.c). One bit test in cup mode. */
+		vg_FunTripmine_ClientThink(ent);
 	}
 }
 

@@ -297,6 +297,11 @@ int vg_WW_ChargeShift(int percent, int frameMs, int *carry)
  *   venom       vg_fun_venom 1 (the soldier's mobile MG becomes the
  *               Venom); 0 switches it off. !insanity refuses it while
  *               the Venom's assets are missing (g_vg_fun_warcmds.c).
+ *
+ *   tripmines   vg_fun_tripmines 1 (v0.15.0): engineers get the trip
+ *               mine at once; 0 takes it away and clears the live
+ *               mines. Works without the owner's assets (stock
+ *               stand-ins), so no refusal like the Venom's.
  */
 static const vg_ins_feature_t vg_ins_features[] =
 {
@@ -312,7 +317,8 @@ static const vg_ins_feature_t vg_ins_features[] =
 	{ "killerhp",     "vg_fun_killerhp",     VG_INS_BITS,  1                },
 	{ "kick",         "vg_fun_kick",         VG_INS_BITS,  16 | 64          },
 	{ "killercam",    "vg_fun_killercam",    VG_INS_BOOL,  1                },
-	{ "venom",        "vg_fun_venom",        VG_INS_BOOL,  1                }
+	{ "venom",        "vg_fun_venom",        VG_INS_BOOL,  1                },
+	{ "tripmines",    "vg_fun_tripmines",    VG_INS_BOOL,  1                }
 };
 
 #define VG_INS_N ((int)(sizeof(vg_ins_features) / sizeof(vg_ins_features[0])))
@@ -336,6 +342,8 @@ static const struct
 	{ "dynamite",       "kick"         },
 	{ "kickdynamite",   "kick"         },
 	{ "panzercam",      "rocketcam"    },
+	{ "tripmine",       "tripmines"    },
+	{ "mines",          "tripmines"    },
 	{ NULL,             NULL           }
 };
 

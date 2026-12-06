@@ -51,6 +51,7 @@
 #include "bg_local.h"
 /* VanguardMod v0.14.0: spin rules and settings of the fun-mode Venom. */
 #include "bg_vg_venom.h"
+#include "bg_vg_tripmine.h"   /* VanguardMod: trip mine charge cost (v0.15.0) */
 #ifndef CGAMEDLL
 /* qagame only (g_vg_fun_venom.c): fun mode + assets present. cgame has
  * no such check; it reads the result through CS_VG_FUN. */
@@ -4496,6 +4497,19 @@ static void PM_Weapon(void)
 
 		float coeff = GetWeaponTableData(pm->ps->weapon)->chargeTimeCoeff[index];
 		int   chargeTime;
+
+		/* VanguardMod v0.15.0: the fun-mode trip mine costs
+		 * vg_fun_tripmines_charge % of the bar (the explosives skill
+		 * gives the landmine's 1/3 discount). Read through CS_VG_FUN in
+		 * cgame and the cvar in qagame, computed by the same SDK-free
+		 * function on both sides, so prediction and server agree and
+		 * the server's refund of a refused placement subtracts exactly
+		 * this amount (g_vg_fun_tripmine.c). The weapon only exists in
+		 * fun mode, so cup servers never get here with it. */
+		if (pm->ps->weapon == WP_VG_TRIPMINE)
+		{
+			coeff = vg_TM_ChargeCoeff(vg_pm_cvar_int("vg_fun_tripmines_charge", 50), index);
+		}
 
 		switch (GetWeaponTableData(pm->ps->weapon)->skillBased)
 		{

@@ -647,6 +647,11 @@ qboolean vg_FunC_CarrySpot(void)
  *       one line with what the features change: health, limbo,
  *       ps.gravity, age of the charge bar (-1 = full by nocharge),
  *       current weapon, clip and reserve, some XP.
+ *   vg_funtest tp <slot> <x> <y> <z> [yaw]
+ *       teleport a living player (v0.15.0, for the trip mine rig test:
+ *       bots cannot be told to walk into a wire, so the test puts an
+ *       enemy / a teammate bot right onto it). The stock
+ *       TeleportPlayer, i.e. what a map teleporter does.
  *
  * Why not a dev-only build: the smoke test (tests/fun_c/smoke.sh) runs
  * against the release qagame. Why sv_cheats: these are cheats (damage
@@ -659,14 +664,17 @@ static void vg_IN_ShowSlot(int slot)
 	gclient_t *cl = g_entities[slot].client;
 	weapon_t  w   = (weapon_t)cl->ps.weapon;
 
-	G_Printf("vg_funtest: slot=%d team=%d class=%d health=%d limbo=%d gravity=%d chargeAge=%d weapon=%d clip=%d reserve=%d xp=%.2f\n",
+	/* pos= is appended last (v0.15.0, trip mine rig test) so the
+	 * existing parsers in tests/fun_c keep matching. */
+	G_Printf("vg_funtest: slot=%d team=%d class=%d health=%d limbo=%d gravity=%d chargeAge=%d weapon=%d clip=%d reserve=%d xp=%.2f pos=%.0f,%.0f,%.0f\n",
 	         slot, cl->sess.sessionTeam, cl->sess.playerType, g_entities[slot].health,
 	         (cl->ps.pm_flags & PMF_LIMBO) ? 1 : 0, cl->ps.gravity,
 	         cl->ps.classWeaponTime == 0 ? -1 : level.time - cl->ps.classWeaponTime, (int)w,
 	         (w > WP_NONE && w < WP_NUM_WEAPONS) ? cl->ps.ammoclip[GetWeaponTableData(w)->clipIndex] : -1,
 	         (w > WP_NONE && w < WP_NUM_WEAPONS) ? cl->ps.ammo[GetWeaponTableData(w)->ammoIndex] : -1,
 	         (double)(cl->sess.skillpoints[SK_BATTLE_SENSE] + cl->sess.skillpoints[SK_LIGHT_WEAPONS]
-	                  + cl->sess.skillpoints[SK_HEAVY_WEAPONS]));
+	                  + cl->sess.skillpoints[SK_HEAVY_WEAPONS]),
+	         (double)cl->ps.origin[0], (double)cl->ps.origin[1], (double)cl->ps.origin[2]);
 }
 
 void vg_FunC_TestCmd(void)
@@ -740,5 +748,24 @@ void vg_FunC_TestCmd(void)
 		vg_IN_ShowSlot(victim);
 		return;
 	}
-	G_Printf("usage: vg_funtest hurt <victim> <attacker> <damage> [mod] | kill <slot> | show <slot|all>   (sv_cheats 1)\n");
+	if (!Q_stricmp(sub, "tp"))
+	{
+		char   a5[16];
+		vec3_t org, ang;
+
+		trap_Argv(6, a5, sizeof(a5));
+		victim = Q_atoi(a1);
+		if (victim < 0 || victim >= MAX_CLIENTS || !g_entities[victim].inuse || !g_entities[victim].client
+		    || g_entities[victim].health <= 0 || !a4[0])
+		{
+			G_Printf("vg_funtest: tp <slot> <x> <y> <z> [yaw]: bad slot, dead player or missing coordinates\n");
+			return;
+		}
+		VectorSet(org, (float)Q_atof(a2), (float)Q_atof(a3), (float)Q_atof(a4));
+		VectorSet(ang, 0.f, a5[0] ? (float)Q_atof(a5) : g_entities[victim].client->ps.viewangles[YAW], 0.f);
+		G_LogPrintf("VG_FunTest: tp client=%d pos=(%.0f %.0f %.0f)\n", victim, (double)org[0], (double)org[1], (double)org[2]);
+		TeleportPlayer(&g_entities[victim], org, ang);
+		return;
+	}
+	G_Printf("usage: vg_funtest hurt <victim> <attacker> <damage> [mod] | kill <slot> | show <slot|all> | tp <slot> <x> <y> <z> [yaw]   (sv_cheats 1)\n");
 }

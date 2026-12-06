@@ -58,6 +58,7 @@
 #include "wolfguard/wg_host.h"
 #include "wolfguard/wg_banner.h"
 #include "g_vanguard.h"
+#include "g_vg_fun_tripmine.h"   /* VanguardMod v0.15.0: trip mine hint + pause */
 
 /* VanguardMod v0.6.1: Phase 7.3 movement-diagnostics flag (storage
  * + cvarTable entry in g_cvars.c). Read by G_InitGame's boot-line
@@ -956,7 +957,14 @@ void G_CheckForCursorHints(gentity_t *ent)
 				if (ps->stats[STAT_PLAYER_CLASS] == PC_ENGINEER)
 				{
 					hintDist = CH_BREAKABLE_DIST;
-					if (checkEnt->methodOfDeath == MOD_DYNAMITE && G_LegacyRevive_IsFirstReviveRestricted(ent))
+					/* VanguardMod v0.15.0: only the owner and enemies may
+					 * defuse a trip mine; a teammate's engineer gets no disarm
+					 * cursor for it (g_vg_fun_tripmine.c). */
+					if (checkEnt->methodOfDeath == MOD_VG_TRIPMINE && !vg_FunTripmine_ShowHint(checkEnt, ent))
+					{
+						hintType = HINT_NONE;
+					}
+					else if (checkEnt->methodOfDeath == MOD_DYNAMITE && G_LegacyRevive_IsFirstReviveRestricted(ent))
 					{
 						// During the first revive stand-up, only dynamite arm/disarm is blocked.
 						hintType = HINT_NO_DARM_FIRST_REVIVE;
@@ -4537,6 +4545,12 @@ void G_RunEntity(gentity_t *ent, int msec)
 			if (ent->methodOfDeath == MOD_DYNAMITE && ent->s.effect1Time)
 			{
 				ent->s.effect1Time += level.frameTime;
+			}
+			/* VanguardMod v0.15.0: a trip mine keeps its arming /
+			 * trigger / defuse timers through the pause. */
+			else if (ent->methodOfDeath == MOD_VG_TRIPMINE)
+			{
+				vg_FunTripmine_Paused(ent);
 			}
 			else if (ent->s.weapon == WP_SMOKE_BOMB && ent->grenadeExplodeTime)
 			{

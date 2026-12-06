@@ -273,7 +273,22 @@ static const char *const s_whitelist[] =
 	"vg_fun_venom_heat",
 	"vg_fun_venom_heat_time",
 	"vg_fun_venom_cooldown",
-	"vg_fun_venom_heat_recovery"
+	"vg_fun_venom_heat_recovery",
+	/* Fun-mode trip mine (v0.15.0, g_vg_fun_tripmine.c): every tunable,
+	 * so a map can e.g. switch trip mines on for a corridor map or make
+	 * the wire shorter; vg_fun_tripmines_assets (read-only) is no
+	 * setting and deliberately not listed. */
+	"vg_fun_tripmines",
+	"vg_fun_tripmines_classes",
+	"vg_fun_tripmines_arm",
+	"vg_fun_tripmines_wire",
+	"vg_fun_tripmines_damage",
+	"vg_fun_tripmines_radius",
+	"vg_fun_tripmines_delay",
+	"vg_fun_tripmines_per_player",
+	"vg_fun_tripmines_per_team",
+	"vg_fun_tripmines_wire_visible",
+	"vg_fun_tripmines_charge"
 };
 
 #define VG_FUNMAP_WL_COUNT ((int)(sizeof(s_whitelist) / sizeof(s_whitelist[0])))

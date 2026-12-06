@@ -1,0 +1,366 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 VanguardMod Project Contributors
+ *
+ * This file is part of VanguardMod.
+ *
+ * VanguardMod is built on ETLegacy (https://www.etlegacy.com),
+ * which is licensed under GPL-3.0-or-later.
+ */
+
+/*
+ * bg_vg_tripmine.h — the SDK-free rules of the fun-mode trip mine
+ * (German "Stolperdraht-Mine", v0.15.0).
+ *
+ * What the trip mine is
+ * ---------------------
+ * An engineer (by default; vg_fun_tripmines_classes) holds the trip mine
+ * as an extra item in weapon bank 6, next to the landmine, and places
+ * it with fire on the wall he is looking at (short reach). After
+ * vg_fun_tripmines_arm ms of beeping it arms and a thin wire spans along
+ * the wall normal to the opposite wall (traced, at most
+ * vg_fun_tripmines_wire units). An enemy whose body touches the wire
+ * makes it click; vg_fun_tripmines_delay ms later it explodes like a
+ * landmine. Teammates never trigger it. The owner and enemy engineers
+ * defuse it with the pliers. Limits per player and per team.
+ *
+ * Why a weapon (and not a landmine mode or only a command)
+ * --------------------------------------------------------
+ * - ET's engineer places every explosive by holding it and pressing
+ *   fire (dynamite, landmine, satchel); a trip mine that works the same
+ *   way needs no explanation and uses the stock charge bar, hands and
+ *   animations.
+ * - The owner's asset contract has a weapon-selection icon and an
+ *   optional first-person model: both only make sense for an item you
+ *   hold.
+ * - A landmine "alt mode" would change the stock landmine's weapalt key
+ *   and its HUD, and the landmine is not a fun feature (cup mode must
+ *   stay byte-identical).
+ * - It stays bindable: weapon bank 6 like the landmine, and the client
+ *   command `vg_tripmine` selects it (cgame) or explains why not (the
+ *   server).
+ *
+ * Why an SDK-free core
+ * --------------------
+ * The decisions (is that surface a wall, does the wire touch that body,
+ * may this player trigger / defuse it, is a limit reached, how much
+ * charge a placement costs, are the owner's assets installed) are pure
+ * arithmetic. Keeping them here lets tests/tripmine/test_vg_tripmine.c
+ * pin every boundary with a plain C90 compiler, and pmove (charge) and
+ * cgame (assets) use the very same functions as qagame.
+ *
+ * Clean-room note: trip mines exist in several other ET mods. Only the
+ * general idea (mine on a wall, wire, enemy touches wire, boom) from
+ * the owner's design (vanguardmod-asset-wishlist.md, section 3.5) was
+ * used; no code, numbers or assets of another mod were looked at. The
+ * numbers are our own or ETLegacy's landmine values (bg_misc.c).
+ */
+
+#ifndef VANGUARD_GAME_BG_VG_TRIPMINE_H
+#define VANGUARD_GAME_BG_VG_TRIPMINE_H
+
+/* ------------------------------------------------------------------ */
+/* Fixed geometry (not cvars: they describe the model, not the game)  */
+/* ------------------------------------------------------------------ */
+
+/* How far in front of the eye the wall may be (units). "Short reach"
+ * of the design: a little more than the pliers' CH_BREAKABLE_DIST (64)
+ * so a player standing at a wall can look slightly down at it. */
+#define VG_TM_REACH          72
+
+/* The wire leaves the mine this far in front of the wall (units). The
+ * owner's model has its origin on the mounting surface and the wire's
+ * tag_wire about here (~6 units deep model); the server must not depend
+ * on the client's model, so the detection uses this fixed offset and
+ * cgame only draws from tag_wire when the model has it. */
+#define VG_TM_WIRE_OFS       4
+
+/* Shortest wire that is worth placing (units): below that the "wire"
+ * would sit inside the corner and nobody could ever touch it. */
+#define VG_TM_WIRE_MIN       16
+
+/* A surface counts as a wall while |normal.z| <= this (cos of ~45 deg
+ * from vertical). Floors and ceilings are refused: the design says
+ * "an der Wand", and a wire from the floor straight up would be a pole. */
+#define VG_TM_WALL_MAX_NZ    0.7f
+
+/* Interval of the arming beep in cgame (ms). */
+#define VG_TM_BEEP_MS        500
+
+/* Defuse progress, the same numbers as the stock landmine
+ * (LANDMINE_DISARM_RATE 3 per pliers hit, LANDMINE_TASK_COMPLETED 255,
+ * engineers with explosives level 3 work twice as fast), so defusing a
+ * trip mine feels exactly like defusing a landmine. Repeated here so
+ * the unit test does not need g_local.h. */
+#define VG_TM_DISARM_RATE    3
+#define VG_TM_DISARM_DONE    255
+
+/* ------------------------------------------------------------------ */
+/* Settings                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The tunables, in the order of the settings table (bg_vg_tripmine.c).
+ * Only append (the order is the order of vg_funinfo / the docs table).
+ */
+typedef enum
+{
+	VG_TM_ON = 0,       /* vg_fun_tripmines: 0 off, 1 on                          */
+	VG_TM_CLASSES,      /* vg_fun_tripmines_classes: class bitmask, 0 = all       */
+	VG_TM_ARM,          /* vg_fun_tripmines_arm: ms until armed                    */
+	VG_TM_WIRE,         /* vg_fun_tripmines_wire: max wire length, units           */
+	VG_TM_DAMAGE,       /* vg_fun_tripmines_damage: explosion damage               */
+	VG_TM_RADIUS,       /* vg_fun_tripmines_radius: explosion radius, units        */
+	VG_TM_DELAY,        /* vg_fun_tripmines_delay: ms from the click to the blast  */
+	VG_TM_PER_PLAYER,   /* vg_fun_tripmines_per_player: live mines per player      */
+	VG_TM_PER_TEAM,     /* vg_fun_tripmines_per_team: live mines per team          */
+	VG_TM_WIRE_VISIBLE, /* vg_fun_tripmines_wire_visible: 1 enemies see the wire   */
+	VG_TM_CHARGE,       /* vg_fun_tripmines_charge: % of the charge bar per mine   */
+	VG_TM_NUM_SETTINGS
+} vg_tm_setting_t;
+
+/**
+ * @brief One tunable: its cvar, default string and allowed range.
+ */
+typedef struct
+{
+	const char *cvar;     /* vg_fun_tripmines*                      */
+	const char *def;      /* default as registered (string)         */
+	int min;              /* clamp range, inclusive                 */
+	int max;
+} vg_tm_setting_def_t;
+
+/** @brief Row i of the settings table, NULL out of range. */
+const vg_tm_setting_def_t *vg_TM_Setting(int i);
+
+/**
+ * @brief Clamp a raw value of setting i into its range. An out-of-range
+ *        index returns 0.
+ */
+int vg_TM_Clamp(int i, int value);
+
+/* ------------------------------------------------------------------ */
+/* Gate                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Why a player may (not) carry a trip mine right now. */
+typedef enum
+{
+	VG_TM_OK = 0,
+	VG_TM_NO_FUN,       /* vg_fun 0: cup mode never has trip mines         */
+	VG_TM_OFF,          /* vg_fun_tripmines 0                              */
+	VG_TM_NO_CLASS,     /* class not in vg_fun_tripmines_classes           */
+	VG_TM_WAR           /* a weapon war runs: wars hand out one weapon only */
+} vg_tm_gate_t;
+
+/**
+ * @brief May a player of class `cls` (PC_SOLDIER 0 .. PC_COVERTOPS 4)
+ *        carry a trip mine?
+ * @param funOn   vg_fun is 1
+ * @param on      vg_fun_tripmines (clamped)
+ * @param classes vg_fun_tripmines_classes (bit 1 << cls; 0 = all)
+ * @param war     a weapon war is running
+ */
+int vg_TM_Gate(int funOn, int on, int classes, int cls, int war);
+
+/**
+ * @brief Class bit test: mask 0 = every class, otherwise bit (1 << cls).
+ *        Same bits as vg_fun_doublejump_classes (1 soldier, 2 medic,
+ *        4 engineer, 8 field ops, 16 covert ops).
+ */
+int vg_TM_ClassAllowed(int classes, int cls);
+
+/* ------------------------------------------------------------------ */
+/* Placement                                                          */
+/* ------------------------------------------------------------------ */
+
+/** Placement verdicts (qagame turns each into a translated message). */
+typedef enum
+{
+	VG_TM_PLACE_OK = 0,
+	VG_TM_PLACE_NO_WALL,     /* nothing solid in reach                     */
+	VG_TM_PLACE_NOT_WALL,    /* floor / ceiling / steep slope              */
+	VG_TM_PLACE_BAD_SURFACE, /* sky, no-impact surface or a mover / entity */
+	VG_TM_PLACE_NO_OPPOSITE, /* no wall within the wire length             */
+	VG_TM_PLACE_TOO_SHORT,   /* opposite wall closer than VG_TM_WIRE_MIN   */
+	VG_TM_PLACE_PLAYER_LIMIT,
+	VG_TM_PLACE_TEAM_LIMIT
+} vg_tm_place_t;
+
+/**
+ * @brief Judge the wall trace (eye -> VG_TM_REACH along the view).
+ * @param fraction  trace fraction (1 = nothing hit)
+ * @param normalZ   z of the hit plane's normal
+ * @param world     1 when the hit is the world (not a mover / entity)
+ * @param badSurf   1 for sky / no-impact surfaces
+ */
+int vg_TM_JudgeWall(float fraction, float normalZ, int world, int badSurf);
+
+/**
+ * @brief Judge the wire trace (wire start -> wire length along the
+ *        normal). `length` is the traced distance in units.
+ * @param hit 1 when the trace hit something (fraction < 1)
+ */
+int vg_TM_JudgeWire(int hit, float length, int startSolid);
+
+/**
+ * @brief Limit check before a placement. Counts are the live mines
+ *        (armed or arming) of the player / his team. The player limit
+ *        is reported first (it is the one the player can fix himself).
+ */
+int vg_TM_JudgeLimits(int playerCount, int teamCount, int perPlayer, int perTeam);
+
+/* ------------------------------------------------------------------ */
+/* Trigger                                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * @brief Does the segment a->b touch the axis-aligned box [mins,maxs]?
+ *        Slab test, inclusive borders (a wire grazing a box edge counts:
+ *        a body that brushes the wire triggers it). Degenerate segments
+ *        (a == b) test the point.
+ */
+int vg_TM_SegmentHitsBox(const float a[3], const float b[3], const float mins[3], const float maxs[3]);
+
+/**
+ * @brief Does this player trigger a mine of team `mineTeam`?
+ *        Only living enemies in a playing team; teammates (also the
+ *        owner) and spectators never do. Team numbers as TEAM_AXIS 1 /
+ *        TEAM_ALLIES 2; anything else is no playing team.
+ */
+int vg_TM_Triggers(int mineTeam, int playerTeam, int playerAlive);
+
+/**
+ * @brief May this player defuse the mine? The owner (to take it back)
+ *        and enemies; other teammates must not remove a mate's trap.
+ */
+int vg_TM_CanDefuse(int mineTeam, int mineOwner, int playerTeam, int playerNum);
+
+/**
+ * @brief Defuse progress after one pliers hit: 0..VG_TM_DISARM_DONE,
+ *        double speed with the engineer's level-3 skill (like the
+ *        stock landmine).
+ */
+int vg_TM_DefuseStep(int progress, int fastHands);
+
+/* ------------------------------------------------------------------ */
+/* Charge                                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * @brief Fraction of the charge bar one placement costs.
+ * @param percent  vg_fun_tripmines_charge (clamped 0..100)
+ * @param upgraded the engineer's charge skill (SK_ENGINEER_STAMINA)
+ *        is available: the stock landmine pays 0.33 instead of 0.5
+ *        then, so the trip mine gets the same 1/3 discount.
+ * Used by pmove (server and prediction) and the server's refund, so
+ * both compute the identical float.
+ */
+float vg_TM_ChargeCoeff(int percent, int upgraded);
+
+/* ------------------------------------------------------------------ */
+/* Assets                                                             */
+/* ------------------------------------------------------------------ */
+
+#define VG_TM_ASSET_REQUIRED 1
+#define VG_TM_ASSET_OPTIONAL 0
+
+/*
+ * How the assets are used (coordinator decision 2026-12-06, after the
+ * owner delivered a PARTIAL set): every piece falls back on its own.
+ * A delivered icon is used even while the model is still missing, and
+ * a missing model keeps the stock landmine model. An all-or-nothing
+ * switch (the first plan in the wishlist) would have left the
+ * delivered files unused until the very last one arrives.
+ *
+ *   piece            own file(s), first match wins          stand-in
+ *   world model      VG_TM_MODEL                            landmine.md3 (stock)
+ *   view model       VG_TM_MODEL_VIEW                       v_landmine.md3 (stock)
+ *   wire             VG_TM_WIRE_TEX, else the team pair     stock thin beam
+ *                    VG_TM_WIRE_TEX_AXIS/_ALLIES
+ *   place sound      VG_TM_SND_PLACE                        VG_TM_STOCK_PLACE
+ *   arm beep         VG_TM_SND_ARM                          VG_TM_STOCK_ARM
+ *   trigger click    VG_TM_SND_TRIGGER                      VG_TM_STOCK_TRIGGER
+ *   defuse sound     VG_TM_SND_DEFUSE                       VG_TM_STOCK_DEFUSE
+ *   kill feed icon   VG_TM_ICON, else VG_TM_ICON_SELECT     landmine icon (stock)
+ *   selection icon   VG_TM_ICON_SELECT                      landmine icon (stock)
+ *
+ * "Required" below therefore only means "part of the complete set the
+ * wishlist asks for": vg_TM_AssetsSummary counts them for the operator
+ * (vg_fun_tripmines_assets) and the log; nothing is switched off when
+ * one is missing.
+ */
+
+/** @brief One file of the owner's asset contract (wishlist 3.5). */
+typedef struct
+{
+	const char *path;
+	int required;         /* VG_TM_ASSET_REQUIRED / _OPTIONAL */
+} vg_tm_asset_t;
+
+/* The paths (fixed by the wishlist; cgame registers them by name). */
+#define VG_TM_MODEL          "models/vanguard/tripmine/tripmine.md3"
+#define VG_TM_MODEL_TEX      "models/vanguard/tripmine/tripmine.tga"
+#define VG_TM_MODEL_LED      "models/vanguard/tripmine/tripmine_led.tga"
+#define VG_TM_MODEL_VIEW     "models/vanguard/tripmine/v_tripmine.md3"
+#define VG_TM_WIRE_TEX       "gfx/vanguard/tripwire.tga"
+/* Team-coloured wire (delivered 2026-12-06 as wire_red / wire_blue,
+ * 64x64, a rope band across the middle that tiles along x): red for
+ * Axis, blue for Allies, used when the single VG_TM_WIRE_TEX is absent
+ * and BOTH team files exist (one colour alone would tell the teams
+ * apart wrongly). */
+#define VG_TM_WIRE_TEX_AXIS   "gfx/vanguard/tripwire_axis.tga"
+#define VG_TM_WIRE_TEX_ALLIES "gfx/vanguard/tripwire_allies.tga"
+#define VG_TM_SND_PLACE      "sound/vanguard/tripmine/tripmine_place.wav"
+#define VG_TM_SND_ARM        "sound/vanguard/tripmine/tripmine_arm.wav"
+#define VG_TM_SND_TRIGGER    "sound/vanguard/tripmine/tripmine_trigger.wav"
+#define VG_TM_SND_DEFUSE     "sound/vanguard/tripmine/tripmine_defuse.wav"
+#define VG_TM_ICON           "icons/iconw_tripmine.tga"
+#define VG_TM_ICON_SELECT    "icons/iconw_tripmine_1_select.tga"
+
+/*
+ * Stock W:ET pak0 sounds used while the own ones are missing (every
+ * client has pak0, nothing is shipped for them):
+ *   place    the short metallic "locked" clack of a door. The owner's
+ *            delivery of 2026-12-06 named "tripmine_set.wav" is this
+ *            very file (byte-identical), so it is referenced from pak0
+ *            instead of copying a stock file into our pk3.
+ *   arm      the grenade fuse tick, short and quiet enough to repeat
+ *            every VG_TM_BEEP_MS.
+ *   trigger  the stock dry-fire click: "klick" before the blast.
+ *   defuse   the ammo pick-up sound: the mine is taken off the wall.
+ */
+#define VG_TM_STOCK_PLACE    "sound/movers/doors/default_door_locked.wav"
+#define VG_TM_STOCK_ARM      "sound/weapons/grenade/gren_timer1.wav"
+#define VG_TM_STOCK_TRIGGER  "sound/weapons/misc/fire_dry.wav"
+#define VG_TM_STOCK_DEFUSE   "sound/misc/am_pkup.wav"
+
+/** @brief Number of files in the contract. */
+int vg_TM_AssetCount(void);
+
+/** @brief File i of the contract, NULL out of range. */
+const vg_tm_asset_t *vg_TM_Asset(int i);
+
+/**
+ * @brief Are ALL required files there (the complete set of the
+ *        wishlist)? `exists(path)` returns non-zero for a usable file;
+ *        `missing` (may be NULL) gets the first missing required path.
+ *        Informational only, see above.
+ */
+int vg_TM_AssetsPresent(int (*exists)(const char *path), const char **missing);
+
+/**
+ * @brief Count the installed files of the contract.
+ * @param[out] reqHave / reqTotal  required files present / in the list
+ * @param[out] optHave / optTotal  optional files present / in the list
+ *        Any pointer may be NULL.
+ */
+void vg_TM_AssetsSummary(int (*exists)(const char *path), int *reqHave, int *reqTotal, int *optHave, int *optTotal);
+
+/**
+ * @brief Which wire texture to use: 0 = stock beam, 1 = the single
+ *        VG_TM_WIRE_TEX, 2 = the team pair (both files needed).
+ */
+int vg_TM_WireChoice(int haveSingle, int haveAxis, int haveAllies);
+
+#endif /* VANGUARD_GAME_BG_VG_TRIPMINE_H */

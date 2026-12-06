@@ -1,0 +1,52 @@
+// VanguardMod v0.15.0: the fun-mode trip mine (German: Stolperdraht-Mine).
+//
+// Our own weapon definition, written for VanguardMod. It points ONLY at
+// stock files (ETLegacy's / W:ET's landmine hands, models and icons), so
+// it works on every install. The owner's own files replace single pieces
+// by code when they are installed (src/cgame/cg_vg_tripmine.c, per piece,
+// see the table in src/game/bg_vg_tripmine.h):
+//   - world model        models/vanguard/tripmine/tripmine.md3
+//   - first-person model models/vanguard/tripmine/v_tripmine.md3
+//   - HUD / kill feed    icons/iconw_tripmine (else the selection icon)
+//   - selection icon     icons/iconw_tripmine_1_select
+// The wire, the sounds (place, arming beep, trigger click, defuse) and
+// the explosion (the stock landmine blast, played for WP_LANDMINE) are
+// not weapon-file features and are handled in code as well.
+//
+// What is NOT here on purpose:
+//   - missileTrailFunc: a mine on a wall does not fly, no smoke trail.
+//   - missileBouncingSound: it is never thrown.
+//   - modModel (the landmine's team flag markers): a trip mine is seen,
+//     not spotted.
+//   - impact data: the blast is drawn as the landmine's (s.weapon is
+//     switched to WP_LANDMINE for the explosion event).
+//
+// Gameplay numbers (arm time, wire length, damage, limits, charge) are
+// the vg_fun_tripmines* cvars, see docs/VG_FUN_MODE.md.
+weaponDef
+{
+	client {
+		weaponConfig		"models/multiplayer/landmine/weapon.cfg"			// stock landmine hand animations
+		handsModel			"models/multiplayer/landmine/v_landmine_hand.md3"	// stock landmine hands
+
+		weaponIcon			"icons/iconw_landmine"			// stand-in, replaced by code when own icons exist
+		weaponIconScale		1
+		weaponSelectedIcon	"icons/iconw_landmine_1_select"	// stand-in, replaced by code when own icons exist
+
+		missileModel		"models/multiplayer/landmine/landmine.md3"	// stand-in world model, drawn by cg_vg_tripmine.c
+
+		adjustLean 1 1 1
+		reviveLowerHeight 3.5
+
+		firstPerson {
+			model			"models/multiplayer/landmine/v_landmine.md3"	// stand-in, v_tripmine.md3 replaces it when present
+
+			dynFov90  -5.0 8.0 0.0
+			dynFov120 -4.0 2.0 0.0
+		}
+
+		thirdPerson {
+			model		"models/multiplayer/landmine/landmine.md3"
+		}
+	}
+}

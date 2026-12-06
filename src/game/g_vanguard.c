@@ -44,6 +44,7 @@
 #include "g_local.h"
 #include "g_vanguard.h"
 #include "g_vg_fun_venom.h"   /* fun-mode Venom: cvars, asset check, CS_VG_FUN key */
+#include "g_vg_fun_tripmine.h"   /* fun-mode trip mine: cvars, asset summary (v0.15.0) */
 
 /* ================================================================== */
 /* Dev mode                                                           */
@@ -459,6 +460,12 @@ qboolean vg_Hitbox_IsSplashMod(meansOfDeath_t mod)
 	case MOD_MORTAR2:                 /* Axis mortar */
 	case MOD_MAPMORTAR:               /* map-script mortar */
 	case MOD_MAPMORTAR_SPLASH:        /* map-script mortar splash */
+	/* v0.15.0: the fun-mode trip mine explodes through G_ExplodeMissile
+	 * -> G_RadiusDamage like the landmine. Without this entry strict
+	 * mode traced from the owner's (stale) muzzle to the blast origin,
+	 * usually missed the victim's capsules and dropped the damage to 0
+	 * - found in the rig test (victim at 95 units, no damage). */
+	case MOD_VG_TRIPMINE:
 		return qtrue;
 	default:
 		return qfalse;
@@ -912,6 +919,11 @@ void vg_Fun_Init(void)
 	 * decides whether the gun can be handed out on this map at all. */
 	vg_FunVenom_RegisterCvars();
 	vg_FunVenom_Init();
+	/* Fun-mode trip mine (v0.15.0, g_vg_fun_tripmine.c): its tunables
+	 * from the settings table in bg_vg_tripmine.c, then the asset
+	 * summary (informational: every piece falls back on its own). */
+	vg_FunTripmine_RegisterCvars();
+	vg_FunTripmine_Init();
 
 	/* Map settings ("for mappers", g_vg_funmap.c): SP_worldspawn already
 	 * collected the worldspawn keys; now that every vg_fun_* cvar is
@@ -992,6 +1004,10 @@ static const char *s_vg_fun_cs_keys[] =
 	 * playerState says, and the overlay stops at once when an admin
 	 * turns the feature off mid-poison. */
 	"vg_fun_poison",
+	/* v0.15.0 trip mine: PM_Weapon's charge check reads the cost of a
+	 * placement in prediction too; without it the client would predict
+	 * the landmine's half bar and get corrected by the server. */
+	"vg_fun_tripmines_charge",
 };
 
 void vg_Fun_UpdateConfigstring(void)

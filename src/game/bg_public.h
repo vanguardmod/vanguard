@@ -981,7 +981,14 @@ typedef enum
 	 * dropped. Team-neutral (weapEquiv = itself). */
 	WP_VENOM,                  ///< 56
 
-	WP_NUM_WEAPONS             ///< 57
+	/* VanguardMod v0.15.0: the fun-mode trip mine (bg_vg_tripmine.h).
+	 * Appended after the Venom for the same reason (stock ids stay).
+	 * An engineer item placed with fire on a wall; in no class table,
+	 * no map item, never dropped; qagame hands it out in fun mode only
+	 * (g_vg_fun_tripmine.c). */
+	WP_VG_TRIPMINE,            ///< 57
+
+	WP_NUM_WEAPONS             ///< 58
 	///< NOTE: this cannot be larger than 64 for AI/player weapons!
 } weapon_t;
 
@@ -1214,6 +1221,10 @@ typedef enum
 	/* VanguardMod v0.14.0: kills with the fun-mode Venom. Appended last
 	 * so the stock means-of-death numbers (logs, Lua, stats) stay. */
 	MOD_VENOM,
+
+	/* VanguardMod v0.15.0: kills by a fun-mode trip mine (own kill
+	 * feed line and icon instead of the landmine's). Appended last. */
+	MOD_VG_TRIPMINE,
 
 	MOD_NUM_MODS
 
