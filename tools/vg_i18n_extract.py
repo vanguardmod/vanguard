@@ -19,6 +19,7 @@ What is extracted
     vg_Admin_Reply(ctx, "fmt"..) same rule (the reply encodes its fmt)
     vg_Admin_Announce("fmt", ..) same rule
     VG_N_("text")                text as is (sent with vg_TrStr)
+    vg_TrStr("text")             same (a literal sent directly)
   String macros (#define NAME "...") are expanded, so
   VG_ADMIN_PFX "text" yields the full msgid.
   Client side (cgame, ui, menus: translated by ETLegacy's own
@@ -323,6 +324,24 @@ def client_files():
     return sorted(files)
 
 
+# Server-side calls whose string literal becomes a msgid: (pattern,
+# mode, skip-first-argument). "fmt" = printf format (msgid rule), "str"
+# = text as is.
+# vg_TrStr("literal") is listed as well (QA 2026-12-06): it sends the
+# literal as a segment, so it needs a catalogue entry exactly like
+# VG_N_("literal"). Without this rule a bare vg_TrStr("none") in
+# /vg_funinfo had no msgid and stayed English for German players. A
+# non-literal argument (vg_TrStr(name), vg_TrStr(VG_N_("x"))) is
+# skipped here by read_string_arg; VG_N_ covers the marked tables.
+SERVER_CALLS = [
+    (re.compile(r"\bvg_Tr\s*\("), "fmt", False),
+    (re.compile(r"\bvg_Admin_Announce\s*\("), "fmt", False),
+    (re.compile(r"\bvg_Admin_Reply\s*\("), "fmt", True),
+    (re.compile(r"\bVG_N_\s*\("), "str", False),
+    (re.compile(r"\bvg_TrStr\s*\("), "str", False),
+]
+
+
 def extract(errors):
     """Returns an ordered dict msgid(.po-escaped) -> {"refs", "kind"}.
     kind "server" = vg_Tr placeholders, "client" = printf/plain."""
@@ -341,12 +360,7 @@ def extract(errors):
             stexts[path] = strip_comments(f.read())
     macros = collect_macros(stexts.values())
 
-    calls = [
-        (re.compile(r"\bvg_Tr\s*\("), "fmt", False),
-        (re.compile(r"\bvg_Admin_Announce\s*\("), "fmt", False),
-        (re.compile(r"\bvg_Admin_Reply\s*\("), "fmt", True),
-        (re.compile(r"\bVG_N_\s*\("), "str", False),
-    ]
+    calls = SERVER_CALLS
     for path, text in stexts.items():
         found = []
         for pat, mode, skip in calls:
