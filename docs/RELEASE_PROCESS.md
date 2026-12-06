@@ -163,8 +163,8 @@ macOS paragraph of the release body is rewritten. The main
 `vanguard_<tag>.pk3` is **never changed**; the script fails if its
 sha256 would differ.
 
-pk3 names: since v0.15.1 `<tag>` in both names is zero-padded
-(`vanguard_v000.015.001.pk3`, `zzz_vanguard_modules_v000.015.001.pk3`;
+pk3 names: since v0.16.0 `<tag>` in both names is zero-padded
+(`vanguard_v000.016.000.pk3`, `zzz_vanguard_modules_v000.016.000.pk3`;
 `scripts/ci/pk3-name.sh main|modules <tag>`), so that the engine's
 name-ordered pk3 loading picks the newest release on players' PCs. A
 backfill of a release published before that keeps that release's plain

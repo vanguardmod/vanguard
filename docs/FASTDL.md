@@ -22,9 +22,9 @@ rsync, no third-party action).
 Web space layout (ETLegacy requests `<sv_wwwBaseURL>/<folder>/<file>`):
 
 ```
-<FASTDL_PATH>/vanguard/vanguard_v000.015.001.pk3     mod (workflow; v0.15.1+ zero-padded,
+<FASTDL_PATH>/vanguard/vanguard_v000.016.000.pk3     mod (workflow; v0.16.0+ zero-padded,
                                                      older releases: vanguard_v0.15.0.pk3)
-<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v000.015.001.pk3   (only after a macOS backfill)
+<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v000.016.000.pk3   (only after a macOS backfill)
 <FASTDL_PATH>/etmain/<map>.pk3                       custom maps (owner uploads)
 <FASTDL_PATH>/etmain/maps.txt                        manifest (workflow)
 <FASTDL_PATH>/etmain/.maps-cache                     checksum cache (workflow)
@@ -129,7 +129,7 @@ Never put any of these values into the repository, an issue or a log.
    workflow with `dry_run` on: the log prints the new `maps.txt`.
 4. **Real run**: the same two without `dry_run`. Check in a browser:
    `https://dl.vanguardmod.com/vanguard/<pk3>` downloads (`<pk3>` =
-   `scripts/ci/pk3-name.sh main <tag>`, e.g. `vanguard_v000.015.001.pk3`) and
+   `scripts/ci/pk3-name.sh main <tag>`, e.g. `vanguard_v000.016.000.pk3`) and
    `https://dl.vanguardmod.com/etmain/maps.txt` lists the maps.
 5. **End to end**: a game server with `FASTDL_URL` set; a client without
    the pk3 connects and the server console shows

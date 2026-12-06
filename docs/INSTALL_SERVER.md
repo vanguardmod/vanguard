@@ -77,7 +77,7 @@ binary that runs natively on Intel and Apple Silicon Macs.
 | File | Purpose |
 |------|---------|
 | `vanguard/qagame*`, `vanguard/tvgame*` | Loose server modules for every platform — the server `dlopen`s the one for its platform |
-| `vanguard/vanguard_vX.Y.Z.pk3` | Multi-platform client modules (cgame + ui) + assets — clients download this on connect. Since v0.15.1 the numbers are zero-padded (`vanguard_v000.015.001.pk3`) so name order = version order; keep only ONE mod pk3 in `vanguard/` |
+| `vanguard/vanguard_vX.Y.Z.pk3` | Multi-platform client modules (cgame + ui) + assets — clients download this on connect. Since v0.16.0 the numbers are zero-padded (`vanguard_v000.016.000.pk3`) so name order = version order; keep only ONE mod pk3 in `vanguard/` |
 | `vanguard/description.txt` | Mod name shown in the ETLegacy mod menu |
 | `vanguard/omni-bot/` | Omni-bot runtime (Linux .so, Windows .dll, macOS .so) |
 | `LICENSE` | GPL-3.0-or-later license summary |
