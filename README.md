@@ -230,6 +230,23 @@ every build. It only collects and logs — nothing is kicked or banned:
 
 Hook surface (API v2), checks and tiers: [`docs/WOLFGUARD.md`](docs/WOLFGUARD.md).
 
+## XP save, prestige, skill rating and Lua (v0.15.0)
+
+The server module carries SQLite and Lua (statically linked, nothing to
+install), so these ETLegacy features work on every platform:
+
+| Feature | Cvars | Default |
+|---|---|---|
+| XP save: XP and medals come back on reconnect (by GUID) | `g_xpSaver` (bitmask, e.g. `15`), `g_xpSaverMaxAge` (seconds, `0` = keep forever) | off |
+| Prestige (collect at intermission once every skill is maxed) | `g_prestige` | on (`1`) |
+| Skill rating (not in Stopwatch / LMS) | `g_skillRating` (`1`, `2` = with map bias) | on (`2`) |
+| Lua scripts (ETLegacy Lua API, `luasql.sqlite3`; no native C modules) | `lua_modules`, `g_luaModuleList`, `lua_allowedModules` | none loaded |
+
+The data lives in the mod's own database `vg_progress.db` in the mod
+folder of the server homepath (`vg_progressdb`), not in the engine's
+`etl.db`. Details: the release notes (`docs/RELEASE_NOTES.md`, v0.15.0)
+and the manual's server admin chapter.
+
 ## Admin system
 
 Built in (no Lua needed): admins get a **level** with named permissions
@@ -309,8 +326,8 @@ commands CI runs). Short version on Debian/Ubuntu:
     cmake -B build \
         -DCROSS_COMPILE32=OFF -DBUILD_MOD_PK3=OFF -DFEATURE_OMNIBOT=ON \
         -DBUILD_CLIENT=OFF -DBUILD_SERVER=OFF -DBUILD_MOD=ON \
-        -DBUNDLED_LIBS=OFF -DFEATURE_LUA=OFF \
-        -DFEATURE_DBMS=OFF -DFEATURE_RATING=OFF -DFEATURE_PRESTIGE=OFF \
+        -DBUNDLED_LIBS=ON -DFEATURE_LUA=ON \
+        -DFEATURE_DBMS=ON -DFEATURE_RATING=ON -DFEATURE_PRESTIGE=ON \
         -DINSTALL_EXTRA=OFF
     cmake --build build -j
 
