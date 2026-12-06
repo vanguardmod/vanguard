@@ -125,6 +125,7 @@
 #define FEEDER_VG_ADMINOUT          0x62    // admin panel: results of the admin's commands (v0.12.0)
 #define FEEDER_VG_ADMINCHAT         0x63    // admin panel: admin chat and reports (v0.12.0)
 #define FEEDER_VG_ADMINBANS         0x64    // admin panel: one page of local bans (v0.12.0)
+#define FEEDER_VG_ADMINOUT_NARROW   0x65    // admin menu LAST RESULTS strip: the results wrapped at 58 characters (v0.13.1)
 
 // display flags
 #define CG_SHOW_BLUE_TEAM_HAS_REDFLAG       0x00000001

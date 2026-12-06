@@ -90,11 +90,23 @@ static void UI_VgAdmin_Send(const char *line);
  *
  * Lines are wrapped when stored (UI_VGADM_WRAP visible characters,
  * colour codes not counted), so a listbox row never runs out of the
- * window and the feeder needs no layout code. */
+ * window and the feeder needs no layout code.
+ *
+ * v0.13.1: the LAST RESULTS strip of the admin menu is much narrower
+ * (300 units at .14, column maxChars 60) than the panel and the FUN
+ * panel (both fit the 108-character rows). It showed the shared
+ * 108-character rows cut at 60 characters, so a long answer lost its
+ * end ("... (braucht vg_fun 1 und", the !time line). Every result is
+ * therefore stored twice: wrapped at 108 for the wide lists and at
+ * UI_VGADM_WRAP_NARROW for the strip, which reads its own feeder
+ * FEEDER_VG_ADMINOUT_NARROW (menudef.h). Two rings instead of
+ * re-wrapping in the feeder keep the feeder free of layout code, as
+ * before; the cost is one more 50 KB static ring. */
 #define UI_VGADM_OUT_ROWS   256   /* results ring: wrapped rows       */
 #define UI_VGADM_CHAT_ROWS  128   /* admin chat ring: wrapped rows     */
 #define UI_VGADM_ROW_LEN    200   /* bytes per stored row incl. NUL    */
 #define UI_VGADM_WRAP       108   /* visible characters per row: fills the panel list (596 units at .16) */
+#define UI_VGADM_WRAP_NARROW 58   /* the admin menu's LAST RESULTS strip: its column cuts at 60, 2 spare */
 
 typedef struct
 {
@@ -117,6 +129,7 @@ typedef struct
 static struct
 {
 	uiVgAdmRing_t out;
+	uiVgAdmRing_t outNarrow;   /* same texts as out, wrapped for the strip (v0.13.1) */
 	uiVgAdmRing_t chat;
 	char          lastCmd[VG_ADMPROTO_CMD_MAX];
 	int           lastOutTime;               /* realTime of the last result row */
@@ -374,11 +387,17 @@ static const char *UI_VgAdmin_RingRow(const uiVgAdmRing_t *r, int index)
 	return r->rows[(r->head - r->count + index + r->max) % r->max];
 }
 
-/* Store one (already cleaned) text, wrapped at UI_VGADM_WRAP visible
+/* Store one (already cleaned) text, wrapped at `wrap` visible
  * characters. A break prefers the last blank of the row; a continuation
  * row starts with two blanks and the colour that was active, so a
- * coloured name keeps its colour on the next row. */
-static void UI_VgAdmin_AddText(uiVgAdmRing_t *r, const char *text)
+ * coloured name keeps its colour on the next row.
+ *
+ * v0.13.1: UTF-8 continuation bytes (10xxxxxx) are copied along with
+ * their lead byte and not counted, so a German text ("Spaß") is
+ * measured in characters and a row never ends in the middle of a
+ * character - with the 58-character strip rows such a split became
+ * likely, and half a character renders as garbage. */
+static void UI_VgAdmin_AddTextW(uiVgAdmRing_t *r, const char *text, int wrap)
 {
 	char        row[UI_VGADM_ROW_LEN];
 	const char  *p    = text;
@@ -404,7 +423,7 @@ static void UI_VgAdmin_AddText(uiVgAdmRing_t *r, const char *text)
 				row[n++] = color;
 			}
 		}
-		while (*p && vis < UI_VGADM_WRAP && n < UI_VGADM_ROW_LEN - 3)
+		while (*p && (vis < wrap || ((unsigned char)*p & 0xC0) == 0x80) && n < UI_VGADM_ROW_LEN - 3)
 		{
 			if (p[0] == '^' && p[1])
 			{
@@ -419,12 +438,15 @@ static void UI_VgAdmin_AddText(uiVgAdmRing_t *r, const char *text)
 				spSrc   = p + 1;
 				colAtSp = color;
 			}
+			if (((unsigned char)*p & 0xC0) != 0x80)
+			{
+				vis++;   /* a continuation byte belongs to the character before */
+			}
 			row[n++] = *p++;
-			vis++;
 		}
 		/* Cut in the middle of a word: go back to the last blank if
 		 * that does not leave an almost empty row. */
-		if (*p && lastSp > UI_VGADM_WRAP / 2 && spSrc)
+		if (*p && lastSp > wrap / 2 && spSrc)
 		{
 			n     = lastSp;
 			p     = spSrc;
@@ -435,6 +457,21 @@ static void UI_VgAdmin_AddText(uiVgAdmRing_t *r, const char *text)
 		first = 0;
 	}
 	while (*p);
+}
+
+/* The chat ring: wrapped for the panel's chat list. */
+static void UI_VgAdmin_AddText(uiVgAdmRing_t *r, const char *text)
+{
+	UI_VgAdmin_AddTextW(r, text, UI_VGADM_WRAP);
+}
+
+/* A result row (v0.13.1): into both result rings, see the comment at
+ * UI_VGADM_WRAP_NARROW. Every writer of results goes through here so
+ * the two rings always hold the same texts. */
+static void UI_VgAdmin_AddOut(const char *text)
+{
+	UI_VgAdmin_AddTextW(&uiVgPanel.out, text, UI_VGADM_WRAP);
+	UI_VgAdmin_AddTextW(&uiVgPanel.outNarrow, text, UI_VGADM_WRAP_NARROW);
 }
 
 /* Scroll a listbox so its newest row is visible (the results and chat
@@ -467,7 +504,7 @@ static void UI_VgAdmin_ScrollEnd(const char *menuName, const char *itemName, int
 
 static void UI_VgAdmin_OutChanged(void)
 {
-	UI_VgAdmin_ScrollEnd("vg_admin", "vgAdminResults", uiVgPanel.out.count);
+	UI_VgAdmin_ScrollEnd("vg_admin", "vgAdminResults", uiVgPanel.outNarrow.count);
 	UI_VgAdmin_ScrollEnd("vg_adminpanel_results", "vgPanelResults", uiVgPanel.out.count);
 	UI_VgAdmin_ScrollEnd("vg_adminfun", "vgFunResults", uiVgPanel.out.count);
 }
@@ -477,7 +514,7 @@ static void UI_VgAdmin_OutChanged(void)
 static void UI_VgAdmin_Note(const char *text)
 {
 	Com_Printf("%s\n", text);
-	UI_VgAdmin_AddText(&uiVgPanel.out, va("^3%s", text));
+	UI_VgAdmin_AddOut(va("^3%s", text));
 	uiVgPanel.lastCmd[0] = '\0';
 	UI_VgAdmin_OutChanged();
 }
@@ -514,13 +551,13 @@ void UI_VgAdmin_Out_f(void)
 	 * are two answers). Chunks of one reply arrive in the same frame. */
 	if (Q_stricmp(name, uiVgPanel.lastCmd) || uiInfo.uiDC.realTime - uiVgPanel.lastOutTime > 1000)
 	{
-		UI_VgAdmin_AddText(&uiVgPanel.out, name[0] ? va("^5> !%s", name) : "^5>");
+		UI_VgAdmin_AddOut(name[0] ? va("^5> !%s", name) : "^5>");
 		Q_strncpyz(uiVgPanel.lastCmd, name, sizeof(uiVgPanel.lastCmd));
 	}
 	uiVgPanel.lastOutTime = uiInfo.uiDC.realTime;
 	if (text[0])
 	{
-		UI_VgAdmin_AddText(&uiVgPanel.out, text);
+		UI_VgAdmin_AddOut(text);
 	}
 	UI_VgAdmin_OutChanged();
 }
@@ -823,6 +860,10 @@ int UI_VgAdmin_FeederCount(int feederID)
 	{
 		return uiVgPanel.out.count;
 	}
+	if (feederID == FEEDER_VG_ADMINOUT_NARROW)
+	{
+		return uiVgPanel.outNarrow.count;
+	}
 	if (feederID == FEEDER_VG_ADMINCHAT)
 	{
 		return uiVgPanel.chat.count;
@@ -866,6 +907,10 @@ const char *UI_VgAdmin_FeederItemText(int feederID, int index, int column)
 	if (feederID == FEEDER_VG_ADMINOUT)
 	{
 		return UI_VgAdmin_RingRow(&uiVgPanel.out, index);
+	}
+	if (feederID == FEEDER_VG_ADMINOUT_NARROW)
+	{
+		return UI_VgAdmin_RingRow(&uiVgPanel.outNarrow, index);
 	}
 	if (feederID == FEEDER_VG_ADMINCHAT)
 	{
@@ -1055,7 +1100,9 @@ void UI_VgAdmin_Script(char **args)
 		 * say which of the two gates is closed. */
 		if (!uiVgAdm.funOn)
 		{
-			UI_VgAdmin_Note(__("Fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)."));
+			/* v0.13.1: shorter text, so it is one row even in the
+			 * narrow LAST RESULTS strip of the admin menu. */
+			UI_VgAdmin_Note(__("Fun commands off: needs vg_fun 1 + vg_fun_tyranny 1."));
 		}
 		else
 		{
@@ -1117,7 +1164,7 @@ void UI_VgAdmin_Script(char **args)
 		 * reply within the next second goes under this line instead of
 		 * getting a second header. Not printed to the console: the
 		 * announcement is there already. */
-		UI_VgAdmin_AddText(&uiVgPanel.out, va("^5> %s", raw));
+		UI_VgAdmin_AddOut(va("^5> %s", raw));
 		Q_strncpyz(uiVgPanel.lastCmd, cmdName, sizeof(uiVgPanel.lastCmd));
 		uiVgPanel.lastOutTime = uiInfo.uiDC.realTime;
 		UI_VgAdmin_OutChanged();
@@ -1244,6 +1291,7 @@ void UI_VgAdmin_Script(char **args)
 	if (!Q_stricmp(action, "clearout"))
 	{
 		memset(&uiVgPanel.out, 0, sizeof(uiVgPanel.out));
+		memset(&uiVgPanel.outNarrow, 0, sizeof(uiVgPanel.outNarrow));
 		uiVgPanel.lastCmd[0] = '\0';
 		return;
 	}
