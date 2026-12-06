@@ -334,3 +334,19 @@ int vg_Link_FormatPlayerLine(char *out, int size, int clientNum, const char *gui
 	strcat(out, t);
 	return (int)need;
 }
+
+const char *vg_Link_WinnerName(int w)
+{
+	/* The map scripts' encoding (wm_setwinner): 0 axis, 1 allies;
+	 * G_InitGame resets it to -1, so a map that never set a winner is a
+	 * draw for the stats - never guessed from the scores. */
+	if (w == 0)
+	{
+		return "axis";
+	}
+	if (w == 1)
+	{
+		return "allies";
+	}
+	return "draw";
+}

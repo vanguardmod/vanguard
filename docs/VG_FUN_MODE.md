@@ -76,6 +76,19 @@ VG_Player: client=<n> guid=<64 lower-hex|bot|-> team=<axis|allies|spectator>
   `tests/vg_link/test_vg_link.c`): anything else becomes `-` /
   `spectator`, a slot outside 0..63 writes nothing.
 
+Right after the intermission roster one result line follows:
+
+```
+VG_Match: winner=<axis|allies|draw>
+```
+
+It is the winner the debriefing shows (`CS_MULTI_MAPWINNER`, set by
+the map script; never guessed from scores). `draw` = no winner set.
+Why: games.log names the winner only for some exits (LMS, surrender);
+an objective map ending with `Timelimit hit.` or `Wolf EndRound.` did
+not log it, so the website could not count wins. Mapping:
+`vg_Link_WinnerName` (unit-tested in `tests/vg_link`).
+
 ## WolfGuard universality
 
 WolfGuard anti-cheat is active on **both** modes. Fun-mode is for
@@ -133,8 +146,8 @@ on it. The first vg_fun-controlled feature ships in v0.7.1:
 | v0.13.0 | Play dead, poison syringes, dog tags, wounded players slower ([group D](#play-dead-poison-syringes-dog-tags-hurt-speed-v0130)) | shipped |
 | v0.13.0 | Group C: kill announcements, killer info, fear, instant spawn, infinite ammo, no charge cost, crazy gravity, damage XP, skill carry-over, see [Sprees, insanity, ...](#sprees-insanity-crazy-gravity-fear-xp-v0130) | shipped |
 | v0.14.0 | Own dog tag and clip models, poison vignette, eleven more weapon wars, missile / mortar / killer cams, `!war` / `!insanity`, Venom rotary gun (once its assets are installed) | shipped |
-| v0.15.0 | Trip mines (`vg_fun_tripmines*`): engineers mount a mine on a wall, a wire spans the corridor, enemies set it off, see [Trip mines](#trip-mines-v0150) | in progress |
-| v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`) | backlog |
+| v0.15.0 | Trip mines (`vg_fun_tripmines*`): engineers mount a mine on a wall, a wire spans the corridor, enemies set it off, see [Trip mines](#trip-mines-v0150); dog tags in the scoreboard, +stats and awards | shipped |
+| v0.7.x | XP-save (`vg_fun_xpsave_persist_across_maps`): superseded in v0.15.0 by ETLegacy's own `g_xpSaver`, which the release builds now carry (README "XP save, prestige, skill rating and Lua") | dropped |
 | v0.7.x | Class modifiers (`vg_fun_classmod_*`): skill carry-over `vg_fun_classmod_carry` done in v0.13.0; max HP per class open | backlog |
 
 ## Falldamage (v0.7.1+) — first vg_fun-controlled feature
@@ -1214,7 +1227,8 @@ hurt; combine with the fall-damage profile. Log line:
   (the skill level is still needed): 1 flak jacket (Explosives level 4,
   half damage from explosives), 2 enemy recognition with binoculars
   (Signals level), 4 faster MG cooldown (Heavy Weapons level). XP is
-  per map in VanguardMod (no XP save), so this is per map too.
+  per map unless the server keeps it with `g_xpSaver` (bit 4, since
+  v0.15.0); the carry-over follows whatever skill levels the player has.
 
 ### Admin fun commands (`vg_fun_tyranny`)
 
