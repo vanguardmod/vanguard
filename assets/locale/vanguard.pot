@@ -1892,6 +1892,10 @@ msgid "UPSTREAM CREDITS"
 msgstr ""
 
 #: etmain/ui/ingame_main.menu
+msgid "^_ADMIN"
+msgstr ""
+
+#: etmain/ui/ingame_main.menu
 msgid "Admin menu: players, admin actions and the admin panel"
 msgstr ""
 
@@ -2533,7 +2537,7 @@ msgid "no player selected"
 msgstr ""
 
 #: src/ui/ui_vg_admin.c
-msgid "Fun commands are off on this server (needs vg_fun 1 and vg_fun_tyranny 1)."
+msgid "Fun commands off: needs vg_fun 1 + vg_fun_tyranny 1."
 msgstr ""
 
 #: src/ui/ui_vg_admin.c

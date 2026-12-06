@@ -374,7 +374,8 @@ it prints "You have no admin level on this server". The menu
 - **Last results (v0.12.0):** four rows under the inputs with the
   server's answers to this admin's commands (the same rows as the
   panel's RESULTS tab), so the result of a button is visible without
-  the console.
+  the console. Since v0.13.1 a long answer continues on the next row
+  instead of being cut at the right edge.
 - **Match buttons:** RESTART THIS MAP, LOAD NEXT MAP, LOCK / UNLOCK
   BOTH TEAMS, SHUFFLE TEAMS, SWAP SIDES, CANCEL VOTE, PASS VOTE,
   SPEC 999, and the MAP LIST of installed maps with CHANGE MAP.

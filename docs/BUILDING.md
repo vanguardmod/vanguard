@@ -346,6 +346,24 @@ To get the same files as CI locally:
 - Override: `-DCI_ETL_TAG=vX.Y.Z -DCI_ETL_DESCRIBE=vX.Y.Z` (what
   `release.yml` passes).
 
+## UI logo assets
+
+The VanguardMod logos the menus show (`etmain/ui/assets/vanguardmod/
+logo_main.tga`, `logo_small.tga`, `logo_tiny.tga`, `logo_pause.tga`)
+are generated from the master `assets-source/branding/logo_master.png`
+(2048x2048 RGBA) by
+
+    python3 scripts/branding/make-logos.py           # all four
+    python3 scripts/branding/make-logos.py pause     # only one
+
+Python standard library only (no PIL / ImageMagick), like the other
+helper scripts. `main`/`small`/`tiny` are the whole master canvas scaled
+down; `pause` (ESC menu, drawn at 80x80) is the emblem's tight alpha box
+with a 3 % margin, so the "VANGUARDMOD" ribbon stays legible. Never crop
+inside the emblem: until v0.13.0 the pause logo kept only the top 80 %
+and cut the ribbon in half. Output is uncompressed 32-bit TGA with a
+top-left origin, the format the engine loads.
+
 ## Releases
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which calls

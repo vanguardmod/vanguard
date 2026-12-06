@@ -312,6 +312,9 @@ Output in `build/vanguard/` (`MODNAME` is `vanguard`):
   `build/vanguard/vanguard_<version>.pk3` (cgame + ui of every
   platform found in one pak; ETLegacy will not download loose
   `.so`/`.dll` files to clients).
+- **Logos:** the menu logos are generated from
+  `assets-source/branding/logo_master.png` by
+  `scripts/branding/make-logos.py` (see BUILDING.md, "UI logo assets").
 - **WolfGuard:** there is one build; it always links the bridge
   provider (inert until `wg_bridge` is set). The former `-DFEATURE_WOLFGUARD` switch was removed in
   v0.8.0 (the closed part is a separate agent process) and now fails
