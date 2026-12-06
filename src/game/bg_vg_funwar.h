@@ -217,6 +217,15 @@ typedef struct
 	const char *cvar;      /* the vg_fun_* cvar it sets                  */
 	int kind;              /* VG_INS_*                                   */
 	int value;             /* BOOL/VALUE: the on value; BITS: the mask    */
+	/* v0.15.0: the player-facing name of the feature, an English msgid
+	 * marked with VG_N_ in the table (bg_vg_funwar.c). The announcement
+	 * "insanity: X switched on: <label>" sends it with vg_TrStr, so the
+	 * cgame shows it in the player's language. `name` above is the
+	 * command word an admin types and stays English on purpose (it is
+	 * what !insanity accepts); before v0.15.0 the announcement printed
+	 * that word ("killercam", "instantspawn") raw to every player, in
+	 * German too. */
+	const char *label;
 } vg_ins_feature_t;
 
 /** @brief Number of !insanity features. */

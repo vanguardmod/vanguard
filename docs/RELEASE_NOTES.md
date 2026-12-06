@@ -76,6 +76,22 @@ x86_64/i386/aarch64/armv7, Windows x64/x86, macOS).
   click did).
 - The fun-mode player commands complete with TAB in the console.
 
+### Polish from the v0.14.0 release check (draft for v0.15.0)
+
+- **Credits page re-laid out** (EN + DE): ARTWORK / GRAFIK no longer
+  sits right under BUILT ON / BASIERT AUF, and the upstream hint no
+  longer touches the buttons. Every block now has the same spacing;
+  LEAD DEVELOPER and COMMUNITY share one row. Checked at 4:3 and 16:9.
+- **`!insanity` announcement translated**: it now names the switch in
+  the player's language ("insanity: wahke switched on: killer cam",
+  German "Insanity: wahke hat eingeschaltet: Killerkamera"). Before,
+  every player saw the raw command word (`killercam`, `instantspawn`).
+  The same fix covers the "this map's settings keep ..." reply. The
+  command words admins type are unchanged.
+- **`!war` status reply translated**: "weapon war: smg" now reads
+  "Waffenkrieg: MP" for German players, like the announcement already
+  did.
+
 ## v0.14.0 — Own dog tag and clip models, weapon wars, cameras and bot control (2026-12-06)
 
 > The release of VanguardMod's **own artwork**: dog tags and dropped

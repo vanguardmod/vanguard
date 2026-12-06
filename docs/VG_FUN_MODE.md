@@ -1809,6 +1809,14 @@ The switches (`!insanity` names; aliases in brackets) and what they set:
 | `killercam` | `vg_fun_killercam` | 1 |
 | `venom` | `vg_fun_venom` | 1 (the soldier's mobile MG becomes the Venom); refused while the Venom's assets are missing, and the listing then says "assets not installed" |
 
+The announcement does not print the name column: each switch also has
+a player label (`label` in `vg_ins_features[]`, `src/game/bg_vg_funwar.c`,
+marked `VG_N_`), sent with `vg_TrStr` so every player reads it in their
+own language ("switched on: killer cam" / "hat eingeschaltet:
+Killerkamera"). Since v0.15.0; v0.14.0 showed the raw command word. A
+new switch needs a label and a `de.po` entry (`tests/i18n` and
+`tests/funwar` fail otherwise).
+
 - **Whitelist:** the commands can only set the cvars of these two
   tables; no cvar name is ever taken from the admin. All other settings
   of a feature (damage, delays, ...) stay as the operator configured

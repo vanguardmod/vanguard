@@ -167,5 +167,49 @@ class Catalogue(unittest.TestCase):
             self.assertLess(count, max_entries * 0.9, lang)
 
 
+class InsanityLabels(unittest.TestCase):
+    """v0.15.0 (v0.14.0 release QA): the !insanity announcement showed the
+    raw command word ("switched killercam on") to every player, German
+    ones too, because it printed vg_ins_feature_t.name instead of a
+    translatable label. These checks keep the root cause from coming
+    back: every whitelist row carries a VG_N_ label with a German
+    msgstr, and the announcement / map-override reply send that label
+    through vg_TrStr, never the bare command word."""
+
+    FUNWAR = os.path.join(ex.ROOT, "src", "game", "bg_vg_funwar.c")
+    WARCMDS = os.path.join(ex.ROOT, "src", "game", "g_vg_fun_warcmds.c")
+
+    def rows(self):
+        with open(self.FUNWAR, encoding="utf-8") as f:
+            text = f.read()
+        start = text.index("vg_ins_features[] =")
+        table = text[start:text.index("};", start)]
+        return re.findall(r'^\s*\{\s*"(\w+)",.*$', table, re.M), table
+
+    def test_every_feature_has_translated_label(self):
+        names, table = self.rows()
+        self.assertGreaterEqual(len(names), 13)
+        labels = re.findall(r'VG_N_\("([^"]+)"\)\s*\}', table)
+        self.assertEqual(len(labels), len(names), "every !insanity row needs a VG_N_ label")
+        de = ex.parse_po(os.path.join(ex.PO_DIR, "de.po"))
+        msgstr = {e["msgid"]: e["msgstr"] for e in de if not e.get("obsolete")}
+        for name, label in zip(names, labels):
+            self.assertNotEqual(label, name, "label must not be the raw command word")
+            self.assertTrue(msgstr.get(label), "no German msgstr for !insanity label %r" % label)
+
+    def test_announcement_sends_label(self):
+        with open(self.WARCMDS, encoding="utf-8") as f:
+            src = ex.strip_comments(f.read())
+        body = src[src.index("void vg_admin_cmdInsanity"):src.index("void vg_FunWar_SendState")]
+        announces = re.findall(r"vg_Admin_Announce\((.*?)\);", body, re.S)
+        self.assertEqual(len(announces), 2, "on + off announcement")
+        for call in announces:
+            self.assertIn("vg_TrStr(f->label)", call)
+            self.assertNotIn("f->name", call)
+        override = re.search(r'"this map\'s settings keep %s as it is"(.*?)\);', body, re.S)
+        self.assertIsNotNone(override)
+        self.assertIn("vg_TrStr(f->label)", override.group(1))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

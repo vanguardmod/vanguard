@@ -26,6 +26,71 @@ msgid "'s Venom"
 msgstr ""
 
 #. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_insanity.c
+msgid "instant spawn"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_insanity.c
+msgid "infinite ammo"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_insanity.c
+msgid "no charge cost"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_funmods.c
+msgid "mortar cam"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_funmods.c
+msgid "rocket cam"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_explosives.c
+msgid "guided rockets"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_explosives.c
+msgid "homing rockets"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c
+msgid "dog tags"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c
+msgid "poison syringes"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_sprees.c
+msgid "killer health on death"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c
+msgid "kickable dynamite"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_funmods.c
+msgid "killer cam"
+msgstr ""
+
+#. vg_Tr
+#: src/game/bg_vg_funwar.c src/game/g_vg_fun_venom.c
+msgid "Venom replaces the soldier MG"
+msgstr ""
+
+#. vg_Tr
 #: src/game/g_vg_admin.c
 msgid "list the commands you may use, or show one"
 msgstr ""
@@ -1527,16 +1592,6 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_fun_explosives.c
-msgid "guided rockets"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_explosives.c
-msgid "homing rockets"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_explosives.c
 msgid "shootable projectiles"
 msgstr ""
 
@@ -1563,21 +1618,6 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_explosives.c
 msgid "Dynamite is now armed with a {1} second timer!"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_insanity.c
-msgid "instant spawn"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_insanity.c
-msgid "infinite ammo"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_insanity.c
-msgid "no charge cost"
 msgstr ""
 
 #. vg_Tr
@@ -1832,11 +1872,6 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_fun_sprees.c
-msgid "killer health on death"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_sprees.c
 msgid "fear kills ({1} ms)"
 msgstr ""
 
@@ -1853,11 +1888,6 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_fun_venom.c
 msgid "Venom for everyone"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_fun_venom.c
-msgid "Venom replaces the soldier MG"
 msgstr ""
 
 #. vg_Tr
@@ -1922,12 +1952,12 @@ msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_fun_warcmds.c
-msgid "^3insanity:^7 {1}^7 switched {2} on"
+msgid "^3insanity:^7 {1}^7 switched on: {2}"
 msgstr ""
 
 #. vg_Tr
 #: src/game/g_vg_fun_warcmds.c
-msgid "^3insanity:^7 {1}^7 switched {2} off"
+msgid "^3insanity:^7 {1}^7 switched off: {2}"
 msgstr ""
 
 #. vg_Tr
@@ -2098,21 +2128,6 @@ msgstr ""
 #. vg_Tr
 #: src/game/g_vg_funmods.c
 msgid "rocket and mortar cam"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_funmods.c
-msgid "rocket cam"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_funmods.c
-msgid "mortar cam"
-msgstr ""
-
-#. vg_Tr
-#: src/game/g_vg_funmods.c
-msgid "killer cam"
 msgstr ""
 
 #. vg_Tr
