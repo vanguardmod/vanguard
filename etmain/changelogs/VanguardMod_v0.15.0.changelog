@@ -1,0 +1,196 @@
+^7VanguardMod v0.15.0^9 - Key bindings, XP save and Lua, dog tag stats and trip
+mines (2026-12-06)
+
+Every VanguardMod player command can now be bound in ^7Options -> Controls ->
+^7VANGUARDMOD^9, with the stock "press a key" flow and nothing bound by default. The
+release modules finally carry ^7SQLite and Lua^9 on every platform: ^7XP save^9
+(^8g_xpSaver^9, off by default), ^7prestige^9 and ^7skill rating^9 work, stored in the mod's
+own database ^8vg_progress.db^9 (new cvar ^8vg_progressdb^9), and admins can run ^7Lua
+^7scripts^9 (^8lua_modules^9). Fun servers show the ^7dog tags^9 in the scoreboard ("Tags"),
+the +stats panel and a new "Soul Collector" award, with a stats block in
+^8games.log^9, and engineers get ^7trip mines^9 (^8vg_fun_tripmines^9, also ^8!insanity
+^8tripmines^9). Polish: a re-laid-out credits page, the ^8!insanity^9 and ^8!war^9 messages
+in the player's language, a correct KICK tooltip in the FUN panel. ^7Config:^9
+^8g_prestige^9 (1) and ^8g_skillRating^9 (2) are on by default as in ETLegacy and now
+really work - set them to 0 if your server should not track them; XP save stays
+off until you set ^8g_xpSaver^9 (bit 4 keeps XP across maps). All fun features stay
+off by default and are ignored on cup servers. The bundled manual is v0.11.0
+(English and German).
+
+^3Deutsch (Kurzfassung)
+
+* ^7Tastenbelegung:^9 alle Spielerbefehle der Mod (Munition, Waffe oder Granate
+  abwerfen, Messer werfen, tot stellen, Stolperdraht-Mine, Adrenalin geben,
+  Hundemarken, Killer- und Raketenkamera, Admin-Menues) lassen sich unter
+  ^7Einstellungen -> Steuerung -> VANGUARDMOD^9 wie normale Tasten belegen.
+  Standardmaessig ist nichts belegt.
+
+* ^7XP speichern, Prestige, Skill-Rating und Lua:^9 die Server-Module enthalten
+  jetzt SQLite und Lua auf allen Plattformen. ^8g_xpSaver^9 (standardmaessig aus)
+  gibt Spielern ihre XP beim Wiederverbinden zurueck, ^8g_prestige^9 und
+  ^8g_skillRating^9 funktionieren. Alles liegt in der eigenen Datenbank
+  ^8vg_progress.db^9 im Mod-Ordner (neue Variable ^8vg_progressdb^9), nicht in der
+  ^8etl.db^9 der Engine. Lua-Skripte (^8lua_modules^9) laufen nur, wenn der Admin sie
+  eintraegt.
+
+* ^7Hundemarken in der Statistik (Fun-Modus):^9 neue Scoreboard-Spalte "Marken",
+  eine Zeile "Hundemarken / Verhindert" in +stats, die Auszeichnung
+  "Seelensammler" und ein Statistikblock in ^8games.log^9.
+
+* ^7Stolperdraht-Minen (Fun-Modus, ^8vg_fun_tripmines^7):^9 Pioniere bringen eine Mine
+  an der Wand an, ein Draht spannt sich ueber den Gang, Gegner loesen sie aus;
+  Besitzer und gegnerische Pioniere entschaerfen sie mit der Zange. Modell und
+  Sounds sind noch W:ET-Platzhalter.
+
+* ^7Feinschliff:^9 neu angeordnete Credits-Seite, ^8!insanity^9- und ^8!war^9-Meldungen in
+  der Sprache des Spielers, richtiger KICK-Tooltip (Dynamit) im FUN-Panel.
+
+* ^7Konfiguration:^9 ^8g_prestige^9 (1) und ^8g_skillRating^9 (2) sind wie in ETLegacy
+  standardmaessig an und wirken jetzt wirklich; auf 0 setzen, wenn der Server
+  sie nicht erfassen soll. XP speichern bleibt aus, bis ^8g_xpSaver^9 gesetzt ist
+  (Bit 4 behaelt die XP ueber Mapwechsel). Alle Fun-Funktionen bleiben
+  standardmaessig aus und sind auf Cup-Servern wirkungslos. Das beiliegende
+  Handbuch ist v0.11.0 (Englisch und Deutsch).
+
+^3Dog tags in the player stats
+
+Only on servers with ^8vg_fun 1^9 and ^8vg_fun_dogtags 1^9; everything else stays stock.
+Details in ^8docs/VG_FUN_MODE.md^9 ("Dog tags in the stats").
+
+* ^7Scoreboard:^9 new column "Tags" (German: "Marken") with the dog tags each player
+  collected this map.
+
+* ^7+stats panel / weapon stats:^9 a "Dog tags / Denied" row under rank and XP.
+
+* ^7Intermission awards:^9 new award "Soul Collector" (German: "Seelensammler") for
+  the most collected tags.
+
+* ^7games.log:^9 a documented stats block at match end (^8VG_DogTag: stats client=...
+  ^8collected=... denied=... guid=... mode=fun name=...^9 plus ^8VG_DogTag: stats end
+  ^8players=N^9) for stats tools; the website's fun leaderboard can list dog tags
+  from it.
+
+^3XP save, prestige, skill rating and Lua scripts
+
+Until now the release modules were built without SQLite and Lua, so ^8g_xpSaver^9,
+^8g_prestige^9, ^8g_skillRating^9 and ^8lua_modules^9 were accepted but did nothing. They
+work now on every platform (Linux x86_64/i386/aarch64/armv7, Windows x64/x86,
+macOS).
+
+* ^7XP save^9 (^8g_xpSaver^9, off by default): players get their XP and medals back when
+  they reconnect, stored by GUID. Bits: 1 save and restore, 2 keep over
+  ^8map_restart^9, 4 never reset (otherwise the saves are wiped at every new map, in
+  Campaign at every new campaign), 8 drop the old client of a duplicate GUID, 16
+  not in Stopwatch, 32 import old ^8xpsave/<GUID>.xp^9 files. Nothing is saved
+  during warmup or for bots. Turning it on takes effect from the next map.
+
+* ^8g_xpSaverMaxAge^9 (default 86400 s): saves not updated for longer are deleted at
+  the next map start. ^70 = keep forever^9 (in ETLegacy 0 expired everything at
+  once).
+
+* ^7Prestige^9 (^8g_prestige^9) and ^7skill rating^9 (^8g_skillRating^9) are on by default, as
+  in ETLegacy (1 and 2). Set them to 0 if your server should not track them.
+  Skill rating is not used in Stopwatch and Last Man Standing.
+
+* ^7Own database^9 ^8vg_progress.db^9 in the mod folder of the server's homepath (new
+  cvar ^8vg_progressdb^9; empty = no database, the three features switch off with a
+  warning). VanguardMod does not use the engine's ^8etl.db^9: two SQLite copies on
+  one file can corrupt it, and ETLegacy 2.86 drops the prestige table from
+  ^8etl.db^9. ^8db_mode^9 and ^8db_uri^9 therefore no longer matter for VanguardMod. Each
+  map logs ^8VanguardMod database: <path> (SQLite 3.54.1, schema 1)^9. Back it up by
+  copying the file while the server is stopped; delete it to reset everything.
+
+* ^7Lua scripts^9 (^8lua_modules^9, ^8g_luaModuleList^9, ^8lua_allowedModules^9): Lua 5.4.9 with
+  the ETLegacy Lua API and ^8luasql.sqlite3^9. Nothing is loaded unless the admin
+  lists scripts (the log says ^8Lua 5.4 API: no Lua files set^9). Native Lua C
+  modules (DLL/.so) cannot be loaded on any platform; pure-Lua modules from the
+  mod folder and its ^8lualibs/^9 work. Scripts can use the full ^8io^9 and ^8os^9
+  libraries, so only run scripts you trust.
+
+* ^7Nothing new to install^9: SQLite 3.54.1 (public domain) and Lua 5.4.9 (MIT) are
+  compiled into qagame/tvgame, statically and byte-identical to the official
+  releases (checked in CI). The server modules grow by about 2 MB each; the
+  client pk3 is unchanged.
+
+* ^7Fixes taken along^9: after a failed database start ETLegacy left XP save
+  switched on and printed a wrong warning; GUIDs are no longer put into SQL text
+  unchecked (relevant with ^8g_guidCheck 0^9); the saved-XP age is computed in UTC.
+
+^3Key bindings page
+
+* ^7Options -> Controls -> VANGUARDMOD^9 (new fourth button, hotkey ^8V^9): bind every
+  VanguardMod player command like a stock key, with the stock "press a key" flow
+  (click or ENTER, BACKSPACE clears, ESC cancels, a used key moves over). Lines:
+  Drop Ammo (Magazine) (^8vg_drop clip^9), Drop Weapon, Drop Grenade, Give
+  Adrenaline, Throw Knife, Play Dead, Trip Mine (^8vg_tripmine^9), Use (Activate),
+  Active Fun Features, Dog Tags, Killer Cam On/Off, Missile Cam On/Off, Admin
+  Menu, Admin Fun Panel, Admin Results, Admin Chat.
+
+* ^7Nothing is bound by default^9; the Controls menu's DEFAULT leaves these lines
+  empty. Suggested keys, all free in both stock layouts: ^8docs/INSTALL_CLIENT.md^9
+  "Key bindings".
+
+* Fun-mode keys work on every server: where the feature is off, the server
+  answers with a translated "... is disabled on this server".
+
+* ^7New client commands^9 ^8/vg_killercam [on|off]^9 and ^8/vg_missilecam [on|off]^9: switch
+  your own killer / missile camera (the ^8cg_vgKillerCam^9 / ^8cg_vgMissileCam^9 cvars)
+  from a key, with a confirmation line that also says when the server has that
+  camera off.
+
+* Keyboard: ENTER on a bind line selected with the arrow keys / TAB now starts
+  the key capture in every Controls page (before, only a mouse click did).
+
+* The fun-mode player commands complete with TAB in the console.
+
+^3Polish from the v0.14.0 release check
+
+* ^7Credits page re-laid out^9 (EN + DE): ARTWORK / GRAFIK no longer sits right
+  under BUILT ON / BASIERT AUF, and the upstream hint no longer touches the
+  buttons. Every block now has the same spacing; LEAD DEVELOPER and COMMUNITY
+  share one row. Checked at 4:3 and 16:9.
+
+* ^8!insanity^7 announcement translated^9: it now names the switch in the player's
+  language ("insanity: wahke switched on: killer cam", German "Insanity: wahke
+  hat eingeschaltet: Killerkamera"). Before, every player saw the raw command
+  word (^8killercam^9, ^8instantspawn^9). The same fix covers the "this map's settings
+  keep ..." reply. The command words admins type are unchanged.
+
+* ^7FUN panel KICK tooltip corrected^9: it said "kick grenades away", but ^8!insanity
+  ^8kick^9 switches kickable dynamite (unarmed and armed); now "kick dynamite away
+  (armed too)".
+
+* ^8!war^7 status reply translated^9: "weapon war: smg" now reads "Waffenkrieg: MP"
+  for German players, like the announcement already did.
+
+^3Fun mode: trip mines
+
+Off by default, ignored on cup servers, settable by maps; details in
+^8docs/VG_FUN_MODE.md^9 ("Trip mines (v0.15.0)").
+
+* ^7Trip mines^9 (^8vg_fun_tripmines 1^9, also ^8!insanity tripmines^9 and a TRIP MINES
+  button in the admin FUN panel): an engineer mounts a small mine on the wall he
+  looks at (weapon bank 6, or the bindable command ^8vg_tripmine^9, then fire).
+  After 2 s of beeping it is armed and a thin wire spans across the corridor to
+  the opposite wall (up to 512 units). An ^7enemy^9 who touches the wire hears a
+  click and half a second later the mine explodes like a landmine; teammates
+  never set it off. The owner can take it back and enemy engineers can defuse it
+  with the pliers (4 XP). Kill feed: "X tripped over Y's trip mine" (German "X
+  stolperte ueber Ys Stolperdraht-Mine").
+
+* Limits: 2 per player, 6 per team; one mine costs half the charge bar (less
+  with the engineer's level-2 skill). A refused placement (no wall in reach,
+  floor/ceiling, no opposite wall, limit reached) costs nothing and says why, in
+  English or German.
+
+* Every number is a ^8vg_fun_tripmines_*^9 cvar: classes, arm time, wire length,
+  damage, radius, trigger delay, per-player / per-team limits, wire visibility
+  for enemies, charge cost.
+
+* Mines disappear when their owner leaves or switches team, when the feature is
+  switched off and at map end. Bots never get one.
+
+* ^7Assets:^9 the red / blue rope wire and the selection icon are from the owner's
+  first delivery (credits text follows); the mine model, sounds and HUD icon are
+  stock W:ET stand-ins until VanguardMod's own files arrive, each piece is
+  replaced on its own as soon as it exists.

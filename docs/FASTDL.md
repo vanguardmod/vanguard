@@ -21,8 +21,8 @@ shell needed on the web space).
 Web space layout (ETLegacy requests `<sv_wwwBaseURL>/<folder>/<file>`):
 
 ```
-<FASTDL_PATH>/vanguard/vanguard_v0.14.0.pk3          mod (workflow)
-<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v0.14.0.pk3
+<FASTDL_PATH>/vanguard/vanguard_v0.15.0.pk3          mod (workflow)
+<FASTDL_PATH>/vanguard/zzz_vanguard_modules_v0.15.0.pk3
 <FASTDL_PATH>/etmain/<map>.pk3                       custom maps (owner uploads)
 <FASTDL_PATH>/etmain/maps.txt                        manifest (workflow)
 <FASTDL_PATH>/etmain/.maps-cache                     checksum cache (workflow)
